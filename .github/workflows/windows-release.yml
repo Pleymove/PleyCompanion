@@ -120,11 +120,6 @@ jobs:
           }
           if ($process.ExitCode -ne 0) { throw "French voice smoke failed with exit code $($process.ExitCode)." }
 
-      - name: Probe Pocket TTS French on Windows CPU
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 10
-        run: ./scripts/test-pocket-french.ps1 -OutputDirectory $env:RUNNER_TEMP
-
       - name: Probe Win32 clipboard on the hosted desktop
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 2
@@ -160,7 +155,28 @@ jobs:
             ${{ runner.temp }}/windows-x64-voice.txt
             ${{ runner.temp }}/kokoro-fr.wav
             ${{ runner.temp }}/piper-fr.wav
+            ${{ runner.temp }}/windows-x64-clipboard.txt
+          if-no-files-found: warn
+
+  pocket-french-probe:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Probe Pocket TTS French on Windows CPU
+        run: ./scripts/test-pocket-french.ps1 -OutputDirectory $env:RUNNER_TEMP
+      - name: Keep Pocket TTS probe results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-pocket-french-probe
+          path: |
             ${{ runner.temp }}/pocket-estelle-fr.wav
             ${{ runner.temp }}/pocket-fr-report.txt
-            ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn
