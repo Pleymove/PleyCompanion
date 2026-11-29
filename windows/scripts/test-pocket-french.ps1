@@ -47,6 +47,7 @@ try {
     "Windows x64; Pocket TTS native archive v4.0.1 (CLI 3.3.0), SHA256 $binaryHash" | Add-Content -LiteralPath $report
     "Generation wall time: $($timer.Elapsed.TotalSeconds.ToString('F3', [Globalization.CultureInfo]::InvariantCulture)) s; WAV bytes: $($data.Length)." | Add-Content -LiteralPath $report
     'This probe does not measure first audio latency or establish perceptual quality.' | Add-Content -LiteralPath $report
+    Get-Content -LiteralPath $report
 }
 catch {
     "Failed: $($_.Exception.Message)" | Add-Content -LiteralPath $report
