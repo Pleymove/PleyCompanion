@@ -153,5 +153,7 @@ jobs:
           name: windows-x64-voice-measurements
           path: |
             ${{ runner.temp }}/windows-x64-voice.txt
+            ${{ runner.temp }}/kokoro-fr.wav
+            ${{ runner.temp }}/piper-fr.wav
             ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn

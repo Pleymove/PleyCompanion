@@ -330,6 +330,9 @@ internal static class SmokeCommands
                 var wav = await kokoro.AudioAsync(sentence, "fr", cancellationToken);
                 var ttsMilliseconds = timer.Elapsed.TotalMilliseconds;
                 using var reader = new WaveFileReader(new MemoryStream(wav));
+                if (iteration == 1)
+                    await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "kokoro-fr.wav"), wav, cancellationToken);
+                report.WriteLine(FormattableString.Invariant($"Kokoro run {iteration} complete-audio RTF: {ttsMilliseconds / 1000 / reader.TotalTime.TotalSeconds:F3}"));
                 var samples = ReadMono16k(reader.ToSampleProvider());
                 var pcm = BuddyPCM16AudioConverter.FloatToPcm16(samples);
                 timer.Restart();
@@ -343,7 +346,7 @@ internal static class SmokeCommands
 
             await kokoro.UnloadAsync();
             await parakeet.UnloadAsync();
-            await VoiceModelManagerSmokeAsync(report, cancellationToken);
+            await VoiceModelManagerSmokeAsync(report, reportPath, sentence, cancellationToken);
             return 0;
         }
         catch (Exception error)
@@ -359,7 +362,7 @@ internal static class SmokeCommands
         }
     }
 
-    private static async Task VoiceModelManagerSmokeAsync(TextWriter report, CancellationToken cancellationToken)
+    private static async Task VoiceModelManagerSmokeAsync(TextWriter report, string reportPath, string phrase, CancellationToken cancellationToken)
     {
         var runtime = VoiceModelRuntime.Shared!;
         var piper = runtime.FindVoice(SpeechVoiceChoice.Piper)!;
@@ -397,14 +400,15 @@ internal static class SmokeCommands
             || settings.Engine != DictationEngineChoice.Parakeet || OpenClickyConfiguration.Settings.KokoroSpeaker != 30)
             throw new InvalidOperationException("The selected models did not persist or changed the Kokoro speaker.");
 
-        const string phrase = "Bonjour, ceci est un test de reconnaissance vocale en français.";
         var timer = Stopwatch.StartNew();
         var wav = await CloudVoiceSpeaker.AudioAsync(phrase, SpeechVoiceChoices.Current(), cancellationToken: cancellationToken);
+        var generationTime = timer.Elapsed;
+        await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "piper-fr.wav"), wav, cancellationToken);
         using var reader = new WaveFileReader(new MemoryStream(wav));
         if (reader.WaveFormat.SampleRate != 22_050 || reader.TotalTime.TotalSeconds < 1)
             throw new InvalidOperationException("Piper did not return the expected French audio.");
         var pcm = BuddyPCM16AudioConverter.FloatToPcm16(ReadMono16k(reader.ToSampleProvider()));
-        report.WriteLine(FormattableString.Invariant($"Piper generated {reader.TotalTime.TotalSeconds:F2} s in {timer.Elapsed.TotalMilliseconds:F0} ms."));
+        report.WriteLine(FormattableString.Invariant($"Piper generated {reader.TotalTime.TotalSeconds:F2} s in {generationTime.TotalMilliseconds:F0} ms; complete-audio RTF {generationTime.TotalSeconds / reader.TotalTime.TotalSeconds:F3}."));
 
         IOfflineSpeechRecognizer offline = new WindowsSpeechRecognizer();
         var dictation = DictationEngineResolver.MakeProvider(settings.Engine, settings, new DictationProviderFactory(offline));
@@ -423,8 +427,8 @@ internal static class SmokeCommands
                 localSession.RequestFinalTranscript();
                 var heard = await result.Task.WaitAsync(cancellationToken);
                 report.WriteLine(FormattableString.Invariant($"{name} through Ultra ({timer.Elapsed.TotalMilliseconds:F0} ms): {heard}"));
-                if (!heard.Contains("reconnaissance vocale", StringComparison.OrdinalIgnoreCase)
-                    || !heard.Contains("français", StringComparison.OrdinalIgnoreCase))
+                if (!heard.Contains("préparé", StringComparison.OrdinalIgnoreCase)
+                    || !heard.Contains("clé", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"{name} missed the expected French words.");
             }
             finally
