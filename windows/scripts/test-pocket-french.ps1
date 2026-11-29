@@ -36,7 +36,7 @@ try {
     Set-Content -LiteralPath $config -Value $yaml -Encoding utf8NoBOM
     $wav = Join-Path $OutputDirectory 'pocket-estelle-fr.wav'
     $voice = Join-Path $work 'estelle.safetensors'
-    $sentence = 'Bonjour, j’ai préparé le café. Où est passée la clé ?'
+    $sentence = "Bonjour, j’ai préparé le café. Où est passée la clé ?"
     $timer = [Diagnostics.Stopwatch]::StartNew()
     & $exe generate --config $config --voice $voice --text $sentence --output-path $wav
     $exit = $LASTEXITCODE
