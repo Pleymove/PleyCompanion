@@ -1,6 +1,6 @@
 # Synthèse vocale naturelle : état de l'étude
 
-État : travail en cours, aucun nouveau moteur n'est proposé dans l'application. Aucun test d'écoute, essai de Pocket sur Windows, mesure de premier son ou comparaison de mémoire n'a été réalisé dans cette étude.
+État : travail en cours, aucun nouveau moteur n'est proposé dans l'application. Un essai Pocket sur Windows est décrit ci-dessous ; aucun test d'écoute, mesure de premier son ou comparaison de mémoire n'a été réalisé.
 
 ## Pocket TTS
 

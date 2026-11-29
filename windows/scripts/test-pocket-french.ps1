@@ -15,6 +15,11 @@ $files = @(
     @{ Name = 'estelle.safetensors'; Hash = 'd9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15'; Url = "$base/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/french/embeddings/estelle.safetensors" }
 )
 try {
+    $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)
+    "CPU: $cpu; process architecture: $([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture); AVX2: $([System.Runtime.Intrinsics.X86.Avx2]::IsSupported)" | Add-Content -LiteralPath $report
+    if ([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne [Runtime.InteropServices.Architecture]::X64 -or ![System.Runtime.Intrinsics.X86.Avx2]::IsSupported) {
+        throw 'The tested Pocket binary requires Windows x64 and AVX2.'
+    }
     $zip = Join-Path $work 'pocket.zip'
     Invoke-WebRequest -Uri $binaryUrl -OutFile $zip
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash -ne $binaryHash) { throw 'Pocket TTS archive SHA-256 mismatch.' }
