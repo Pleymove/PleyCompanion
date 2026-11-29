@@ -10,9 +10,9 @@ $binaryUrl = 'https://github.com/kyutai-labs/pocket-tts/releases/download/v4.0.1
 $binaryHash = '98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c'
 $base = 'https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve'
 $files = @(
-    @{ Name = 'model.safetensors'; Url = "$base/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/french/model.safetensors" },
-    @{ Name = 'tokenizer.json'; Url = "$base/8843db76457a91db32077edf8dfcd1c0e3e755fd/languages/french/tokenizer.json" },
-    @{ Name = 'estelle.safetensors'; Url = "$base/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/french/embeddings/estelle.safetensors" }
+    @{ Name = 'model.safetensors'; Hash = '56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699'; Url = "$base/1e08e6a23401048648a9fdcfde2f89348215c2a7/languages/french/model.safetensors" },
+    @{ Name = 'tokenizer.json'; Hash = '6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f'; Url = "$base/8843db76457a91db32077edf8dfcd1c0e3e755fd/languages/french/tokenizer.json" },
+    @{ Name = 'estelle.safetensors'; Hash = 'd9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15'; Url = "$base/a3055dcb533cf2ec90458008a01e7cef550bae2a/languages/french/embeddings/estelle.safetensors" }
 )
 try {
     $zip = Join-Path $work 'pocket.zip'
@@ -23,7 +23,9 @@ try {
     foreach ($file in $files) {
         $path = Join-Path $work $file.Name
         Invoke-WebRequest -Uri $file.Url -OutFile $path
-        "$($file.Name) SHA256: $((Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash)" | Add-Content -LiteralPath $report
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash
+        if ($hash -ne $file.Hash) { throw "SHA-256 mismatch: $($file.Name)." }
+        "$($file.Name) SHA256: $hash; bytes: $((Get-Item -LiteralPath $path).Length)" | Add-Content -LiteralPath $report
     }
     # A custom config with only local paths ensures the cloning weights are never requested.
     $yaml = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'pocket-french.yaml') -Raw

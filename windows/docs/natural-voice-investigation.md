@@ -19,3 +19,18 @@ Le moteur [xn-ptts](https://github.com/gradium-ai/xn-ptts) est proposé sous lic
 Épingler et vérifier les binaires, les poids et les voix, puis tester sur Windows x64 le téléchargement, l'installation, la sélection, la suppression, la prévisualisation, les longues phrases et l'arrêt pendant génération et lecture. Mesurer sur le même matériel la latence jusqu'au premier échantillon, les temps froid et chaud, le facteur temps réel et le pic mémoire du processus moteur. Contrôler la mise à niveau depuis 0.12.4 et écouter les WAV comparatifs avant toute conclusion perceptive.
 
 Le smoke test existant enregistre désormais `kokoro-fr.wav` et `piper-fr.wav` sur la même phrase dans l'artefact `windows-x64-voice-measurements`. Le rapport indique les temps de génération complète et le rapport durée de génération / durée audio ; ce n'est ni une mesure de premier son ni un benchmark contrôlé. Les fichiers et chiffres n'existent que si le job Windows a effectivement réussi à les produire.
+
+## Première synthèse Pocket sur Windows x64
+
+Le [job Windows du 29 novembre 2026](https://github.com/Pleymove/PleyCompanion/actions/runs/46272921199/job/141377649412) a exécuté le binaire officiel de la release `v4.0.1` (CLI 3.3.0) avec la configuration française, les poids sans clonage et l'embedding Estelle locaux. La sortie est disponible dans [l'artefact WAV](https://github.com/Pleymove/PleyCompanion/actions/runs/46272921199/artifacts/15314309688). Le WAV est structurellement valide ; aucune écoute ni vérification de l'intégralité de la phrase n'a été faite.
+
+Empreintes SHA-256 relevées lors de l'essai et désormais vérifiées par le script :
+
+- Archive Windows x64 : `98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c` (correspond au SHA256SUMS de la release).
+- Poids français : `56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699`.
+- Tokenizer : `6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f`.
+- Embedding Estelle : `d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15`.
+
+La carte des voix Kyutai décrit l'enregistrement source d'Estelle `unmute-prod-website/developpeuse-3.wav` comme CC0 (les exceptions nommées dans la [carte](https://huggingface.co/kyutai/tts-voices) ne le concernent pas). Les poids restent soumis aux conditions CC BY 4.0 de leur dépôt. L'exécutable testé demande AVX2 selon la documentation officielle ; ce seul essai ne valide pas les machines plus anciennes.
+
+Le processus a mis 1,224 s pour générer un WAV de 3,04 s sur ce runner, chargement compris. Ce chiffre isolé n'est pas une mesure de latence du premier son ni une comparaison à chaud ou une mesure de mémoire.
