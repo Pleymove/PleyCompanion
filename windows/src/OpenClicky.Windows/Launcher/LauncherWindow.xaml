@@ -44,7 +44,7 @@
    <Grid Grid.Row="2" Margin="10,5,10,6">
     <ListBox x:Name="Results" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Pley.Text}"
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
-     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+     ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
      AutomationProperties.Name="Résultats" HorizontalContentAlignment="Stretch" KeyboardNavigation.TabNavigation="Once">
      <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource Pley.Scrollbar}"/></ListBox.Resources>
      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">

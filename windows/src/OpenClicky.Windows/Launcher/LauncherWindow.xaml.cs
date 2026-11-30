@@ -192,11 +192,13 @@ public partial class LauncherWindow : Window
         }
         filesOnly = false;
         Query.Clear();
+        // Prepare the new query before Show performs its synchronous first layout. Otherwise
+        // WPF lays out the previous results, then discards them and lays out the home list again.
+        Refresh(opening: true);
         Show();
         Activate();
         Query.Focus();
         Footer();
-        Refresh();
         BeginAnimation(OpacityProperty, null);
         Opacity = 1;
         if (PleyAppearance.GetMotionEnabled(this))
@@ -220,10 +222,10 @@ public partial class LauncherWindow : Window
         pending = null;
     }
 
-    private async void Refresh()
+    private async void Refresh(bool opening = false)
     {
         Cancel();
-        if (!IsVisible || closing) return;
+        if ((!IsVisible && !opening) || closing) return;
         var query = Query.Text.Trim();
         searchError = null;
         searchingFiles = query.Length >= 2;
@@ -268,7 +270,8 @@ public partial class LauncherWindow : Window
             string? category = null;
             for (int i = 0; i < rows.Count; i++)
             {
-                rows[i] = rows[i] with { Heading = category != rows[i].Category ? rows[i].Category : "" };
+                var heading = category != rows[i].Category ? rows[i].Category : "";
+                if (rows[i].Heading != heading) rows[i] = rows[i] with { Heading = heading };
                 category = rows[i].Category;
             }
         }
