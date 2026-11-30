@@ -29,7 +29,7 @@
     <TextBlock Text="&#xE721;" FontFamily="{StaticResource Pley.Icons}" Foreground="{DynamicResource Pley.Accent}" FontSize="20" VerticalAlignment="Center"/>
     <Grid Grid.Column="1" Margin="6,0,12,0">
      <TextBlock x:Name="Hint" Text="Rechercher une application, un fichier…" Foreground="{DynamicResource Pley.Text.Secondary}"
-      FontSize="{StaticResource Pley.Type.Search}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+      FontSize="{StaticResource Pley.Type.Search}" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
      <TextBox x:Name="Query" AutomationProperties.Name="Recherche locale" AutomationProperties.HelpText="Applications, commandes, calculs et fichiers. Utilisez les flèches pour parcourir les résultats."
       MaxLength="160" FontSize="{StaticResource Pley.Type.Search}" Padding="0,13" Background="Transparent" BorderThickness="0"
       Foreground="{DynamicResource Pley.Text}" CaretBrush="{DynamicResource Pley.Accent}" SelectionBrush="{DynamicResource Pley.Selection}"
@@ -85,6 +85,7 @@
         <Setter TargetName="Selection" Property="Opacity" Value="1"/>
         <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border}"/>
         <Setter TargetName="EnterKey" Property="Visibility" Value="Visible"/>
+        <Setter TargetName="EnterKey" Property="Background" Value="{DynamicResource Pley.Selection}"/>
         <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
         <Setter TargetName="DetailText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
         <Setter TargetName="EnterText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
@@ -95,9 +96,10 @@
        <MultiDataTrigger><MultiDataTrigger.Conditions>
         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
         <Condition Binding="{Binding Path=(theme:PleyAppearance.MotionEnabled), RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
-       </MultiDataTrigger.Conditions><MultiDataTrigger.EnterActions><BeginStoryboard><Storyboard>
+       </MultiDataTrigger.Conditions><MultiDataTrigger.EnterActions><BeginStoryboard x:Name="SelectionTransition"><Storyboard>
         <DoubleAnimation Storyboard.TargetName="Selection" Storyboard.TargetProperty="Opacity" From="0.45" To="1" Duration="{StaticResource Pley.Motion.Selection}" FillBehavior="Stop"/>
-       </Storyboard></BeginStoryboard></MultiDataTrigger.EnterActions></MultiDataTrigger>
+       </Storyboard></BeginStoryboard></MultiDataTrigger.EnterActions>
+       <MultiDataTrigger.ExitActions><StopStoryboard BeginStoryboardName="SelectionTransition"/></MultiDataTrigger.ExitActions></MultiDataTrigger>
       </DataTemplate.Triggers>
      </DataTemplate></ListBox.ItemTemplate>
     </ListBox>
@@ -111,15 +113,15 @@
     <ProgressBar x:Name="SearchProgress" Height="2" IsIndeterminate="True" Visibility="Collapsed" Foreground="{DynamicResource Pley.Accent}" Background="Transparent" IsHitTestVisible="False" AutomationProperties.Name="Recherche en cours"/>
     <TextBlock x:Name="Status" Style="{StaticResource Pley.Caption}" Margin="22,2,22,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}" Padding="22,11">
-     <DockPanel LastChildFill="False">
-      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+     <WrapPanel>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,24,2">
        <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="↑ ↓" Style="{StaticResource Pley.Caption}"/></Border>
        <TextBlock Text=" Parcourir" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,14,0"/>
        <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="Échap" Style="{StaticResource Pley.Caption}"/></Border>
        <TextBlock Text=" Fermer" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,0,0"/>
       </StackPanel>
-      <TextBlock x:Name="ActionHint" DockPanel.Dock="Right" Text="↵  Ouvrir" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center"/>
-     </DockPanel>
+      <TextBlock x:Name="ActionHint" Text="↵  Ouvrir" Margin="0,4" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center"/>
+     </WrapPanel>
     </Border>
    </StackPanel>
   </Grid>

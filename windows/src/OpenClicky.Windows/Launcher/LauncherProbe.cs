@@ -22,6 +22,7 @@ internal static class LauncherProbe
         Directory.CreateDirectory(folder);
         OpenClickyPaths.OverrideRoots(folder, folder);
         try { return RunIsolated(folder); }
+        catch (Exception e) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString()); return 1; }
         finally { OpenClickyPaths.ResetOverrides(); }
     }
 
