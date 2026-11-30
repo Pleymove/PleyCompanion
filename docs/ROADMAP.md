@@ -36,22 +36,22 @@ Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
 ## 🚧 0.12.7 et 0.12.8 · Validées par Pierre, fusion et publication en préparation
 
-Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026. Elles ne passent à ✅ qu’après leur fusion, et la 0.12.8 qu’après sa publication, chaque fois avec son autorisation explicite.
+Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026, la 0.12.8 malgré un gel intermittent du menu à corriger en priorité dans la 0.12.9. Il a autorisé la fusion de la PR #8, puis celle de la PR #10 après rebase sur `main` et CI au vert. La publication de la 0.12.8 attend son autorisation explicite.
 
 - **0.12.7 · Paramètres premium et gestionnaire de modèles vocaux** ([PR #8](https://github.com/Pleymove/PleyCompanion/pull/8), dossier [windows/docs/premium-settings.md](../windows/docs/premium-settings.md)). Paramètres dans la palette graphite et violet, sections groupées façon Handy, titres en français, recherche insensible aux accents, une carte par modèle vocal avec progression, aperçu et confirmation avant suppression.
 - **0.12.8 · Mises à jour intégrées** ([PR #10](https://github.com/Pleymove/PleyCompanion/pull/10), construite sur la PR #8 et fusionnable seulement après elle, guide `windows/docs/updates.md`). Vérification manuelle et automatique, nouveautés affichées, téléchargement avec progression, « Installer et redémarrer », données conservées. Publication par les GitHub Releases de ce dépôt uniquement, canal `pleycompanion-win-x64`, sans jeton dans l’application.
 
-**Ordre prévu, chaque étape attendant l’accord de Pierre :**
+**Ordre prévu :**
 
-1. Fusion de la PR #8 (0.12.7), puis de la PR #10 (0.12.8).
+1. Fusion de la PR #8 (0.12.7), puis rebase de la PR #10 (0.12.8) sur `main`, CI vérifiée, et fusion.
 2. Le workflow `windows-publish.yml` prépare depuis `main` le brouillon de GitHub Release `v0.12.8`. Un brouillon est invisible pour les applications installées.
 3. Pierre relit le brouillon : nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`.
-4. Publication manuelle seulement après son autorisation explicite (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
+4. Publication manuelle seulement après l’autorisation explicite de Pierre (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
 5. `windows-verify-release.yml` vérifie ensuite le vrai flux GitHub Releases, et le résultat réel est rapporté à Pierre.
 
 Règles retenues pendant la validation : mise à niveau vérifiée depuis la 0.12.6 et la 0.12.7 ; `PLEY_UPDATE_FEED` réservé aux versions de test de la CI ; aucune promesse sur la disparition des avertissements SmartScreen sans signature numérique ; un brouillon de GitHub Release pour chaque version validée, jamais publié sans son accord.
 
-**Défaut signalé pendant les tests** : blocages ponctuels des menus et des paramètres. Il est traité en priorité par la 0.12.9.
+**Défauts signalés pendant les tests** : gel intermittent du menu et des paramètres, apparition trop rapide de l’encoche en haut de l’écran, qui gêne les onglets du navigateur. Les deux sont corrigés en priorité par la 0.12.9.
 
 ## 📋 Versions suivantes
 
@@ -61,7 +61,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 |---|---|---|
 | 🚧 0.12.7 | Paramètres premium, validés, fusion à autoriser | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
 | 🚧 0.12.8 | Mises à jour intégrées, validées, fusion et publication à autoriser | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
-| 📋 0.12.9 | Stabilisation et nettoyage | demandes de Pierre ci-dessous |
+| 📋 0.12.9 | Stabilisation et nettoyage, première mise à jour distribuée depuis l’application | demandes de Pierre ci-dessous |
 | 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
@@ -72,21 +72,22 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, encoche, workflow Windows). À partir de la 0.12.9, chaque version validée est distribuée par les GitHub Releases du dépôt : brouillon préparé automatiquement, publication seulement avec l’accord de Pierre.
 
-PleyCompanion reste entièrement gratuit, sans compte ni abonnement. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
+PleyCompanion reste entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 
 ### 📋 0.12.9 · Stabilisation et nettoyage
 
-Demandes de Pierre du 30 novembre 2026. Démarrage après la fusion de la 0.12.8.
+Demandes de Pierre du 30 novembre 2026. Démarrage après la fusion de la 0.12.8. La 0.12.9 est la première vraie mise à jour distribuée depuis l’application.
 
 - **Blocages.** Corriger les blocages des menus et des paramètres. Instrumenter le thread d’interface (temps passé sur le dispatcher WPF, opérations longues signalées dans les journaux) pour trouver et prévenir les gels.
-- **Références commerciales d’OpenClicky.** Retirer « Try for free », les offres, les essais et les abonnements. PleyCompanion est gratuit, sans compte ni abonnement.
-- **Options sans effet.** Retirer les options qui ne fonctionnent pas dans la version Windows.
+- **Encoche trop rapide.** L’encoche en haut de l’écran apparaît dès que la souris passe et gêne les onglets du navigateur. Ajouter un délai de survol et l’annulation si la souris s’éloigne, sans attendre la refonte de la 0.13.1.
+- **Références commerciales d’OpenClicky.** Retirer « Try for free », les offres, les essais et les abonnements. PleyCompanion est gratuit, sans compte ni abonnement obligatoire.
+- **Options.** Nettoyer et simplifier les options : retirer celles qui ne fonctionnent pas dans la version Windows.
 - **Crédits.** Conserver les crédits d’OpenClicky et la licence MIT dans la documentation et dans « À propos ».
 - **Voix.** Mettre en avant les modèles vocaux locaux. Les fournisseurs secondaires passent dans une section avancée, sans perdre les réglages existants.
 - **Mises à jour.** Améliorer le panneau des mises à jour de la 0.12.8.
-- **Distribution.** Installateur dans l’artefact de la CI, puis brouillon de GitHub Release `v0.12.9`, publié seulement avec l’accord de Pierre. Mise à jour intégrée vérifiée depuis la 0.12.8.
+- **Distribution.** Première vraie mise à jour distribuée depuis l’application : brouillon de GitHub Release `v0.12.9`, publié seulement avec l’accord de Pierre, puis installé depuis la 0.12.8 par le bouton de mise à jour. Mise à jour intégrée vérifiée en CI depuis la 0.12.8, puis sur le vrai flux GitHub Releases.
 
-**Critères d’acceptation.** Aucun gel perceptible en ouvrant les menus et les paramètres, mesuré par l’instrumentation. Aucune mention commerciale restante dans l’interface. Tous les réglages utiles restent accessibles et gardent leur effet. Suite Core complète, mise à niveau et mise à jour intégrée au vert sur le runner Windows x64. Vérification manuelle par Pierre.
+**Critères d’acceptation.** Aucun gel perceptible en ouvrant les menus et les paramètres, mesuré par l’instrumentation. L’encoche ne s’ouvre plus au simple passage de la souris vers les onglets. Aucune mention commerciale restante dans l’interface. Tous les réglages utiles restent accessibles et gardent leur effet. Suite Core complète, mise à niveau et mise à jour intégrée au vert sur le runner Windows x64. Vérification manuelle par Pierre.
 
 ### 📋 0.13.0 · Curseur animé Éclat
 
@@ -105,7 +106,7 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). D
 
 Refonte complète de l’îlot en haut de l’écran (`Windows/Island/`) avec l’identité graphite et violet, cohérente avec le curseur et les paramètres. Une étude courte précède la mission.
 
-- **Survol.** Aujourd’hui, l’encoche réagit trop vite au passage de la souris. Ajouter un délai de survol, un indicateur de progression pendant ce délai, l’annulation si la souris s’éloigne avant la fin, et une animation fluide, sur le modèle de HeyClicky.
+- **Survol.** La 0.12.9 corrige d’abord l’apparition trop rapide. La 0.13.1 complète l’interaction : indicateur de progression pendant le délai de survol, annulation si la souris s’éloigne avant la fin, animation fluide, sur le modèle de HeyClicky.
 - **Apparence.** États, cartes, réponses et consentements redessinés avec les ressources `Pley.*`.
 - **Accessibilité.** Respect de « Réduire les animations », du contraste élevé et de Narrateur.
 
