@@ -30,6 +30,7 @@ public partial class LauncherWindow : Window
     private readonly IDisposable appearanceObservation;
     private CancellationTokenSource? pending;
     private bool filesOnly;
+    private Border? animatedSelection;
     private bool catalogLoading = true;
     private bool searchingFiles;
     private string? searchError;
@@ -80,7 +81,7 @@ public partial class LauncherWindow : Window
         Shortcut.Click += (_, _) => { menu.PlacementTarget = Shortcut; menu.IsOpen = true; };
         PreviewKeyDown += OnKey;
         Query.TextChanged += (_, _) => Refresh();
-        Results.SelectionChanged += (_, _) => UpdateActionHint();
+        Results.SelectionChanged += (_, _) => SelectionChanged();
         Results.MouseDoubleClick += (_, _) => Execute(false);
         Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; appearanceObservation.Dispose(); Cancel(); UnregisterHotKey(handle, registeredId); };
     }
@@ -140,7 +141,27 @@ public partial class LauncherWindow : Window
             : row.Category == "Calculatrice" ? "↵  Copier le résultat" : row.Category == "Commandes" ? "↵  Exécuter" : "↵  Ouvrir";
     }
 
-    private void AppearanceChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.InvokeAsync(ApplyAppearance);
+    private void SelectionChanged()
+    {
+        animatedSelection?.BeginAnimation(OpacityProperty, null);
+        animatedSelection = null;
+        UpdateActionHint();
+        // The initial highlight is already in place before Show. Animate navigation on an
+        // existing row, without starting a second visual animation on every warm opening.
+        if (!IsVisible || closing || !PleyAppearance.GetMotionEnabled(this) || Results.SelectedItem == null) return;
+        if (Results.ItemContainerGenerator.ContainerFromItem(Results.SelectedItem) is ListBoxItem item &&
+            item.Template.FindName("Selection", item) is Border highlight)
+        {
+            animatedSelection = highlight;
+            highlight.BeginAnimation(OpacityProperty, ((DoubleAnimation)FindResource("Pley.Motion.Select")).Clone());
+        }
+    }
+
+    private void AppearanceChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or nameof(SystemParameters.HighContrast) or nameof(SystemParameters.ClientAreaAnimation))
+            Dispatcher.InvokeAsync(ApplyAppearance);
+    }
 
     private void ApplyAppearance()
     {
@@ -149,6 +170,8 @@ public partial class LauncherWindow : Window
         SearchProgress.Value = 100;
         if (!PleyAppearance.GetMotionEnabled(this))
         {
+            animatedSelection?.BeginAnimation(OpacityProperty, null);
+            animatedSelection = null;
             BeginAnimation(OpacityProperty, null);
             Opacity = 1;
             if (closing) { Hide(); closing = false; }
