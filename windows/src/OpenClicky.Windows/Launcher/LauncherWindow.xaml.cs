@@ -72,6 +72,10 @@ public partial class LauncherWindow : Window
         handle = new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle).AddHook(Messages);
         Bind(Math.Clamp(preferences.GetInt("launcher.shortcut"), 0, Bindings.Length - 1), false);
+        if (!HasShortcut) StartShortcutRetries();
+        // After sleep or a session switch another app may have let go of the shortcut.
+        Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+        Closed += (_, _) => Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
         var menu = shortcutMenu = new ContextMenu
         {
             Style = (Style)FindResource("Pley.Menu"),
@@ -101,6 +105,54 @@ public partial class LauncherWindow : Window
         try { await apps.Load(); }
         catch (Exception e) { AppLog.Write($"launcher catalog: {e.Message}"); }
         finally { catalogLoading = false; if (IsVisible) Refresh(); }
+    }
+
+    private System.Windows.Threading.DispatcherTimer? shortcutRetryTimer;
+    private readonly OpenClicky.Core.Launcher.ShortcutRetrySchedule shortcutRetries = new();
+    private DateTime shortcutMissingSince;
+
+    /// <summary>Raised when the shortcut came back on its own after failing (0.12.9).</summary>
+    internal event Action? ShortcutRecovered;
+
+    /// <summary>Keeps trying the chosen shortcut while it is missing: error 1409 at launch is usually the previous
+    /// PleyCompanion still holding it during an install or an update restart (ShortcutRetrySchedule).</summary>
+    private void StartShortcutRetries()
+    {
+        if (shortcutRetryTimer is not null || !OpenClicky.Core.Launcher.ShortcutRetrySchedule.IsWorthRetrying(ShortcutError)) return;
+        shortcutMissingSince = DateTime.UtcNow;
+        shortcutRetries.Reset();
+        shortcutRetryTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background, Dispatcher);
+        shortcutRetryTimer.Tick += (_, _) =>
+        {
+            shortcutRetryTimer!.Stop();
+            if (!HasShortcut)
+            {
+                registeredId = 0;
+                Bind(selectedShortcut, false);
+            }
+            if (HasShortcut)
+            {
+                AppLog.Write($"launcher: shortcut {shortcutLabel} recovered after {(DateTime.UtcNow - shortcutMissingSince).TotalSeconds:0.0} s ({shortcutRetries.Attempts} tries)");
+                shortcutRetryTimer = null;
+                ShortcutRecovered?.Invoke();
+                return;
+            }
+            shortcutRetryTimer.Interval = shortcutRetries.NextDelay();
+            shortcutRetryTimer.Start();
+        };
+        shortcutRetryTimer.Interval = shortcutRetries.NextDelay();
+        shortcutRetryTimer.Start();
+    }
+
+    private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs arguments)
+    {
+        if (arguments.Reason is not (Microsoft.Win32.SessionSwitchReason.SessionUnlock or Microsoft.Win32.SessionSwitchReason.ConsoleConnect)) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (HasShortcut) return;
+            RetryShortcut();
+            if (!HasShortcut) StartShortcutRetries();
+        });
     }
 
     internal void RetryShortcut()

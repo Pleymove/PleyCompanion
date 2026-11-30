@@ -1,5 +1,5 @@
 // Ports Dictation/UI/SettingsLayout.swift: where every setting lives, in one table. Six pages in the
-// sidebar (Dictation, Clicky, Island, Clés et compte, Privacy, General) and the pages they open (The
+// sidebar (Dictation, Clicky, Island, Clés API, Privacy, General) and the pages they open (The
 // orb, Calendars, Your words, How it writes). The rows are built in SettingsCatalog and drawn by the
 // window's Settings*Page.cs files; this file only decides their page, their group and their order.
 //
@@ -54,18 +54,18 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "The pointer that flies to what Clicky means." },
         new(DictationSettingsPage.Clicky, "Drawings",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "clicky.drawingScriptFont", "clicky.markerShortcut"])
+            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "clicky.markerShortcut"])
             { Intro = "Answers drawn on your screen while Clicky explains them, in 2D and 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
             { Intro = "Models you run yourself, on this PC or another one on your network." },
         new(DictationSettingsPage.Clicky, "More",
-            ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent",
-             "clicky.agentMode", "clicky.workspace"]) { IsAdvanced = true, Intro = "What is rarely changed." },
+            ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
+            { IsAdvanced = true, Intro = "What is rarely changed." },
     ];
 
     private static readonly IReadOnlyList<Group> IslandGroups =
     [
-        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "appearance.peekDirection", "plugins.islandDefault"]),
+        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "appearance.peekDirection", "plugins.islandDefault"]),
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
         new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
         new(DictationSettingsPage.Island, "More",
@@ -76,10 +76,11 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> AccountGroups =
     [
-        new(DictationSettingsPage.Account, "", ["account.profile", "account.plan", "account.usage.backend"]),
+        // 0.12.9: no account. The OpenClicky sign-in, plan, usage and backend rows are gone; the subscriptions of other
+        // providers (Claude Code, Codex) and Sarvam fold into "Fournisseurs avancés".
         new(DictationSettingsPage.Account, "Your keys", ["account.keys", "account.keysNote"]),
-        new(DictationSettingsPage.Account, "Plans", ["account.claudeCodePlan", "account.codexPlan", "account.plansNote"]),
-        new(DictationSettingsPage.Account, "Advanced", ["account.usage.sarvam", "account.backendHost", "account.backendToken"]) { IsAdvanced = true },
+        new(DictationSettingsPage.Account, "Fournisseurs avancés",
+            ["account.claudeCodePlan", "account.codexPlan", "account.plansNote", "account.usage.sarvam"]) { IsAdvanced = true },
     ];
 
     private static readonly IReadOnlyList<Group> PrivacyGroups =
@@ -87,7 +88,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Privacy, "Permissions", ["privacy.microphone", "calendar.access"]),
         new(DictationSettingsPage.Privacy, "Your screen", ["privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
-            ["privacy.memoryOnThisMac", "privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
+            ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.
         new(DictationSettingsPage.Privacy, "Sidebar", ["privacy.incognito"]) { ShowsOnPage = false },
         new(DictationSettingsPage.Privacy, "Where things live", ["privacy.whereHistory", "privacy.whereSpace", "privacy.whereKeys"]) { IsAdvanced = true },

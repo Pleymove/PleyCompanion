@@ -183,7 +183,10 @@ public sealed class ClaudeAPI
         try
         {
             // Warm the host the next question will go to: Anthropic on an own key, else the backend.
-            warmupTarget = Credentials().AnthropicKey is not null ? new Uri(DirectProviderRequests.AnthropicMessagesUrl) : ApiUrl;
+            var hasAnthropicKey = Credentials().AnthropicKey is not null;
+            // No account in PleyCompanion: without an Anthropic key there is no backend worth warming.
+            if (!hasAnthropicKey && !OpenClickyConfiguration.HostedAccountsEnabled) return;
+            warmupTarget = hasAnthropicKey ? new Uri(DirectProviderRequests.AnthropicMessagesUrl) : ApiUrl;
         }
         catch (Exception)
         {

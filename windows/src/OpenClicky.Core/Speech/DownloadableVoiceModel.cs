@@ -35,10 +35,46 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
 
     public bool IsModelInstalled => !removing && Package.IsInstalled;
 
+    private readonly object stateLock = new();
+    /// <summary>The state waiting for the main thread (null: nothing queued).</summary>
+    private ModelInstallState? pendingState;
+    /// <summary>The last state handed to the main thread, to drop progress that would not move the bar.</summary>
+    private ModelInstallState? lastSentState;
+
+    /// <summary>
+    /// Hands a state to the main thread, coalesced (0.12.9). A download reports progress for every chunk read: Pocket
+    /// Estelle sent thousands of posts a second at normal priority, ahead of input and rendering, so the settings window
+    /// froze until the download ended. Now a progress report goes through only when the whole percent changes, and at
+    /// most one post waits on the main thread at a time, carrying the latest state.
+    /// </summary>
     private void SetState(ModelInstallState value)
     {
-        if (mainThread is null || mainThread.IsMainThread) State = value;
-        else mainThread.Post(() => State = value);
+        if (mainThread is null || mainThread.IsMainThread)
+        {
+            lock (stateLock) lastSentState = value;
+            State = value;
+            return;
+        }
+        lock (stateLock)
+        {
+            if (ModelInstallState.IsSameStep(lastSentState, value)) return;
+            lastSentState = value;
+            var alreadyQueued = pendingState is not null;
+            pendingState = value;
+            if (alreadyQueued) return;
+        }
+        mainThread.Post(ApplyPendingState);
+    }
+
+    private void ApplyPendingState()
+    {
+        ModelInstallState? value;
+        lock (stateLock)
+        {
+            value = pendingState;
+            pendingState = null;
+        }
+        if (value is not null) State = value;
     }
 
     public void Download()

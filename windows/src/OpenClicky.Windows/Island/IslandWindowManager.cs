@@ -303,9 +303,12 @@ public sealed class IslandWindowManager : IDisposable
                 model.SetDragHovering(false);
                 model.SetDragOut(false);
             }
-            var hoverMargin = model.Expansion is IslandExpansion.Collapsed or IslandExpansion.Peek ? 6 : 14;
-            var isHovering = instance.Window.IslandRectInPixels(hoverMargin).Contains(cursor);
-            model.SetHovering(isHovering);
+            if (!PollRest(instance, cursor))
+            {
+                var hoverMargin = model.Expansion is IslandExpansion.Collapsed or IslandExpansion.Peek ? 6 : 14;
+                var isHovering = instance.Window.IslandRectInPixels(hoverMargin).Contains(cursor);
+                model.SetHovering(isHovering);
+            }
             if (instance.Window.IslandRectInPixels(0).Contains(cursor)) isInsideAnyIsland = true;
         }
 
@@ -317,6 +320,68 @@ public sealed class IslandWindowManager : IDisposable
             CloseTextComposer();
         }
         wasMouseButtonDown = isMouseButtonDown;
+    }
+
+    // MARK: - Opening on rest (0.12.9)
+
+    private readonly Dictionary<IslandModel, IslandHoverIntent> restIntents = [];
+    private readonly System.Diagnostics.Stopwatch restClock = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>
+    /// The island opens when the pointer rests on its handle, not when it brushes past (IslandHoverIntent): nothing for
+    /// 150 ms, then a violet gauge fills in the handle, then the panel opens. Returns false when the old hover applies:
+    /// "open on rest" switched off, or the island already showing something else (pinned, busy, a card).
+    /// </summary>
+    private bool PollRest(Instance instance, PixelPoint cursor)
+    {
+        var model = instance.Model;
+        if (!restIntents.TryGetValue(model, out var intent)) restIntents[model] = intent = new IslandHoverIntent();
+        intent.OpensOnRest = preferences?.GetBool(IslandHoverIntent.OpensOnRestKey, defaultValue: true) ?? true;
+        intent.DelaySeconds = IslandHoverIntent.DelayFor(preferences?.GetString(IslandHoverIntent.RestDelayKey));
+        if (!intent.OpensOnRest)
+        {
+            model.SetRestOpen(false);
+            model.SetRestProgress(0);
+            return false;
+        }
+
+        if (intent.ShouldOpen)
+        {
+            // Open after a rest: it stays while the pointer is over the panel (with the usual margin), then settles.
+            var staysOver = instance.Window.IslandRectInPixels(14).Contains(cursor);
+            model.SetHovering(staysOver);
+            if (!staysOver)
+            {
+                intent.Close();
+                model.SetRestOpen(false);
+            }
+            return true;
+        }
+        if (model.Expansion is not (IslandExpansion.Collapsed or IslandExpansion.Peek)) return false;
+
+        var scale = Math.Max(0.5, instance.Window.PixelScale);
+        var inZone = instance.Window.RestZoneInPixels().Contains(cursor);
+        var before = intent.Phase;
+        var phase = intent.Update(new IslandHoverSample(
+            restClock.Elapsed.TotalSeconds, inZone, cursor.X / scale, cursor.Y / scale,
+            FloatingWindowSupport.IsAnyMouseButtonDown(),
+            IsFullScreenAppInFront: inZone && before is IslandHoverPhase.Resting && FullScreenApp.IsInFront(),
+            IsBlocked: model.IsSetupInProgress || model.IsComposerOpen || model.IsSpeaking));
+        model.SetRestProgress(phase == IslandHoverPhase.Charging ? intent.Progress : 0);
+        if (phase != before)
+        {
+            if (phase == IslandHoverPhase.Intent && before == IslandHoverPhase.Resting) AppLog.Write("island: rest start");
+            else if (phase == IslandHoverPhase.Open) AppLog.Write($"island: rest open after {intent.DelaySeconds * 1000:0} ms");
+            else if (intent.LastCancelReason is { } reason && before is IslandHoverPhase.Intent or IslandHoverPhase.Charging)
+                AppLog.Write($"island: rest cancel ({reason})");
+        }
+        if (phase == IslandHoverPhase.Open)
+        {
+            model.SetRestOpen(true);
+            model.SetHovering(true);
+        }
+        else model.SetHovering(false);
+        return true;
     }
 
     // MARK: - Composer (Ctrl tapped twice)

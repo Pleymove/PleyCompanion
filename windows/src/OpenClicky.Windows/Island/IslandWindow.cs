@@ -185,7 +185,7 @@ public sealed class IslandWindow : Window
             IslandExpansion.Tour when model.TourCard is { } tourCard => new TourCardView(hub, tourCard, topInset),
             IslandExpansion.Full => new FullPanelView(hub, model),
             IslandExpansion.Peek => new PeekLineView(hub, model.Geometry.NotchHeight, isSideways: model.Layout.State.PeekGrowsSideways),
-            _ => new CollapsedHandleView(model.Placement),
+            _ => new CollapsedHandleView(model.Placement, () => model.RestProgress, ReducesMotion),
         };
         // The compact strip and the composer sit under the band (on Windows the band is 0 unless a taskbar is at the top).
         if (model.Expansion is IslandExpansion.Compact or IslandExpansion.Composer)
@@ -251,6 +251,25 @@ public sealed class IslandWindow : Window
 
     /// <summary>The island's rectangle in physical pixels (for hover and click-outside).</summary>
     public PixelRect IslandRectInPixels(double margin) => screen.DipsToPixels(model.Layout.Island.Inset(-margin, -margin));
+
+    /// <summary>Where resting the pointer opens the island (0.12.9): the handle's own width along the top edge, only
+    /// 8 DIPs deep so it bites less into a browser's tabs; a drawer's handle with a small margin.</summary>
+    public PixelRect RestZoneInPixels()
+    {
+        var island = model.Layout.Island;
+        var zone = model.Placement.IsSideDrawer()
+            ? island.Inset(-6, -6)
+            : new Core.Pointing.ScreenRect(island.X, island.Y, island.Width, Math.Min(island.Height, 8));
+        return screen.DipsToPixels(zone);
+    }
+
+    /// <summary>Windows' "animation effects" off, or Settings › Réduire les animations on: the handle's gauge fills
+    /// without growing or flashing.</summary>
+    private static bool ReducesMotion() =>
+        !SystemParameters.ClientAreaAnimation || OpenClicky.Core.Configuration.Preferences.Shared.GetBool(OpenClicky.Core.Dictation.DictationSettings.Keys.ReduceAnimation);
+
+    /// <summary>Physical pixels per DIP on this island's monitor.</summary>
+    public double PixelScale => screen.Scale;
 
     // MARK: - Frames
 

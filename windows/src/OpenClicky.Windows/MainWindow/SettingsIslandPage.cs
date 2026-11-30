@@ -27,8 +27,18 @@ internal sealed partial class SettingsRowFactory
     {
         switch (item.Id)
         {
-            case "appearance.peekDirection":
+            case "island.openOnRest":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Toggle(IslandAppearance.OpensOnRest, isOn => IslandAppearance.OpensOnRest = isOn))), IslandAppearance.Observe);
+            case "island.restDelay":
+                return new LiveContent(() => IslandAppearance.OpensOnRest
+                    ? (UIElement)Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                        Ui.Picker(new[] { ("short", "Court (0,35 s)"), ("normal", "Normal (0,6 s)"), ("long", "Long (1 s)") }, IslandAppearance.RestDelay,
+                            choice => IslandAppearance.RestDelay = choice, 160)))
+                    : new Border(), IslandAppearance.Observe);
+            case "appearance.peekDirection":
+                // Only for the old hover (rest to open off): resting opens the full island, with no peek.
+                return new LiveContent(() => IslandAppearance.OpensOnRest ? new Border() : Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(Enum.GetValues<IslandPeekDirection>().Select(direction => (direction, direction.Title())), IslandAppearance.PeekDirection,
                         direction => IslandAppearance.PeekDirection = direction, 160))), IslandAppearance.Observe);
             case "appearance.style":

@@ -289,7 +289,9 @@ public sealed record IslandExpansionInputs(
     bool HasCaption = false,
     bool IsSideDrawer = false,
     /// <summary>A drag over the island (the Shelf), a tile on its way out, or a drop that just landed.</summary>
-    bool HoldsOpenForShelf = false)
+    bool HoldsOpenForShelf = false,
+    /// <summary>The pointer rested on the handle until the gauge filled (0.12.9): hovering opens the full panel.</summary>
+    bool IsRestOpen = false)
 {
     /// <summary>The permission cards or the tour are up: hovering or clicking the island must not open the panel over them.</summary>
     public bool IsSetupInProgress => HasTourCard || HasPermissionPrompt;
@@ -339,6 +341,9 @@ public static class IslandExpansionRules
             // Hovering the connect card must not swap it for the full panel while the user is reaching for its buttons;
             // a click on the island still pins the full panel open.
             target = IslandExpansion.Connect;
+        else if (inputs.IsRestOpen && inputs.IsHovering && !inputs.IsSetupInProgress && !inputs.IsSpeaking)
+            // Rested on until the gauge filled: the panel itself, as OpenClicky macOS's "rest to open".
+            target = IslandExpansion.Full;
         else if (inputs.IsHovering && !inputs.IsSetupInProgress && !inputs.IsSpeaking && inputs.IsSideDrawer)
             // A drawer's handle is too small to peek: hovering it opens the drawer.
             target = IslandExpansion.Full;

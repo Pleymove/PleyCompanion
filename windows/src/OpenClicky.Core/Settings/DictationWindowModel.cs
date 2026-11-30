@@ -1,6 +1,6 @@
 // Ports the model half of Dictation/UI/DictationWindow.swift and the page enum of
 // Dictation/UI/SettingsPages.swift: OpenClicky's one window lists six pages in its sidebar
-// (Dictation, Clicky, Island, Clés et compte, Privacy, General). Rows on a page open the pages under
+// (Dictation, Clicky, Island, Clés API, Privacy, General). Rows on a page open the pages under
 // it (Your words, How it writes and The orb under Dictation; Calendars under Island), which keep
 // their parent selected in the sidebar, and the back button returns. Every way into the window
 // (Ctrl+, the tray, the island, the orb's menu) goes through DictationWindowModel.Open, which lands on
@@ -50,7 +50,7 @@ public enum DictationSettingsPage
     Clicky,
     /// <summary>The island: where it lives, its tiles and tools, its look.</summary>
     Island,
-    /// <summary>"Clés et compte".</summary>
+    /// <summary>"Clés API".</summary>
     Account,
     Privacy,
     General,
@@ -102,7 +102,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Dictation => "Dictée",
         DictationSettingsPage.Clicky => "Assistant",
         DictationSettingsPage.Island => "Island",
-        DictationSettingsPage.Account => "Clés et compte",
+        DictationSettingsPage.Account => "Clés API",
         DictationSettingsPage.Privacy => "Confidentialité",
         DictationSettingsPage.General => "Général",
         DictationSettingsPage.Orb => "L’orbe",
@@ -121,7 +121,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Dictation => "Maintenez la touche de dictée, parlez, et le texte s’insère au curseur.",
         DictationSettingsPage.Clicky => "Maintenez Ctrl + Windows et posez votre question sur ce qui est à l’écran.",
         DictationSettingsPage.Island => "Ce qui s’affiche en haut de votre écran.",
-        DictationSettingsPage.Account => "Vos propres clés d’abord. Le compte est facultatif.",
+        DictationSettingsPage.Account => "Vos propres clés, facultatives : les modèles locaux suffisent pour la dictée et la voix.",
         DictationSettingsPage.Privacy => "Ce que PleyCompanion peut voir, et ce qu’il conserve.",
         DictationSettingsPage.General => "Démarrage, zone de notification et mises à jour.",
         DictationSettingsPage.Orb => "Le petit indicateur affiché pendant la dictée.",

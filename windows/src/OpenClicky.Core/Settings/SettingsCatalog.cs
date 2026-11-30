@@ -87,7 +87,7 @@ public sealed class SettingsCatalog
         [
             Item("words.takes", DictationSection.Words, "Your takes", "Every take you dictated, with search and filters.",
                 ["history", "takes", "transcript", "past", "record", "recording", "retry", "dictated"]),
-            Item("words.tryIt", DictationSection.Words, "Try it here", "A box to dictate into and see what OpenClicky writes.",
+            Item("words.tryIt", DictationSection.Words, "Try it here", "A box to dictate into and see what PleyCompanion writes.",
                 ["test", "practice", "try", "scratch"]),
             Item("writing.dictionary", DictationSection.Writing, "Dictionary", "Names and terms written exactly as you expect.",
                 ["dictionary", "terms", "names", "spelling", "vocabulary", "words", "misheard"]),
@@ -113,7 +113,7 @@ public sealed class SettingsCatalog
                 ["light", "dark", "auto", "match windows", "theme", "mode", "colour", "color"]),
             Item("general.hudPlacement", "Where it lives", "The top of the screen, a drawer on the left or right edge, or hidden until you use a shortcut.",
                 ["top", "notch", "island", "hud", "side", "edge", "drawer", "hide", "hidden", "position", "placement", "shortcuts only"]),
-            Item("general.trayIcon", "Show in the tray", "Off is fine: the island is OpenClicky’s home.",
+            Item("general.trayIcon", "Show in the tray", "Off is fine: the island is PleyCompanion’s home.",
                 ["tray", "notification area", "system tray", "icon", "taskbar", "menu bar"]),
             Item("general.appIcon", "App icon", "Its colour on this window, the taskbar and the tray. The Start menu keeps the red one.",
                 ["icon", "colour", "color", "taskbar", "tray", "app icon", "signal", "ultraviolet", "sunset", "paper", "aqua", "purple", "blue", "pink", "red"]),
@@ -176,7 +176,9 @@ public sealed class SettingsCatalog
             Id = $"dictation.engine.{choice.Id()}",
             Title = choice.SettingsTitle(), Detail = choice.SettingsDetail(), Keywords = choice.SearchKeywords(),
             // Sarvam hears Indian languages: offered only where it is already chosen (AppRegion).
-            IsRelevant = () => choice != DictationEngineChoice.Sarvam || settings.Region.OffersIndianOptions() || settings.Engine == DictationEngineChoice.Sarvam,
+            // AssemblyAI ran on OpenClicky's account, which PleyCompanion does not use: shown only while it is still chosen.
+            IsRelevant = () => (choice != DictationEngineChoice.Sarvam || settings.Region.OffersIndianOptions() || settings.Engine == DictationEngineChoice.Sarvam)
+                && (choice != DictationEngineChoice.AssemblyAI || OpenClickyConfiguration.HostedAccountsEnabled || settings.Engine == DictationEngineChoice.AssemblyAI),
         });
         SettingsItem Item(string id, string title, string detail, string[] keywords, Func<bool>? isRelevant = null) => new()
         {
@@ -244,7 +246,7 @@ public sealed class SettingsCatalog
         [
             Item("clicky.assistantName", "Its name", "What your assistant is called and answers to, like Dyna or Professor Pip.",
                 ["name", "rename", "call it", "assistant", "persona", "dyna", "nickname"]),
-            Item("clicky.answerSource", "Answers come from", "Automatic uses your own keys first, then plans you switched on, then the free credits.",
+            Item("clicky.answerSource", "Answers come from", "Automatic uses your own keys first, then the plans you switched on, then your own models.",
                 ["provider", "model", "openai", "anthropic", "claude", "openrouter", "gemini", "groq", "mistral", "grok", "codex", "subscription", "plan", "answers"]),
             Item("clicky.model", "Claude model", "When Claude answers: Sonnet is quicker, Opus thinks harder.",
                 ["model", "claude", "sonnet", "opus", "smarter", "quicker"]),
@@ -405,6 +407,11 @@ public sealed class SettingsCatalog
         };
         return
         [
+            Item("island.openOnRest", "S’ouvre quand le pointeur s’y pose",
+                "Une jauge violette se remplit dans la poignée, puis l’encoche s’ouvre. Passer, cliquer ou glisser le long du bord n’ouvre rien : les onglets du navigateur restent accessibles. Désactivé : le survol l’entrouvre et un clic l’ouvre.",
+                ["hover", "survol", "pointeur", "délai", "onglets", "navigateur", "tabs", "rest", "encoche", "island", "notch", "ouvrir"]),
+            Item("island.restDelay", "Délai d’ouverture", "Le temps que le pointeur reste posé sur la poignée avant que l’encoche s’ouvre.",
+                ["délai", "delay", "court", "long", "rapide", "lent", "survol", "encoche", "island", "notch"]),
             Item("appearance.peekDirection", "When you hover it", "Sideways keeps a thin strip along the top edge; downwards drops it open a little.",
                 ["hover", "peek", "sideways", "downwards", "grow", "direction", "island"]),
             Item("appearance.style", "Style", "Liquid glass, blend or black.",
@@ -512,7 +519,7 @@ public sealed class SettingsCatalog
         ];
     }
 
-    // MARK: - Clés et compte, Account (SettingsAccountPage.swift)
+    // MARK: - Clés API, Account (SettingsAccountPage.swift)
 
     public IReadOnlyList<SettingsItem> KeysItems() =>
     [
@@ -548,9 +555,9 @@ public sealed class SettingsCatalog
         },
     ];
 
-    public const string KeysNoteText = "Your keys go straight to that provider, never through OpenClicky, and are used instead of the free credits. Stored in %LOCALAPPDATA%\\PleyCompanion\\shell.json.";
+    public const string KeysNoteText = "Your keys go straight to that provider and nowhere else. PleyCompanion has no account and no subscription: dictation and voice also work with the local models alone. Stored in %LOCALAPPDATA%\\PleyCompanion\\shell.json.";
 
-    public const string PlansNoteText = "A plan answers questions, points, and does quick actions like opening apps or making folders. Bigger tasks need the agent. Codex answers in one go, a few seconds after you ask.";
+    public const string PlansNoteText = "A plan you already pay for elsewhere answers questions, points, and does quick actions like opening apps or making folders. Codex answers in one go, a few seconds after you ask.";
 
     public IReadOnlyList<SettingsItem> AccountItems()
     {
@@ -577,7 +584,7 @@ public sealed class SettingsCatalog
 
     // MARK: - Privacy & Security (SettingsPrivacyPage.swift)
 
-    public const string PrivacySummaryText = "With This PC as the engine, what you dictate stays on this PC unless AI clean-up is on (edits need it too). The other engines send audio to the provider you chose. Questions to Clicky always go online with a picture of your screen, and fast voice and hands-free send your voice to OpenAI.";
+    public const string PrivacySummaryText = "With a local engine (Parakeet, Moonshine), what you dictate stays on this PC unless AI clean-up is on (edits need it too). The other engines send audio to the provider you chose, with your key. Questions to the assistant go to the AI you chose with a picture of your screen, unless you answer with your own local model. Fast voice and hands-free send your voice to the provider you picked for them. PleyCompanion has no account and no server of its own.";
 
     public const string MicrophonePermissionDetail = "Listens only during a take. With This PC as the engine, audio never leaves it.";
 
@@ -642,7 +649,8 @@ public sealed class SettingsCatalog
         [
             Item("about.app", "", AppIdentity.Name, VersionLine(AppVersion.ShortVersion, AppVersion.BuildNumber),
                 ["version", "about", "build", "mit", "license", "à propos", "licence"]),
-            Item("about.source", "Help", "Source code", "Issues and pull requests welcome.", ["github", "source", "license", "mit", "code"]),
+            Item("about.source", "Help", "Code source et crédits", "PleyCompanion sur GitHub, et OpenClicky, le projet dont il est issu. Licence MIT.",
+                ["github", "source", "license", "licence", "mit", "code", "openclicky", "crédits", "credits"]),
             Item("about.reportBug", "Help", "Report a bug", "Attach the log. It lists what each take did, not what you said.",
                 ["bug", "log", "issue", "problem", "feedback", "app.log"]),
         ];
@@ -673,4 +681,11 @@ public static class AppVersion
     public const string SourceUrl = AppIdentity.RepositoryUrl;
     public const string IssuesUrl = SourceUrl + "/issues";
     public const string ReadmeUrl = SourceUrl + "#readme";
+
+    /// <summary>OpenClicky, which PleyCompanion is a fork of (MIT): credited in About and in the docs.</summary>
+    public const string UpstreamUrl = "https://github.com/prasanthsasikumar/openclicky";
+
+    /// <summary>The credit line under the version in About.</summary>
+    public const string Credits = "Gratuit, sans compte ni abonnement. Logiciel libre sous licence MIT, issu d’OpenClicky "
+        + "(© 2026 Prasanth Sasikumar et les contributeurs d’OpenClicky).";
 }

@@ -1,5 +1,5 @@
 // Ports the window half of Dictation/UI/DictationWindow.swift: OpenClicky's one window. A Fluent
-// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés et compte,
+// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés API,
 // Confidentialité, Général — in PleyCompanion's graphite and violet look (0.12.7, after Handy's settings), with
 // a search over every setting at the top and incognito and the account at the foot. Rows on a page
 // open the pages under it (Your words, How it writes and The orb under Dictation; Calendars under
@@ -161,8 +161,9 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         Content = root;
 
         Model.PropertyChanged += OnModelChanged;
-        services.Settings.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(RefreshIfRowsChanged);
-        void OnShellChanged() => Dispatcher.BeginInvoke(() => { RefreshIfRowsChanged(); RenderFooterAccount(); });
+        // Coalesced, below input (0.12.9): a burst of changes redraws once, and clicks keep going through meanwhile.
+        services.Settings.PropertyChanged += (_, _) => QueueRefresh(footer: false);
+        void OnShellChanged() => QueueRefresh(footer: true);
         OpenClickyConfiguration.SettingsChanged += OnShellChanged;
         ShellSettingsRevision.Changed += OnShellChanged;
         services.Auth.PropertyChanged += (_, _) => Dispatcher.BeginInvoke(RenderFooterAccount);
@@ -304,6 +305,29 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         return index >= 0 && index + 1 < sections.Count ? DictationDestination.Of(page, sections[index + 1].Title!) : null;
     }
 
+    private int refreshQueued;
+    private volatile bool footerRefreshWanted;
+
+    /// <summary>
+    /// Asks for <see cref="RefreshIfRowsChanged"/> once, at background priority, whatever the number of changes before it
+    /// runs and the thread they come from. Each change used to queue its own full check at normal priority, ahead of input.
+    /// </summary>
+    private void QueueRefresh(bool footer)
+    {
+        if (footer) footerRefreshWanted = true;
+        if (Interlocked.Exchange(ref refreshQueued, 1) == 1) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            Interlocked.Exchange(ref refreshQueued, 0);
+            RefreshIfRowsChanged();
+            if (footerRefreshWanted)
+            {
+                footerRefreshWanted = false;
+                RenderFooterAccount();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
     /// <summary>A setting changed which rows apply (the region, the engine, a key): redraw, keeping the scroll position.</summary>
     private void RefreshIfRowsChanged()
     {
@@ -321,13 +345,31 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
     {
         var key = Model.IsSearching ? "search:" + Model.TrimmedSearchText : Model.Destination.ToString();
         if (!force && key == shownKey && contentHost.Content is not null) return;
-        shownKey = key;
-        shownItemIds = CurrentItemIds();
+        // Remembered as shown only once it is (0.12.9): a swap that threw used to leave the old page on screen under the
+        // new page's key, and clicking that page again did nothing.
+        shownKey = "";
+        try
+        {
+            Show(BuildPage());
+            shownKey = key;
+            shownItemIds = CurrentItemIds();
+        }
+        finally
+        {
+            UpdateSidebarSelection();
+        }
+    }
+
+    private void Show(UIElement page) => PageSwap.Replace(contentHost, page, pageArea);
+
+    /// <summary>The view for the current destination or search.</summary>
+    private UIElement BuildPage()
+    {
         if (Model.IsSearching)
         {
             var query = Model.TrimmedSearchText;
             var matches = catalog.SearchMatches(query);
-            contentHost.Content = new SettingsFormView("Résultats de la recherche", SettingsSectionGroup.SearchResultGroups(matches, query),
+            return new SettingsFormView("Résultats de la recherche", SettingsSectionGroup.SearchResultGroups(matches, query),
                 item => rowFactory.Build(item, query), $"Aucun paramètre ne correspond à « {query} ».");
         }
         else if (Model.Destination.Page is { } sectionedPage && Model.Destination.PageSection is { } pageSection)
@@ -336,7 +378,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             var sections = SettingsLayout.SectionsOf(sectionedPage);
             var section = sections.First(group => group.Title == pageSection);
             var next = NextSection(Model.Destination);
-            contentHost.Content = new SettingsFormView(pageSection, SettingsSectionGroup.Groups(ShownItems(sectionedPage, pageSection), _ => ""),
+            return new SettingsFormView(pageSection, SettingsSectionGroup.Groups(ShownItems(sectionedPage, pageSection), _ => ""),
                 item => rowFactory.Build(item, ""), page: sectionedPage,
                 section: new SettingsFormView.SectionLook(pageSection, section.Intro ?? "",
                     $"Section {sections.ToList().FindIndex(each => each.Title == pageSection) + 1} sur {sections.Count}",
@@ -344,18 +386,17 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         }
         else if (Model.Destination.Page is { } page)
         {
-            contentHost.Content = new SettingsFormView(page.Title(), SettingsSectionGroup.Groups(catalog.PageItems(page), foldsAdvanced: true),
+            return new SettingsFormView(page.Title(), SettingsSectionGroup.Groups(catalog.PageItems(page), foldsAdvanced: true),
                 item => rowFactory.Build(item, ""), page: page);
         }
         else if (Model.Destination.Section == DictationSection.Words)
         {
-            contentHost.Content = new WordsPageView(services, Model, this, icons);
+            return new WordsPageView(services, Model, this, icons);
         }
         else
         {
-            contentHost.Content = new WritingPageView(services, this, icons);
+            return new WritingPageView(services, this, icons);
         }
-        UpdateSidebarSelection();
     }
 
     private void UpdateSidebarSelection()
@@ -478,7 +519,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         return tile;
     }
 
-    /// <summary>The sidebar's foot: incognito, and who is signed in (a click opens Account).</summary>
+    /// <summary>The sidebar's foot: incognito (and, where accounts exist, who is signed in).</summary>
     private StackPanel SidebarFooter()
     {
         var footer = new StackPanel { Margin = new Thickness(4, 0, 4, 4) };
@@ -500,6 +541,8 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             return row;
         }, Changes.Of(services.Settings, nameof(DictationSettings.Incognito)));
         footer.Children.Add(incognitoRow);
+        // No account in PleyCompanion (0.12.9): the foot ends with incognito.
+        if (!OpenClickyConfiguration.HostedAccountsEnabled) return footer;
         var secondDivider = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
         secondDivider.SetResourceReference(Border.BackgroundProperty, SettingsLook.Divider);
         footer.Children.Add(secondDivider);
@@ -509,6 +552,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
 
     private void RenderFooterAccount()
     {
+        if (!OpenClickyConfiguration.HostedAccountsEnabled) return;
         var auth = services.Auth;
         var name = AccountRows.AccountName(auth.AccountEmail, WindowsUserName.FullName);
         var text = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
