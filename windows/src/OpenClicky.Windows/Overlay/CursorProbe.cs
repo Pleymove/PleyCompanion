@@ -70,6 +70,7 @@ internal static class CursorProbe
         {
             try
             {
+                _ = CyclesPerMillisecond;
                 MoveMouse(center.X, center.Y);
                 manager.ShowOverlay();
                 var window = manager.Windows.FirstOrDefault(candidate => candidate.ScreenFrame.Contains(center)) ?? manager.Windows[0];
@@ -157,16 +158,17 @@ internal static class CursorProbe
                 // 50 flights between two targets, retargeted on arrival; the render operations' duration on the UI thread.
                 ForceCollection();
                 var memoryBefore = Process.GetCurrentProcess().PrivateMemorySize64;
+                // The UI thread's own CPU work per frame (its cycle count between two frames), not the wall time a frame
+                // spends waiting for presentation.
                 var renderWork = new List<double>();
-                var started = new Dictionary<DispatcherOperation, long>();
-                DispatcherHookEventHandler onStarted = (_, hook) => { if (hook.Operation.Priority == DispatcherPriority.Render) started[hook.Operation] = Stopwatch.GetTimestamp(); };
-                DispatcherHookEventHandler onCompleted = (_, hook) =>
+                ulong? lastThreadCycles = null;
+                EventHandler onFrame = (_, _) =>
                 {
-                    if (started.Remove(hook.Operation, out var start)) renderWork.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                    QueryThreadCycleTime(GetCurrentThread(), out var cycles);
+                    if (lastThreadCycles is { } last) renderWork.Add((cycles - last) / CyclesPerMillisecond);
+                    lastThreadCycles = cycles;
                 };
-                var hooks = app.Dispatcher.Hooks;
-                hooks.OperationStarted += onStarted;
-                hooks.OperationCompleted += onCompleted;
+                CompositionTarget.Rendering += onFrame;
                 var startsAtOnce = 0;
                 var flightClock = Stopwatch.StartNew();
                 for (var flight = 0; flight < Flights; flight++)
@@ -177,8 +179,7 @@ internal static class CursorProbe
                     await WaitForMode(window, "PointingAtTarget", 4000);
                 }
                 var flightSeconds = flightClock.Elapsed.TotalSeconds;
-                hooks.OperationStarted -= onStarted;
-                hooks.OperationCompleted -= onCompleted;
+                CompositionTarget.Rendering -= onFrame;
                 await WaitForMode(window, "FollowingCursor", 10000);
                 ForceCollection();
                 var memoryAfter = Process.GetCurrentProcess().PrivateMemorySize64;
@@ -201,7 +202,8 @@ internal static class CursorProbe
                     flights = Flights,
                     flightsSeconds = flightSeconds,
                     flightStartsWithinOneFrame = startsAtOnce,
-                    renderOperations = renderWork.Count,
+                    frames = renderWork.Count,
+                    cyclesPerMillisecond = CyclesPerMillisecond,
                     renderWorkP50Ms = Percentile(renderWork, .5),
                     renderWorkP95Ms = Percentile(renderWork, .95),
                     privateMemoryBeforeFlightsBytes = memoryBefore,
@@ -213,7 +215,7 @@ internal static class CursorProbe
                     $"version {version}, {metrics.look}, screen scale {scale:0.##}",
                     $"idle CPU (mouse still 6 s, {Warmups} warmups then {Samples} × {SampleMilliseconds} ms) p50/p95: {metrics.idleCpuP50Percent:F3}/{metrics.idleCpuP95Percent:F3} % of one core; loop resting: {loopRests?.ToString() ?? "n/a"}",
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
-                    $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread render operations p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count}",
+                    $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
                     $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
                     "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
                 ]);
@@ -364,22 +366,34 @@ internal static class CursorProbe
         }
     }
 
-    /// <summary>Process CPU as a percentage of one core, over <see cref="Samples"/> windows after <see cref="Warmups"/>.</summary>
+    /// <summary>Process CPU as a percentage of one core, over <see cref="Samples"/> windows after <see cref="Warmups"/>, from the
+    /// process's cycle count (TotalProcessorTime only moves in 15.6 ms steps, too coarse for 0.2 %).</summary>
     private static async Task<List<double>> SampleCpu()
     {
-        var process = Process.GetCurrentProcess();
         var values = new List<double>();
         for (var index = 0; index < Warmups + Samples; index++)
         {
-            process.Refresh();
-            var cpu = process.TotalProcessorTime;
+            QueryProcessCycleTime(GetCurrentProcess(), out var before);
             var clock = Stopwatch.StartNew();
             await Task.Delay(SampleMilliseconds);
-            process.Refresh();
-            var used = (process.TotalProcessorTime - cpu).TotalMilliseconds;
-            if (index >= Warmups) values.Add(100 * used / clock.Elapsed.TotalMilliseconds);
+            QueryProcessCycleTime(GetCurrentProcess(), out var after);
+            if (index >= Warmups) values.Add(100 * (after - before) / CyclesPerMillisecond / clock.Elapsed.TotalMilliseconds);
         }
         return values;
+    }
+
+    private static double? cyclesPerMillisecond;
+
+    /// <summary>Cycle counter ticks per millisecond, measured once by spinning this thread for 300 ms.</summary>
+    private static double CyclesPerMillisecond => cyclesPerMillisecond ??= Calibrate();
+
+    private static double Calibrate()
+    {
+        QueryThreadCycleTime(GetCurrentThread(), out var before);
+        var clock = Stopwatch.StartNew();
+        while (clock.ElapsedMilliseconds < 300) { }
+        QueryThreadCycleTime(GetCurrentThread(), out var after);
+        return Math.Max(1, (after - before) / clock.Elapsed.TotalMilliseconds);
     }
 
     private static double Percentile(List<double> values, double percentile) =>
@@ -413,4 +427,8 @@ internal static class CursorProbe
     private static void MoveMouse(double x, double y) => SetCursorPos((int)Math.Round(x), (int)Math.Round(y));
 
     [DllImport("user32")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("kernel32")] private static extern nint GetCurrentThread();
+    [DllImport("kernel32")] private static extern nint GetCurrentProcess();
+    [DllImport("kernel32")] private static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
+    [DllImport("kernel32")] private static extern bool QueryProcessCycleTime(nint process, out ulong cycles);
 }
