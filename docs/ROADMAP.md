@@ -48,13 +48,13 @@ Priorité actuelle. Objectif : une version fonctionnelle, testée et installable
 
 Elles avancent en parallèle de la 0.12.7 et ne modifient pas le code. Chaque étude aboutit à une spécification prête à développer : architecture, fichiers touchés, découpage en PR, critères d’acceptation, risques et coût éventuel. Index et format : [docs/etudes/README.md](etudes/README.md).
 
-| Étude | Question principale | Document | Version visée (provisoire) |
-|---|---|---|---|
-| 🔎 Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 0.13 |
-| 🔎 Compréhension de l’écran et guidage visuel | Comment voir l’écran (UI Automation, OCR, capture, vision), désigner un élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | 0.14 |
-| 🔎 Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | 0.15 |
+| Étude | Question principale | Document | État | Suite proposée |
+|---|---|---|---|---|
+| Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 🔎 en cours | À venir |
+| Compréhension de l’écran et guidage visuel | Comment voir l’écran, désigner le bon élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | ✅ spécification rendue | Mission « Guidage précis et écran privé » |
+| Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | ✅ spécification rendue | Test sans code, puis missions H1 et H2 |
 
-Les numéros de version des études sont indicatifs. L’ordre définitif sera fixé avec Pierre une fois les trois spécifications rendues.
+Les numéros de version ci-dessous sont provisoires. L’ordre définitif sera fixé avec Pierre une fois les trois spécifications rendues.
 
 ## Bases déjà présentes dans le code
 
@@ -66,9 +66,33 @@ Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté s
 
 ## 📋 Ensuite (après la 0.12.7, ordre à confirmer)
 
+Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les paramètres refondus.
+
+**Hermes · niveau 0, test sans code (possible dès maintenant).** Dans les paramètres, choisir « serveur compatible OpenAI » avec l’adresse et la clé d’un profil Hermes dédié. Il faut d’abord activer l’API de Hermes et relier le PC au serveur par un réseau privé. Les questions à trancher sont dans l’[étude Hermes](etudes/hermes.md#8-questions-pour-pierre).
+
+**📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
+
+- La voie « question » (Parakeet, Claude, Estelle) utilise enfin la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
+- La cible transmise au curseur porte un rectangle et un niveau de confiance. Pas de clic automatique en confiance basse.
+- Capture Windows.Graphics.Capture, avec repli sur GDI.
+- Confidentialité de l’écran : pause, applications exclues, champs mot de passe masqués.
+- Banc d’essai du pointage en CI, sans appel payant.
+- Environ 5 à 6 jours d’agent, en une ou deux PR.
+
+**📋 Hermes H1 · Hermes comme fournisseur de réponses** ([spécification](etudes/hermes.md#7-spécification-de-la-mission-h1-prochaine-mission-hermes)).
+
+- Source « Hermes » dédiée avec test de connexion, mémoire de conversation, clé chiffrée par DPAPI, avancement des outils affiché dans l’îlot.
+- Appel par « Hermes, … » ou par un réglage. Claude reste la voix rapide par défaut.
+- Environ 1 à 2 jours, une PR. Prérequis : test du niveau 0 par Pierre.
+
+**📋 Hermes H2 · Hermes comme voie agent.** Tâches longues via `/v1/runs`, suivi dans l’îlot, approbations à la voix, carte de résultat. Remplace la voie Codex héritée sans la supprimer.
+
+**🔎 Curseur animé.** Version à fixer quand l’étude sera rendue. Il s’appuie sur la cible enrichie (rectangle et confiance) livrée par la 0.12.8.
+
+**Autres sujets prévus**
+
 - **Profil vocal préféré en un geste** : Parakeet Ultra, Claude et Pocket Estelle sélectionnés ensemble, avec vérification des prérequis (AVX2, clé Claude).
 - **Pocket TTS plus rapide** : moteur gardé en mémoire et lecture au fil de l’eau, pour supprimer le délai entre les morceaux ([étude](../windows/docs/natural-voice-investigation.md)).
-- **Curseur animé**, puis **compréhension de l’écran et guidage**, puis **Hermes**, selon les spécifications des études.
 
 ## 💤 Plus tard
 

@@ -2,13 +2,13 @@
 
 Une étude prépare une future mission de développement sans modifier le code. Elle se termine par une spécification assez précise pour qu’un agent puisse développer la fonction sans redécouvrir le sujet. Voir aussi la [feuille de route](../ROADMAP.md).
 
-## Études en cours
+## Études
 
 | Étude | Document | État |
 |---|---|---|
 | Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 🔎 en cours |
-| Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 🔎 en cours |
-| Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 🔎 en cours |
+| Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | ✅ spécification rendue |
+| Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | ✅ spécification rendue |
 
 ## Format d’une étude
 
@@ -24,3 +24,7 @@ Un fichier Markdown par étude, en français, dans ce dossier. Sections attendue
 8. **Sources** : liens consultés, avec la date ou le commit.
 
 Une étude ne présente jamais une hypothèse non testée comme un fait. Elle distingue ce qui a été lu, ce qui a été mesuré et ce qui reste à vérifier.
+
+## Confidentialité
+
+Le dépôt est public. Une étude n’y mentionne ni l’infrastructure personnelle de Pierre (serveurs, adresses, noms de profils, abonnements), ni ses données professionnelles. Ces détails restent dans les notes privées du projet.
