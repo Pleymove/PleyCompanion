@@ -18,7 +18,7 @@ namespace OpenClicky.Core.Settings;
 /// <summary>
 /// The companion's own settings the window shows and changes (CompanionManager's @Published values
 /// and their setters). Raises PropertyChanged with the property names below.
-/// Wired (CompanionManager, DictationHistoryActions, VelopackAppUpdater, LiveSettingsServices): implement over the Companion port's CompanionManager.
+/// Wired (CompanionManager, DictationHistoryActions, UpdateController, LiveSettingsServices): implement over the Companion port's CompanionManager.
 /// </summary>
 public interface ICompanionSettings : INotifyPropertyChanged
 {
@@ -68,7 +68,7 @@ public interface ICompanionSettings : INotifyPropertyChanged
 
 /// <summary>
 /// What the Your words page asks of the dictation controller (DictationTakeController).
-/// Wired (CompanionManager, DictationHistoryActions, VelopackAppUpdater, LiveSettingsServices): implement over the Dictation port's DictationTakeController.
+/// Wired (CompanionManager, DictationHistoryActions, UpdateController, LiveSettingsServices): implement over the Dictation port's DictationTakeController.
 /// </summary>
 public interface IDictationHistoryActions
 {
@@ -98,7 +98,8 @@ public interface IDictationHistoryActions
 }
 
 /// <summary>
-/// Software updates (Sparkle's AppUpdater on the Mac). Wired (CompanionManager, DictationHistoryActions, VelopackAppUpdater, LiveSettingsServices): Velopack UpdateManager.
+/// Software updates (Sparkle's AppUpdater on the Mac). Wired: Core/Updates/UpdateController over
+/// Velopack's UpdateManager (VelopackUpdateEngine) and PleyCompanion's GitHub releases.
 /// </summary>
 public interface IAppUpdater : INotifyPropertyChanged
 {
@@ -107,10 +108,25 @@ public interface IAppUpdater : INotifyPropertyChanged
 
     bool AutomaticallyChecks { get; set; }
 
-    /// <summary>"last checked today at 9:41", lower case; the row capitalises it.</summary>
+    /// <summary>"Dernière vérification : aujourd’hui à 9:41", or empty when updates are off.</summary>
     string LastCheckDescription { get; }
 
+    /// <summary>The installed version ("0.12.8").</summary>
+    string CurrentVersion { get; }
+
+    /// <summary>Where the update stands (raised as PropertyChanged("Status")).</summary>
+    OpenClicky.Core.Updates.UpdateStatus Status { get; }
+
     void CheckNow();
+
+    void Download();
+
+    void CancelDownload();
+
+    void InstallAndRestart();
+
+    /// <summary>Repeats the step that failed (the download, else the check).</summary>
+    void Retry();
 }
 
 public enum PlanCliStatus
@@ -142,7 +158,7 @@ public sealed record ModelDownloadState
 
 /// <summary>
 /// One downloadable model's row (Kokoro, Parakeet): its state, raised as PropertyChanged("State").
-/// Wired (CompanionManager, DictationHistoryActions, VelopackAppUpdater, LiveSettingsServices): KokoroVoice.shared / ParakeetDictation.shared from the Speech port.
+/// Wired (CompanionManager, DictationHistoryActions, UpdateController, LiveSettingsServices): KokoroVoice.shared / ParakeetDictation.shared from the Speech port.
 /// </summary>
 public interface IModelDownload : INotifyPropertyChanged
 {
@@ -179,7 +195,7 @@ public sealed record VoicePickerState
 
 /// <summary>
 /// The answers and voices the Settings pages test and pick.
-/// Wired (CompanionManager, DictationHistoryActions, VelopackAppUpdater, LiveSettingsServices): implement over Core/Answers (AnswerSourceCheck, PlanCLIs) and Core/Speech
+/// Wired (CompanionManager, DictationHistoryActions, UpdateController, LiveSettingsServices): implement over Core/Answers (AnswerSourceCheck, PlanCLIs) and Core/Speech
 /// (SpeechVoiceChoice, CloudVoiceSpeaker, KokoroVoice, ParakeetDictation).
 /// </summary>
 public interface ISettingsServices
@@ -313,9 +329,56 @@ public sealed class UnconfiguredAppUpdater : ObservableObject, IAppUpdater
         set => SetProperty(ref automaticallyChecks, value);
     }
 
-    public string LastCheckDescription => "never checked";
+    public string LastCheckDescription => "";
+
+    public string CurrentVersion => AppVersion.ShortVersion;
+
+    public OpenClicky.Core.Updates.UpdateStatus Status => OpenClicky.Core.Updates.UpdateStatus.Disabled;
 
     public void CheckNow() { }
+
+    public void Download() { }
+
+    public void CancelDownload() { }
+
+    public void InstallAndRestart() { }
+
+    public void Retry() { }
+}
+
+/// <summary>An updater that shows whatever status it is given and does nothing (the window demo's captures).</summary>
+public sealed class PreviewAppUpdater(string currentVersion) : ObservableObject, IAppUpdater
+{
+    private OpenClicky.Core.Updates.UpdateStatus status = OpenClicky.Core.Updates.UpdateStatus.UpToDate;
+    private bool automaticallyChecks = true;
+
+    public bool IsConfigured => true;
+
+    public bool AutomaticallyChecks
+    {
+        get => automaticallyChecks;
+        set => SetProperty(ref automaticallyChecks, value);
+    }
+
+    public string LastCheckDescription { get; set; } = "Dernière vérification : aujourd’hui à 9:41";
+
+    public string CurrentVersion => currentVersion;
+
+    public OpenClicky.Core.Updates.UpdateStatus Status
+    {
+        get => status;
+        set => SetProperty(ref status, value);
+    }
+
+    public void CheckNow() { }
+
+    public void Download() { }
+
+    public void CancelDownload() { }
+
+    public void InstallAndRestart() { }
+
+    public void Retry() { }
 }
 
 /// <summary>A model that is never downloaded (the demo, and before the Speech port is wired).</summary>

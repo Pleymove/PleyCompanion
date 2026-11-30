@@ -1,6 +1,7 @@
 // The headless checks (OpenClickyApp.swift's launch flags), each printing to the console it was
 // started from and exiting with a code:
 //
+//   --pley-smoke-update <report> [--retry] [--apply]  the in-app updater on an installed build (Companion/UpdateSmoke)
 //   --openclicky-platform-smoke                    the OS layer on this PC (Platform/PlatformSmoke)
 //   --openclicky-smoke-run "<text>"                gate + agent run through the openclicky CLI
 //   --openclicky-smoke-transcribe <wav> [engine]   one dictation engine on a recording (moonshine, offline, parakeet, sarvam, openclicky, assemblyai)
@@ -42,6 +43,10 @@ internal static class SmokeCommands
             return index >= 0 && index + offset < args.Length ? args[index + offset] : null;
         }
 
+        if (Argument(Companion.UpdateSmoke.Flag) is { } updateReport)
+        {
+            return Companion.UpdateSmoke.Run(updateReport, retry: args.Contains("--retry"), apply: args.Contains("--apply"));
+        }
         if (Argument("--pley-smoke-clipboard") is { } clipboardReport)
         {
             return ClipboardSmoke(clipboardReport);

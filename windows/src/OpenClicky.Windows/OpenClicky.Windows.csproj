@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Update test builds only (build-release.ps1 -UpdateTestFeed): the installed app may then read
+       PLEY_UPDATE_FEED, a feed on this PC. Public builds never compile that code (Companion/VelopackUpdateEngine.cs). -->
+  <PropertyGroup Condition="'$(PleyUpdateTestFeed)' == 'true'">
+    <DefineConstants>$(DefineConstants);PLEY_UPDATE_TEST_FEED</DefineConstants>
+  </PropertyGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>

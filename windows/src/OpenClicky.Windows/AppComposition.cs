@@ -18,6 +18,7 @@ using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Speech;
+using OpenClicky.Core.Updates;
 using OpenClicky.Windows.AppWindow;
 using OpenClicky.Windows.Companion;
 using OpenClicky.Windows.Dictation;
@@ -50,11 +51,14 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly IDisposable pointerColorObservation;
     private readonly IDisposable pointerStyleObservation;
     private readonly GuidedStepInputSource guidedStepInput;
-    private readonly VelopackAppUpdater updater;
+    private readonly UpdateController updater;
     private readonly TrayIcon trayIcon;
     private readonly Launcher.LauncherWindow launcher;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
+    /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
+    public const string ShowUpdatesArgument = "--pley-show-updates";
+    private readonly bool showUpdatesAtLaunch;
     private DictationWindow? dictationWindow;
     private MainWindowServices? mainWindowServices;
     private bool isDisposed;
@@ -148,7 +152,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         Companion = new CompanionManager(services,
             new CompanionModels(companionUi.Overlay, companionUi.Island, companionUi.Orb, companionUi.AgentCard), this);
 
-        updater = new VelopackAppUpdater(preferences, new UpdatePromptSheets(dispatcher, dictationSettings), enableUpdateFeed: false);
+        // Updates come from PleyCompanion's GitHub releases (Velopack); Install and restart quits the app the usual way.
+        updater = new UpdateController(new VelopackUpdateEngine(QuitForUpdate), preferences, platform.MainThread.Post);
         trayIcon = new TrayIcon(ReadTrayState);
         var tools = new OpenClicky.Core.Launcher.LocalToolRegistry();
         tools.Register(new("settings", "Ouvrir les paramètres", () => Companion.ShowSettings()));
@@ -163,7 +168,12 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         };
         WireTray();
 
-        singleInstance.ArgumentsReceived += _ => dispatcher.BeginInvoke(() => Companion.ShowDictationWindow());
+        singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
+        {
+            if (forwarded.Contains(ShowUpdatesArgument)) ShowUpdates(checkNow: false);
+            else Companion.ShowDictationWindow();
+        });
+        showUpdatesAtLaunch = args.Contains(ShowUpdatesArgument);
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         lowMemoryNotification = CreateMemoryResourceNotification(LowMemoryResourceNotification);
         memoryWatch = new DispatcherTimer(TimeSpan.FromSeconds(30), DispatcherPriority.Background, (_, _) => CheckMemory(), dispatcher);
@@ -187,6 +197,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.IsVisible = TrayShouldShow();
         if (!launcher.HasShortcut) trayIcon.NotifyShortcutConflict();
         updater.Start();
+        if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
@@ -201,7 +212,30 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private TrayMenuState ReadTrayState() => new(
         TrayMenuState.StatusTextFor(Companion.VoiceState.ToString().ToLowerInvariant(), Companion.AgentActivityText is not null),
         Companion.IsAgentModeEnabled,
-        dictationSettings.DictationKey.KeycapLabel());
+        dictationSettings.DictationKey.KeycapLabel())
+    {
+        UpdatesEnabled = updater.IsConfigured,
+        UpdateVersion = updater.Status is { Stage: UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToInstall, Release: { } release }
+            ? release.Version : null,
+    };
+
+    /// <summary>Settings › Général, where the updates panel is; a check starts when asked and none is running.</summary>
+    private void ShowUpdates(bool checkNow)
+    {
+        Companion.ShowSettings(DictationSettingsPage.General);
+        if (checkNow && updater.Status.Stage is UpdateStage.Idle or UpdateStage.UpToDate or UpdateStage.Failed or UpdateStage.Available) updater.CheckNow();
+    }
+
+    /// <summary>Velopack's updater waits for this process: quit the usual way, and for good after 20 s if something holds on.</summary>
+    private void QuitForUpdate()
+    {
+        _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ =>
+        {
+            AppLog.Write("updates: still running 20 s after Install and restart; exiting");
+            Environment.Exit(0);
+        }, TaskScheduler.Default);
+        dispatcher.BeginInvoke(Quit);
+    }
 
     private void WireTray()
     {
@@ -211,6 +245,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.SettingsRequested += () => Companion.ShowSettings();
         trayIcon.ReplayWelcomeRequested += Companion.ReplayWelcomeTour;
         trayIcon.QuitRequested += Companion.QuitWithFarewell;
+        trayIcon.CheckForUpdatesRequested += () => ShowUpdates(checkNow: true);
+        trayIcon.UpdateRequested += () => ShowUpdates(checkNow: false);
+        // A new version found by the automatic check: one discreet notification per version.
+        updater.NewVersionFound += release => trayIcon.NotifyUpdateAvailable(release.Version, TrayShouldShow());
         // The app icon's colour (Settings › General): the tray and every window drawn from now on; the
         // Settings window follows it itself.
         void ApplyAppIconColor()

@@ -1,0 +1,50 @@
+name: Windows x64 - verify the published update feed
+
+# After a publication, checks the real GitHub Releases feed, not a test server: installs the previous
+# published version (or the latest when it is the only one) from its own release, lets the installed
+# public build check GitHub anonymously, download, verify and apply the latest version, and checks the
+# restart. Read-only for the repository. Script: windows/scripts/test-github-release.ps1.
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      from_version:
+        description: 'Version installée au départ (X.Y.Z). Vide : la publication précédente, ou la dernière s’il n’y en a qu’une.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLEY_FROM: ${{ inputs.from_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Update through the real GitHub feed
+        run: ./scripts/test-github-release.ps1 -Repository $env:GITHUB_REPOSITORY -FromVersion "$env:PLEY_FROM" -OutputDirectory "$env:RUNNER_TEMP/github-release-check"
+      - name: Summarize
+        if: ${{ !cancelled() }}
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'github-release-check/summary.txt'
+          '### Real GitHub Releases feed' >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-x64-github-release-check
+          path: ${{ runner.temp }}/github-release-check
+          if-no-files-found: warn

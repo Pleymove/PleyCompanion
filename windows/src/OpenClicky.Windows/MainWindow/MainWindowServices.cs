@@ -47,11 +47,11 @@ public sealed class MainWindowServices
     /// <summary>
     /// The window over real Core objects and this PC's services, with the stand-ins for what isn't
     /// wired yet (Detached*). Wired (AppComposition.Window()): the composition root builds this with the real
-    /// CompanionManager, DictationTakeController, Velopack updater, answers/speech services, overlay
+    /// CompanionManager, DictationTakeController, updater (UpdateController over Velopack), answers/speech services, overlay
     /// pointer and RecordedVoice narrator.
     /// </summary>
     public static MainWindowServices Detached(PlatformServices platform, DictationSettings settings, DictationSpaceStore spaceStore,
-        TakeStore? takeStore, TakeAudioStore audioStore, Preferences preferences, VoiceModelRuntime? voiceModels = null) => new()
+        TakeStore? takeStore, TakeAudioStore audioStore, Preferences preferences, VoiceModelRuntime? voiceModels = null, IAppUpdater? updater = null) => new()
     {
         VoiceModels = voiceModels,
         Settings = settings,
@@ -61,7 +61,7 @@ public sealed class MainWindowServices
         Preferences = preferences,
         Companion = new DetachedCompanionSettings(preferences),
         History = new DetachedDictationHistoryActions(takeStore, audioStore),
-        Updater = new UnconfiguredAppUpdater(),
+        Updater = updater ?? new UnconfiguredAppUpdater(),
         Services = new DetachedSettingsServices(platform.Processes),
         TourPointer = new LoggingTourPointer(),
         TourNarrator = new SilentTourNarrator(),

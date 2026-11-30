@@ -62,8 +62,10 @@ public static class MainWindowDemo
         var platform = new PlatformServices(application.Dispatcher);
         // The voice model pages show the real model manager, over the throwaway data root (nothing is downloaded unless asked).
         AppComposition.RegisterLocalModels(platform.Processes, platform.MainThread);
+        // The updates panel shows a seeded status, one capture per stage (CaptureUpdateStagesAsync).
+        var updater = new PreviewAppUpdater("0.12.8") { Status = Core.Updates.UpdateStatus.Available(DemoRelease) };
         var services = MainWindowServices.Detached(platform, settings, spaceStore, takeStore, new TakeAudioStore(), preferences,
-            Core.Speech.VoiceModelRuntime.Shared);
+            Core.Speech.VoiceModelRuntime.Shared, updater);
         var window = new DictationWindow(services) { HidesOnClose = false };
         window.Closed += (_, _) =>
         {
@@ -75,7 +77,7 @@ public static class MainWindowDemo
         };
         if (shotsFolder is not null)
         {
-            window.Loaded += async (_, _) => await TakeScreenshotsAsync(window, settings, shotsFolder, onlyPage);
+            window.Loaded += async (_, _) => await TakeScreenshotsAsync(window, settings, updater, shotsFolder, onlyPage);
         }
         window.Open(section: DictationSection.Words);
         if (ownsApplication) application.Run(window);
@@ -154,7 +156,40 @@ public static class MainWindowDemo
     private static extern bool SetCursorPos(int x, int y);
 
     /// <summary>Every page in sidebar order, then the pages opened from rows, light then dark, plus the search results and the page ends.</summary>
-    private static async Task TakeScreenshotsAsync(DictationWindow window, DictationSettings settings, string folder, string? onlyPage)
+    private static readonly Core.Updates.UpdateRelease DemoRelease = new("0.12.9",
+        "## Nouveautés\n\n- **Curseur Éclat** : un pointeur animé qui montre où cliquer.\n- Paramètres plus rapides à l’ouverture.\n\n## Corrections\n\n- La dictée reprend après une coupure réseau.",
+        131_000_000, 6_400_000);
+
+    /// <summary>Settings › Général with the updates panel in each stage, for the review captures.</summary>
+    private static async Task CaptureUpdateStagesAsync(DictationWindow window, PreviewAppUpdater updater, string folder, string themeName)
+    {
+        window.Model.Select(DictationDestination.Of(DictationSettingsPage.General));
+        await Delay(700);
+        var stages = new (string Name, Core.Updates.UpdateStatus Status)[]
+        {
+            ("uptodate", Core.Updates.UpdateStatus.UpToDate),
+            ("checking", Core.Updates.UpdateStatus.Checking),
+            ("available", Core.Updates.UpdateStatus.Available(DemoRelease)),
+            ("downloading", Core.Updates.UpdateStatus.Downloading(DemoRelease, 42)),
+            ("ready", Core.Updates.UpdateStatus.Ready(DemoRelease)),
+            ("failed-network", Core.Updates.UpdateStatus.Failed(new(Core.Updates.UpdateFailureKind.Network, Core.Updates.UpdateErrors.Interrupted,
+                Core.Updates.UpdateStage.Downloading), DemoRelease)),
+            ("failed-integrity", Core.Updates.UpdateStatus.Failed(new(Core.Updates.UpdateFailureKind.Integrity, Core.Updates.UpdateErrors.InvalidPackage,
+                Core.Updates.UpdateStage.Downloading), DemoRelease)),
+        };
+        foreach (var (name, status) in stages)
+        {
+            updater.Status = status;
+            await Delay(500);
+            FindScroller(window)?.ScrollToTop();
+            if (FindScroller(window) is { } scroller) scroller.ScrollToVerticalOffset(320);
+            await Delay(300);
+            Capture(window, Path.Combine(folder, $"updates-{name}-{themeName}.png"));
+        }
+        updater.Status = Core.Updates.UpdateStatus.Available(DemoRelease);
+    }
+
+    private static async Task TakeScreenshotsAsync(DictationWindow window, DictationSettings settings, PreviewAppUpdater updater, string folder, string? onlyPage)
     {
         Directory.CreateDirectory(folder);
         window.Topmost = true;
@@ -191,6 +226,7 @@ public static class MainWindowDemo
                     Capture(window, Path.Combine(folder, $"window-{name}-{themeName}-end.png"));
                 }
             }
+            if (onlyPage is null || onlyPage == "updates") await CaptureUpdateStagesAsync(window, updater, folder, themeName);
             if (onlyPage is null || onlyPage == "search")
             {
                 window.Model.SearchText = "key";

@@ -113,9 +113,9 @@ internal sealed partial class SettingsRowFactory
         switch (item.Id)
         {
             case "about.app":
-                // The version carries Check Now beside it; the icon follows the colour picked above it.
+                // The icon follows the colour picked above it; updates have their own panel since 0.12.8.
                 return new LiveContent(() => Ui.Card(AboutAppRow(item), new Thickness(16, 14, 16, 14)),
-                    Changes.Of(services.Updater), Changes.Of(Settings, nameof(DictationSettings.AppIconColor)));
+                    Changes.Of(Settings, nameof(DictationSettings.AppIconColor)));
             case "about.source":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("GitHub ↗", () => Ui.OpenExternal(AppVersion.SourceUrl))));
             case "about.reportBug":
@@ -127,7 +127,7 @@ internal sealed partial class SettingsRowFactory
         }
     }
 
-    /// <summary>The app's icon, name and version, and Check Now beside them.</summary>
+    /// <summary>The app's icon, name and version.</summary>
     private DockPanel AboutAppRow(SettingsItem item)
     {
         var icon = new Image { Source = OpenClickyMarkDrawing.AppIconImage(Settings.AppIconColor), Width = 44, Height = 44 };
@@ -148,11 +148,7 @@ internal sealed partial class SettingsRowFactory
         };
         version.SetResourceReference(Control.ForegroundProperty, SettingsLook.TextSecondary);
         text.Children.Add(version);
-        var checkNow = Ui.Button("Check Now", services.Updater.CheckNow, isEnabled: services.Updater.IsConfigured);
-        checkNow.VerticalAlignment = VerticalAlignment.Center;
         var row = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(checkNow, Dock.Right);
-        row.Children.Add(checkNow);
         // HStack sets each later child's left margin to its spacing: the gap is given here.
         row.Children.Add(Ui.HStack(14, icon, text));
         return row;

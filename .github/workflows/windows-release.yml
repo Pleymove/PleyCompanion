@@ -106,11 +106,31 @@ jobs:
           git worktree add --detach $baseline c5aabf4312aac497310bda1fe2d1907f3fb6f63f
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.6.0' -ExpectedVersion '0.12.7.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.6.0' -ExpectedVersion '0.12.8.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Capture and compare the 0.12.6 and 0.12.7 launchers
+      - name: Check that the installed public build reads only GitHub releases
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          # The 0.12.8 the upgrade step installed, asked to use a local feed: a public build must ignore it
+          # and query Pleymove/PleyCompanion's GitHub releases (up to date while nothing is published).
+          $report = Join-Path $env:RUNNER_TEMP 'public-feed-check.txt'
+          $env:PLEY_UPDATE_FEED = 'http://127.0.0.1:9/'
+          $run = Start-Process (Join-Path $env:RUNNER_TEMP 'pley-upgrade-install/current/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-update', ('"{0}"' -f $report))
+          if (!$run.WaitForExit(120000)) { Stop-Process -Id $run.Id -Force; throw 'The feed check timed out.' }
+          $lines = Get-Content $report
+          $lines
+          '### Public build and the update feed' >> $env:GITHUB_STEP_SUMMARY
+          $lines | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          "- exit $($run.ExitCode) (10: up to date, 20: GitHub unreachable or rate limited)" >> $env:GITHUB_STEP_SUMMARY
+          if (!($lines -contains 'build: public build (GitHub releases only)') -or !($lines -contains 'feed: https://github.com/Pleymove/PleyCompanion/releases')) {
+            throw 'The public build did not keep to the GitHub feed.'
+          }
+          if ($run.ExitCode -notin 0, 10, 20) { throw "Unexpected exit code $($run.ExitCode)." }
+
+      - name: Capture and compare the 0.12.6 and 0.12.8 launchers
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
         run: |
@@ -131,7 +151,7 @@ jobs:
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
             Get-Content "$output/timings.txt"
           }
-          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.6' -After '0.12.7'
+          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.6' -After '0.12.8'
           Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
@@ -146,7 +166,7 @@ jobs:
             ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
 
-      - name: Capture the 0.12.6 and 0.12.7 settings windows
+      - name: Capture the 0.12.6 and 0.12.8 settings windows
         id: settings-shots
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 8
@@ -156,7 +176,7 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
           $revisions = @(
             @{ Name = 'before-0.12.6'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
-            @{ Name = 'after-0.12.7'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+            @{ Name = 'after-0.12.8'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
           )
           $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
           foreach ($revision in $revisions) {
@@ -240,3 +260,86 @@ jobs:
             ${{ runner.temp }}/pocket-estelle-fr.wav
             ${{ runner.temp }}/pocket-fr-report.txt
           if-no-files-found: warn
+
+  # 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
+  windows-update:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Package this version and a later test version with its delta
+        run: |
+          $temp = $env:RUNNER_TEMP
+          # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.8.md `
+              -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
+          # A version above this one, packed with this one as its delta base.
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.9-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
+              -PreviousReleaseDirectory "$temp/pley-a-release" -PublishDirectory "$temp/pley-b-publish" -ReleaseDirectory "$temp/pley-b-release"
+          Get-ChildItem "$temp/pley-b-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
+
+      - name: Update from inside the installed app
+        run: >
+          ./scripts/test-update.ps1 -Installer "$env:RUNNER_TEMP/pley-a-release/PleyCompanion-Setup.exe"
+          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.12.8.0' -TargetVersion '0.12.9.0'
+          -OutputDirectory "$env:RUNNER_TEMP/update-test"
+
+      - name: Summarize the update test
+        if: ${{ !cancelled() }}
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'update-test/summary.txt'
+          '### In-app update (0.12.8 → 0.12.9-updatetest.1)' >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
+          else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-x64-update-test
+          path: ${{ runner.temp }}/update-test
+          if-no-files-found: warn
+
+  # 0.12.7 (PR #8, not yet on main) upgraded by the 0.12.8 installer, with the same checks as from 0.12.6.
+  windows-upgrade-from-0127:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Package this version
+        run: ./installer/build-release.ps1
+
+      - name: Verify upgrade from 0.12.7 and fresh launch
+        timeout-minutes: 20
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-0127-baseline'
+          # 0.12.7 as validated in CI: the head of PR #8 (claude/project-thread-05kw54).
+          git worktree add --detach $baseline 4532e0b95f76619e614ebe430899f743c2c91254
+          & (Join-Path $baseline 'windows/installer/build-release.ps1')
+          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
+              -ExpectedBaselineVersion '0.12.7.0' -ExpectedVersion '0.12.8.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+          '### Installation and upgrade from 0.12.7' >> $env:GITHUB_STEP_SUMMARY
+          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY

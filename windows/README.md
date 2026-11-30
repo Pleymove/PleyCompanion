@@ -41,7 +41,7 @@ Le client s’ouvre dans la zone de notification. Lancez-le une seconde fois ou 
 | Espace agent par défaut | `%USERPROFILE%\PleyCompanion` |
 | Démarrage à la connexion | Valeur `PleyCompanion` dans `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | Instance unique | Mutex et canal IPC sous le nom `PleyCompanion`. |
-| Futur flux Velopack | Canal `pleycompanion-win-x64` réservé aux GitHub Releases de Pleymove/PleyCompanion. Les contrôles manuels, automatiques et l’application au démarrage sont désactivés en phase 1. |
+| Flux Velopack | Canal `pleycompanion-win-x64`, lu sans jeton depuis les GitHub Releases de Pleymove/PleyCompanion (depuis 0.12.8). Vérification manuelle et automatique, installation seulement sur demande. Voir [docs/updates.md](docs/updates.md). |
 
 La désinstallation Velopack cible le dossier du package. Les données sont stockées à côté dans leur propre dossier. Le fork démarre avec ses propres réglages, sans migration des données OpenClicky. Les raccourcis globaux hérités peuvent se chevaucher quand les deux applications tournent. Le backend et les intégrations hérités gardent leur configuration et se règlent indépendamment du flux de mise à jour.
 
@@ -152,3 +152,9 @@ Le [dossier de validation graphique](docs/premium-launcher.md) décrit les captu
 La fenêtre des paramètres adopte la palette graphite et violette du launcher et une organisation inspirée de Handy : barre latérale aux icônes monochromes et titres en français, sections réunies dans des conteneurs arrondis, recherche insensible aux accents. Le gestionnaire de modèles vocaux présente chaque modèle dans une carte avec ses badges, ses langues, sa taille, des repères de précision et de vitesse, la progression du téléchargement, l’aperçu de la voix et une confirmation avant suppression. Les réglages, les moteurs et les données restent compatibles avec la 0.12.6.
 
 Le [dossier de validation](docs/premium-settings.md) décrit les captures avant/après conservées dans l’artefact Actions `windows-x64-settings`, le test de mise à niveau 0.12.6 → 0.12.7 et les vérifications à faire sur poste Windows 11.
+
+### Mises à jour intégrées · 0.12.8
+
+PleyCompanion se met à jour depuis les GitHub Releases du dépôt, sans téléchargement manuel de ZIP. Paramètres › Général › Mises à jour affiche la version installée, la version disponible et ses nouveautés, télécharge avec progression (paquet différentiel si possible, repli sur le paquet complet), vérifie le SHA-256 et propose « Installer et redémarrer ». La vérification automatique (une fois par jour, sans bloquer le démarrage) annonce chaque nouvelle version par une notification discrète ; le menu de l’icône de notification permet aussi de lancer une recherche. Réglages, clés API, modèles vocaux et raccourcis restent dans `%LOCALAPPDATA%\PleyCompanion` et ne sont pas touchés.
+
+Chaque version arrivée sur `main` reçoit automatiquement un brouillon de GitHub Release, invisible pour les applications ; la publication se fait uniquement à la main, avec l’accord de Pierre (`windows-publish.yml`, aucune version remplacée), puis `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub. Seules les versions de test de la CI (`build-release.ps1 -UpdateTestFeed`) lisent `PLEY_UPDATE_FEED`. Le [guide des mises à jour](docs/updates.md) décrit le fonctionnement, les limites liées à l’absence de signature, la procédure de première publication et le test CI `windows-update` : une vraie mise à jour 0.12.8 → 0.12.9-updatetest.1 déclenchée depuis le panneau de l’application, la mise à niveau par l’installateur depuis 0.12.6 et 0.12.7, avec erreurs réseau, téléchargement interrompu, paquets invalides et conservation du profil. Les rapports sont dans l’artefact Actions `windows-x64-update-test`.
