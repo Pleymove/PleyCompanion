@@ -57,7 +57,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Curseur animé Éclat, d’abord en 0.13.0-beta.1 sur le canal Bêta | [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Curseur animé Éclat, d’abord en 0.13.0-beta.1 sur le canal Bêta | [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
@@ -101,7 +101,7 @@ Demande de Pierre du 30 novembre 2026 : tester une version depuis l’applicatio
 
 ### 🚧 0.13.0 · Curseur animé Éclat
 
-Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), lancée officiellement par Pierre le 30 novembre 2026 après la validation de la 0.12.10.
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), lancée officiellement par Pierre le 30 novembre 2026 après la validation de la 0.12.10. En cours dans la [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), guide `windows/docs/pley-cursor.md`. Captures et mesures dans l’artefact `windows-x64-cursor`, référence 0.12.10.
 
 **Consignes de Pierre.**
 

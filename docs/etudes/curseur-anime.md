@@ -49,7 +49,7 @@ Design original Pley. Aucune ressource, forme ou couleur de HeyClicky n'est repr
 - Remplissage en dégradé : `#D6C4FF` (pointe, `Pley.Focus`) vers `#8E6BF2` (talon, nouveau jeton `Pley.Cursor.Deep`).
 - Contour intérieur 1,5 px `#17161E` (`Pley.Surface`) pour la lisibilité sur fond clair, liseré extérieur 1 px blanc à 35 % pour les fonds sombres.
 - Lueur douce `#C5ACFF` (`Pley.Accent`) à 35 %, rayon 6.
-- **Signature :** une étincelle à quatre branches (5 px) logée dans l'encoche, qui scintille toutes les 6 à 9 secondes au repos.
+- **Signature :** une étincelle à quatre branches (5 px) logée dans l'encoche, qui scintille toutes les 6 à 9 secondes au repos. *Écart retenu en développement (PR #17) : l'étincelle scintille une seule fois à chaque arrêt de la souris, au plus toutes les 7 s, et plus périodiquement au repos, pour tenir le budget de 0,2 % CPU.*
 
 ### Jetons à ajouter (sans modifier les jetons `Pley.*` existants)
 
@@ -70,7 +70,7 @@ Bulles : fond graphite, bord 1 px, rayon 9, texte `#F5F2FC` en Segoe UI Variable
 | État | Déclencheur actuel | Rendu Éclat | Avec « Réduire les animations » |
 |---|---|---|---|
 | Suivi | souris | Suit à (35, 25) DIP, ressort 0,2 s / 0,6 (inchangé) | Identique |
-| Veille | souris immobile > 1,5 s | Respiration 1,00 → 1,04 sur 2,8 s, étincelle qui scintille | Statique |
+| Veille | souris immobile > 1,5 s | Respiration 1,00 → 1,04 sur 2,8 s, étincelle qui scintille une fois à l'arrêt de la souris (au plus toutes les 7 s, voir § 3) | Statique |
 | Écoute | `VoiceState.Listening` | La flèche reste visible ; un halo circulaire suit le niveau du micro (rayon 12 → 22, opacité 0,25 → 0,6) | Halo fixe, opacité selon le niveau |
 | Réflexion | `Processing` | Deux points violets en orbite autour de la flèche (1 tour / 1,1 s), flèche à 80 % | Trois points fixes qui s'allument tour à tour |
 | Parole | `Responding` | Lueur qui pulse avec la voix (ou 1,2 Hz si le niveau audio n'est pas disponible), légende en bulle | Lueur fixe |
@@ -115,7 +115,7 @@ Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Wi
 
 | Mesure | Budget |
 |---|---|
-| CPU du processus, souris immobile depuis 2 s, curseur visible | ≤ 0,2 % d'un cœur (boucle d'animation arrêtée) |
+| CPU du processus, souris immobile depuis 6 s (2 s dans l'étude ; porté à 6 s en développement, car la respiration de l'Éclat dure environ 4,3 s), curseur visible | ≤ 0,2 % d'un cœur (boucle d'animation arrêtée) |
 | CPU du processus, souris en mouvement continu (`SetCursorPos` synthétique, 60 Hz) | ≤ valeur 0.12.8 + 10 % |
 | Temps de travail du thread UI par image pendant un vol | p95 ≤ 4 ms |
 | Mémoire privée après 50 vols | ≤ valeur 0.12.8 + 5 Mo, pas de croissance continue |
