@@ -1,30 +1,122 @@
-# PleyCompanion
+# PleyCompanion · instructions pour les agents
 
-PleyCompanion est un fork sous licence MIT d’OpenClicky. La plateforme prioritaire est Windows 11 x64. macOS pourra être pris en charge ultérieurement.
+Ce fichier est la référence commune de tous les agents de développement (Claude, Codex et autres). [CLAUDE.md](CLAUDE.md) l’importe et n’ajoute que des consignes propres à Claude. Les deux fichiers, la [feuille de route](docs/ROADMAP.md) et le [guide Windows](windows/README.md) sont tenus à jour dans chaque PR qui change leur contenu.
+
+PleyCompanion est un fork sous licence MIT d’[OpenClicky](https://github.com/prasanthsasikumar/openclicky). Le dépôt est https://github.com/Pleymove/PleyCompanion. La plateforme prioritaire est Windows 11 x64. macOS viendra ensuite.
 
 ## Vision
 
-- Curseur IA animé, guidage visuel et compréhension de l’écran en temps réel.
-- Conversation vocale naturelle en français et dictée vocale universelle.
-- Launcher Alt + Espace pour rechercher des fichiers, lancer des applications et exécuter des commandes.
-- Outils locaux partagés entre le launcher et l’assistant.
-- Fournisseurs IA interchangeables, dont Hermes, ChatGPT, Claude et les API compatibles.
-- Remplacement progressif de HeyClicky et Raycast sans abonnement supplémentaire obligatoire.
+Un assistant desktop qui remplace progressivement Raycast, Handy et HeyClicky, sans abonnement supplémentaire obligatoire.
 
-## Phase 1
+- Launcher et outils de productivité (Alt + Espace).
+- Dictée vocale universelle.
+- Assistant vocal naturel en français.
+- Curseur IA animé.
+- Compréhension de l’écran et guidage visuel.
+- Intégration de l’orchestrateur personnel Hermes.
+- Fournisseurs IA et modèles vocaux interchangeables (STT, TTS, LLM).
 
-- Limiter cette phase à l’audit Windows, à l’identité d’installation et à la chaîne de compilation, de test et de packaging.
-- Préserver la licence MIT et les crédits d’OpenClicky, ainsi que les instructions locales, notamment celles de [macos/OpenClicky](macos/OpenClicky/AGENTS.md).
-- Limiter les changements sur Linux, macOS et les composants partagés aux besoins explicites de la tâche.
-- Utiliser le runner Windows x64 pour valider le client. Indiquer la plateforme, la commande et le résultat réel de chaque vérification.
-- Garder les installateurs dans les artefacts GitHub Actions. La publication, la signature et l’activation du flux de mises à jour demandent une phase de validation distincte.
-- Compiler sans service payant ni secret du dépôt amont. Garder les clés API, jetons, réglages personnels et journaux locaux hors du dépôt et des artefacts. Respecter les protections de Windows.
+Configuration vocale préférée du propriétaire : Parakeet Ultra (STT), Claude (LLM), Pocket TTS Estelle (TTS).
 
-## Conventions de développement
+## État actuel
 
-- Garder la logique testable dans `OpenClicky.Core` et les appels Windows, l’interface et le cycle de vie dans `OpenClicky.Windows`. Réutiliser les abstractions de plateforme existantes.
-- Suivre les conventions C# de [windows/PORTING.md](windows/PORTING.md). Mettre à jour l’interface sur le dispatcher WPF et conserver les noms de champs JSON compatibles.
-- Épingler le SDK .NET et la version du CLI Velopack. Mettre à jour ensemble le CLI Velopack et sa référence NuGet.
-- Garder le package `PleyCompanion.Windows`, les données `%LOCALAPPDATA%\PleyCompanion` et le canal `pleycompanion-win-x64` distincts des équivalents OpenClicky.
-- Travailler sur une branche dédiée et ouvrir une pull request pour revue. Documenter les commandes et le résultat des tests.
-- Suivre [windows/README.md](windows/README.md) pour compiler, exécuter les tests et récupérer l’installateur.
+- Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
+- Prochaine version : **0.12.7**, refonte premium des paramètres et du gestionnaire de modèles vocaux. Voir la [feuille de route](docs/ROADMAP.md).
+- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées.
+
+## Organisation de l’équipe
+
+| Rôle | Qui |
+|---|---|
+| Direction technique, coordination des agents, revue technique | Claude (depuis le 30 novembre 2026, à la suite de Codex) |
+| Pilotage produit et revue des livraisons | ChatGPT |
+| Tests sur PC Windows 11 x64, décision de fusion | Pierre (propriétaire, `Pleymove`) |
+
+Aucune PR n’est fusionnée sans l’autorisation explicite de Pierre.
+
+## Carte du dépôt
+
+| Chemin | Contenu | Statut |
+|---|---|---|
+| `windows/` | Client Windows C# / .NET 8 / WPF, tests, installateur Velopack | **Actif, prioritaire** |
+| `windows/src/OpenClicky.Core` | Logique testable sans WPF ni Win32 : dictée, voix, fournisseurs, launcher, pointage | Actif |
+| `windows/src/OpenClicky.Windows` | Exécutable WPF : interface, overlay, paramètres, adaptateurs Win32 | Actif |
+| `windows/tests/OpenClicky.Core.Tests` | Tests xUnit de Core | Actif |
+| `windows/installer`, `windows/scripts` | Packaging Velopack, tests de mise à niveau, sondes | Actif |
+| `.github/workflows/windows-release.yml` | Build, tests, installateur, mise à niveau, captures et mesures sur `windows-2025` | Actif |
+| `docs/ROADMAP.md`, `docs/etudes/` | Feuille de route et études préparatoires | Actif |
+| `macos/`, `linux/`, `agent/`, `backend/` | Code hérité d’OpenClicky | Hérité, ne pas modifier sans besoin explicite |
+| `skills/`, `app-skills/`, `draw-stage/` | Skills et stage de dessin partagés | Hérité, partagé |
+| `docs/` (hors fichiers ci-dessus), `reference/` | Documentation et recherches d’OpenClicky, en anglais | Référence amont |
+
+Documentation technique Windows :
+
+- [windows/README.md](windows/README.md) : compiler, tester, récupérer l’installateur, identité, fonctions livrées par version.
+- [windows/PORTING.md](windows/PORTING.md) : architecture Core / Windows et correspondances avec la version macOS.
+- [windows/docs/premium-launcher.md](windows/docs/premium-launcher.md) : système visuel `Pley.*` et protocole de validation graphique.
+- [windows/docs/natural-voice-investigation.md](windows/docs/natural-voice-investigation.md) : étude Pocket TTS.
+- [windows/docs/code-signing.md](windows/docs/code-signing.md) : état de la signature.
+
+## Architecture Windows en bref
+
+- `OpenClicky.Core` ne référence ni WPF, ni WinForms, ni WinRT, ni P/Invoke. Tout appel système passe par une interface de `OpenClicky.Core/Platform`, implémentée dans `OpenClicky.Windows/Platform`.
+- `AppComposition.cs` relie Core aux adaptateurs Windows. `Program.cs` gère l’instance unique, les processus auxiliaires Sherpa et les options de test (`--openclicky-*`, `--pley-*`).
+- Les modèles vocaux téléchargeables sont décrits dans `Core/Speech/VoiceModelCatalog.cs` et vérifiés par taille et SHA-256 avant usage.
+- Les fournisseurs de réponses sont listés dans `Core/Providers/AnswerSource.cs` et choisis par `ProviderRoute`.
+- Le pointage passe par les balises `[POINT:x,y:label:screenN]` (`Core/Pointing/PointTagParser.cs`) et l’overlay par moniteur (`Windows/Overlay/OverlayWindow.cs`).
+- Les données utilisateur sont dans `%LOCALAPPDATA%\PleyCompanion` (`shell.json`, préférences, modèles, journaux).
+
+## Direction artistique
+
+- Identité premium graphite et violet.
+- Références : Raycast pour le launcher, Handy pour les paramètres, HeyClicky pour le compagnon animé.
+- Toute nouvelle interface WPF importe `Theme/PleyPremium.xaml` et utilise explicitement les clés `Pley.*`. Ne pas renommer, supprimer ou changer le sens des ressources `Pley.*` introduites en 0.12.6 : ajouter de nouvelles clés plutôt que modifier les existantes.
+- Respecter le contraste élevé, la préférence Windows d’animations et le réglage Réduire les animations (`PleyAppearance`).
+- Pictogrammes : Segoe Fluent Icons avec repli MDL2. Police : Segoe UI Variable.
+
+## Principes
+
+- Performances, simplicité et qualité avant la quantité de fonctions.
+- Solutions locales et sans abonnement supplémentaire en priorité.
+- Libre choix des modèles STT, TTS et LLM : aucun fournisseur ne devient obligatoire.
+- Ne jamais sacrifier une fonctionnalité validée pour en ajouter une nouvelle.
+- Respecter les protections Windows (UAC, champs sécurisés, fenêtres élevées, SmartScreen) et la confidentialité : audio, captures et textes restent sur le PC sauf choix explicite d’un service distant.
+- Compiler dans le cloud avec GitHub Actions. Aucun service payant ni secret supplémentaire sans accord de Pierre.
+
+## Méthode de développement
+
+1. **Une branche et une PR par mission cohérente.** Commits intermédiaires lisibles. Une PR ne mélange pas code et grande refonte documentaire sans raison.
+2. **Pas de modifications concurrentes des mêmes fichiers.** Quand plusieurs missions avancent en parallèle, chaque mission annonce les fichiers qu’elle possède. Les études préparatoires écrivent uniquement dans `docs/etudes/`.
+3. **Logique testable dans Core**, tests xUnit à côté (`windows/tests/OpenClicky.Core.Tests/<Dossier>`). Interface et cycle de vie dans `OpenClicky.Windows`. Interface mise à jour sur le dispatcher WPF.
+4. **Conventions C#** de [windows/PORTING.md](windows/PORTING.md). Noms de champs JSON compatibles. Pas de nouveau paquet NuGet sans justification dans la PR. SDK .NET et CLI Velopack épinglés, CLI et référence NuGet Velopack mis à jour ensemble. Restauration en mode verrouillé (`packages.lock.json`).
+5. **Identité distincte d’OpenClicky** : package `PleyCompanion.Windows`, données `%LOCALAPPDATA%\PleyCompanion`, canal `pleycompanion-win-x64`.
+6. **Préserver** la licence MIT, les crédits d’OpenClicky et des contributeurs amont, ainsi que les instructions locales comme [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md).
+
+## Livrer une version Windows
+
+Chaque version livrée suit cette liste. Une case non vérifiée est signalée comme telle dans la PR.
+
+1. Incrémenter `<Version>` dans `windows/Directory.Build.props`.
+2. Mettre à jour la version de référence du test de mise à niveau dans `windows-release.yml` (commit de la version précédente sur `main` et `-ExpectedBaselineVersion`).
+3. Compiler et tester sur le runner Windows x64 :
+   ```powershell
+   Set-Location windows
+   dotnet build OpenClicky.Windows.sln -c Release -p:RestoreLockedMode=true
+   dotnet test tests/OpenClicky.Core.Tests -c Release --no-build
+   ./installer/build-release.ps1
+   ```
+4. Tests de non-régression : suite Core complète, voix et dictée, launcher, mise à niveau depuis la version précédente avec conservation des préférences, modèles et identifiants.
+5. Installateur versionné `PleyCompanion-Setup.exe` et `SHA256SUMS.txt` dans l’artefact `PleyCompanion-windows-x64`.
+6. Changement graphique : captures avant/après (100, 125, 150 et 200 %) dans un artefact, comme pour le launcher 0.12.6.
+7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
+8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Règles de compte rendu
+
+- Communiquer en français, de façon claire et courte.
+- Ne jamais présenter un test non réalisé comme réussi. Distinguer ce que la CI a vérifié, ce qui a été vérifié à la main et ce qui reste à vérifier.
+- Indiquer pour chaque vérification la plateforme, la commande et le résultat réel.
+- Signaler les blocages dès qu’ils apparaissent.
+- Ne jamais fusionner une PR sans autorisation explicite de Pierre.
+- Ne déclencher aucune dépense supplémentaire (service payant, runner plus grand, secret, abonnement) sans son accord.
+- Garder les clés API, jetons, réglages personnels et journaux locaux hors du dépôt et des artefacts.

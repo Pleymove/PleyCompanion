@@ -1,4 +1,4 @@
-> **PleyCompanion** est un fork d’OpenClicky. La phase 1 cible la compilation, les tests et l’installateur Windows 11 x64. [Guide Windows](windows/README.md) · [Vision et conventions](AGENTS.md)
+> **PleyCompanion** est un fork d’OpenClicky : assistant desktop vocal pour Windows 11 x64 (launcher, dictée, voix française, compagnon IA). Le texte ci-dessous est celui d’OpenClicky. [Guide Windows](windows/README.md) · [Feuille de route](docs/ROADMAP.md) · [Vision et conventions](AGENTS.md)
 
 # OpenClicky
 
