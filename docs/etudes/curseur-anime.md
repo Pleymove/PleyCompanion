@@ -1,6 +1,6 @@
 # Étude : curseur animé PleyCompanion (Windows 11)
 
-Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 » (0.12.9). Aucune modification du code dans cette étude.
+Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 », avancée en **0.12.8** par la nouvelle feuille de route du même jour. Aucune modification du code dans cette étude.
 Lue sur `main` au commit `c5aabf4` (0.12.6), puis recoupée avec la branche de la 0.12.7 (PR #8) et l'étude [comprehension-ecran.md](comprehension-ecran.md) le 30/11/2026.
 
 ## Objectif
@@ -13,7 +13,7 @@ Pierre voit un curseur compagnon à l'identité Pley, qui montre clairement ce q
 - **Ce qui manque :** l'identité (rouge `#F0452B`, textes « Hi, I'm OpenClicky. » et « right here! » en anglais), un vrai caractère visuel par état, le respect de « Réduire les animations » et du contraste élevé, un rendu moins coûteux au repos, et la mise en valeur d'une zone (rectangle) plutôt que d'un simple point.
 - **Proposition graphique originale : « l'Éclat ».** Une pointe de flèche arrondie violet Pley, cerclée de graphite, avec une petite étincelle à quatre branches qui scintille. Chaque état a sa signature : halo qui suit la voix, deux points en orbite pour la réflexion, traînée de comète pendant le vol, cadre lumineux autour de la cible.
 - **Recommandation technique :** rester en WPF pour la prochaine mission (moteur validé, risque faible), avec une couche de rendu isolée, l'arrêt de la boucle d'animation au repos et une sonde de mesure CPU. Évaluer ensuite Windows.UI.Composition (rendu GPU, déjà accessible avec le framework actuel) dans un prototype séparé, et ne l'adopter que si les mesures le justifient.
-- **Ordre validé :** 0.12.7 (paramètres), 0.12.8 (guidage précis, qui livre le rectangle et la confiance de la cible), puis **0.12.9 : Curseur Pley 1**. La mission curseur touche `OverlayModel.cs`, les paramètres et le workflow Windows : elle démarre **après la fusion de la 0.12.8**.
+- **Ordre validé (30/11/2026, nouvelle feuille de route) :** 0.12.7 (paramètres premium), **0.12.8 : Curseur Pley 1**, puis 0.12.9 (compréhension de l'écran et précision du pointage). Le curseur réutilise le pointage existant tel quel et prépare l'affichage des futurs rectangles et niveaux de confiance, sans en dépendre. Il touche les paramètres et le workflow Windows : le code démarre **après la validation et la fusion de la 0.12.7**.
 
 ## 2. Ce qui existe dans le code
 
@@ -111,33 +111,34 @@ Le framework cible actuel (`net8.0-windows10.0.19041.0`) donne déjà accès à 
 
 ## 5. Budgets de performance
 
-Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (0.12.8) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
+Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (0.12.7) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
 
 | Mesure | Budget |
 |---|---|
 | CPU du processus, souris immobile depuis 2 s, curseur visible | ≤ 0,2 % d'un cœur (boucle d'animation arrêtée) |
-| CPU du processus, souris en mouvement continu (`SetCursorPos` synthétique, 60 Hz) | ≤ valeur 0.12.8 + 10 % |
+| CPU du processus, souris en mouvement continu (`SetCursorPos` synthétique, 60 Hz) | ≤ valeur 0.12.7 + 10 % |
 | Temps de travail du thread UI par image pendant un vol | p95 ≤ 4 ms |
-| Mémoire privée après 50 vols | ≤ valeur 0.12.8 + 5 Mo, pas de croissance continue |
+| Mémoire privée après 50 vols | ≤ valeur 0.12.7 + 5 Mo, pas de croissance continue |
 | Latence de démarrage du vol après `PointAt` | ≤ 1 image |
 
 Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçue et le multi-écran DPI mixte restent des tests manuels.
 
-## 6. Spécification : mission « Curseur Pley 1 » (0.12.9)
+## 6. Spécification : mission « Curseur Pley 1 » (0.12.8)
 
 | | |
 |---|---|
-| Version | 0.12.9 (ordre validé par Pierre le 30/11/2026) |
+| Version | 0.12.8 (feuille de route validée par Pierre le 30/11/2026) |
 | Branche | `feature/pley-cursor`, une seule PR, commits intermédiaires |
-| Démarrage | après la fusion de la 0.12.8 (guidage précis), elle-même après la validation de la 0.12.7 |
-| Entrées fournies par la 0.12.8 | `OverlayModel.TargetBounds` (`ScreenRect?`) et `OverlayModel.TargetConfidence` (`PointingConfidence` : Haute, Moyenne, Basse) |
-| Hors périmètre | localisation des éléments (0.12.8), personnage ou mascotte, sons, rendu Composition (Curseur Pley 2), traduction du reste de l'application |
+| Démarrage | après la validation manuelle et la fusion de la 0.12.7 (mêmes fichiers de paramètres et de workflow) |
+| Entrées | Le pointage existant, sans le modifier : `OverlayModel.PointAt(point, écran, libellé)`, `DetectedElementBubbleText`, `PointerStaysOnTarget`, `ShowPointerClick`. Cette mission ajoute en plus deux propriétés facultatives, vides par défaut, que la 0.12.9 remplira : `TargetBounds` (`ScreenRect?`, en pixels écran globaux comme `DetectedElementScreenLocation`) et `TargetConfidence` (`PointingConfidence?`) |
+| Hors périmètre | localisation des éléments et consignes envoyées à Claude (0.12.9), refonte de l'îlot (0.13.0), traduction du reste de l'application (0.13.1), personnage ou mascotte, sons, rendu Composition (Curseur Pley 2) |
 
 ### Décisions de Pierre appliquées
 
-1. **Éclat par défaut pour les nouveaux profils uniquement.** Un profil créé avant la 0.12.9 garde exactement son apparence, même s'il n'avait jamais ouvert le réglage.
+1. **Éclat par défaut pour les nouveaux profils uniquement.** Un profil créé avant la 0.12.8 garde exactement son apparence, même s'il n'avait jamais ouvert le réglage.
 2. **Textes du curseur en français.**
-3. **Traduction complète à terme.** Les textes du curseur sont regroupés dans Core pour être repris par la future traduction de toute l'application.
+3. **Traduction complète à terme.** Les textes du curseur sont regroupés dans Core pour être repris par la traduction de toute l'application prévue en 0.13.1.
+4. **Identité visuelle commune.** Le curseur et ses bulles utilisent les mêmes jetons `Pley.*` que le launcher et les paramètres. Les jetons `Pley.Bubble.*` créés ici sont prévus pour être repris par l'îlot (0.13.0), les menus et les notifications (0.13.1).
 
 ### Travaux, dans l'ordre des commits
 
@@ -160,9 +161,11 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
      | Basse | indifférent | anneau pointillé, pas de cadre | « Je pense que c'est ici » |
      | aucune cible (échec) | | état introuvable | « Je ne le trouve pas » |
 
-     Le cadre est agrandi de 5 DIP et limité à l'écran. En confiance basse, aucune onde de clic démonstratif (cohérent avec la règle « pas de clic automatique en confiance basse » de la 0.12.8).
+     **Sans rectangle ni confiance (cas réel de toute la 0.12.8)** : onde au point, bulle avec le libellé reçu ou « C'est ici », exactement le parcours de pointage actuel avec le rendu Éclat. Les autres lignes sont dessinées et testées avec des valeurs de démonstration (sonde, démo UI, tests Core) et seront alimentées pour de vrai en 0.12.9.
+
+     Le cadre est agrandi de 5 DIP et limité à l'écran. En confiance basse, aucune onde de clic démonstratif (cohérent avec la règle « pas de clic automatique en confiance basse » prévue en 0.12.9).
    - Nouveau `Core/Companion/OverlayTexts.cs` : accueil (« Bonjour, je suis Pley. », ou le nom de `clicky.assistantName`), phrases de pointage, recherche, introuvable. Une clé stable par texte (`overlay.welcome`, `overlay.point.1`…) pour la traduction future. Le titre de fenêtre devient « PleyCompanion pointer ».
-   - `Core/Companion/OverlayModel.cs` : seulement un événement `TargetNotFound` (état introuvable) et les entrées `ReduceMotion` et `HighContrast`. Les propriétés de cible viennent de la 0.12.8 et ne sont pas redéfinies.
+   - `Core/Companion/OverlayModel.cs` : ajouter `TargetBounds` et `TargetConfidence` (facultatives, vides par défaut, remises à vide par `ClearDetectedElementLocation`), une surcharge `PointAt(point, écran, libellé, bounds = null, confidence = null)` qui laisse l'appel actuel inchangé, un événement `TargetNotFound` (état introuvable) et les entrées `ReduceMotion` et `HighContrast`. Nouveau `Core/Pointing/PointingConfidence.cs` : `enum PointingConfidence { Low, Medium, High }` (basse, moyenne, haute), au format convenu avec la mission 0.12.9 (lot L3 de sa spécification), pour qu'elle n'ait qu'à les remplir.
 3. **Rendu Éclat (Windows)**
    - Nouveaux `Overlay/ICursorRenderer.cs` et `Overlay/PleyCursorView.cs` (géométrie, dégradé, double contour, étincelle). `PointerTriangleView` sert toujours les formes Triangle, Arrow, Dot et Ring.
    - Nouveau `Overlay/CursorTrail.cs` : échos rendus une fois en bitmap (`RenderTargetBitmap` gelé), sans effet de flou par image.
@@ -177,8 +180,8 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 5. **Paramètres** (page Assistant de la 0.12.7, lignes `clicky.pointerColor` et `clicky.pointerStyle` dans `MainWindow/SettingsClickyPage.cs`) : « Éclat » et « Violet » dans les sélecteurs, petit aperçu animé du curseur choisi à côté des sélecteurs. Titres de formes et de couleurs en français.
 6. **Sonde, CI et démo**
    - `--pley-smoke-cursor <dossier>` (dans `Program.cs`) : PNG de chaque état du §3 à 96, 120, 144 et 192 DPI, en normal, contraste élevé et mouvement réduit ; `metrics.json` avec les mesures du §5 (5 échauffements, 25 échantillons, médiane et p95) ; code de sortie non nul si un budget est dépassé.
-   - `.github/workflows/windows-release.yml` : sonde avant (0.12.8) et après, artefact `windows-x64-cursor` (`before/`, `after/`, `metrics.json`, `comparison.md`), sur le modèle de l'artefact du launcher.
-   - `windows/scripts/test-upgrade.ps1` (0.12.7) : ajouter deux cas de mise à niveau depuis la 0.12.8 (profil « Red/Triangle » choisi, profil sans choix) et un profil vierge.
+   - `.github/workflows/windows-release.yml` : sonde avant (0.12.7) et après, artefact `windows-x64-cursor` (`before/`, `after/`, `metrics.json`, `comparison.md`), sur le modèle de l'artefact du launcher.
+   - `windows/scripts/test-upgrade.ps1` (0.12.7) : ajouter deux cas de mise à niveau depuis la 0.12.7 (profil « Red/Triangle » choisi, profil sans choix) et un profil vierge.
    - `Overlay/UiDemo.cs` : nouveaux états.
 7. **Documentation** : `windows/docs/pley-cursor.md` (design, états, jetons, mesures réelles), CHANGELOG, roadmap. Captures avant/après dans la PR.
 
@@ -188,8 +191,8 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 - `CursorChoreographyTests` : valeurs par défaut, variante mouvement réduit sans vol, traînée, respiration ni secousse.
 - `TargetPresentationTests` : les cinq lignes du tableau, cadre limité aux bords de l'écran, aucune onde en confiance basse.
 - `OverlayTextsTests` : textes français, nom d'assistant personnalisé, clés uniques.
-- Existants inchangés et verts : `CursorFlightPlannerTests`, `PointerLookTests`, `PointerPresenceTests`, tests de la 0.12.8.
-- CI Windows : sonde curseur, sonde launcher, voix française, presse-papiers, test de mise à niveau ; installateur versionné 0.12.9 et SHA-256.
+- Existants inchangés et verts : `CursorFlightPlannerTests`, `PointerLookTests`, `PointerPresenceTests`, tests du pointage existant (`PointingTests`, `ScreenElementGrounderTests`).
+- CI Windows : sonde curseur, sonde launcher, voix française, presse-papiers, test de mise à niveau ; installateur versionné 0.12.8 et SHA-256.
 
 ### Critères d'acceptation
 
@@ -197,7 +200,8 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 - [ ] Mise à niveau d'un profil sans choix : il garde le triangle rouge.
 - [ ] Mise à niveau d'un profil « Blue/Ring » : il garde Blue/Ring.
 - [ ] Les 11 états du §3 visibles dans les captures CI, aux quatre DPI.
-- [ ] Cible de confiance haute avec rectangle : cadre ; confiance basse : anneau et « Je pense que c'est ici », sans onde de clic.
+- [ ] Pointage réel (sans rectangle ni confiance) : vol, onde et bulle comme aujourd'hui, avec le rendu Éclat.
+- [ ] Valeurs de démonstration : confiance haute avec rectangle, cadre ; confiance basse, anneau et « Je pense que c'est ici », sans onde de clic.
 - [ ] « Réduire les animations » : aucun vol animé, aucune traînée, respiration ou secousse.
 - [ ] Contraste élevé : couleurs système, aucune lueur.
 - [ ] Le curseur n'apparaît dans aucune capture envoyée à l'IA (exclusion conservée).
@@ -207,7 +211,7 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 ### Tests manuels pour Pierre (Windows 11)
 
 1. Installation neuve : vérifier l'Éclat et l'accueil.
-2. Mise à niveau depuis la 0.12.8 : vérifier que l'apparence ne change pas, puis choisir « Éclat » dans Paramètres → Assistant.
+2. Mise à niveau depuis la 0.12.7 : vérifier que l'apparence ne change pas, puis choisir « Éclat » dans Paramètres → Assistant.
 3. Demander « où est le bouton Envoyer ? » : vol, traînée, cadre, bulle en français.
 4. Demander un élément ambigu : anneau pointillé et « Je pense que c'est ici ».
 5. Parler, attendre, écouter : halo, orbite, lueur qui pulse.
@@ -226,7 +230,8 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 
 | Risque | Parade |
 |---|---|
-| Conflit sur `OverlayModel.cs` avec la 0.12.8 | Démarrer après sa fusion, ne pas redéfinir ses propriétés |
+| Conflit sur `OverlayModel.cs` avec la 0.12.9 | La 0.12.8 pose les deux propriétés et la surcharge de `PointAt` ; la 0.12.9 les remplit sans les redéfinir et démarre après la fusion de la 0.12.8 |
+| Libellés de bulle venant de Claude encore en anglais (« save button ») | Hors périmètre : la consigne envoyée à Claude relève de la 0.12.9 ; les textes propres au curseur sont en français dès la 0.12.8 |
 | Détection d'un profil existant incorrecte | Double critère (overlay déjà montré ou préférences antérieures) et tests de mise à niveau en CI |
 | Traînée trop coûteuse en rendu logiciel | Échos en bitmap, nombre réduit si le budget est dépassé |
 | Arrêt de la boucle qui retarde la reprise du suivi | Minuteur 100 ms et reprise sur événement du modèle, latence mesurée |
@@ -235,7 +240,7 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 
 ## 9. Décisions et questions ouvertes
 
-Décidé par Pierre le 30/11/2026 : ordre 0.12.8 puis 0.12.9, Éclat par défaut pour les nouveaux profils avec préférences existantes conservées, textes en français, traduction complète de l'application à terme.
+Décidé par Pierre le 30/11/2026 : curseur Éclat en 0.12.8 puis compréhension de l'écran en 0.12.9 (nouvelle feuille de route), identité visuelle commune à tous les composants, Éclat par défaut pour les nouveaux profils avec préférences existantes conservées, textes en français, traduction complète de l'application à terme.
 
 Reste à vérifier pendant la mission (non mesuré dans cette étude) : coût réel de la boucle d'animation permanente, coût des lueurs en rendu logiciel, fluidité sur un vrai GPU.
 
