@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (0.12.7 et 0.12.8 validées par Pierre, nouvelle feuille de route de la 0.12.9 à la 0.13.4). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (0.12.7 et 0.12.8 validées et fusionnées, nouvelle feuille de route de la 0.12.9 à la 0.13.4). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -31,23 +31,23 @@ Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · �
 | ✅ 0.12.4 | Gestionnaire de modèles vocaux : télécharger, utiliser, écouter, supprimer | [#4](https://github.com/Pleymove/PleyCompanion/pull/4) |
 | ✅ 0.12.5 | Pocket TTS Estelle dans le catalogue et les réponses vocales | [#5](https://github.com/Pleymove/PleyCompanion/pull/5) |
 | ✅ 0.12.6 | Launcher premium graphite et violet, ressources WPF `Pley.*` réutilisables | [#6](https://github.com/Pleymove/PleyCompanion/pull/6) |
+| ✅ 0.12.7 | Paramètres premium et gestionnaire de modèles vocaux façon Handy | [#8](https://github.com/Pleymove/PleyCompanion/pull/8) |
 
 Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
-## 🚧 0.12.7 et 0.12.8 · Validées par Pierre, fusion et publication en préparation
+## 🚧 0.12.8 · Mises à jour intégrées, publication à autoriser
 
-Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026, la 0.12.8 malgré un gel intermittent du menu à corriger en priorité dans la 0.12.9. Il a autorisé la fusion de la PR #8, puis celle de la PR #10 après rebase sur `main` et CI au vert. La publication de la 0.12.8 attend son autorisation explicite.
+Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026, la 0.12.8 malgré un gel intermittent du menu à corriger en priorité dans la 0.12.9. Avec son accord, la [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) (0.12.7) et la [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) (0.12.8) ont été fusionnées. La 0.12.8 passe à ✅ après sa publication.
 
-- **0.12.7 · Paramètres premium et gestionnaire de modèles vocaux** ([PR #8](https://github.com/Pleymove/PleyCompanion/pull/8), dossier [windows/docs/premium-settings.md](../windows/docs/premium-settings.md)). Paramètres dans la palette graphite et violet, sections groupées façon Handy, titres en français, recherche insensible aux accents, une carte par modèle vocal avec progression, aperçu et confirmation avant suppression.
-- **0.12.8 · Mises à jour intégrées** ([PR #10](https://github.com/Pleymove/PleyCompanion/pull/10), construite sur la PR #8 et fusionnable seulement après elle, guide `windows/docs/updates.md`). Vérification manuelle et automatique, nouveautés affichées, téléchargement avec progression, « Installer et redémarrer », données conservées. Publication par les GitHub Releases de ce dépôt uniquement, canal `pleycompanion-win-x64`, sans jeton dans l’application.
+- **0.12.7 · Paramètres premium et gestionnaire de modèles vocaux** (dossier [windows/docs/premium-settings.md](../windows/docs/premium-settings.md)). Paramètres dans la palette graphite et violet, sections groupées façon Handy, titres en français, recherche insensible aux accents, une carte par modèle vocal avec progression, aperçu et confirmation avant suppression.
+- **0.12.8 · Mises à jour intégrées** (guide `windows/docs/updates.md`). Vérification manuelle et automatique, nouveautés affichées, téléchargement avec progression, « Installer et redémarrer », données conservées. Publication par les GitHub Releases de ce dépôt uniquement, canal `pleycompanion-win-x64`, sans jeton dans l’application.
 
-**Ordre prévu :**
+**Publication de la 0.12.8 :**
 
-1. Fusion de la PR #8 (0.12.7), puis rebase de la PR #10 (0.12.8) sur `main`, CI vérifiée, et fusion.
-2. Le workflow `windows-publish.yml` prépare depuis `main` le brouillon de GitHub Release `v0.12.8`. Un brouillon est invisible pour les applications installées.
-3. Pierre relit le brouillon : nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`.
-4. Publication manuelle seulement après l’autorisation explicite de Pierre (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
-5. `windows-verify-release.yml` vérifie ensuite le vrai flux GitHub Releases, et le résultat réel est rapporté à Pierre.
+1. Le workflow `windows-publish.yml` a préparé depuis `main` le brouillon de GitHub Release `v0.12.8`. Un brouillon est invisible pour les applications installées.
+2. Pierre relit le brouillon : nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`.
+3. Publication manuelle seulement après l’autorisation explicite de Pierre (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
+4. `windows-verify-release.yml` vérifie ensuite le vrai flux GitHub Releases, et le résultat réel est rapporté à Pierre.
 
 Règles retenues pendant la validation : mise à niveau vérifiée depuis la 0.12.6 et la 0.12.7 ; `PLEY_UPDATE_FEED` réservé aux versions de test de la CI ; aucune promesse sur la disparition des avertissements SmartScreen sans signature numérique ; un brouillon de GitHub Release pour chaque version validée, jamais publié sans son accord.
 
@@ -59,8 +59,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.12.7 | Paramètres premium, validés, fusion à autoriser | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
-| 🚧 0.12.8 | Mises à jour intégrées, validées, fusion et publication à autoriser | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
+| 🚧 0.12.8 | Mises à jour intégrées, fusionnées, publication à autoriser | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
 | 📋 0.12.9 | Stabilisation et nettoyage, première mise à jour distribuée depuis l’application | demandes de Pierre ci-dessous |
 | 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
