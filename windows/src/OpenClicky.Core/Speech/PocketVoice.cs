@@ -1,0 +1,34 @@
+using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Platform;
+
+namespace OpenClicky.Core.Speech;
+
+/// <summary>One native CPU process per spoken chunk; cancellation kills that process and its children.</summary>
+public sealed class PocketVoice(IProcessRunner processes, string executablePath, IMainThread? mainThread)
+    : LocalSpeechVoice(VoiceModelCatalog.Pocket, processes, executablePath, mainThread)
+{
+    public override Task<byte[]> AudioAsync(string text, string? languageCode = null, CancellationToken cancellationToken = default)
+    {
+        if ((languageCode ?? ReplyLanguage.CurrentCode) != "fr") throw new InvalidOperationException("Estelle prend en charge le français.");
+        return WithInstalledModelAsync(async () =>
+        {
+            var output = Path.Combine(Path.GetTempPath(), "pley-pocket-" + Guid.NewGuid().ToString("N") + ".wav");
+            try
+            {
+                var result = await processes.RunAsync(new ProcessLaunchRequest
+                {
+                    Command = Path.Combine(Package.ModelFolder, "pocket-tts.exe"),
+                    WorkingDirectory = Package.ModelFolder,
+                    Arguments = ["generate", "--config", "french.yaml", "--voice", "estelle.safetensors", "--text", "-", "--output-path", output]
+                }, standardInput: text, timeout: TimeSpan.FromMinutes(2), cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (result.ExitCode != 0 || result.TimedOut) throw new InvalidOperationException("Pocket TTS n’a pas pu générer la voix (code " + result.ExitCode + ").");
+                var wav = await File.ReadAllBytesAsync(output, cancellationToken).ConfigureAwait(false);
+                if (wav.Length < 44 || !wav.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !wav.AsSpan(8, 4).SequenceEqual("WAVE"u8))
+                    throw new InvalidOperationException("Pocket TTS a renvoyé un audio invalide.");
+                return wav;
+            }
+            finally { if (File.Exists(output)) File.Delete(output); }
+        }, cancellationToken);
+    }
+}

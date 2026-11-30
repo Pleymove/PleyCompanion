@@ -15,6 +15,7 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
     private readonly IReadOnlyDictionary<SpeechVoiceChoice, LocalSpeechVoice> synthesis =
         VoiceModelCatalog.Synthesis.ToDictionary(model => model.Choice, model => model.Choice == SpeechVoiceChoice.Kokoro
             ? new KokoroVoice(processes, executablePath, mainThread)
+            : model.Choice == SpeechVoiceChoice.Pocket ? new PocketVoice(processes, executablePath, mainThread)
             : new LocalSpeechVoice(model, processes, executablePath, mainThread));
 
     public ParakeetDictation? FindRecognizer(LocalSttModel model) => recognition.GetValueOrDefault(model);

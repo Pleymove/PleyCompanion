@@ -32,6 +32,7 @@ public enum SpeechVoiceChoice
     [RawValue("kokoro")] Kokoro,
     [RawValue("mac")] Mac,
     [RawValue("piper-siwis")] Piper,
+    [RawValue("pocket-estelle")] Pocket,
 }
 
 public static class SpeechVoiceChoices
@@ -58,6 +59,7 @@ public static class SpeechVoiceChoices
         SpeechVoiceChoice.Sarvam => "Sarvam",
         SpeechVoiceChoice.Kokoro => "Kokoro (on this PC)",
         SpeechVoiceChoice.Piper => "Piper · Siwis",
+        SpeechVoiceChoice.Pocket => "Pocket TTS · Estelle",
         _ => "This PC",
     };
 
@@ -87,6 +89,7 @@ public static class SpeechVoiceChoices
         SpeechVoiceChoice.Polly => AWSCredentials.TryParse(settings.AmazonPollyCredentials) is not null && CloudVoiceRequests.PollyVoice(languageCode) is not null,
         SpeechVoiceChoice.Sarvam => Has(settings.SarvamKey) && SarvamSpeechWire.SpeechLanguageCode(languageCode) is not null,
         SpeechVoiceChoice.Kokoro => kokoroInstalled && KokoroVoice.SpeakerFor(languageCode, null) is not null,
+        SpeechVoiceChoice.Pocket => (localModelInstalled?.Invoke(choice) ?? false) && languageCode == "fr",
         SpeechVoiceChoice.Piper => (localModelInstalled?.Invoke(choice) ?? false)
             && VoiceModelCatalog.Piper.SpeakerFor(languageCode, null) is not null,
         _ => true,
@@ -124,7 +127,7 @@ public static class SpeechVoiceChoices
         var picked = FromStored(settings.SpeechVoice);
         if (picked == SpeechVoiceChoice.Kokoro && languageCode == "fr")
             return kokoroInstalled ? SpeechVoiceChoice.Kokoro : SpeechVoiceChoice.Mac;
-        if (picked == SpeechVoiceChoice.Piper && languageCode == "fr")
+        if (picked is SpeechVoiceChoice.Piper or SpeechVoiceChoice.Pocket && languageCode == "fr")
             return CanSpeak(picked, settings, hasAccount, kokoroInstalled, languageCode, localModelInstalled)
                 ? picked : FastestLocalVoice(kokoroInstalled, languageCode);
         var localModel = VoiceModelCatalog.FindVoice(picked);
@@ -544,9 +547,10 @@ public static class CloudVoiceSpeaker
                 var key = Key(settings.SarvamKey, "Sarvam");
                 return await SarvamSpeechWire.Required.SpeechAsync(key, text, speechLanguage, cancellationToken).ConfigureAwait(false);
             }
+            case SpeechVoiceChoice.Pocket:
             case SpeechVoiceChoice.Piper:
                 var piper = VoiceModelRuntime.Shared?.FindVoice(voice)
-                    ?? throw new InvalidOperationException("Piper n’est pas chargé.");
+                    ?? throw new InvalidOperationException("Le moteur vocal local n’est pas chargé.");
                 return await piper.AudioAsync(text, languageCode, cancellationToken).ConfigureAwait(false);
             case SpeechVoiceChoice.Kokoro:
                 return await (services ?? SpeechVoiceServices.Required).KokoroAudio(text, languageCode, cancellationToken).ConfigureAwait(false);

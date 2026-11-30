@@ -6,6 +6,7 @@ namespace OpenClicky.Core.Speech;
 public sealed record VoiceModelPackage(string StorageFolder, string ArchiveFolder, ModelDownload Download,
     Func<string, bool> HasRequiredFiles)
 {
+    public Func<string, Action<double>, CancellationToken, Task>? InstallOverride { get; init; }
     public string Folder => Path.Combine(OpenClickyPaths.ModelsDirectory, StorageFolder);
     public string ModelFolder => Path.Combine(Folder, ArchiveFolder);
     public bool IsInstalled => HasRequiredFiles(ModelFolder);
@@ -59,8 +60,15 @@ public static class VoiceModelCatalog
         (language, _) => language == "fr" ? new KokoroVoice.Speaker(0, "Siwis", "fr", "France") : null,
         _ => "fr-fr");
 
+    public static readonly LocalTtsModel Pocket = new(
+        new("pocket-estelle", "Pocket TTS · Estelle", "Kyutai · CPU AVX2 · voix naturelle · sans clonage", "Français (France)", "Environ 250 Mo"),
+        new VoiceModelPackage("PocketEstelle", "french", new(new Uri(PocketModelFiles.BinaryUrl), PocketModelFiles.BinaryHash, 1),
+            PocketModelFiles.IsInstalledIn) { InstallOverride = PocketModelFiles.InstallAsync },
+        "--pley-pocket-helper", SpeechVoiceChoice.Pocket,
+        (language, _) => language == "fr" ? new KokoroVoice.Speaker(0, "Estelle", "fr", "France") : null, _ => "fr");
+
     public static readonly IReadOnlyList<LocalSttModel> Recognition = [ParakeetV3, ParakeetUltra];
-    public static readonly IReadOnlyList<LocalTtsModel> Synthesis = [Kokoro, Piper];
+    public static readonly IReadOnlyList<LocalTtsModel> Synthesis = [Kokoro, Piper, Pocket];
 
     public static LocalSttModel SelectedParakeet(string? id) =>
         Recognition.FirstOrDefault(model => model.Info.Id == id) ?? ParakeetV3;
