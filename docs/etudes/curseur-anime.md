@@ -1,6 +1,6 @@
 # Étude : curseur animé PleyCompanion (Windows 11)
 
-Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 », planifiée en **0.13.0** par la feuille de route du 30/11/2026 (après la stabilisation et le nettoyage de la 0.12.9). Aucune modification du code dans cette étude.
+Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 », planifiée en **0.13.0** par la feuille de route du 30/11/2026 (après la stabilisation et le nettoyage de la 0.12.9 et les canaux Stable et Bêta de la 0.12.10). Aucune modification du code dans cette étude.
 Lue sur `main` au commit `c5aabf4` (0.12.6), puis recoupée avec la branche de la 0.12.7 (PR #8) et l'étude [comprehension-ecran.md](comprehension-ecran.md) le 30/11/2026.
 
 ## Objectif
@@ -13,7 +13,7 @@ Pierre voit un curseur compagnon à l'identité Pley, qui montre clairement ce q
 - **Ce qui manque :** l'identité (rouge `#F0452B`, textes « Hi, I'm OpenClicky. » et « right here! » en anglais), un vrai caractère visuel par état, le respect de « Réduire les animations » et du contraste élevé, un rendu moins coûteux au repos, et la mise en valeur d'une zone (rectangle) plutôt que d'un simple point.
 - **Proposition graphique originale : « l'Éclat ».** Une pointe de flèche arrondie violet Pley, cerclée de graphite, avec une petite étincelle à quatre branches qui scintille. Chaque état a sa signature : halo qui suit la voix, deux points en orbite pour la réflexion, traînée de comète pendant le vol, cadre lumineux autour de la cible.
 - **Recommandation technique :** rester en WPF pour la prochaine mission (moteur validé, risque faible), avec une couche de rendu isolée, l'arrêt de la boucle d'animation au repos et une sonde de mesure CPU. Évaluer ensuite Windows.UI.Composition (rendu GPU, déjà accessible avec le framework actuel) dans un prototype séparé, et ne l'adopter que si les mesures le justifient.
-- **Ordre validé (30/11/2026, nouvelle feuille de route) :** 0.12.7 (paramètres premium), 0.12.8 (système de mise à jour intégré), 0.12.9 (stabilisation et nettoyage), **0.13.0 : Curseur Pley 1**, 0.13.1 (encoche premium), puis 0.13.2 (compréhension de l'écran et précision du pointage). Le curseur réutilise le pointage existant tel quel et prépare l'affichage des futurs rectangles et niveaux de confiance, sans en dépendre. Il touche les paramètres et le workflow Windows : le code démarre **après la fusion de la 0.12.9**.
+- **Ordre validé (30/11/2026, nouvelle feuille de route) :** 0.12.7 (paramètres premium), 0.12.8 (système de mise à jour intégré), 0.12.9 (stabilisation et nettoyage), 0.12.10 (canaux Stable et Bêta), **0.13.0 : Curseur Pley 1**, 0.13.1 (encoche premium), puis 0.13.2 (compréhension de l'écran et précision du pointage). Le curseur réutilise le pointage existant tel quel et prépare l'affichage des futurs rectangles et niveaux de confiance, sans en dépendre. Il touche les paramètres et le workflow Windows : le code démarre **après la fusion de la 0.12.10**.
 
 ## 2. Ce qui existe dans le code
 
@@ -111,7 +111,7 @@ Le framework cible actuel (`net8.0-windows10.0.19041.0`) donne déjà accès à 
 
 ## 5. Budgets de performance
 
-Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (0.12.9) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
+Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (0.12.10) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
 
 | Mesure | Budget |
 |---|---|
@@ -129,7 +129,7 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 |---|---|
 | Version | 0.13.0 (feuille de route validée par Pierre le 30/11/2026) |
 | Branche | `feature/pley-cursor`, une seule PR, commits intermédiaires |
-| Démarrage | après la fusion de la 0.12.9 (stabilisation et nettoyage), elle-même après les 0.12.7 et 0.12.8 (mêmes fichiers de paramètres et de workflow) |
+| Démarrage | après la fusion de la 0.12.10 (canaux Stable et Bêta), elle-même après la 0.12.9 (stabilisation et nettoyage) et les 0.12.7 et 0.12.8 (mêmes fichiers de paramètres et de workflow) |
 | Entrées | Le pointage existant, sans le modifier : `OverlayModel.PointAt(point, écran, libellé)`, `DetectedElementBubbleText`, `PointerStaysOnTarget`, `ShowPointerClick`. Cette mission ajoute en plus deux propriétés facultatives, vides par défaut, que la 0.13.2 remplira : `TargetBounds` (`ScreenRect?`, en pixels écran globaux comme `DetectedElementScreenLocation`) et `TargetConfidence` (`PointingConfidence?`) |
 | Hors périmètre | localisation des éléments et consignes envoyées à Claude (0.13.2), refonte de l'îlot (0.13.1), traduction du reste de l'application (0.13.3), personnage ou mascotte, sons, rendu Composition (Curseur Pley 2) |
 
@@ -180,8 +180,8 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 5. **Paramètres** (page Assistant de la 0.12.7, lignes `clicky.pointerColor` et `clicky.pointerStyle` dans `MainWindow/SettingsClickyPage.cs`) : « Éclat » et « Violet » dans les sélecteurs, petit aperçu animé du curseur choisi à côté des sélecteurs. Titres de formes et de couleurs en français.
 6. **Sonde, CI et démo**
    - `--pley-smoke-cursor <dossier>` (dans `Program.cs`) : PNG de chaque état du §3 à 96, 120, 144 et 192 DPI, en normal, contraste élevé et mouvement réduit ; `metrics.json` avec les mesures du §5 (5 échauffements, 25 échantillons, médiane et p95) ; code de sortie non nul si un budget est dépassé.
-   - `.github/workflows/windows-release.yml` : sonde avant (0.12.9) et après, artefact `windows-x64-cursor` (`before/`, `after/`, `metrics.json`, `comparison.md`), sur le modèle de l'artefact du launcher.
-   - `windows/scripts/test-upgrade.ps1` (0.12.7) : ajouter deux cas de mise à niveau depuis la 0.12.9 (profil « Red/Triangle » choisi, profil sans choix) et un profil vierge.
+   - `.github/workflows/windows-release.yml` : sonde avant (0.12.10) et après, artefact `windows-x64-cursor` (`before/`, `after/`, `metrics.json`, `comparison.md`), sur le modèle de l'artefact du launcher.
+   - `windows/scripts/test-upgrade.ps1` (0.12.7) : ajouter deux cas de mise à niveau depuis la 0.12.10 (profil « Red/Triangle » choisi, profil sans choix) et un profil vierge.
    - `Overlay/UiDemo.cs` : nouveaux états.
 7. **Documentation** : `windows/docs/pley-cursor.md` (design, états, jetons, mesures réelles), CHANGELOG, roadmap. Captures avant/après dans la PR.
 
@@ -240,7 +240,7 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 
 ## 9. Décisions et questions ouvertes
 
-Décidé par Pierre le 30/11/2026 : système de mise à jour en 0.12.8, stabilisation en 0.12.9, curseur Éclat en 0.13.0, encoche en 0.13.1, puis compréhension de l'écran en 0.13.2, identité visuelle commune à tous les composants, Éclat par défaut pour les nouveaux profils avec préférences existantes conservées, textes en français, traduction complète de l'application à terme.
+Décidé par Pierre le 30/11/2026 : système de mise à jour en 0.12.8, stabilisation en 0.12.9, canaux Stable et Bêta en 0.12.10, curseur Éclat en 0.13.0, encoche en 0.13.1, puis compréhension de l'écran en 0.13.2, identité visuelle commune à tous les composants, Éclat par défaut pour les nouveaux profils avec préférences existantes conservées, textes en français, traduction complète de l'application à terme.
 
 Reste à vérifier pendant la mission (non mesuré dans cette étude) : coût réel de la boucle d'animation permanente, coût des lueurs en rendu logiciel, fluidité sur un vrai GPU.
 

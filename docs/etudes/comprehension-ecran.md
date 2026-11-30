@@ -196,7 +196,7 @@ Règle de sécurité : **pas de clic automatique en confiance basse**. Pley poin
 
 **Objectif** : le curseur tombe sur le bon élément avec Claude comme avec la voix temps réel, l'écran ne part jamais quand il ne doit pas partir, et c'est mesuré.
 
-**Préalable** : la 0.12.7 (paramètres), la 0.12.8 (système de mise à jour), la 0.12.9 (stabilisation), la 0.13.0 (curseur Éclat) et la 0.13.1 (encoche) sont fusionnées. La 0.13.0 crée `TargetBounds`, `TargetConfidence` et leur rendu ; cette mission les remplit.
+**Préalable** : la 0.12.7 (paramètres), la 0.12.8 (système de mise à jour), la 0.12.9 (stabilisation), la 0.12.10 (canaux Stable et Bêta), la 0.13.0 (curseur Éclat) et la 0.13.1 (encoche) sont fusionnées. La 0.13.0 crée `TargetBounds`, `TargetConfidence` et leur rendu ; cette mission les remplit.
 
 **Branche** : `feature/precise-pointing` · une PR · commits par lot.
 
