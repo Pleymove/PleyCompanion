@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (0.12.7 et 0.12.8 validées et fusionnées, nouvelle feuille de route de la 0.12.9 à la 0.13.4). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (0.12.8 et 0.12.9 publiées, nouvelle feuille de route de la 0.12.9 à la 0.13.4, canaux Stable et Bêta en 0.12.10). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -32,22 +32,18 @@ Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · �
 | ✅ 0.12.5 | Pocket TTS Estelle dans le catalogue et les réponses vocales | [#5](https://github.com/Pleymove/PleyCompanion/pull/5) |
 | ✅ 0.12.6 | Launcher premium graphite et violet, ressources WPF `Pley.*` réutilisables | [#6](https://github.com/Pleymove/PleyCompanion/pull/6) |
 | ✅ 0.12.7 | Paramètres premium et gestionnaire de modèles vocaux façon Handy | [#8](https://github.com/Pleymove/PleyCompanion/pull/8) |
+| ✅ 0.12.8 | Mises à jour intégrées par Velopack et GitHub Releases, première release publique | [#10](https://github.com/Pleymove/PleyCompanion/pull/10) |
 
 Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
-## 🚧 0.12.8 · Mises à jour intégrées, publication à autoriser
+## ✅ 0.12.7 et 0.12.8 · Paramètres premium et mises à jour intégrées
 
-Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026, la 0.12.8 malgré un gel intermittent du menu à corriger en priorité dans la 0.12.9. Avec son accord, la [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) (0.12.7) et la [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) (0.12.8) ont été fusionnées. La 0.12.8 passe à ✅ après sa publication.
+Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026, la 0.12.8 malgré un gel intermittent du menu à corriger en priorité dans la 0.12.9. Avec son accord, la [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) (0.12.7) et la [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) (0.12.8) ont été fusionnées. Avec son autorisation, la [release v0.12.8](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.12.8) a été publiée le 30 novembre 2026, puis vérifiée sur le vrai flux GitHub Releases.
 
 - **0.12.7 · Paramètres premium et gestionnaire de modèles vocaux** (dossier [windows/docs/premium-settings.md](../windows/docs/premium-settings.md)). Paramètres dans la palette graphite et violet, sections groupées façon Handy, titres en français, recherche insensible aux accents, une carte par modèle vocal avec progression, aperçu et confirmation avant suppression.
 - **0.12.8 · Mises à jour intégrées** (guide `windows/docs/updates.md`). Vérification manuelle et automatique, nouveautés affichées, téléchargement avec progression, « Installer et redémarrer », données conservées. Publication par les GitHub Releases de ce dépôt uniquement, canal `pleycompanion-win-x64`, sans jeton dans l’application.
 
-**Publication de la 0.12.8 :**
-
-1. Le workflow `windows-publish.yml` a préparé depuis `main` le brouillon de GitHub Release `v0.12.8`. Un brouillon est invisible pour les applications installées.
-2. Pierre relit le brouillon : nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`.
-3. Publication manuelle seulement après l’autorisation explicite de Pierre (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
-4. `windows-verify-release.yml` vérifie ensuite le vrai flux GitHub Releases, et le résultat réel est rapporté à Pierre.
+**Publication de la 0.12.8**, première release publique : brouillon préparé par `windows-publish.yml` depuis `main`, relu par Pierre, publié à la main avec son autorisation (action `publier-brouillon`), puis vérification réussie du vrai flux GitHub Releases ([run](https://github.com/Pleymove/PleyCompanion/actions/runs/46444823734)). Les versions suivantes suivent la même procédure, décrite dans [AGENTS.md](../AGENTS.md).
 
 Règles retenues pendant la validation : mise à niveau vérifiée depuis la 0.12.6 et la 0.12.7 ; `PLEY_UPDATE_FEED` réservé aux versions de test de la CI ; aucune promesse sur la disparition des avertissements SmartScreen sans signature numérique ; un brouillon de GitHub Release pour chaque version validée, jamais publié sans son accord.
 
@@ -59,8 +55,8 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.12.8 | Mises à jour intégrées, fusionnées, publication à autoriser | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
-| 📋 0.12.9 | Stabilisation et nettoyage, première mise à jour distribuée depuis l’application | demandes de Pierre ci-dessous |
+| 🚧 0.12.9 | Stabilisation et nettoyage, publiée, en test chez Pierre depuis l’application | [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) |
+| 🚧 0.12.10 | Canaux de mise à jour Stable et Bêta | [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14) |
 | 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
@@ -73,9 +69,9 @@ Chaque mission démarre après la fusion de la précédente, car elles partagent
 
 PleyCompanion reste entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 
-### 📋 0.12.9 · Stabilisation et nettoyage
+### 🚧 0.12.9 · Stabilisation et nettoyage
 
-Demandes de Pierre du 30 novembre 2026. Démarrage après la fusion de la 0.12.8. La 0.12.9 est la première vraie mise à jour distribuée depuis l’application.
+Demandes de Pierre du 30 novembre 2026. [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) fusionnée, puis [release v0.12.9](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.12.9) publiée le 30 novembre 2026 avec l’accord de Pierre. C’est la première vraie mise à jour distribuée depuis l’application : la mise à jour 0.12.8 → 0.12.9 par GitHub Releases a été vérifiée ([run](https://github.com/Pleymove/PleyCompanion/actions/runs/46459063337)). Elle passe à ✅ après le test de Pierre sur son PC.
 
 - **Blocages.** Corriger les blocages des menus et des paramètres. Instrumenter le thread d’interface (temps passé sur le dispatcher WPF, opérations longues signalées dans les journaux) pour trouver et prévenir les gels.
 - **Encoche trop rapide.** L’encoche en haut de l’écran apparaît dès que la souris passe et gêne les onglets du navigateur. Ajouter un délai de survol et l’annulation si la souris s’éloigne, sans attendre la refonte de la 0.13.1.
@@ -88,9 +84,24 @@ Demandes de Pierre du 30 novembre 2026. Démarrage après la fusion de la 0.12.8
 
 **Critères d’acceptation.** Aucun gel perceptible en ouvrant les menus et les paramètres, mesuré par l’instrumentation. L’encoche ne s’ouvre plus au simple passage de la souris vers les onglets. Aucune mention commerciale restante dans l’interface. Tous les réglages utiles restent accessibles et gardent leur effet. Suite Core complète, mise à niveau et mise à jour intégrée au vert sur le runner Windows x64. Vérification manuelle par Pierre.
 
+### 🚧 0.12.10 · Canaux de mise à jour Stable et Bêta
+
+Demande de Pierre du 30 novembre 2026 : tester une version depuis l’application avant sa publication stable, sans télécharger d’installateur. En cours dans la [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14), sans autre fonction dans son périmètre. Démarrage après la fusion de la 0.12.9 (mêmes fichiers de paramètres, d’icône de notification et de workflow). Gratuité, vérifications d’intégrité et publication manuelle inchangées.
+
+- **Deux canaux.** Stable, activé par défaut, reçoit uniquement les versions `X.Y.Z`. Bêta, activé par le réglage « Recevoir les versions bêta » dans Paramètres › Général › Mises à jour, reçoit les versions `X.Y.Z-beta.N` et les stables, la plus récente l’emportant.
+- **Un seul canal Velopack.** `pleycompanion-win-x64` reste le même. Les bêtas sont publiées comme préversions GitHub, jamais « Latest ». L’application lit les préversions seulement en canal Bêta.
+- **Stable ne reçoit jamais de bêta**, grâce à trois barrières indépendantes : Velopack écarte les préversions GitHub, un filtre testé dans Core écarte toute version avec suffixe de préversion, et le workflow refuse de publier une bêta comme release normale ou une stable comme préversion.
+- **Retour au canal Stable** sans perte de données ni rétrogradation : l’application garde la bêta installée jusqu’à la stable suivante et l’explique dans le panneau des mises à jour.
+- **Publication.** Deux actions manuelles dans `windows-publish.yml` : `preparer-beta` crée un brouillon de préversion avec les mêmes contrôles d’intégrité qu’une stable, puis `publier-beta` publie après confirmation `PUBLIER BETA X.Y.Z-beta.N` et l’accord de Pierre. Les actions stables refusent toute version avec suffixe. Au plus 9 bêtas publiées depuis la dernière stable, car Velopack ne lit que les 10 dernières releases.
+- **Vérification.** Tests Core (canal par défaut, filtre, ordre SemVer, changement de canal à chaque étape d’une mise à jour). Le job `windows-update` simule l’API GitHub avec une stable et une préversion : Stable ignore la bêta, Bêta l’installe, le retour à Stable ne rétrograde rien, une stable plus récente est installée et une bêta publiée par erreur comme stable est ignorée. Le profil reste intact à chaque étape. `windows-verify-release.yml` refait ces contrôles sur le vrai flux après une bêta.
+
+**Conséquence.** La 0.12.9 et la 0.12.10 arrivent par le canal Stable. Les premières bêtas utilisables seront celles de la 0.13.0.
+
+**Vérifications manuelles pour Pierre.** Le réglage bêta est désactivé et le panneau affiche « Stable ». Une fois activé, la bêta publiée est proposée, installée, et l’application redémarre en `X.Y.Z-beta.N`. Une fois désactivé, rien n’est rétrogradé. Réglages, clés, modèles et raccourcis sont intacts.
+
 ### 📋 0.13.0 · Curseur animé Éclat
 
-Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.9.
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.10. Premières versions bêta distribuées par le canal Bêta.
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (suivi, veille, écoute, réflexion, parole, vol, pointage, clic, rangement).
 - Éclat par défaut pour les nouveaux profils seulement. Les profils existants gardent leur apparence, et les autres formes et couleurs restent disponibles.

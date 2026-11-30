@@ -23,10 +23,11 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 ## État actuel
 
 - Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8) et **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- Brouillon de GitHub Release `v0.12.8` préparé. Sa publication attend l’autorisation explicite de Pierre.
-- Ensuite : 0.12.9 stabilisation et nettoyage (gel du menu, encoche trop rapide, références commerciales, options), première mise à jour distribuée depuis l’application, 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
+- Publiées sur les GitHub Releases du dépôt le 30 novembre 2026, avec l’autorisation de Pierre : **0.12.8**, puis **0.12.9** (stabilisation et nettoyage, PR #11), première vraie mise à jour distribuée depuis l’application. La mise à jour 0.12.8 → 0.12.9 par le vrai flux a été vérifiée. Pierre teste la 0.12.9.
+- En cours : **0.12.10**, canaux de mise à jour Stable et Bêta (PR #14).
+- Ensuite : 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
 - PleyCompanion est entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
-- L’installateur est non signé. Aucune release n’est encore publique. Chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. La 0.12.9 sera la première vraie mise à jour distribuée depuis l’application. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
+- L’installateur est non signé. Chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
 ## Organisation de l’équipe
 
