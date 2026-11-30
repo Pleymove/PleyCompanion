@@ -121,6 +121,7 @@ function Velopack-LogSince([long] $offset) { Read-Since $velopackLog $offset }
 try {
     # 1. No connection: nothing listens on port 9.
     $lines = Invoke-Scenario 'scenario-1-no-connection' 'http://127.0.0.1:9/' 20
+    if (!($lines -match '^build: update test build')) { throw 'The installer under test is not an update test build (build-release.ps1 -UpdateTestFeed).' }
     if (!($lines -match 'check: failed, Network')) { throw 'The closed port was not reported as a network failure.' }
 
     # 2. Invalid package: every package is corrupted (the delta, then the full package it falls back to).

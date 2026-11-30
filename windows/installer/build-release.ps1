@@ -15,6 +15,9 @@
     Where the app is published before packaging (default windows\publish\win-x64).
 .PARAMETER ReleaseDirectory
     Where the packages are written (default windows\Releases\win-x64).
+.PARAMETER UpdateTestFeed
+    Builds an update test build, which reads PLEY_UPDATE_FEED (a feed on this PC). For the CI update
+    test only: never publish such a build. Without it, the app reads only GitHub releases.
 #>
 [CmdletBinding()]
 param(
@@ -22,7 +25,8 @@ param(
     [string] $ReleaseNotes,
     [string] $PreviousReleaseDirectory,
     [string] $PublishDirectory,
-    [string] $ReleaseDirectory
+    [string] $ReleaseDirectory,
+    [switch] $UpdateTestFeed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -66,7 +70,8 @@ try {
     }
 
     Write-Host "Publishing PleyCompanion $Version (win-x64)"
-    dotnet publish $project -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true "-p:Version=$Version" -o $publishDirectory
+    $testFeed = if ($UpdateTestFeed) { Write-Host 'Update test build: PLEY_UPDATE_FEED is honoured. Never publish it.'; 'true' } else { 'false' }
+    dotnet publish $project -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true "-p:Version=$Version" "-p:PleyUpdateTestFeed=$testFeed" -o $publishDirectory
     Copy-Item -LiteralPath ../LICENSE -Destination $publishDirectory
 
     $notesArguments = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }

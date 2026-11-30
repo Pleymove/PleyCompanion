@@ -110,6 +110,26 @@ jobs:
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Check that the installed public build reads only GitHub releases
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          # The 0.12.8 the upgrade step installed, asked to use a local feed: a public build must ignore it
+          # and query Pleymove/PleyCompanion's GitHub releases (up to date while nothing is published).
+          $report = Join-Path $env:RUNNER_TEMP 'public-feed-check.txt'
+          $env:PLEY_UPDATE_FEED = 'http://127.0.0.1:9/'
+          $run = Start-Process (Join-Path $env:RUNNER_TEMP 'pley-upgrade-install/current/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-update', ('"{0}"' -f $report))
+          if (!$run.WaitForExit(120000)) { Stop-Process -Id $run.Id -Force; throw 'The feed check timed out.' }
+          $lines = Get-Content $report
+          $lines
+          '### Public build and the update feed' >> $env:GITHUB_STEP_SUMMARY
+          $lines | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          "- exit $($run.ExitCode) (10: up to date, 20: GitHub unreachable or rate limited)" >> $env:GITHUB_STEP_SUMMARY
+          if (!($lines -contains 'build: public build (GitHub releases only)') -or !($lines -contains 'feed: https://github.com/Pleymove/PleyCompanion/releases')) {
+            throw 'The public build did not keep to the GitHub feed.'
+          }
+          if ($run.ExitCode -notin 0, 10, 20) { throw "Unexpected exit code $($run.ExitCode)." }
+
       - name: Capture and compare the 0.12.6 and 0.12.8 launchers
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
@@ -263,10 +283,11 @@ jobs:
       - name: Package this version and a later test version with its delta
         run: |
           $temp = $env:RUNNER_TEMP
-          ./installer/build-release.ps1 -ReleaseNotes release-notes/0.12.8.md `
+          # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.8.md `
               -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
-          # Never published: a version above this one, packed with this one as its delta base.
-          ./installer/build-release.ps1 -Version '0.12.9-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
+          # A version above this one, packed with this one as its delta base.
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.9-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-a-release" -PublishDirectory "$temp/pley-b-publish" -ReleaseDirectory "$temp/pley-b-release"
           Get-ChildItem "$temp/pley-b-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
 
@@ -290,3 +311,35 @@ jobs:
           name: windows-x64-update-test
           path: ${{ runner.temp }}/update-test
           if-no-files-found: warn
+
+  # 0.12.7 (PR #8, not yet on main) upgraded by the 0.12.8 installer, with the same checks as from 0.12.6.
+  windows-upgrade-from-0127:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Package this version
+        run: ./installer/build-release.ps1
+
+      - name: Verify upgrade from 0.12.7 and fresh launch
+        timeout-minutes: 20
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-0127-baseline'
+          # 0.12.7 as validated in CI: the head of PR #8 (claude/project-thread-05kw54).
+          git worktree add --detach $baseline 4532e0b95f76619e614ebe430899f743c2c91254
+          & (Join-Path $baseline 'windows/installer/build-release.ps1')
+          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
+              -ExpectedBaselineVersion '0.12.7.0' -ExpectedVersion '0.12.8.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+          '### Installation and upgrade from 0.12.7' >> $env:GITHUB_STEP_SUMMARY
+          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY

@@ -1,6 +1,6 @@
 // --pley-smoke-update <report> [--retry] [--apply]: the updater the settings panel drives, run
 // headless by the update test (windows/scripts/test-update.ps1) on an installed build. It checks the
-// feed (PLEY_UPDATE_FEED names the test feed on this PC), downloads with progress, retries once when
+// feed (in an update test build, PLEY_UPDATE_FEED names the test feed on this PC), downloads with progress, retries once when
 // asked, and with --apply hands the package to Velopack, which quits, applies and restarts the app.
 // Each step is a line of the report. Exit codes: 0 ready (or applying), 10 up to date, 20 check
 // failed, 30 download failed (network), 31 package invalid, 32 download failed (other).
@@ -33,6 +33,7 @@ internal static class UpdateSmoke
         }, silentApply: true);
         var controller = new UpdateController(engine, Preferences.InMemory());
         Report($"installed: {controller.CurrentVersion}");
+        Report($"build: {(VelopackUpdateEngine.IsUpdateTestBuild ? "update test build (reads PLEY_UPDATE_FEED)" : "public build (GitHub releases only)")}");
         Report($"feed: {engine.FeedDescription}");
         if (!controller.IsConfigured)
         {

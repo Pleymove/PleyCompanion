@@ -1,7 +1,8 @@
 // Velopack behind Core's UpdateController. The feed is the GitHub releases of Pleymove/PleyCompanion,
 // read anonymously (no token ships with the app; draft releases stay invisible), on the
-// pleycompanion-win-x64 channel. Only the update tests may name another feed, on this PC
-// (UpdateFeed.OverrideVariable). Velopack verifies every package's size and SHA-256 against the
+// pleycompanion-win-x64 channel. Only an update test build (compiled with PLEY_UPDATE_TEST_FEED by
+// build-release.ps1 -UpdateTestFeed, never published) may name another feed, and only on this PC
+// (UpdateFeed.OverrideVariable): in a public build no variable or argument can change the feed. Velopack verifies every package's size and SHA-256 against the
 // feed, tries the delta packages first and falls back to the full one when a delta fails.
 
 using System.IO;
@@ -21,16 +22,30 @@ public sealed class VelopackUpdateEngine : IUpdateEngine
 
     /// <param name="requestExit">Quits the app once Velopack's updater waits for it (it applies the update, then starts the app again).</param>
     /// <param name="silentApply">Hides Velopack's own progress window while it applies (the headless update test).</param>
+    /// <summary>True in an update test build, which never ships (see the comment at the top).</summary>
+    public const bool IsUpdateTestBuild =
+#if PLEY_UPDATE_TEST_FEED
+        true;
+#else
+        false;
+#endif
+
     public VelopackUpdateEngine(Action requestExit, bool silentApply = false)
     {
         this.requestExit = requestExit;
         this.silentApply = silentApply;
-        var feedOverride = UpdateFeed.AllowedOverride(Environment.GetEnvironmentVariable(UpdateFeed.OverrideVariable));
-        if (Environment.GetEnvironmentVariable(UpdateFeed.OverrideVariable) is { Length: > 0 } && feedOverride is null)
+        var requested = Environment.GetEnvironmentVariable(UpdateFeed.OverrideVariable);
+#if PLEY_UPDATE_TEST_FEED
+        var feedOverride = UpdateFeed.AllowedOverride(requested);
+        if (requested is { Length: > 0 } && feedOverride is null)
         {
             AppLog.Write($"updates: {UpdateFeed.OverrideVariable} ignored (only a feed on this PC is allowed)");
         }
-        FeedDescription = feedOverride ?? AppIdentity.RepositoryUrl + "/releases";
+#else
+        string? feedOverride = null;
+        if (requested is { Length: > 0 }) AppLog.Write($"updates: {UpdateFeed.OverrideVariable} ignored (public build: GitHub releases only)");
+#endif
+        FeedDescription = feedOverride is null ? AppIdentity.RepositoryUrl + "/releases" : $"{feedOverride} (update test build)";
         try
         {
             IUpdateSource source = feedOverride switch

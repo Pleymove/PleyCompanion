@@ -21,9 +21,11 @@ Le téléchargement ne démarre que sur demande, et l’installation seulement a
 | `Core/Updates/UpdateText.cs` | Textes du panneau, tailles, date de la dernière vérification, nouveautés Markdown en texte simple. |
 | `Windows/Companion/VelopackUpdateEngine.cs` | Velopack `UpdateManager` + `GithubSource` anonyme, canal `pleycompanion-win-x64`. |
 | `Windows/MainWindow/SettingsUpdatesPanel.cs` | Le panneau graphite et violet, mis à jour sur place. |
-| `.github/workflows/windows-publish.yml` | Publication manuelle d’une version sur GitHub Releases. |
+| `.github/workflows/windows-publish.yml` | Préparation automatique d’un brouillon pour chaque version arrivée sur `main`, publication manuelle. |
+| `.github/workflows/windows-verify-release.yml` | Après une publication, vraie mise à jour à travers GitHub Releases. |
 
 - **Source unique** : `https://github.com/Pleymove/PleyCompanion`, lue sans jeton. Aucun jeton n’est embarqué dans l’application. Les brouillons et les préversions (prerelease) sont invisibles pour l’application.
+- **Aucune redirection possible dans une version publique** : la variable `PLEY_UPDATE_FEED` n’est lue que par une « version de test des mises à jour », compilée exprès pour la CI avec `build-release.ps1 -UpdateTestFeed` (constante `PLEY_UPDATE_TEST_FEED`), et seulement pour une adresse de ce PC. Dans les versions publiques, ce code n’est pas compilé : aucune variable d’environnement ni aucun argument ne change le flux. La CI le vérifie sur l’installateur public, et le workflow de publication le revérifie avant chaque brouillon.
 - **Intégrité** : Velopack compare la taille et le SHA-256 de chaque paquet téléchargé avec le flux `releases.pleycompanion-win-x64.json` de la publication. Un paquet non conforme est supprimé et rien n’est installé.
 - **Différentiel** : si la version installée a gardé son paquet complet, Velopack télécharge d’abord le paquet delta, plus léger. En cas d’échec du delta, il bascule automatiquement sur le paquet complet.
 - **Données conservées** : les réglages, clés API, modèles vocaux et raccourcis sont dans `%LOCALAPPDATA%\PleyCompanion`, hors du dossier de l’application que Velopack remplace. Ils ne sont jamais touchés.
@@ -31,41 +33,37 @@ Le téléchargement ne démarre que sur demande, et l’installation seulement a
 
 ## Limites actuelles, sans signature numérique
 
-L’installateur et l’application ne sont pas signés (voir [code-signing.md](code-signing.md)).
+L’installateur, les paquets et l’application ne sont pas signés numériquement (voir [code-signing.md](code-signing.md)).
 
-- À la **première installation**, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Il faut cliquer sur « Informations complémentaires » puis « Exécuter quand même ». Les mises à jour suivantes passent par Velopack et ne déclenchent pas SmartScreen.
-- Le SHA-256 protège contre un fichier abîmé ou tronqué, pas contre une publication malveillante : le flux et les paquets viennent de la même publication GitHub. La sécurité repose donc sur HTTPS et sur le contrôle du dépôt (compte GitHub de Pierre, double authentification, publication réservée au workflow manuel).
-- Un antivirus peut examiner plus longuement un exécutable non signé après une mise à jour.
-- Une signature (par exemple SignPath Foundation, gratuite pour les projets libres) supprimerait l’avertissement SmartScreen. Elle n’est pas activée et ne le sera pas sans l’accord de Pierre.
+- Windows SmartScreen, Smart App Control ou un antivirus peuvent afficher des avertissements ou bloquer l’exécution, à l’installation comme après une mise à jour. Rien ne garantit qu’ils disparaissent, et cette documentation ne donne aucun moyen de les contourner : chacun décide selon les règles de son poste.
+- Le SHA-256 protège contre un fichier abîmé ou tronqué, pas contre une publication malveillante : le flux et les paquets viennent de la même publication GitHub. La sécurité repose donc sur HTTPS et sur le contrôle du dépôt (compte GitHub de Pierre, double authentification, publication réservée au workflow manuel ou à Pierre).
+- Une signature (par exemple SignPath Foundation, gratuite pour les projets libres) améliorerait la confiance accordée par Windows, sans garantie non plus. Elle n’est pas activée et ne le sera pas sans l’accord de Pierre.
 
-## Première publication sur GitHub Releases
+## Préparer et publier une version
 
-À faire **une seule fois que la PR 0.12.8 est validée et fusionnée dans `main`, et seulement avec l’accord explicite de Pierre**.
+Chaque version validée arrive sur `main` par une PR. Ensuite :
 
-1. Vérifier que `windows/Directory.Build.props` indique `0.12.8` sur `main` et que le dernier run « Windows x64 - build, tests and installer » de `main` est vert.
-2. Relire les nouveautés : `windows/release-notes/0.12.8.md`. Elles s’affichent dans l’application et sur la page de la publication.
-3. Ouvrir **Actions › Windows x64 - publish a GitHub release › Run workflow** ([lien direct](https://github.com/Pleymove/PleyCompanion/actions/workflows/windows-publish.yml)).
-4. Choisir la branche `main`, puis remplir :
-   - Version : `0.12.8`
-   - Confirmation : `PUBLIER 0.12.8`
-   - Publication : `brouillon` (recommandé la première fois)
-5. Le workflow vérifie la demande, compile, lance les tests Core, construit les paquets Velopack, vérifie chaque SHA-256, crée le brouillon `v0.12.8`, le retélécharge depuis GitHub et revérifie `SHA256SUMS.txt`. Le résumé du run liste les fichiers et leurs empreintes.
-6. Ouvrir [Releases](https://github.com/Pleymove/PleyCompanion/releases) : le brouillon « PleyCompanion 0.12.8 » contient `PleyCompanion-Setup.exe`, `PleyCompanion.Windows-0.12.8-…-full.nupkg`, `releases.pleycompanion-win-x64.json` et `SHA256SUMS.txt`. Tant qu’il reste un brouillon, aucune application ne le voit.
-7. Pour publier : « Edit », cocher « Set as the latest release », puis « Publish release ». L’étiquette `v0.12.8` est alors créée sur le commit publié.
-8. Installer une dernière fois à la main `PleyCompanion-Setup.exe` depuis la publication (ou garder la 0.12.8 installée depuis l’artefact de la PR). Les versions suivantes arriveront par l’application.
+1. **Préparation automatique d’un brouillon.** Quand `windows/Directory.Build.props` change sur `main`, le workflow « Windows x64 - prepare and publish a GitHub release » compile, lance les tests Core, construit une version publique, fabrique les paquets Velopack (avec le paquet différentiel depuis la publication précédente), vérifie chaque SHA-256, crée le brouillon `vX.Y.Z`, le retélécharge et revérifie `SHA256SUMS.txt`. Un brouillon est invisible pour les applications installées. Si un brouillon ou une publication existe déjà pour cette version, rien n’est remplacé. Le brouillon peut aussi être demandé à la main : Run workflow › `preparer-brouillon`.
+2. **Relecture par Pierre** sur la page [Releases](https://github.com/Pleymove/PleyCompanion/releases) : nouveautés (`windows/release-notes/X.Y.Z.md`), fichiers `PleyCompanion-Setup.exe`, `PleyCompanion.Windows-X.Y.Z-…-full.nupkg` (et `-delta.nupkg` à partir de la deuxième publication), `releases.pleycompanion-win-x64.json`, `SHA256SUMS.txt`.
+3. **Publication, uniquement avec l’accord explicite de Pierre** : [Actions › Windows x64 - prepare and publish a GitHub release › Run workflow](https://github.com/Pleymove/PleyCompanion/actions/workflows/windows-publish.yml), branche `main`, action `publier-brouillon`, version `X.Y.Z`, confirmation `PUBLIER X.Y.Z`. Le workflow revérifie le brouillon (empreintes, flux, commit présent sur `main`), le publie comme dernière version et contrôle ce que voit l’API GitHub anonyme. Publier le brouillon directement depuis GitHub (« Edit », « Publish release ») est aussi possible.
+4. **Vérification du vrai flux GitHub.** À chaque publication, le workflow « Windows x64 - verify the published update feed » installe la version publiée précédente depuis sa propre publication, laisse l’application vérifier GitHub sans jeton, télécharger, vérifier et appliquer la nouvelle version, puis contrôle le redémarrage. Pour la toute première publication, il n’y a pas de version précédente : il installe la 0.12.8 publiée et vérifie qu’elle lit le flux GitHub et se trouve à jour. La vraie mise à jour par GitHub sera contrôlée à la publication suivante. Il peut être relancé à la main (Run workflow, avec une version de départ au choix).
 
-Pour une version suivante (0.12.9…) : même procédure. Le workflow récupère alors la publication précédente pour fabriquer le paquet différentiel.
+### Première publication (0.12.8)
 
-Option recommandée : dans **Settings › Environments › publication-windows**, ajouter Pierre comme « Required reviewer ». Chaque publication attendra alors son approbation dans GitHub avant de démarrer.
+Après la fusion de la PR 0.12.8 dans `main`, le brouillon `v0.12.8` est préparé automatiquement (étape 1). Ensuite, avec l’accord de Pierre seulement : étapes 2 à 4. Puis installer `PleyCompanion-Setup.exe` de la publication sur le PC de Pierre (ou garder la 0.12.8 déjà installée depuis l’artefact de la PR) ; les versions suivantes arriveront par l’application.
 
-Ce que le workflow refuse : un lancement depuis une autre branche que `main` ou sur un commit qui n’est plus le dernier de `main`, une version différente de `Directory.Build.props`, une version pas plus récente que la dernière publiée, une confirmation inexacte, une étiquette ou une publication (même brouillon) déjà existante. Rien n’est jamais remplacé : pour refaire une publication, il faut supprimer soi-même le brouillon.
+Option recommandée : dans **Settings › Environments › publication-windows**, ajouter Pierre comme « Required reviewer ». Chaque publication attendra alors aussi son approbation dans GitHub.
+
+Ce que le workflow refuse : une autre branche que `main`, un brouillon préparé sur un commit qui n’est plus le dernier de `main`, une version différente de `Directory.Build.props` ou pas plus récente que la dernière publiée, une confirmation inexacte, une étiquette ou une publication déjà existante pour la préparation, l’absence d’un brouillon unique pour la publication. Rien n’est jamais remplacé : pour refaire un brouillon, il faut d’abord le supprimer soi-même.
 
 ## Validation automatique (CI)
 
 Le job `windows-update` du workflow « Windows x64 - build, tests and installer » réalise une vraie mise à jour sur le runner Windows :
 
-1. Il construit la 0.12.8 et une version de test `0.12.9-updatetest.1` (jamais publiée), avec son paquet différentiel.
+1. Il construit, en versions de test des mises à jour (`-UpdateTestFeed`), la 0.12.8 et une version `0.12.9-updatetest.1` jamais publiée, avec son paquet différentiel.
 2. Il installe la 0.12.8 avec `PleyCompanion-Setup.exe` et crée un profil avec réglages, fausses clés API, marqueurs de modèles Parakeet Ultra et Pocket Estelle et raccourcis.
-3. `scripts/update-feed-server.py` sert le flux sur `127.0.0.1` dans plusieurs situations. La variable `PLEY_UPDATE_FEED`, acceptée uniquement pour une adresse locale, y redirige l’application installée.
+3. `scripts/update-feed-server.py` sert le flux sur `127.0.0.1` dans plusieurs situations. La variable `PLEY_UPDATE_FEED`, lue seulement par ces versions de test et seulement pour une adresse locale, y redirige l’application installée.
 4. Scénarios (`scripts/test-update.ps1`) : connexion impossible, paquets invalides, delta invalide avec repli sur le paquet complet, téléchargement coupé à mi-parcours puis « Réessayer », et enfin la vraie mise à jour : l’application est ouverte sur le panneau et `scripts/update-ui-driver.ps1` appuie par UI Automation sur « Rechercher les mises à jour », « Télécharger », puis « Installer et redémarrer ». Le test attend le redémarrage en 0.12.9 et vérifie que le profil est intact.
 5. Rapports, journaux, flux et captures d’écran : artefact `windows-x64-update-test`.
+
+Les autres jobs vérifient aussi la mise à niveau par l’installateur depuis la 0.12.6 et depuis la 0.12.7 (préférences, clés, modèles conservés), et que l’installateur public ignore `PLEY_UPDATE_FEED` et interroge le vrai flux GitHub.
