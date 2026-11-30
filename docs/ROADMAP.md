@@ -4,7 +4,7 @@ Mise à jour : 30 novembre 2026. Plateforme prioritaire : Windows 11 x64, puis m
 
 Ce document dit ce qui est livré, ce qui est en cours et ce qui vient ensuite. Il est mis à jour dans chaque PR qui livre une version ou termine une étude. Les règles de travail sont dans [AGENTS.md](../AGENTS.md).
 
-Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · 📋 prévu · 💤 plus tard
+Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · 📝 spécification rendue · 📋 prévu · 💤 plus tard
 
 ## Versions livrées
 
@@ -50,11 +50,11 @@ Elles avancent en parallèle de la 0.12.7 et ne modifient pas le code. Chaque é
 
 | Étude | Question principale | Document | État | Suite proposée |
 |---|---|---|---|---|
-| Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 🔎 en cours | À venir |
-| Compréhension de l’écran et guidage visuel | Comment voir l’écran, désigner le bon élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | ✅ spécification rendue | Mission « Guidage précis et écran privé » |
-| Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | ✅ spécification rendue | Test sans code, puis missions H1 et H2 |
+| Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 📝 spécification rendue | Missions « Curseur Pley 1 » et « Curseur Pley 2 » |
+| Compréhension de l’écran et guidage visuel | Comment voir l’écran, désigner le bon élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | 📝 spécification rendue | Mission « Guidage précis et écran privé » |
+| Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | 📝 spécification rendue | Test sans code, puis missions H1 et H2 |
 
-Les numéros de version ci-dessous sont provisoires. L’ordre définitif sera fixé avec Pierre une fois les trois spécifications rendues.
+Les numéros de version ci-dessous sont provisoires et l’ordre reste à confirmer par Pierre.
 
 ## Bases déjà présentes dans le code
 
@@ -70,7 +70,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **Hermes · niveau 0, test sans code (possible dès maintenant).** Dans les paramètres, choisir « serveur compatible OpenAI » avec l’adresse et la clé d’un profil Hermes dédié. Il faut d’abord activer l’API de Hermes et relier le PC au serveur par un réseau privé. Les questions à trancher sont dans l’[étude Hermes](etudes/hermes.md#8-questions-pour-pierre).
 
-**📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
+**📋 0.12.8 (proposé) · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
 
 - La voie « question » (Parakeet, Claude, Estelle) utilise enfin la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
 - La cible transmise au curseur porte un rectangle et un niveau de confiance. Pas de clic automatique en confiance basse.
@@ -87,7 +87,17 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **📋 Hermes H2 · Hermes comme voie agent.** Tâches longues via `/v1/runs`, suivi dans l’îlot, approbations à la voix, carte de résultat. Remplace la voie Codex héritée sans la supprimer.
 
-**🔎 Curseur animé.** Version à fixer quand l’étude sera rendue. Il s’appuie sur la cible enrichie (rectangle et confiance) livrée par la 0.12.8.
+**📋 0.12.9 (proposé) · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
+
+- Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (écoute, réflexion, parole, vol, pointage, recherche, introuvable).
+- Textes du curseur en français. Les apparences existantes restent disponibles et un choix déjà fait est conservé.
+- Respect de « Réduire les animations », du contraste élevé et de Narrateur.
+- Boucle d’animation arrêtée au repos, avec une sonde CPU et des captures avant/après dans la CI.
+- Cadre autour de la cible et anneau de recherche, à partir du rectangle et de la confiance livrés par la mission précédente.
+
+**💤 Curseur Pley 2.** Prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
+
+**Pourquoi cet ordre.** Le guidage précis corrige d’abord un défaut réel de la configuration préférée (Claude pointe parfois à côté) et produit le rectangle et la confiance que le nouveau curseur affiche. Les deux missions touchent `Core/Companion/OverlayModel.cs` : elles ne doivent pas tourner en même temps. L’ordre inverse est possible si Pierre préfère voir d’abord le nouveau curseur.
 
 **Autres sujets prévus**
 
