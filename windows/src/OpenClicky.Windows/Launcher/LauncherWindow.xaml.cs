@@ -2,11 +2,13 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Launcher;
 using OpenClicky.Core.Platform;
 using OpenClicky.Windows.Platform;
@@ -25,6 +27,7 @@ public partial class LauncherWindow : Window
     private readonly Dictionary<string, BitmapSource?> icons = new();
     private readonly nint handle;
     private readonly ContextMenu shortcutMenu;
+    private readonly IDisposable appearanceObservation;
     private CancellationTokenSource? pending;
     private bool filesOnly;
     private bool catalogLoading = true;
@@ -43,10 +46,12 @@ public partial class LauncherWindow : Window
     internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry)
     {
         InitializeComponent();
-        PleyAppearance.Apply(this);
-        SystemParameters.StaticPropertyChanged += AppearanceChanged;
         this.screens = screens;
         this.preferences = preferences;
+        ApplyAppearance();
+        SystemParameters.StaticPropertyChanged += AppearanceChanged;
+        appearanceObservation = preferences.Observe(DictationSettings.Keys.ReduceAnimation,
+            () => Dispatcher.InvokeAsync(ApplyAppearance));
         tools = registry;
         apps = new(desktop, preferences);
         files = new(() => new[] { "desktop", "documents", "downloads" }.Select(desktop.KnownFolderPath));
@@ -75,7 +80,7 @@ public partial class LauncherWindow : Window
         Query.TextChanged += (_, _) => Refresh();
         Results.SelectionChanged += (_, _) => UpdateActionHint();
         Results.MouseDoubleClick += (_, _) => Execute(false);
-        Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; Cancel(); UnregisterHotKey(handle, registeredId); };
+        Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; appearanceObservation.Dispose(); Cancel(); UnregisterHotKey(handle, registeredId); };
     }
 
     internal async Task Load()
@@ -133,9 +138,11 @@ public partial class LauncherWindow : Window
             : row.Category == "Calculatrice" ? "↵  Copier le résultat" : row.Category == "Commandes" ? "↵  Exécuter" : "↵  Ouvrir";
     }
 
-    private void AppearanceChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
+    private void AppearanceChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.InvokeAsync(ApplyAppearance);
+
+    private void ApplyAppearance()
     {
-        PleyAppearance.Apply(this);
+        PleyAppearance.Apply(this, preferences.GetBool(DictationSettings.Keys.ReduceAnimation));
         SearchProgress.IsIndeterminate = PleyAppearance.GetMotionEnabled(this);
         SearchProgress.Value = 100;
         if (!PleyAppearance.GetMotionEnabled(this))
@@ -144,7 +151,7 @@ public partial class LauncherWindow : Window
             Opacity = 1;
             if (closing) { Hide(); closing = false; }
         }
-    });
+    }
 
     private void UpdateState()
     {
@@ -161,6 +168,7 @@ public partial class LauncherWindow : Window
         ModeLabel.Text = filesOnly ? "FICHIERS ET DOSSIERS" : "RECHERCHE LOCALE";
         Footer();
         UpdateActionHint();
+        if (!busy) UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
     internal bool HasShortcut => registeredId != 0;
 
@@ -220,7 +228,7 @@ public partial class LauncherWindow : Window
         searchError = null;
         searchingFiles = query.Length >= 2;
         Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, un fichier…";
-        Hint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
         var appIcons = new List<(int Index, string Path)>();
         if (!filesOnly)

@@ -32,8 +32,8 @@ internal static class LauncherProbe
         using var blocker = new HwndSource(new HwndSourceParameters("Launcher conflict probe") { ParentWindow = new nint(-3) });
         if (!RegisterHotKey(blocker.Handle, 91, 0x4001, 0x20))
             throw new InvalidOperationException($"Cannot reserve Alt+Space: {Marshal.GetLastWin32Error()}");
-        var window = new LauncherWindow(screens, new DesktopActionExecutor(),
-            new Preferences(Path.Combine(folder, "probe.json")), new LocalToolRegistry());
+        var preferences = new Preferences(Path.Combine(folder, "probe.json"));
+        var window = new LauncherWindow(screens, new DesktopActionExecutor(), preferences, new LocalToolRegistry());
         app.Startup += async (_, _) =>
         {
             try
@@ -111,7 +111,9 @@ internal static class LauncherProbe
                 var appearance = typeof(LauncherWindow).Assembly.GetType("OpenClicky.Windows.Theme.PleyAppearance");
                 if (appearance?.GetField("MotionEnabledProperty")?.GetValue(null) is DependencyProperty motion)
                 {
-                    window.SetValue(motion, false);
+                    preferences.Set("dictation.reduceAnimation", true);
+                    await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    Check(window.GetValue(motion) is false, "Application reduced-motion preference");
                     Press(Key.Escape);
                     Check(!window.IsVisible, "Immediate reduced-motion dismissal");
                     window.Toggle();

@@ -3,6 +3,7 @@ param([Parameter(Mandatory)] [string] $Directory)
 $ErrorActionPreference = 'Stop'
 $before = Get-Content (Join-Path $Directory 'before/metrics.json') -Raw | ConvertFrom-Json
 $after = Get-Content (Join-Path $Directory 'after/metrics.json') -Raw | ConvertFrom-Json
+if ($before.framework -ne $after.framework) { throw 'Different .NET runtime versions; comparison is invalid.' }
 if ($before.applicationQuery -ne $after.applicationQuery) { throw 'Different application queries; comparison is invalid.' }
 $report = @(
     '# Launcher 0.12.5 → 0.12.6 · Windows x64'

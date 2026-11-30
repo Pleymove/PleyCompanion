@@ -11,9 +11,9 @@ public static class PleyAppearance
     public static bool GetMotionEnabled(DependencyObject target) => (bool)target.GetValue(MotionEnabledProperty);
     public static void SetMotionEnabled(DependencyObject target, bool value) => target.SetValue(MotionEnabledProperty, value);
 
-    internal static void Apply(FrameworkElement target)
+    internal static void Apply(FrameworkElement target, bool reduceMotion = false)
     {
-        SetMotionEnabled(target, SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast);
+        SetMotionEnabled(target, !reduceMotion && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast);
         string[] keys = ["Pley.Surface", "Pley.Surface.Raised", "Pley.Surface.Hover", "Pley.Border", "Pley.Divider",
             "Pley.Text", "Pley.Text.Secondary", "Pley.Accent", "Pley.Selection", "Pley.Focus"];
         Brush[] contrast = [SystemColors.WindowBrush, SystemColors.WindowBrush, SystemColors.ControlBrush,
