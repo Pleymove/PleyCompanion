@@ -108,7 +108,7 @@ jobs:
 
       - name: Verify French CPU voice
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 10
+        timeout-minutes: 14
         run: |
           $report = Join-Path $env:RUNNER_TEMP 'windows-x64-voice.txt'
           $app = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
@@ -134,15 +134,15 @@ jobs:
           }
           if ($process.ExitCode -ne 0) { throw "Win32 clipboard probe failed with exit code $($process.ExitCode)." }
 
-      - name: Verify upgrade from launcher 0.12.3 and fresh launch
+      - name: Verify upgrade from 0.12.4 and fresh launch
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          git worktree add --detach $baseline c9d19d8b045c4122835538a7af53f97d8a602811
+          git worktree add --detach $baseline 0c5efac26b042ef152202b4dfc0a99476ae50f8b
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.3.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.4.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
@@ -155,6 +155,7 @@ jobs:
             ${{ runner.temp }}/windows-x64-voice.txt
             ${{ runner.temp }}/kokoro-fr.wav
             ${{ runner.temp }}/piper-fr.wav
+            ${{ runner.temp }}/pocket-estelle-fr.wav
             ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn
 

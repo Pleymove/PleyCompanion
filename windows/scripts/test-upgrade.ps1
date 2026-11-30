@@ -58,9 +58,9 @@ $model = Join-Path $models 'tokens.txt'
 $kokoro = Join-Path $profileDirectory 'Models/Kokoro/kokoro-multi-lang-v1_0'
 $voices = Join-Path $kokoro 'voices.bin'
 New-Item -ItemType Directory -Path $models, $kokoro | Out-Null
-'{"language":"de","speechVoice":"mac","kokoroSpeaker":30,"transcriptionProvider":"offline","anthropicApiKey":"ci-fake-anthropic-key","token":"ci-fake-token","openaiApiKey":"ci-fake-key","backendUrl":"http://127.0.0.1:1","extra":42}' |
+'{"language":"de","speechVoice":"piper-siwis","kokoroSpeaker":30,"transcriptionProvider":"parakeet","parakeetModel":"parakeet-ultra","anthropicApiKey":"ci-fake-anthropic-key","token":"ci-fake-token","openaiApiKey":"ci-fake-key","backendUrl":"http://127.0.0.1:1","extra":42}' |
     Set-Content -LiteralPath $shell -Encoding utf8NoBOM
-'{"dictation.engine":"moonshine","dictation.language":"en-GB","dictation.key":"rightShift","openclicky.firstRunTour.step":"dictate","isOpenClickyRealtimeVoiceEnabled":false}' |
+'{"dictation.engine":"parakeet","dictation.language":"en-GB","dictation.key":"rightShift","launcher.shortcut":2,"openclicky.firstRunTour.step":"dictate","isOpenClickyRealtimeVoiceEnabled":false}' |
     Set-Content -LiteralPath $preferences -Encoding utf8NoBOM
 'ci-model-file' | Set-Content -LiteralPath $model
 'ci-voice-file' | Set-Content -LiteralPath $voices
@@ -68,6 +68,7 @@ $hashes = Get-FileHash -LiteralPath @($shell, $preferences, $model, $voices)
 
 Install-PleyCompanion $Installer (Join-Path $env:RUNNER_TEMP 'pley-phase2-setup.log')
 $newVersion = [version](Get-Item $executable).VersionInfo.FileVersion
+if ($newVersion -ne [version]'0.12.5.0') { throw "Expected installer 0.12.5.0, got $newVersion." }
 if ($newVersion -le $baselineVersion) { throw "The new installer did not replace $baselineVersion with a later version." }
 foreach ($record in $hashes) {
     if ((Get-FileHash -LiteralPath $record.Path).Hash -ne $record.Hash) {
@@ -77,10 +78,10 @@ foreach ($record in $hashes) {
 Assert-StartsWithoutTour
 $upgradedShell = Get-Content -LiteralPath $shell -Raw | ConvertFrom-Json
 $upgradedPreferences = Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json
-if ($upgradedShell.language -ne 'de' -or $upgradedShell.speechVoice -ne 'mac' -or $upgradedShell.token -ne 'ci-fake-token' -or
+if ($upgradedShell.language -ne 'de' -or $upgradedShell.speechVoice -ne 'piper-siwis' -or $upgradedShell.token -ne 'ci-fake-token' -or
     $upgradedShell.openaiApiKey -ne 'ci-fake-key' -or $upgradedShell.extra -ne 42 -or $upgradedShell.kokoroSpeaker -ne 30 -or
-    $upgradedShell.anthropicApiKey -ne 'ci-fake-anthropic-key' -or $upgradedShell.transcriptionProvider -ne 'offline' -or
-    $upgradedPreferences.'dictation.engine' -ne 'moonshine' -or $upgradedPreferences.'dictation.language' -ne 'en-GB' -or
+    $upgradedShell.anthropicApiKey -ne 'ci-fake-anthropic-key' -or $upgradedShell.transcriptionProvider -ne 'parakeet' -or $upgradedShell.parakeetModel -ne 'parakeet-ultra' -or
+    $upgradedPreferences.'dictation.engine' -ne 'parakeet' -or $upgradedPreferences.'launcher.shortcut' -ne 2 -or $upgradedPreferences.'dictation.language' -ne 'en-GB' -or
     $upgradedPreferences.'dictation.key' -ne 'rightShift' -or (Get-FileHash -LiteralPath $model).Hash -ne $hashes[2].Hash -or
     (Get-FileHash -LiteralPath $voices).Hash -ne $hashes[3].Hash) {
     throw 'The first upgraded launch changed the former profile.'

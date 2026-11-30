@@ -306,7 +306,7 @@ internal static class SmokeCommands
         var scratch = Directory.CreateTempSubdirectory("pley-voice-smoke-").FullName;
         OpenClickyPaths.OverrideRoots(scratch, scratch);
         using var report = new StreamWriter(reportPath) { AutoFlush = true };
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(12));
         var cancellationToken = deadline.Token;
         const string sentence = "Bonjour, j’ai préparé le café. Où est passée la clé ?";
         try
@@ -436,6 +436,42 @@ internal static class SmokeCommands
                 session.Cancel();
             }
         }
+
+        var pocket = runtime.FindVoice(SpeechVoiceChoice.Pocket)!;
+        pocket.Download();
+        await WaitForModelAsync(() => pocket.State, cancellationToken);
+        if (SpeechVoiceChoices.Current() != SpeechVoiceChoice.Piper || ParakeetDictation.Current != ultra)
+            throw new InvalidOperationException("Pocket installation changed the user selection.");
+        // Preview through the same service used by Settings, before activation.
+        var preview = await pocket.AudioAsync(phrase, "fr", cancellationToken);
+        using (var previewReader = new WaveFileReader(new MemoryStream(preview)))
+            if (previewReader.TotalTime.TotalSeconds < 1) throw new InvalidOperationException("Pocket preview is empty.");
+        runtime.SelectVoice(VoiceModelCatalog.Pocket);
+        OpenClickyConfiguration.Reload();
+        if (SpeechVoiceChoices.Current() != SpeechVoiceChoice.Pocket || ParakeetDictation.Current != ultra)
+            throw new InvalidOperationException("Pocket activation did not persist or changed Ultra.");
+        var pocketWav = await CloudVoiceSpeaker.AudioAsync(phrase, SpeechVoiceChoices.Current(), cancellationToken: cancellationToken);
+        await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "pocket-estelle-fr.wav"), pocketWav, cancellationToken);
+        using (var pocketReader = new WaveFileReader(new MemoryStream(pocketWav)))
+        {
+            if (pocketReader.WaveFormat.SampleRate != 24_000 || pocketReader.TotalTime.TotalSeconds < 1)
+                throw new InvalidOperationException("Pocket assistant audio is invalid.");
+        }
+        using (var interrupted = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            interrupted.CancelAfter(50);
+            try
+            {
+                await pocket.AudioAsync(string.Join(" ", Enumerable.Repeat(phrase, 20)), "fr", interrupted.Token);
+                throw new InvalidOperationException("Pocket generation was not cancelled.");
+            }
+            catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { }
+        }
+        await pocket.RemoveAsync();
+        if (pocket.IsModelInstalled || SpeechVoiceChoices.Current() != SpeechVoiceChoice.Kokoro)
+            throw new InvalidOperationException("Pocket removal or local fallback failed.");
+        report.WriteLine("Pocket: verified download, preview, persisted activation, assistant WAV, cancellation and removal passed; Ultra selection preserved.");
+        runtime.SelectVoice(VoiceModelCatalog.Piper);
 
         await runtime.RemoveRecognizerAsync(VoiceModelCatalog.ParakeetUltra);
         await piper.RemoveAsync();
