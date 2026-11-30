@@ -17,6 +17,14 @@ internal static class LauncherProbe
     internal static int Run(string folder)
     {
         Directory.CreateDirectory(folder);
+        OpenClickyPaths.OverrideRoots(folder, folder);
+        try { return RunIsolated(folder); }
+        finally { OpenClickyPaths.ResetOverrides(); }
+    }
+
+    private static int RunIsolated(string folder)
+    {
+        Directory.CreateDirectory(folder);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         using var screens = new Screens();
         using var blocker = new HwndSource(new HwndSourceParameters("Launcher conflict probe") { ParentWindow = new nint(-3) });

@@ -1,6 +1,6 @@
 # Synthèse vocale naturelle : état de l'étude
 
-État : travail en cours, aucun nouveau moteur n'est proposé dans l'application. Un essai Pocket sur Windows est décrit ci-dessous ; aucun test d'écoute, mesure de premier son ou comparaison de mémoire n'a été réalisé.
+État : l'intégration 0.12.5 utilise désormais le moteur natif pour Estelle dans le catalogue, l'aperçu et les réponses de l'assistant. Le test de l'application publiée a validé téléchargement, activation persistée, génération, annulation et suppression. Voir [le guide actuel](../README.md#pocket-tts--estelle-0125) pour l'utilisation et les limitations. Les sections d'étude ci-dessous conservent les vérifications initiales ; le streaming natif et le maintien du moteur en mémoire sont reportés.
 
 ## Pocket TTS
 
@@ -14,7 +14,7 @@
 
 Le moteur [xn-ptts](https://github.com/gradium-ai/xn-ptts) est proposé sous licences MIT/Apache-2.0 ; les droits des modèles sont distincts. [Phonon 40M français](https://huggingface.co/gradium/phonon-40m-fr) est annoncé sous CC BY-NC 4.0 avec accès soumis à conditions ; ce n'est pas une substitution générale sans restriction commerciale. Aucun essai de ce modèle n'a été effectué ici.
 
-## Validation à terminer
+## Critères de validation initiaux (historique)
 
 Épingler et vérifier les binaires, les poids et les voix, puis tester sur Windows x64 le téléchargement, l'installation, la sélection, la suppression, la prévisualisation, les longues phrases et l'arrêt pendant génération et lecture. Mesurer sur le même matériel la latence jusqu'au premier échantillon, les temps froid et chaud, le facteur temps réel et le pic mémoire du processus moteur. Contrôler la mise à niveau depuis 0.12.4 et écouter les WAV comparatifs avant toute conclusion perceptive.
 
