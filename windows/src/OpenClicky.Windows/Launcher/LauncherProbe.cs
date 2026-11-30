@@ -88,6 +88,7 @@ internal static class LauncherProbe
                         if (i >= 5) layouts.Add(timer.Elapsed.TotalMilliseconds);
                         double frame = await firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(3));
                         if (i >= 5) frames.Add(frame);
+                        CompositionTarget.Rendering -= rendering;
                         await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                         if (i >= 5) opens.Add(timer.Elapsed.TotalMilliseconds);
                     }
@@ -106,6 +107,13 @@ internal static class LauncherProbe
                     await Settle();
                 }
                 recordPhases = false;
+                // Compare the same settled search state, before the remaining screenshot exports.
+                // One probe-only full collection prevents PNG buffers from dominating this sample.
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+                long privateMemory = Process.GetCurrentProcess().PrivateMemorySize64;
+                long managedMemory = GC.GetTotalMemory(false);
                 Capture("search");
                 window.Query.Text = "";
                 await Settle();
@@ -161,7 +169,7 @@ internal static class LauncherProbe
                     openLayoutP50Ms = Percentile(opens, .5), openLayoutP95Ms = Percentile(opens, .95),
                     searchLayoutP50Ms = Percentile(searches, .5), searchLayoutP95Ms = Percentile(searches, .95),
                     searchAllocationP50Bytes = Percentile(allocations, .5),
-                    privateMemoryBytes = Process.GetCurrentProcess().PrivateMemorySize64, applicationQuery = name,
+                    privateMemoryBytes = privateMemory, managedMemoryBytes = managedMemory, applicationQuery = name,
                     openingStageP50Ms = phases.ToDictionary(pair => pair.Key, pair => Percentile(pair.Value, .5))
                 };
                 File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
