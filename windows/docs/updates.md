@@ -1,4 +1,4 @@
-# Mises à jour intégrées (0.12.8)
+# Mises à jour intégrées (0.12.8) et canaux Stable et Bêta (0.12.10)
 
 Depuis la version 0.12.8, PleyCompanion se met à jour tout seul à partir des [GitHub Releases du dépôt Pleymove/PleyCompanion](https://github.com/Pleymove/PleyCompanion/releases). Il n’est plus nécessaire de télécharger le ZIP d’un run GitHub Actions et de réinstaller.
 
@@ -55,6 +55,40 @@ Après la fusion de la PR 0.12.8 dans `main`, le brouillon `v0.12.8` est prépar
 Option recommandée : dans **Settings › Environments › publication-windows**, ajouter Pierre comme « Required reviewer ». Chaque publication attendra alors aussi son approbation dans GitHub.
 
 Ce que le workflow refuse : une autre branche que `main`, un brouillon préparé sur un commit qui n’est plus le dernier de `main`, une version différente de `Directory.Build.props` ou pas plus récente que la dernière publiée, une confirmation inexacte, une étiquette ou une publication déjà existante pour la préparation, l’absence d’un brouillon unique pour la publication. Rien n’est jamais remplacé : pour refaire un brouillon, il faut d’abord le supprimer soi-même.
+
+## Canaux Stable et Bêta (0.12.10)
+
+| Canal | Reçoit | Réglage |
+|---|---|---|
+| **Stable** (par défaut) | les versions `X.Y.Z` publiées normalement | « Recevoir les versions bêta » désactivé |
+| **Bêta** | les bêtas `X.Y.Z-beta.N`, publiées comme **préversions** GitHub, et toutes les versions stables ; la plus récente gagne (`0.13.0` > `0.13.0-beta.2` > `0.12.10`) | Paramètres › Général › Mises à jour › « Recevoir les versions bêta » |
+
+- **Un seul canal Velopack** (`pleycompanion-win-x64`) : une stable n’est empaquetée qu’une fois. Ce qui change, c’est la lecture de GitHub : en Bêta, `GithubSource` lit aussi les préversions ; en Stable, il les écarte avant même de télécharger leur flux.
+- **Le canal Stable ne reçoit jamais de bêta**, grâce à trois barrières indépendantes : le filtre de Velopack, le refus par l’application de toute version avec étiquette de préversion (même publiée par erreur comme version normale), et le workflow de publication, qui ne publie une bêta que comme préversion et jamais comme « Latest ».
+- **Retour au canal Stable** : rien n’est rétrogradé (`AllowVersionDowngrade` reste désactivé). La bêta installée reste en place, le panneau l’indique, et la prochaine stable plus récente est proposée normalement. Une bêta déjà téléchargée n’est pas installée. Les données de `%LOCALAPPDATA%\PleyCompanion` ne sont jamais touchées.
+- **Changer de canal** pendant une vérification, un téléchargement ou un redémarrage n’est pas possible : le réglage attend la fin de l’opération.
+- **Limite** : Velopack ne lit que les 10 dernières publications GitHub. Le workflow refuse donc une 9e bêta après la dernière stable. Supprimer d’anciennes bêtas reste une opération manuelle, soumise à l’accord de Pierre.
+
+### Préparer et publier une bêta
+
+1. Sur la branche de la PR, `windows/Directory.Build.props` porte déjà la version visée `X.Y.Z`. Les nouveautés viennent de `windows/release-notes/X.Y.Z-beta.N.md`, sinon de `X.Y.Z.md`.
+2. [Actions › Windows x64 - prepare and publish a GitHub release › Run workflow](https://github.com/Pleymove/PleyCompanion/actions/workflows/windows-publish.yml), **branche de la PR**, action `preparer-beta`, version `X.Y.Z-beta.N`. Le workflow refuse une version qui n’est pas plus récente que toutes les publications (bêtas comprises). Il compile, lance les tests Core et construit une version publique (avec un paquet différentiel depuis la dernière publication, bêtas comprises). Il vérifie chaque SHA-256, crée le brouillon de **préversion** `vX.Y.Z-beta.N`, le retélécharge et le revérifie.
+3. **Publication, uniquement avec l’accord explicite de Pierre** : même workflow, **branche `main`**, action `publier-beta`, version `X.Y.Z-beta.N`, confirmation `PUBLIER BETA X.Y.Z-beta.N`. La bêta est publiée comme préversion, sans devenir « Latest ». L’API anonyme est contrôlée : la préversion est visible, et la dernière stable reste la dernière publication.
+4. `windows-verify-release.yml` (canal `beta`) installe la dernière stable publiée. Il vérifie que le canal Stable ne propose pas la bêta, puis que le canal Bêta la télécharge, la vérifie, l’installe et redémarre.
+
+Une fois la PR validée et fusionnée, la version stable `X.Y.Z` suit la procédure habituelle (brouillon automatique, `publier-brouillon`). Elle remplace la bêta chez les testeurs comme chez tous les autres.
+
+### Test CI des canaux
+
+Le job `windows-update-channels` construit trois versions de test : la version courante, une bêta `0.12.11-beta.1` et une stable `0.12.11`. `scripts/github-api-server.py` simule l’API GitHub des publications sur `127.0.0.1`, et ces versions de test y sont dirigées par `PLEY_UPDATE_FEED=github:http://127.0.0.1:<port>/Pleymove/PleyCompanion`. La lecture passe par le vrai `GithubSource` de Velopack, avec son filtre de préversions. `scripts/test-update-channels.ps1` enchaîne cinq scénarios :
+
+1. En Stable, la préversion est ignorée, et son flux n’est même pas téléchargé (le journal du serveur le prouve).
+2. En Stable, une bêta publiée par erreur comme version normale est refusée.
+3. Dans la fenêtre des paramètres, par UI Automation : « Recevoir les versions bêta », puis l’installation de la bêta et le redémarrage.
+4. De retour en Stable, la bêta reste installée et rien n’est rétrogradé.
+5. La stable suivante est proposée, installée, et l’application redémarre.
+
+Le profil (réglages, clés, modèles, raccourcis) est vérifié à la fin. Rapports, journaux et captures se trouvent dans l’artefact `windows-x64-update-channels`.
 
 ## Validation automatique (CI)
 

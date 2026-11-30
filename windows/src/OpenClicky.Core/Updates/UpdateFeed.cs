@@ -14,13 +14,27 @@ public static class UpdateFeed
     public const string OverrideVariable = "PLEY_UPDATE_FEED";
 
     /// <summary>
+    /// "github:http://127.0.0.1:8766/Pleymove/PleyCompanion": the channel test's GitHub releases API on
+    /// this PC, read through Velopack's GithubSource (prereleases included or not, like the real feed).
+    /// </summary>
+    public const string TestGithubPrefix = "github:";
+
+    /// <summary>
     /// The test feed named by <paramref name="value"/> when it is allowed: http:// on 127.0.0.1,
-    /// localhost or [::1], or a rooted local folder (not a network share). Anything else is null.
+    /// localhost or [::1] (optionally behind TestGithubPrefix), or a rooted local folder (not a network
+    /// share). Anything else is null.
     /// </summary>
     public static string? AllowedOverride(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var trimmed = value.Trim();
+        if (trimmed.StartsWith(TestGithubPrefix, StringComparison.Ordinal))
+        {
+            var api = trimmed[TestGithubPrefix.Length..];
+            return Uri.TryCreate(api, UriKind.Absolute, out var apiUri) && apiUri.Scheme is "http" && apiUri.IsLoopback && string.IsNullOrEmpty(apiUri.UserInfo)
+                ? trimmed
+                : null;
+        }
         if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
         {
             return uri.IsLoopback && string.IsNullOrEmpty(uri.UserInfo) ? trimmed : null;

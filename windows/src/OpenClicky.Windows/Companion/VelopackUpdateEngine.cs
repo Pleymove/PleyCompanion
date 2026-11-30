@@ -4,6 +4,9 @@
 // build-release.ps1 -UpdateTestFeed, never published) may name another feed, and only on this PC
 // (UpdateFeed.OverrideVariable): in a public build no variable or argument can change the feed. Velopack verifies every package's size and SHA-256 against the
 // feed, tries the delta packages first and falls back to the full one when a delta fails.
+// Channels (0.12.10): one Velopack channel for all; on Beta the GitHub prereleases are read too
+// (GithubSource prerelease: true), on Stable they are skipped. One UpdateManager per channel, made
+// when first needed; a release remembers the manager that found it. No downgrade is ever allowed.
 
 using System.IO;
 using OpenClicky.Core.Configuration;
@@ -17,8 +20,13 @@ namespace OpenClicky.Windows.Companion;
 public sealed class VelopackUpdateEngine : IUpdateEngine
 {
     private readonly UpdateManager? manager;
+    private readonly Func<bool, IUpdateSource>? makeSource;
+    private readonly Dictionary<UpdateChannel, UpdateManager> managers = [];
     private readonly Action requestExit;
     private readonly bool silentApply;
+
+    /// <summary>What a release found by CheckAsync carries: the update and the manager (channel) that found it.</summary>
+    private sealed record Found(UpdateManager Manager, UpdateInfo Info);
 
     /// <param name="requestExit">Quits the app once Velopack's updater waits for it (it applies the update, then starts the app again).</param>
     /// <param name="silentApply">Hides Velopack's own progress window while it applies (the headless update test).</param>
@@ -48,14 +56,23 @@ public sealed class VelopackUpdateEngine : IUpdateEngine
         FeedDescription = feedOverride is null ? AppIdentity.RepositoryUrl + "/releases" : $"{feedOverride} (update test build)";
         try
         {
-            IUpdateSource source = feedOverride switch
+            Func<bool, IUpdateSource> source = feedOverride switch
             {
-                null => new GithubSource(AppIdentity.RepositoryUrl, accessToken: null, prerelease: false),
-                var url when url.StartsWith("http", StringComparison.OrdinalIgnoreCase) => new SimpleWebSource(url),
-                var folder => new SimpleFileSource(new DirectoryInfo(folder)),
+                null => prerelease => new GithubSource(AppIdentity.RepositoryUrl, accessToken: null, prerelease),
+#if PLEY_UPDATE_TEST_FEED
+                var github when github.StartsWith(UpdateFeed.TestGithubPrefix, StringComparison.Ordinal) =>
+                    prerelease => new LocalGithubSource(github[UpdateFeed.TestGithubPrefix.Length..], prerelease),
+#endif
+                var url when url.StartsWith("http", StringComparison.OrdinalIgnoreCase) => _ => new SimpleWebSource(url),
+                var folder => _ => new SimpleFileSource(new DirectoryInfo(folder)),
             };
-            var candidate = new UpdateManager(source, new UpdateOptions { ExplicitChannel = UpdateFeed.Channel });
+            var candidate = NewManager(source(false));
             manager = candidate.IsInstalled ? candidate : null;
+            if (manager is not null)
+            {
+                makeSource = source;
+                managers[UpdateChannel.Stable] = manager;
+            }
             AppLog.Write(manager is null
                 ? "updates: not installed by Velopack, updates are off"
                 : $"updates: {candidate.CurrentVersion} installed, feed {FeedDescription}, channel {UpdateFeed.Channel}");
@@ -74,25 +91,43 @@ public sealed class VelopackUpdateEngine : IUpdateEngine
 
     public UpdateRelease? PendingRestart => manager?.UpdatePendingRestart is { } asset ? Release(asset) : null;
 
-    public async Task<UpdateRelease?> CheckAsync(CancellationToken cancellationToken)
+    public async Task<UpdateRelease?> CheckAsync(UpdateChannel channel, CancellationToken cancellationToken)
     {
         if (manager is null) return null;
-        var info = await manager.CheckForUpdatesAsync().ConfigureAwait(false);
+        var channelManager = ManagerFor(channel);
+        var info = await channelManager.CheckForUpdatesAsync().ConfigureAwait(false);
         if (info is null) return null;
         var target = info.TargetFullRelease;
         var deltaBytes = info.BaseRelease is not null ? info.DeltasToTarget.Sum(delta => delta.Size) : 0;
         // Velopack only tries the deltas when they weigh less than the full package.
         if (deltaBytes > target.Size) deltaBytes = 0;
-        return new UpdateRelease(target.Version.ToString(), target.NotesMarkdown ?? "", target.Size, deltaBytes, info);
+        return new UpdateRelease(target.Version.ToString(), target.NotesMarkdown ?? "", target.Size, deltaBytes, new Found(channelManager, info));
+    }
+
+    private static UpdateManager NewManager(IUpdateSource source) =>
+        // AllowVersionDowngrade stays off: leaving Beta never installs an older stable version.
+        new(source, new UpdateOptions { ExplicitChannel = UpdateFeed.Channel, AllowVersionDowngrade = false });
+
+    private UpdateManager ManagerFor(UpdateChannel channel)
+    {
+        lock (managers)
+        {
+            if (!managers.TryGetValue(channel, out var channelManager))
+            {
+                channelManager = NewManager(makeSource!(channel == UpdateChannel.Beta));
+                managers[channel] = channelManager;
+            }
+            return channelManager;
+        }
     }
 
     public async Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancellationToken)
     {
         if (manager is null) throw new InvalidOperationException("Updates are off for this build.");
-        if (release.Handle is not UpdateInfo info) throw new InvalidOperationException("This release did not come from Velopack's feed.");
+        if (release.Handle is not Found(var channelManager, var info)) throw new InvalidOperationException("This release did not come from Velopack's feed.");
         try
         {
-            await manager.DownloadUpdatesAsync(info, progress, cancellationToken).ConfigureAwait(false);
+            await channelManager.DownloadUpdatesAsync(info, progress, cancellationToken).ConfigureAwait(false);
         }
         catch (ChecksumFailedException error)
         {
@@ -110,7 +145,7 @@ public sealed class VelopackUpdateEngine : IUpdateEngine
         if (manager is null) throw new InvalidOperationException("Updates are off for this build.");
         VelopackAsset asset = release.Handle switch
         {
-            UpdateInfo info => info.TargetFullRelease,
+            Found found => found.Info.TargetFullRelease,
             VelopackAsset local => local,
             _ => throw new InvalidOperationException("This release did not come from Velopack's feed."),
         };
@@ -123,3 +158,15 @@ public sealed class VelopackUpdateEngine : IUpdateEngine
     private static UpdateRelease Release(VelopackAsset asset) =>
         new(asset.Version.ToString(), asset.NotesMarkdown ?? "", asset.Size, 0, asset);
 }
+
+#if PLEY_UPDATE_TEST_FEED
+/// <summary>
+/// GitHub's releases API served on this PC by the channel test (windows/scripts/github-api-server.py):
+/// Velopack's own GithubSource, prerelease filter included, with the API base on the test server's
+/// port (GithubSource keeps only the host of a non-github.com address). Update test builds only.
+/// </summary>
+internal sealed class LocalGithubSource(string repositoryUrl, bool prerelease) : GithubSource(repositoryUrl, accessToken: null, prerelease)
+{
+    protected override Uri GetApiBaseUrl(Uri repoUrl) => new(repoUrl.GetLeftPart(UriPartial.Authority) + "/api/v3/");
+}
+#endif

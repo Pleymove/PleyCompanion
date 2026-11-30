@@ -97,7 +97,7 @@ public static class SettingsLayout
     private static readonly IReadOnlyList<Group> GeneralGroups =
     [
         new(DictationSettingsPage.General, "", ["general.openAtLogin", "general.trayIcon", "general.reduceMotion", "general.appIcon"]),
-        new(DictationSettingsPage.General, "Mises à jour", ["updates.panel", "about.autoUpdate"]),
+        new(DictationSettingsPage.General, "Mises à jour", ["updates.panel", "about.autoUpdate", "updates.beta"]),
         // Appearance is the title bar's button; search still finds it here.
         new(DictationSettingsPage.General, "Window", ["general.appearance"]) { ShowsOnPage = false },
         new(DictationSettingsPage.General, "Tours", ["general.walkthrough", "general.settingsTour"]),

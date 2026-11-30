@@ -97,16 +97,16 @@ jobs:
           if-no-files-found: error
 
 
-      - name: Verify upgrade from 0.12.8 and fresh launch
+      - name: Verify upgrade from 0.12.9 and fresh launch
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          # 0.12.8, as merged on main (PR #10) and validated by Pierre on Windows 11.
-          git worktree add --detach $baseline c888d8e7742b168aaa6dd4e1bb6519fefaa14b74
+          # 0.12.9, as merged on main (PR #11) and published as the first update through the app.
+          git worktree add --detach $baseline 21cdb9f5ef334ee357df4735236fbeb65069210a
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.8.0' -ExpectedVersion '0.12.9.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.9.0' -ExpectedVersion '0.12.10.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
@@ -114,7 +114,7 @@ jobs:
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 3
         run: |
-          # The 0.12.9 the upgrade step installed, asked to use a local feed: a public build must ignore it
+          # The 0.12.10 the upgrade step installed, asked to use a local feed: a public build must ignore it
           # and query Pleymove/PleyCompanion's GitHub releases (up to date while nothing is published).
           $report = Join-Path $env:RUNNER_TEMP 'public-feed-check.txt'
           $env:PLEY_UPDATE_FEED = 'http://127.0.0.1:9/'
@@ -130,7 +130,7 @@ jobs:
           }
           if ($run.ExitCode -notin 0, 10, 20) { throw "Unexpected exit code $($run.ExitCode)." }
 
-      - name: Capture and compare the 0.12.8 and 0.12.9 launchers
+      - name: Capture and compare the 0.12.9 and 0.12.10 launchers
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
         run: |
@@ -151,7 +151,7 @@ jobs:
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
             Get-Content "$output/timings.txt"
           }
-          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.8' -After '0.12.9'
+          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.9' -After '0.12.10'
           Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
@@ -166,7 +166,7 @@ jobs:
             ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
 
-      - name: Capture the 0.12.8 and 0.12.9 settings windows
+      - name: Capture the 0.12.9 and 0.12.10 settings windows
         id: settings-shots
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 8
@@ -175,8 +175,8 @@ jobs:
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
           $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
           $revisions = @(
-            @{ Name = 'before-0.12.8'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
-            @{ Name = 'after-0.12.9'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+            @{ Name = 'before-0.12.9'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
+            @{ Name = 'after-0.12.10'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
           )
           $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
           foreach ($revision in $revisions) {
@@ -319,24 +319,24 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.9.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.10.md `
               -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
           # A version above this one, packed with this one as its delta base.
-          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.10-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.11-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-a-release" -PublishDirectory "$temp/pley-b-publish" -ReleaseDirectory "$temp/pley-b-release"
           Get-ChildItem "$temp/pley-b-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
 
       - name: Update from inside the installed app
         run: >
           ./scripts/test-update.ps1 -Installer "$env:RUNNER_TEMP/pley-a-release/PleyCompanion-Setup.exe"
-          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.12.9.0' -TargetVersion '0.12.10.0'
+          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.12.10.0' -TargetVersion '0.12.11.0'
           -OutputDirectory "$env:RUNNER_TEMP/update-test"
 
       - name: Summarize the update test
         if: ${{ !cancelled() }}
         run: |
           $summary = Join-Path $env:RUNNER_TEMP 'update-test/summary.txt'
-          '### In-app update (0.12.9 → 0.12.10-updatetest.1)' >> $env:GITHUB_STEP_SUMMARY
+          '### In-app update (0.12.10 → 0.12.11-updatetest.1)' >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
           else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
 
@@ -345,4 +345,58 @@ jobs:
         with:
           name: windows-x64-update-test
           path: ${{ runner.temp }}/update-test
+          if-no-files-found: warn
+
+  # Since 0.12.10: the Stable and Beta channels, through Velopack's GithubSource and a GitHub releases API
+  # served on the runner (stable ignores a prerelease, beta from the settings window, back to stable
+  # without downgrade, then the next stable version).
+  windows-update-channels:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Package this version, a beta and the next stable version
+        run: |
+          $temp = $env:RUNNER_TEMP
+          # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.10.md `
+              -PublishDirectory "$temp/pley-stable-publish" -ReleaseDirectory "$temp/pley-stable-release"
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.11-beta.1' -ReleaseNotes scripts/update-test-notes.md `
+              -PreviousReleaseDirectory "$temp/pley-stable-release" -PublishDirectory "$temp/pley-beta-publish" -ReleaseDirectory "$temp/pley-beta-release"
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.11' -ReleaseNotes scripts/update-test-notes.md `
+              -PreviousReleaseDirectory "$temp/pley-stable-release" -PublishDirectory "$temp/pley-next-publish" -ReleaseDirectory "$temp/pley-next-release"
+
+      - name: Stable and Beta channels from inside the installed app
+        run: >
+          ./scripts/test-update-channels.ps1 -Installer "$env:RUNNER_TEMP/pley-stable-release/PleyCompanion-Setup.exe"
+          -StableDirectory "$env:RUNNER_TEMP/pley-stable-release" -BetaDirectory "$env:RUNNER_TEMP/pley-beta-release"
+          -NextStableDirectory "$env:RUNNER_TEMP/pley-next-release" -StableVersion '0.12.10' -BetaVersion '0.12.11-beta.1'
+          -NextStableVersion '0.12.11' -OutputDirectory "$env:RUNNER_TEMP/update-channels"
+
+      - name: Summarize the channel test
+        if: ${{ !cancelled() }}
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'update-channels/summary.txt'
+          '### Update channels (0.12.10 stable, 0.12.11-beta.1, 0.12.11)' >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
+          else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-x64-update-channels
+          path: ${{ runner.temp }}/update-channels
           if-no-files-found: warn
