@@ -1,6 +1,7 @@
 // Ports SettingsFormView (Dictation/UI/SettingsPages.swift) and the .settingsTourTarget modifier
-// (SettingsTour.swift): a page, or the search results, as a scrolling column of sections — a heading,
-// its rows as cards, the notes under them. Every row reports where it is on screen to
+// (SettingsTour.swift): a page, or the search results, as a scrolling column of sections — a small
+// uppercase heading, then its rows together in one rounded container divided by hairlines (Handy's
+// settings, since 0.12.7), the notes under them. The voice model cards stay cards of their own. Every row reports where it is on screen to
 // SettingsTourTargets under its item id, and the page scrolls a row the tour asks for into view.
 
 using System.Windows;
@@ -93,7 +94,7 @@ internal sealed class SettingsFormView : ScrollViewer
             var rows = column;
             if (group.IsAdvanced)
             {
-                rows = new StackPanel { Visibility = Visibility.Collapsed };
+                rows = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 0) };
                 column.Children.Add(new Border { Height = 20 });
                 column.Children.Add(FoldRow(group, rows, out var open));
                 column.Children.Add(rows);
@@ -101,6 +102,14 @@ internal sealed class SettingsFormView : ScrollViewer
             }
             else if (group.Title.Length > 0) column.Children.Add(SectionHeader(group.Title));
             else if (column.Children.Count > 1) column.Children.Add(new Border { Height = 20 });
+            // A voice model is a card of its own (its state, its bars, its buttons); every other row joins its section's container.
+            var target = rows;
+            if (!group.Items.Any(IsVoiceModelCard))
+            {
+                var (container, inside) = GroupContainer();
+                rows.Children.Add(container);
+                target = inside;
+            }
             foreach (var item in group.Items)
             {
                 var row = buildRow(item);
@@ -109,7 +118,7 @@ internal sealed class SettingsFormView : ScrollViewer
                     TourTarget.Attach(rowElement, item.Id);
                     rowsById[item.Id] = rowElement;
                 }
-                rows.Children.Add(row);
+                AddRow(target, row);
             }
             foreach (var footer in group.Footers) rows.Children.Add(buildRow(footer));
         }
@@ -118,6 +127,49 @@ internal sealed class SettingsFormView : ScrollViewer
         void OnScrollRequested(string targetId) => Dispatcher.BeginInvoke(() => ScrollIntoView(targetId));
         Loaded += (_, _) => SettingsTourTargets.Shared.ScrollRequested += OnScrollRequested;
         Unloaded += (_, _) => SettingsTourTargets.Shared.ScrollRequested -= OnScrollRequested;
+    }
+
+    private static bool IsVoiceModelCard(SettingsItem item) =>
+        item.Id.StartsWith("voiceModel.", StringComparison.Ordinal) && item.Id != "voiceModel.stt.test";
+
+    /// <summary>
+    /// A section's rounded container. The cards inside it lose their own fill and outline (their keys are
+    /// overridden here), so its rows read as one list, Handy-style, divided by hairlines.
+    /// </summary>
+    public static (Border Container, StackPanel Inside) GroupContainer()
+    {
+        // The cards' 3-DIP gap under each row is taken back at the foot.
+        var inside = new StackPanel { Margin = new Thickness(0, 0, 0, -3) };
+        var container = new Border
+        {
+            Child = inside,
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            ClipToBounds = false,
+            SnapsToDevicePixels = true,
+        };
+        container.SetResourceReference(Border.BackgroundProperty, SettingsLook.GroupBackground);
+        container.SetResourceReference(Border.BorderBrushProperty, SettingsLook.GroupStroke);
+        inside.Resources[SettingsLook.CardBackground] = Brushes.Transparent;
+        inside.Resources[SettingsLook.CardStroke] = Brushes.Transparent;
+        return (container, inside);
+    }
+
+    /// <summary>Adds a row to a section's container, with a hairline between it and the row above.</summary>
+    public static void AddRow(Panel inside, UIElement row)
+    {
+        if (inside.Children.Count > 0)
+        {
+            var hairline = new Border { Height = 1, Margin = new Thickness(16, -3, 16, 0), SnapsToDevicePixels = true };
+            hairline.SetResourceReference(Border.BackgroundProperty, SettingsLook.Divider);
+            // A row that hides itself takes its hairline with it.
+            if (row is FrameworkElement element)
+            {
+                hairline.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = element });
+            }
+            inside.Children.Add(hairline);
+        }
+        inside.Children.Add(row);
     }
 
     /// <summary>The page's column: its title, then its sections, no wider than reads well.</summary>
@@ -130,7 +182,7 @@ internal sealed class SettingsFormView : ScrollViewer
 
     private static StackPanel PageColumn(UIElement heading)
     {
-        var column = new StackPanel { Margin = new Thickness(36, 8, 36, 40), MaxWidth = 1000 };
+        var column = new StackPanel { Margin = new Thickness(36, 8, 36, 40), MaxWidth = 920 };
         column.Children.Add(heading);
         return column;
     }
@@ -138,19 +190,19 @@ internal sealed class SettingsFormView : ScrollViewer
     /// <summary>The card at the top of a page, like Windows Settings' own: the page's icon large in its coloured tile, its name, and a line on what it holds.</summary>
     public static UIElement PageHeader(DictationSettingsPage page)
     {
-        var icon = new Image { Source = DictationWindow.SidebarIcon(page.Glyph(), page.TintHex()), Width = 40, Height = 40 };
+        var icon = DictationWindow.PageIcon(page);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(Ui.Text(page.Title(), SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false));
         text.Children.Add(Ui.Text(page.Subtitle(), SettingsLook.CaptionSize, SettingsLook.TextSecondary));
         var header = Ui.HStack(14, icon, text);
-        header.Margin = new Thickness(0, 0, 0, 10);
+        header.Margin = new Thickness(0, 4, 0, 14);
         return header;
     }
 
     /// <summary>A section's header: the page's icon, "Clicky › Drawings" above the section's own title, and its line.</summary>
     private static UIElement SectionHeaderCard(DictationSettingsPage page, SectionLook section)
     {
-        var icon = new Image { Source = DictationWindow.SidebarIcon(page.Glyph(), page.TintHex()), Width = 40, Height = 40 };
+        var icon = DictationWindow.PageIcon(page);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(Ui.Text($"{page.Title()} › {section.Title}", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
         text.Children.Add(Ui.Text(section.Title, SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false));
@@ -170,7 +222,7 @@ internal sealed class SettingsFormView : ScrollViewer
         foot.Children.Add(position);
         if (section is { NextTitle: { } nextTitle, OpenNext: { } openNext })
         {
-            var next = Ui.Button($"Next: {nextTitle}", openNext, Wpf.Ui.Controls.ControlAppearance.Secondary, toolTip: $"Go on to {nextTitle}");
+            var next = Ui.Button($"Suivant : {nextTitle}", openNext, Wpf.Ui.Controls.ControlAppearance.Secondary, toolTip: $"Passer à {nextTitle}");
             DockPanel.SetDock(next, Dock.Right);
             foot.Children.Add(next);
         }
@@ -196,7 +248,7 @@ internal sealed class SettingsFormView : ScrollViewer
         chevron.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.TextSecondary);
         var title = Ui.Text(group.Title, SettingsLook.RowTitleSize, SettingsLook.TextPrimary, wrap: false);
         title.VerticalAlignment = VerticalAlignment.Center;
-        var count = Ui.Text($"{group.Items.Count} settings", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+        var count = Ui.Text(group.Items.Count == 1 ? "1 paramètre" : $"{group.Items.Count} paramètres", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
         count.VerticalAlignment = VerticalAlignment.Center;
         var line = new DockPanel();
         DockPanel.SetDock(count, Dock.Right);
@@ -217,7 +269,7 @@ internal sealed class SettingsFormView : ScrollViewer
             rows.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
             ((RotateTransform)chevron.RenderTransform).Angle = isOpen ? 90 : 0;
             count.Visibility = isOpen ? Visibility.Collapsed : Visibility.Visible;
-            Ui.AutomationProperties(button, group.Title, isOpen ? "Open" : "Closed");
+            Ui.AutomationProperties(button, group.Title, isOpen ? "Ouvert" : "Fermé");
         }
         Show(false);
         button.Click += (_, _) => Show(rows.Visibility != Visibility.Visible);
@@ -225,10 +277,14 @@ internal sealed class SettingsFormView : ScrollViewer
         return button;
     }
 
+    /// <summary>A section's heading, Handy-style: small, uppercase, spaced out, in the secondary colour.</summary>
     public static TextBlock SectionHeader(string title)
     {
-        var header = Ui.Text(title, SettingsLook.SectionTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
-        header.Margin = new Thickness(2, 22, 0, 8);
+        var header = Ui.Text(title.ToUpper(System.Globalization.CultureInfo.CurrentCulture), SettingsLook.MicroSize, SettingsLook.TextSecondary,
+            FontWeights.SemiBold, wrap: false);
+        header.Margin = new Thickness(4, 24, 0, 8);
+        System.Windows.Automation.AutomationProperties.SetName(header, title);
+        System.Windows.Automation.AutomationProperties.SetHeadingLevel(header, System.Windows.Automation.AutomationHeadingLevel.Level2);
         return header;
     }
 

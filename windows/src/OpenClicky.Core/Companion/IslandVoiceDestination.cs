@@ -35,7 +35,7 @@ public static class IslandVoiceDestination
         if (unavailableReason is DictationEngineResolver.ParakeetLanguageNotHeardReason or DictationEngineResolver.MoonshineLanguageNotHeardReason)
             return SetupDestination.LanguageSettings;
         if (engine.IsOnDevice()) return SetupDestination.DictationSettings;
-        // A missing key is added on Keys & Account; a missing sign-in on Account.
+        // A missing key is added on Clés et compte; a missing sign-in on Account.
         if (engine == DictationEngineChoice.Sarvam || unavailableReason == "needs your own key") return SetupDestination.KeySettings;
         return SetupDestination.AccountSettings;
     }

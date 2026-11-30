@@ -54,15 +54,18 @@ public sealed record SettingsItem
     /// <summary>The heading it is listed under in search results.</summary>
     public string SearchGroupTitle => SearchOnlyGroup ?? Page.SearchTitle();
 
-    /// <summary>Every word of the query (split on spaces) is somewhere in the title, copy, section, page or keywords, ignoring case.</summary>
+    /// <summary>
+    /// Every word of the query (split on spaces) is somewhere in the title, copy, section, page or keywords, ignoring case and
+    /// accents ("general" finds Général). The page's English name still finds it ("privacy"), as before the French titles.
+    /// </summary>
     public bool Matches(string query)
     {
-        var searchableText = string.Join(" ", new[] { Title, Detail, Section, SearchGroupTitle }.Concat(Keywords));
+        var searchableText = string.Join(" ", new[] { Title, Detail, Section, SearchGroupTitle, Page.SidebarPage().RawValue() }.Concat(Keywords));
         var compareInfo = CultureInfo.CurrentCulture.CompareInfo;
         return query
             .ToLower(CultureInfo.CurrentCulture)
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .All(word => compareInfo.IndexOf(searchableText, word, CompareOptions.IgnoreCase) >= 0);
+            .All(word => compareInfo.IndexOf(searchableText, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
     }
 }
 
@@ -111,7 +114,7 @@ public sealed record SettingsSectionGroup(string Id, string Title, IReadOnlyList
         var groups = Groups(matches, item => item.SearchGroupTitle);
         var compareInfo = CultureInfo.CurrentCulture.CompareInfo;
         bool NamesTheQuery(SettingsSectionGroup group) =>
-            group.Items.Any(item => compareInfo.IndexOf(item.Title, query, CompareOptions.IgnoreCase) >= 0);
+            group.Items.Any(item => compareInfo.IndexOf(item.Title, query, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
         return [.. groups.Where(NamesTheQuery), .. groups.Where(group => !NamesTheQuery(group))];
     }
 }

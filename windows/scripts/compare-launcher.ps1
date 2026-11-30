@@ -1,16 +1,16 @@
 #Requires -Version 7.4
-param([Parameter(Mandatory)] [string] $Directory)
+param([Parameter(Mandatory)] [string] $Directory, [string] $Before = '0.12.6', [string] $After = '0.12.7')
 $ErrorActionPreference = 'Stop'
 $before = Get-Content (Join-Path $Directory 'before/metrics.json') -Raw | ConvertFrom-Json
 $after = Get-Content (Join-Path $Directory 'after/metrics.json') -Raw | ConvertFrom-Json
 if ($before.framework -ne $after.framework) { throw 'Different .NET runtime versions; comparison is invalid.' }
 if ($before.applicationQuery -ne $after.applicationQuery) { throw 'Different application queries; comparison is invalid.' }
 $report = @(
-    '# Launcher 0.12.5 → 0.12.6 · Windows x64'
+    "# Launcher $Before → $After · Windows x64"
     ''
     'Same runner, catalogue, query and harness; 25 warm samples after 5 discarded warmups. Opening includes the first synchronous layout, the first WPF Rendering callback (before GPU presentation), and dispatcher idle; search covers query assignment and first synchronous layout, excluding asynchronous file lookup. These are hosted-runner observations, not physical hotkey-to-photon latency.'
     ''
-    '| Measurement | 0.12.5 | 0.12.6 | Difference |'
+    "| Measurement | $Before | $After | Difference |"
     '| --- | ---: | ---: | ---: |'
 )
 foreach ($metric in @('openFirstLayoutP50Ms', 'openFirstLayoutP95Ms', 'openFirstRenderP50Ms', 'openFirstRenderP95Ms', 'openLayoutP50Ms', 'openLayoutP95Ms', 'searchLayoutP50Ms', 'searchLayoutP95Ms', 'searchAllocationP50Bytes', 'privateMemoryBytes', 'managedMemoryBytes')) {

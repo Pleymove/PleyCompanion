@@ -487,7 +487,7 @@ public sealed class FirstRunTourController
                 }
                 else
                 {
-                    // "add my key": Settings → Keys & Account has the key fields; the tour carries on.
+                    // "add my key": Settings → Clés et compte has the key fields; the tour carries on.
                     companion.ShowSettings(DictationSettingsPage.Account);
                     Advance();
                 }

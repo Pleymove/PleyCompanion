@@ -1,5 +1,11 @@
+// The voice model manager (Reconnaissance vocale, Synthèse vocale), redrawn after Handy's model list
+// in 0.12.7: one card per model with its badges (in use, installed, recommended), what it is, its
+// languages and size, indicative accuracy (or naturalness) and speed bars, the download's progress,
+// and its actions; the model in use is outlined in violet. Removing a model asks first.
+
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Settings;
@@ -56,7 +62,7 @@ internal sealed partial class SettingsRowFactory
         var detail = installed && !canUse
             ? "Sélectionnez l’anglais pour l’assistant et l’anglais ou la détection automatique pour la dictée."
             : null;
-        return VoiceCard(item, model, query, installed ? active.Label : "Indisponible dans ce build",
+        return VoiceCard(item, model, query, recognition: true, installed, installed ? (active.Any ? active.Label : null) : "Indisponible dans ce build",
             active.Any, detail, activate);
     }
 
@@ -72,7 +78,7 @@ internal sealed partial class SettingsRowFactory
             ? Ui.Button("Utiliser", () => SetRecognition(() => runtime.SelectRecognizer(model, Settings)), WpfUi.ControlAppearance.Primary)
             : null;
         var detail = installed && !canUse ? "Les langues de l’assistant et de la dictée doivent être prises en charge." : null;
-        return DownloadCard(recognizer, item, query, active.Label, active.Any, activate, detail,
+        return DownloadCard(recognizer, item, query, recognition: true, active.Any ? active.Label : null, active.Any, activate, detail,
             () => SetRecognition(() => _ = runtime.RemoveRecognizerAsync(model)));
     }
 
@@ -117,10 +123,8 @@ internal sealed partial class SettingsRowFactory
             }, WpfUi.ControlAppearance.Primary)
             : null;
         var detail = installed && !canUse ? "Pour activer cette voix, sélectionnez une langue prise en charge dans Clicky." : null;
-        var card = new StackPanel();
-        card.Children.Add(DownloadCard(voice, item, query, active ? "Actif · assistant" : "Installé", active, activate, detail));
-        if (installed && !voice.State.IsBusy) card.Children.Add(VoicePreview(voice, canUse ? language : "fr"));
-        return card;
+        var preview = installed && !voice.State.IsBusy ? VoicePreview(voice, canUse ? language : "fr") : null;
+        return DownloadCard(voice, item, query, recognition: false, active ? "Actif · assistant" : null, active, activate, detail, footer: preview);
     }
 
     private UIElement VoicePreview(LocalSpeechVoice voice, string language)
@@ -191,65 +195,200 @@ internal sealed partial class SettingsRowFactory
         body.Children.Add(message);
         body.Unloaded += (_, _) => here?.Cancel();
         body.IsVisibleChanged += (_, _) => { if (!body.IsVisible) here?.Cancel(); };
-        return Ui.Card(body);
+        return body;
     }
 
-    private static UIElement DownloadCard(DownloadableVoiceModel model, SettingsItem item, string query,
-        string installedLabel, bool active, UIElement? activate, string? detail, Action? remove = null)
+    private UIElement DownloadCard(DownloadableVoiceModel model, SettingsItem item, string query, bool recognition,
+        string? activeLabel, bool active, UIElement? activate, string? detail, Action? remove = null, UIElement? footer = null)
     {
         var installed = model.IsModelInstalled;
-        var status = installed ? installedLabel : "À télécharger";
+        string? status = installed ? activeLabel : null;
         UIElement? primary = installed ? activate : Ui.Button("Télécharger", model.Download, WpfUi.ControlAppearance.Primary);
-        UIElement? secondary = installed ? Ui.Button("Supprimer", remove ?? (() => _ = model.RemoveAsync())) : null;
+        UIElement? secondary = installed ? RemoveButton(model.Info, remove ?? (() => _ = model.RemoveAsync())) : null;
         ProgressBar? progress = null;
+        string? progressText = null;
         switch (model.State)
         {
             case ModelInstallState.DownloadingState download:
-                status = $"Téléchargement · {download.Fraction:P0}";
-                progress = new ProgressBar { Minimum = 0, Maximum = 1, Value = download.Fraction, Height = 5 };
+                progressText = VoiceModelPresentation.DownloadProgress(download.Fraction, model.Info.Size);
+                progress = new ProgressBar { Minimum = 0, Maximum = 1, Value = download.Fraction, Height = 4 };
                 primary = Ui.Button("Annuler", model.CancelDownload);
+                secondary = null;
+                footer = null;
                 break;
             case ModelInstallState.UnpackingState:
-                status = "Vérification et extraction";
-                progress = new ProgressBar { IsIndeterminate = true, Height = 5 };
+                progressText = "Vérification et extraction…";
+                progress = new ProgressBar { IsIndeterminate = true, Height = 4 };
                 primary = Ui.Button("Annuler", model.CancelDownload);
+                secondary = null;
+                footer = null;
                 break;
             case ModelInstallState.RemovingState:
-                status = "Suppression…";
+                progressText = "Suppression…";
                 primary = null;
+                secondary = null;
+                footer = null;
                 break;
             case ModelInstallState.FailedState failure:
-                status = installed ? installedLabel : "Échec";
-                detail = failure.Message;
+                detail = installed ? failure.Message : $"Échec du téléchargement. {failure.Message}";
                 if (!installed) primary = Ui.Button("Réessayer", model.Download, WpfUi.ControlAppearance.Primary);
                 break;
         }
 
-        return VoiceCard(item, model.Info, query, status, active, detail, primary, secondary, progress);
+        return VoiceCard(item, model.Info, query, recognition, installed, status, active, detail, primary, secondary, progress, progressText, footer);
     }
 
-    private static UIElement VoiceCard(SettingsItem item, VoiceModelInfo model, string query, string status, bool active,
-        string? detail, UIElement? primary, UIElement? secondary = null, ProgressBar? progress = null)
+    /// <summary>The bin beside a model's main button: asks before freeing the space, since the model must be downloaded again.</summary>
+    private UIElement RemoveButton(VoiceModelInfo model, Action remove)
     {
+        var glyph = new TextBlock { Text = "\uE74D", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14 };
+        var button = new WpfUi.Button
+        {
+            Content = glyph,
+            Appearance = WpfUi.ControlAppearance.Secondary,
+            Padding = new Thickness(9, 7, 9, 7),
+            Cursor = System.Windows.Input.Cursors.Hand,
+            ToolTip = "Supprimer de ce PC",
+        };
+        Ui.AutomationProperties(button, $"Supprimer {model.Name}");
+        button.Click += (_, _) =>
+        {
+            if (!SheetWindow.Confirm(actions.OwnerWindow, Settings, $"Supprimer {model.Name} ?",
+                    VoiceModelPresentation.RemovalQuestion(model), "Supprimer", "Annuler")) return;
+            remove();
+        };
+        return button;
+    }
+
+    private static UIElement VoiceCard(SettingsItem item, VoiceModelInfo model, string query, bool recognition, bool installed, string? status,
+        bool active, string? detail, UIElement? primary, UIElement? secondary = null, ProgressBar? progress = null, string? progressText = null,
+        UIElement? footer = null)
+    {
+        // Title line: the name, then its badges; the actions on the right.
+        var titleLine = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var name = Ui.Highlighted(item.Title, query, 15, SettingsLook.TextPrimary, FontWeights.SemiBold);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        titleLine.Children.Add(name);
+        var badges = VoiceModelPresentation.Badges(model, installed, status);
+        foreach (var badge in badges)
+        {
+            var tag = badge == "Recommandé" ? AccentTag(badge) : Ui.Tag(badge, isPositive: active && badge == status);
+            tag.Margin = new Thickness(8, 2, 0, 0);
+            titleLine.Children.Add(tag);
+        }
+
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 160 });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(titleLine);
+        var engine = Ui.Highlighted(model.Detail, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
+        engine.Margin = new Thickness(0, 3, 0, 0);
+        text.Children.Add(engine);
+        header.Children.Add(text);
+        if (primary is not null || secondary is not null)
+        {
+            var buttons = Ui.HStack(8, primary, secondary);
+            buttons.Margin = new Thickness(16, 0, 0, 0);
+            buttons.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(buttons, 1);
+            header.Children.Add(buttons);
+        }
+
         var body = new StackPanel();
-        body.Children.Add(Ui.Row(item.Title, $"{item.Detail} · {model.Size}", query, Ui.Tag(status, active)));
+        body.Children.Add(header);
+
+        // Facts: languages and size, then the two bars.
+        var facts = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        facts.Children.Add(Fact("\uE774", Ui.Highlighted(model.Languages, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary)));
+        facts.Children.Add(Fact("\uEDA2", Ui.Text(model.Size, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
+        body.Children.Add(facts);
+        if (model.Quality > 0 || model.Speed > 0)
+        {
+            var scores = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            scores.Children.Add(ScoreBar(VoiceModelPresentation.QualityLabel(recognition), model.Quality));
+            scores.Children.Add(ScoreBar(VoiceModelPresentation.SpeedLabel, model.Speed));
+            body.Children.Add(scores);
+        }
+
+        if (progress is not null || progressText is not null)
+        {
+            var progressArea = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+            if (progress is not null) progressArea.Children.Add(progress);
+            if (progressText is not null)
+            {
+                var line = Ui.Text(progressText, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+                line.Margin = new Thickness(0, progress is null ? 0 : 6, 0, 0);
+                System.Windows.Automation.AutomationProperties.SetLiveSetting(line, System.Windows.Automation.AutomationLiveSetting.Polite);
+                progressArea.Children.Add(line);
+            }
+            body.Children.Add(progressArea);
+        }
         if (!string.IsNullOrWhiteSpace(detail))
         {
             var note = Ui.Text(detail, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
-            note.Margin = new Thickness(0, 7, 0, 0);
+            note.Margin = new Thickness(0, 10, 0, 0);
             body.Children.Add(note);
         }
-        if (progress is not null)
+        if (footer is not null)
         {
-            progress.Margin = new Thickness(0, 10, 0, 0);
-            body.Children.Add(progress);
+            var hairline = new Border { Height = 1, Margin = new Thickness(0, 14, 0, 12) };
+            hairline.SetResourceReference(Border.BackgroundProperty, SettingsLook.Divider);
+            body.Children.Add(hairline);
+            body.Children.Add(footer);
         }
-        if (primary is not null || secondary is not null)
+
+        var card = new Border
         {
-            var actions = Ui.HStack(8, primary, secondary);
-            actions.Margin = new Thickness(0, 10, 0, 0);
-            body.Children.Add(actions);
+            Child = body,
+            Padding = new Thickness(18, 16, 18, 16),
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(active ? 1.5 : 1),
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        card.SetResourceReference(Border.BackgroundProperty, SettingsLook.ModelCard);
+        card.SetResourceReference(Border.BorderBrushProperty, active ? SettingsLook.ModelCardActiveStroke : SettingsLook.CardStroke);
+        Ui.AutomationProperties(card, item.Title, string.Join(", ", badges));
+        return card;
+    }
+
+    /// <summary>"Recommandé": violet text on a soft violet tag.</summary>
+    private static Border AccentTag(string text)
+    {
+        var label = Ui.Text(text, SettingsLook.MicroSize, SettingsLook.Accent, FontWeights.SemiBold, wrap: false);
+        var tag = new Border { Child = label, Padding = new Thickness(6, 1, 6, 2), CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
+        tag.SetResourceReference(Border.BackgroundProperty, SettingsLook.AccentTint);
+        return tag;
+    }
+
+    /// <summary>A small glyph and its fact (the languages, the size).</summary>
+    private static StackPanel Fact(string glyph, TextBlock value)
+    {
+        var icon = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12, Margin = new Thickness(0, 1, 6, 0) };
+        icon.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.TextTertiary);
+        value.VerticalAlignment = VerticalAlignment.Center;
+        var fact = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 22, 2) };
+        fact.Children.Add(icon);
+        fact.Children.Add(value);
+        return fact;
+    }
+
+    /// <summary>Handy's bars: the label, then five steps, the first <paramref name="score"/> in violet.</summary>
+    private static StackPanel ScoreBar(string label, int score)
+    {
+        var steps = VoiceModelPresentation.Steps(score);
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
+        var caption = Ui.Text(label, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+        caption.MinWidth = 62;
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        bar.Children.Add(caption);
+        for (var index = 0; index < VoiceModelPresentation.ScoreSteps; index++)
+        {
+            var step = new Border { Width = 16, Height = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
+            step.SetResourceReference(Border.BackgroundProperty, index < steps ? SettingsLook.Accent : SettingsLook.ScoreTrack);
+            bar.Children.Add(step);
         }
-        return Ui.Card(body);
+        Ui.AutomationProperties(bar, VoiceModelPresentation.ScoreDescription(label, score));
+        return bar;
     }
 }

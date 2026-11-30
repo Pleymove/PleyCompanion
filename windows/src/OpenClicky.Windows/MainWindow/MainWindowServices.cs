@@ -51,8 +51,9 @@ public sealed class MainWindowServices
     /// pointer and RecordedVoice narrator.
     /// </summary>
     public static MainWindowServices Detached(PlatformServices platform, DictationSettings settings, DictationSpaceStore spaceStore,
-        TakeStore? takeStore, TakeAudioStore audioStore, Preferences preferences) => new()
+        TakeStore? takeStore, TakeAudioStore audioStore, Preferences preferences, VoiceModelRuntime? voiceModels = null) => new()
     {
+        VoiceModels = voiceModels,
         Settings = settings,
         SpaceStore = spaceStore,
         TakeStore = takeStore,

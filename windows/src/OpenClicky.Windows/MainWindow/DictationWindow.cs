@@ -1,5 +1,6 @@
 // Ports the window half of Dictation/UI/DictationWindow.swift: OpenClicky's one window. A Fluent
-// NavigationView lists six pages — Dictation, Clicky, Island, Keys & Account, Privacy, General — with
+// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés et compte,
+// Confidentialité, Général — in PleyCompanion's graphite and violet look (0.12.7, after Handy's settings), with
 // a search over every setting at the top and incognito and the account at the foot. Rows on a page
 // open the pages under it (Your words, How it writes and The orb under Dictation; Calendars under
 // Island); the back button above the page returns, and the button opposite it picks the appearance. A page
@@ -66,7 +67,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
 
         Title = AppIdentity.Name;
         ExtendsContentIntoTitleBar = true;
-        WindowBackdropType = WpfUi.WindowBackdropType.Mica;
+        WindowBackdropType = SystemParameters.HighContrast ? WpfUi.WindowBackdropType.Mica : WpfUi.WindowBackdropType.None;
         WindowCornerPreference = WpfUi.WindowCornerPreference.Round;
         MinWidth = MinimumSize.Width;
         MinHeight = MinimumSize.Height;
@@ -93,13 +94,13 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         };
         searchBox = new WpfUi.TextBox
         {
-            PlaceholderText = "Search settings",
+            PlaceholderText = "Rechercher un paramètre",
             Icon = new WpfUi.SymbolIcon { Symbol = WpfUi.SymbolRegular.Search24 },
             IconPlacement = WpfUi.ElementPlacement.Left,
             ClearButtonEnabled = true,
             Margin = new Thickness(8, 4, 8, 8),
         };
-        Ui.AutomationProperties(searchBox, "Search settings");
+        Ui.AutomationProperties(searchBox, "Rechercher un paramètre");
         searchBox.TextChanged += (_, _) => Model.SearchText = searchBox.Text;
 
         navigation = new WpfUi.NavigationView
@@ -127,9 +128,9 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             }
         }
 
-        backButton = ToolbarButton("", "Back", () => Model.GoBack());
+        backButton = ToolbarButton("", "Retour", () => Model.GoBack());
         backButton.HorizontalAlignment = HorizontalAlignment.Left;
-        appearanceButton = ToolbarButton(AppearanceGlyph(services.Settings.Appearance), "Appearance", ShowAppearanceMenu);
+        appearanceButton = ToolbarButton(AppearanceGlyph(services.Settings.Appearance), "Apparence", ShowAppearanceMenu);
         appearanceButton.HorizontalAlignment = HorizontalAlignment.Right;
         var toolbar = new Grid { Margin = new Thickness(28, 2, 28, 0) };
         toolbar.Children.Add(backButton);
@@ -253,14 +254,14 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         var canGoBack = Model.CanGoBack && !Model.IsSearching;
         backButton.Visibility = canGoBack ? Visibility.Visible : Visibility.Hidden;
         ((TextBlock)appearanceButton.Content).Text = AppearanceGlyph(services.Settings.Appearance);
-        appearanceButton.ToolTip = $"Appearance: {AppearanceTitle(services.Settings.Appearance)}";
+        appearanceButton.ToolTip = $"Apparence : {AppearanceTitle(services.Settings.Appearance)}";
     }
 
     private static string AppearanceTitle(DictationAppearance appearance) => appearance switch
     {
-        DictationAppearance.Light => "Light",
-        DictationAppearance.Dark => "Dark",
-        _ => "Auto",
+        DictationAppearance.Light => "Clair",
+        DictationAppearance.Dark => "Sombre",
+        _ => "Automatique",
     };
 
     /// <summary>Light, dark or auto (the Mac's AppearanceToolbarMenu): this window, the orb and its transcript box follow it; the island stays black.</summary>
@@ -326,8 +327,8 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         {
             var query = Model.TrimmedSearchText;
             var matches = catalog.SearchMatches(query);
-            contentHost.Content = new SettingsFormView("Search Results", SettingsSectionGroup.SearchResultGroups(matches, query),
-                item => rowFactory.Build(item, query), $"No settings match “{query}”.");
+            contentHost.Content = new SettingsFormView("Résultats de la recherche", SettingsSectionGroup.SearchResultGroups(matches, query),
+                item => rowFactory.Build(item, query), $"Aucun paramètre ne correspond à « {query} ».");
         }
         else if (Model.Destination.Page is { } sectionedPage && Model.Destination.PageSection is { } pageSection)
         {
@@ -338,7 +339,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             contentHost.Content = new SettingsFormView(pageSection, SettingsSectionGroup.Groups(ShownItems(sectionedPage, pageSection), _ => ""),
                 item => rowFactory.Build(item, ""), page: sectionedPage,
                 section: new SettingsFormView.SectionLook(pageSection, section.Intro ?? "",
-                    $"Section {sections.ToList().FindIndex(each => each.Title == pageSection) + 1} of {sections.Count}",
+                    $"Section {sections.ToList().FindIndex(each => each.Title == pageSection) + 1} sur {sections.Count}",
                     next?.PageSection, next is null ? null : () => Model.Select(next)));
         }
         else if (Model.Destination.Page is { } page)
@@ -391,7 +392,8 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         var item = new WpfUi.NavigationViewItem
         {
             Content = destination.Title,
-            Icon = new WpfUi.ImageIcon { Source = SidebarIcon(page.Glyph(), page.TintHex()), Width = 20, Height = 20 },
+            // Handy's sidebar: a plain line icon in the item's own colour; the violet marks the page picked.
+            Icon = new WpfUi.FontIcon { Glyph = page.Glyph(), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16 },
             Cursor = Cursors.Hand,
         };
         Ui.AutomationProperties(item, destination.Title);
@@ -430,33 +432,50 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         _ => WpfUi.SymbolRegular.Circle24,
     };
 
-    /// <summary>A sidebar icon like System Settings': a white glyph in a coloured rounded square (the orb's own capsule for The Orb).</summary>
-    public static ImageSource SidebarIcon(string glyph, string tintHex)
+    /// <summary>
+    /// A page's icon in its header: its glyph in violet on a soft violet tile (the orb's own capsule for L'orbe),
+    /// drawn from the theme's keys so it follows light, dark and high contrast.
+    /// </summary>
+    public static FrameworkElement PageIcon(DictationSettingsPage page, double size = 40)
     {
-        var tint = (Color)ColorConverter.ConvertFromString(tintHex);
-        var lighter = Color.FromRgb((byte)Math.Min(255, tint.R + 28), (byte)Math.Min(255, tint.G + 28), (byte)Math.Min(255, tint.B + 28));
-        var group = new DrawingGroup();
-        var gradient = new LinearGradientBrush(lighter, tint, 90);
-        group.Children.Add(new GeometryDrawing(gradient, null, new RectangleGeometry(new Rect(0, 0, 20, 20), 5, 5)));
-        Geometry symbol;
+        var tile = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size * 0.28),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        tile.SetResourceReference(Border.BackgroundProperty, SettingsLook.AccentTint);
+        tile.SetResourceReference(Border.BorderBrushProperty, SettingsLook.ModelCardActiveStroke);
+        var glyph = page.Glyph();
         if (glyph.Length == 0)
         {
-            symbol = new RectangleGeometry(new Rect(4.5, 7, 11, 6), 3, 3);
+            var capsule = new Border
+            {
+                Width = size * 0.55,
+                Height = size * 0.3,
+                CornerRadius = new CornerRadius(size * 0.15),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            capsule.SetResourceReference(Border.BackgroundProperty, SettingsLook.Accent);
+            tile.Child = capsule;
         }
         else
         {
-            var text = new FormattedText(glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                new Typeface(new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-                11.5, Brushes.White, 2.0);
-            var geometry = text.BuildGeometry(new Point(0, 0));
-            var bounds = geometry.Bounds;
-            geometry.Transform = new TranslateTransform(10 - bounds.X - bounds.Width / 2, 10 - bounds.Y - bounds.Height / 2);
-            symbol = geometry;
+            var symbol = new TextBlock
+            {
+                Text = glyph,
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = size * 0.48,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            symbol.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.Accent);
+            tile.Child = symbol;
         }
-        group.Children.Add(new GeometryDrawing(Brushes.White, null, symbol));
-        var image = new DrawingImage(group);
-        image.Freeze();
-        return image;
+        return tile;
     }
 
     /// <summary>The sidebar's foot: incognito, and who is signed in (a click opens Account).</summary>
@@ -472,10 +491,12 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             var toggle = Ui.Toggle(services.Settings.Incognito, isOn => services.Settings.Incognito = isOn);
             DockPanel.SetDock(toggle, Dock.Right);
             row.Children.Add(toggle);
-            var label = Ui.Text("Incognito", 14, SettingsLook.TextPrimary, wrap: false);
+            var label = Ui.Text("Mode incognito", 14, SettingsLook.TextPrimary, wrap: false);
             label.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(label);
-            row.ToolTip = services.Settings.Incognito ? "Incognito is on: takes paste but are not saved." : "Incognito is off: takes are saved to history on this PC.";
+            row.ToolTip = services.Settings.Incognito
+                ? "Mode incognito activé : les dictées sont collées mais pas enregistrées."
+                : "Mode incognito désactivé : les dictées sont enregistrées dans l’historique de ce PC.";
             return row;
         }, Changes.Of(services.Settings, nameof(DictationSettings.Incognito)));
         footer.Children.Add(incognitoRow);
@@ -505,7 +526,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             Cursor = Cursors.Hand,
-            ToolTip = "Account",
+            ToolTip = "Compte",
         };
         button.Click += (_, _) => Model.Select(DictationSettingsPage.Account);
         footerAccount.Content = button;
