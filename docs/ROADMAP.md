@@ -1,0 +1,83 @@
+# Feuille de route PleyCompanion
+
+Mise à jour : 30 novembre 2026. Plateforme prioritaire : Windows 11 x64, puis macOS.
+
+Ce document dit ce qui est livré, ce qui est en cours et ce qui vient ensuite. Il est mis à jour dans chaque PR qui livre une version ou termine une étude. Les règles de travail sont dans [AGENTS.md](../AGENTS.md).
+
+Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · 📋 prévu · 💤 plus tard
+
+## Versions livrées
+
+| Version | Contenu | PR |
+|---|---|---|
+| ✅ Phase 1 | Chaîne de compilation, tests et installateur Windows x64, identité PleyCompanion distincte d’OpenClicky | [#1](https://github.com/Pleymove/PleyCompanion/pull/1) |
+| ✅ 0.12.2 | Voix française et dictée Windows x64 (Parakeet V3 et Ultra, Kokoro, Piper Siwis) | [#2](https://github.com/Pleymove/PleyCompanion/pull/2) |
+| ✅ 0.12.3 | Lanceur clavier Alt + Espace : applications, fichiers, calculatrice | [#3](https://github.com/Pleymove/PleyCompanion/pull/3) |
+| ✅ 0.12.4 | Gestionnaire de modèles vocaux : télécharger, utiliser, écouter, supprimer | [#4](https://github.com/Pleymove/PleyCompanion/pull/4) |
+| ✅ 0.12.5 | Pocket TTS Estelle dans le catalogue et les réponses vocales | [#5](https://github.com/Pleymove/PleyCompanion/pull/5) |
+| ✅ 0.12.6 | Launcher premium graphite et violet, ressources WPF `Pley.*` réutilisables | [#6](https://github.com/Pleymove/PleyCompanion/pull/6) |
+
+Le détail de chaque version est dans [windows/README.md](../windows/README.md).
+
+## 🚧 0.12.7 · Paramètres premium et gestionnaire de modèles vocaux
+
+Priorité actuelle. Objectif : une version fonctionnelle, testée et installable.
+
+**But.** Donner aux paramètres et au gestionnaire de modèles vocaux la même qualité que le launcher 0.12.6, en s’inspirant de Handy : navigation claire, réglages lisibles, état des modèles visible d’un coup d’œil.
+
+**Périmètre.**
+
+- Fenêtre des paramètres sur les ressources `Pley.*` : navigation latérale, en-têtes de section, lignes de réglage, interrupteurs, listes et boutons homogènes.
+- Gestionnaire de modèles vocaux (reconnaissance et synthèse) : une carte par modèle avec son nom, sa langue, sa taille, sa licence et son état (non installé, téléchargement avec progression, installé, actif), et les actions Télécharger, Annuler, Utiliser, Écouter, Supprimer.
+- Modèle actif mis en évidence pour la dictée, l’assistant et la synthèse.
+- Contraste élevé, Réduire les animations, navigation complète au clavier et Narrateur.
+
+**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, curseur animé, compréhension de l’écran, Hermes.
+
+**Critères d’acceptation.**
+
+- Tous les réglages existants restent accessibles et gardent leur effet. Aucune fonction validée en 0.12.6 ne régresse : dictée, assistant vocal, launcher, Pocket Estelle.
+- Les profils existants gardent réglages, voix, modèles et identifiants après mise à niveau 0.12.6 → 0.12.7 (test de mise à niveau dans le workflow).
+- Les ressources `Pley.*` de la 0.12.6 restent inchangées. Les nouvelles clés s’ajoutent.
+- Suite Core complète au vert sur le runner Windows x64, plus des tests pour la nouvelle logique de présentation des modèles.
+- Captures avant/après des paramètres et du gestionnaire à 100, 125, 150 et 200 %, en thème normal et contraste élevé.
+- Installateur `PleyCompanion-Setup.exe` 0.12.7 et `SHA256SUMS.txt` dans l’artefact du run.
+- Vérification manuelle par Pierre sur son PC : ouverture des paramètres, téléchargement et activation d’un modèle, aperçu vocal, dictée dans le Bloc-notes.
+
+## 🔎 Études préparatoires
+
+Elles avancent en parallèle de la 0.12.7 et ne modifient pas le code. Chaque étude aboutit à une spécification prête à développer : architecture, fichiers touchés, découpage en PR, critères d’acceptation, risques et coût éventuel. Index et format : [docs/etudes/README.md](etudes/README.md).
+
+| Étude | Question principale | Document | Version visée (provisoire) |
+|---|---|---|---|
+| 🔎 Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 0.13 |
+| 🔎 Compréhension de l’écran et guidage visuel | Comment voir l’écran (UI Automation, OCR, capture, vision), désigner un élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | 0.14 |
+| 🔎 Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | 0.15 |
+
+Les numéros de version des études sont indicatifs. L’ordre définitif sera fixé avec Pierre une fois les trois spécifications rendues.
+
+## Bases déjà présentes dans le code
+
+Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté sous Windows :
+
+- **Curseur** : overlay transparent par moniteur, vols en arc de Bézier, bulle de texte, styles de pointeur (`Windows/Overlay/OverlayWindow.cs`, `Core/Pointing/CursorFlightPlanner.cs`, `Core/Pointing/PointerLook.cs`).
+- **Écran** : capture GDI par moniteur avec exclusion des fenêtres du compagnon, OCR `Windows.Media.Ocr`, UI Automation, onglets de navigateur, balises `[POINT:x,y:label:screenN]` et ancrage par modèle de vision (`Windows/Platform/ScreenCapture.cs`, `Core/Pointing/*`, `Core/Answers/ScreenElementGrounding.cs`).
+- **Fournisseurs** : Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, xAI, Ollama, LM Studio, serveur compatible OpenAI, Claude Code, Codex (`Core/Providers/AnswerSource.cs`). Hermes pourrait s’ajouter ici ou comme agent.
+
+## 📋 Ensuite (après la 0.12.7, ordre à confirmer)
+
+- **Profil vocal préféré en un geste** : Parakeet Ultra, Claude et Pocket Estelle sélectionnés ensemble, avec vérification des prérequis (AVX2, clé Claude).
+- **Pocket TTS plus rapide** : moteur gardé en mémoire et lecture au fil de l’eau, pour supprimer le délai entre les morceaux ([étude](../windows/docs/natural-voice-investigation.md)).
+- **Curseur animé**, puis **compréhension de l’écran et guidage**, puis **Hermes**, selon les spécifications des études.
+
+## 💤 Plus tard
+
+- Signature de l’installateur, publication de releases et mises à jour automatiques par Velopack (canal `pleycompanion-win-x64`, aujourd’hui désactivé). Demande une phase de validation distincte.
+- Version macOS de PleyCompanion à partir du code macOS hérité.
+- Remplacement complet de Raycast : extensions, presse-papiers, extraits de texte, gestion des fenêtres.
+
+## Comment cette feuille de route évolue
+
+- Une version passe à ✅ quand Pierre l’a validée sur son PC et que la PR est fusionnée avec son accord.
+- Une étude passe de 🔎 à 📋 quand sa spécification est rendue et que Pierre a validé l’ordre des versions.
+- Toute nouvelle demande de Pierre est ajoutée ici avant d’être développée.

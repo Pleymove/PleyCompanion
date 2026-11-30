@@ -1,0 +1,26 @@
+# Études préparatoires
+
+Une étude prépare une future mission de développement sans modifier le code. Elle se termine par une spécification assez précise pour qu’un agent puisse développer la fonction sans redécouvrir le sujet. Voir aussi la [feuille de route](../ROADMAP.md).
+
+## Études en cours
+
+| Étude | Document | État |
+|---|---|---|
+| Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 🔎 en cours |
+| Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 🔎 en cours |
+| Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 🔎 en cours |
+
+## Format d’une étude
+
+Un fichier Markdown par étude, en français, dans ce dossier. Sections attendues :
+
+1. **Objectif** : ce que Pierre doit pouvoir faire, en une ou deux phrases.
+2. **Existant** : ce que le code fait déjà, avec les chemins des fichiers.
+3. **Options étudiées** : chaque option avec ses avantages, ses limites, sa licence, son coût et son impact sur les performances et la confidentialité.
+4. **Recommandation** : l’option retenue et pourquoi.
+5. **Spécification** : architecture (Core d’un côté, Windows de l’autre), fichiers créés ou modifiés, réglages et données persistées, découpage en PR.
+6. **Critères d’acceptation** : tests automatiques, captures, mesures et vérifications manuelles sur Windows 11.
+7. **Risques et questions ouvertes** : ce qui reste à décider par Pierre.
+8. **Sources** : liens consultés, avec la date ou le commit.
+
+Une étude ne présente jamais une hypothèse non testée comme un fait. Elle distingue ce qui a été lu, ce qui a été mesuré et ce qui reste à vérifier.
