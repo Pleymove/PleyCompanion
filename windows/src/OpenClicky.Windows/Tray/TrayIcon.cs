@@ -19,6 +19,12 @@ public sealed record TrayMenuState(
     bool IsAgentModeEnabled,
     string DictationKeyLabel)
 {
+    /// <summary>False for a build Velopack did not install: the menu then has no update item.</summary>
+    public bool UpdatesEnabled { get; init; }
+
+    /// <summary>The newer version found, downloading or ready to install, or null.</summary>
+    public string? UpdateVersion { get; init; }
+
     /// <summary>"Ready", or what OpenClicky is busy with (MenuBarPanelManager.statusText).</summary>
     public static string StatusTextFor(string voiceState, bool agentIsWorking) => voiceState switch
     {
@@ -46,6 +52,12 @@ public sealed class TrayIcon : IDisposable
     public event Action? SettingsRequested;
     public event Action? ReplayWelcomeRequested;
     public event Action? QuitRequested;
+    /// <summary>"Rechercher les mises à jour…": opens the updates panel and checks.</summary>
+    public event Action? CheckForUpdatesRequested;
+    /// <summary>The "Mise à jour disponible" item or notification: opens the updates panel.</summary>
+    public event Action? UpdateRequested;
+    private bool isAnnouncingUpdate;
+    private bool visibleBeforeAnnouncement;
 
     public TrayIcon(Func<TrayMenuState> readState)
     {
@@ -54,6 +66,13 @@ public sealed class TrayIcon : IDisposable
         notifyIcon = new NotifyIcon { Icon = icon, Text = AppIdentity.Name, Visible = false };
         notifyIcon.ContextMenuStrip = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false };
         notifyIcon.ContextMenuStrip.Opening += (_, _) => BuildMenu(notifyIcon.ContextMenuStrip);
+        notifyIcon.BalloonTipClicked += (_, _) =>
+        {
+            var wasUpdate = isAnnouncingUpdate;
+            EndUpdateAnnouncement();
+            if (wasUpdate) UpdateRequested?.Invoke();
+        };
+        notifyIcon.BalloonTipClosed += (_, _) => EndUpdateAnnouncement();
         // Either click opens the menu, as on the Mac.
         notifyIcon.MouseUp += (_, arguments) =>
         {
@@ -62,11 +81,36 @@ public sealed class TrayIcon : IDisposable
         };
     }
 
+    /// <summary>
+    /// A discreet Windows notification that <paramref name="version"/> is out; a click opens the updates
+    /// panel. When the tray icon is hidden it shows for the notification only, then hides again.
+    /// </summary>
+    public void NotifyUpdateAvailable(string version, bool iconShouldStay)
+    {
+        visibleBeforeAnnouncement = iconShouldStay;
+        isAnnouncingUpdate = true;
+        notifyIcon.Visible = true;
+        notifyIcon.ShowBalloonTip(8000, $"{AppIdentity.Name} {version} est disponible",
+            "Cliquez pour voir les nouveautés et installer la mise à jour.", ToolTipIcon.None);
+    }
+
+    private void EndUpdateAnnouncement()
+    {
+        if (!isAnnouncingUpdate) return;
+        isAnnouncingUpdate = false;
+        if (!visibleBeforeAnnouncement) notifyIcon.Visible = false;
+    }
+
     /// <summary>Shown or hidden (Settings › General › Show in the tray; always shown while the island is hidden).</summary>
     public bool IsVisible
     {
         get => notifyIcon.Visible;
-        set => notifyIcon.Visible = value;
+        set
+        {
+            // While an update is announced the icon stays until the notification goes; it then follows this.
+            if (isAnnouncingUpdate) visibleBeforeAnnouncement = value;
+            else notifyIcon.Visible = value;
+        }
     }
 
     private void ShowContextMenuAtCursor()
@@ -97,6 +141,20 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Item("Open the Island", () => OpenIslandRequested?.Invoke()));
         menu.Items.Add(Item("Settings…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
         menu.Items.Add(Item("Replay Welcome…", () => ReplayWelcomeRequested?.Invoke()));
+        if (state.UpdatesEnabled)
+        {
+            menu.Items.Add(new ToolStripSeparator());
+            if (state.UpdateVersion is { } version)
+            {
+                var update = Item($"Mise à jour disponible : {version}…", () => UpdateRequested?.Invoke());
+                update.Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold);
+                menu.Items.Add(update);
+            }
+            else
+            {
+                menu.Items.Add(Item("Rechercher les mises à jour…", () => CheckForUpdatesRequested?.Invoke()));
+            }
+        }
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item($"Quit {AppIdentity.Name}", () => QuitRequested?.Invoke()));
     }

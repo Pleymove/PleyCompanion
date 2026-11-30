@@ -1,7 +1,7 @@
 // Ports Dictation/UI/SettingsGeneralPage.swift (and the update rows of SettingsAboutPage.swift):
 // how OpenClicky starts and looks. The tray icon (always on while the island is hidden), the app
 // icon's colour, open at sign-in (the HKCU Run value, ILoginItem), the two tours, reduce motion, and
-// software updates (IAppUpdater, Velopack). Appearance is the window's toolbar button (its row only
+// software updates (IAppUpdater, Velopack; the panel is SettingsUpdatesPanel.cs). Appearance is the window's toolbar button (its row only
 // for search); where the island lives is built here and shown on Island (SettingsLayout).
 
 using System.Windows;
@@ -64,17 +64,10 @@ internal sealed partial class SettingsRowFactory
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Play", actions.StartSettingsTour)));
             case "general.reduceMotion":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ReduceAnimation, isOn => Settings.ReduceAnimation = isOn, nameof(DictationSettings.ReduceAnimation));
+            case "updates.panel":
+                return UpdatesPanel(item, query);
             case "about.autoUpdate":
-                return new LiveContent(() =>
-                {
-                    var updater = services.Updater;
-                    var description = updater.LastCheckDescription;
-                    var detail = updater.IsConfigured
-                        ? (description.Length > 0 ? char.ToUpper(description[0]) + description[1..] + "." : item.Detail)
-                        : "Updates are disabled for this build.";
-                    return Ui.Card(Ui.Row(item.Title, detail, query,
-                        Ui.Toggle(updater.AutomaticallyChecks, isOn => updater.AutomaticallyChecks = isOn, isEnabled: updater.IsConfigured)));
-                }, Changes.Of(services.Updater));
+                return AutoUpdateRow(item, query);
             default:
                 return null;
         }

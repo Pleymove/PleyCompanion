@@ -125,8 +125,11 @@ public sealed class SettingsCatalog
                 ["tour", "crash course", "show me around", "help", "guide", "replay", "walkthrough"]),
             Item("general.reduceMotion", "Reduce motion", "The orb and the island appear and leave without animating.",
                 ["animation", "motion", "accessibility", "calm"]),
-            Item("about.autoUpdate", "Check for updates daily", "Updates come from PleyCompanion’s GitHub releases.",
-                ["update", "updates", "automatic", "velopack", "version"]),
+            Item("updates.panel", "Mises à jour", "Version installée, version disponible, nouveautés, téléchargement et installation.",
+                ["mise à jour", "mises à jour", "mettre à jour", "nouvelle version", "version", "nouveautés", "télécharger", "installer",
+                 "redémarrer", "update", "updates", "velopack", "github", "release"]),
+            Item("about.autoUpdate", "Rechercher automatiquement", "Une fois par jour, en arrière-plan, sans ralentir le démarrage. Une notification discrète annonce chaque nouvelle version.",
+                ["mise à jour", "mises à jour", "automatique", "quotidien", "notification", "update", "updates", "automatic", "velopack", "version"]),
         ];
     }
 
@@ -638,7 +641,7 @@ public sealed class SettingsCatalog
         return
         [
             Item("about.app", "", AppIdentity.Name, VersionLine(AppVersion.ShortVersion, AppVersion.BuildNumber),
-                ["version", "about", "build", "mit", "license", "update", "updates", "velopack", "check now"]),
+                ["version", "about", "build", "mit", "license", "à propos", "licence"]),
             Item("about.source", "Help", "Source code", "Issues and pull requests welcome.", ["github", "source", "license", "mit", "code"]),
             Item("about.reportBug", "Help", "Report a bug", "Attach the log. It lists what each take did, not what you said.",
                 ["bug", "log", "issue", "problem", "feedback", "app.log"]),
