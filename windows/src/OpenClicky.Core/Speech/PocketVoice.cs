@@ -7,6 +7,8 @@ namespace OpenClicky.Core.Speech;
 public sealed class PocketVoice(IProcessRunner processes, string executablePath, IMainThread? mainThread)
     : LocalSpeechVoice(VoiceModelCatalog.Pocket, processes, executablePath, mainThread)
 {
+    private readonly IProcessRunner runner = processes;
+
     public override Task<byte[]> AudioAsync(string text, string? languageCode = null, CancellationToken cancellationToken = default)
     {
         if ((languageCode ?? ReplyLanguage.CurrentCode) != "fr") throw new InvalidOperationException("Estelle prend en charge le français.");
@@ -15,7 +17,7 @@ public sealed class PocketVoice(IProcessRunner processes, string executablePath,
             var output = Path.Combine(Path.GetTempPath(), "pley-pocket-" + Guid.NewGuid().ToString("N") + ".wav");
             try
             {
-                var result = await processes.RunAsync(new ProcessLaunchRequest
+                var result = await runner.RunAsync(new ProcessLaunchRequest
                 {
                     Command = Path.Combine(Package.ModelFolder, "pocket-tts.exe"),
                     WorkingDirectory = Package.ModelFolder,
