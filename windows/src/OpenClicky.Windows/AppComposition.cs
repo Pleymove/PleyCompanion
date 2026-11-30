@@ -156,6 +156,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         tools.Register(new("dictation", "Lancer la dictée", () => Companion.DictationTakeController?.OrbClicked()));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools);
         trayIcon.LauncherRequested += launcher.Toggle;
+        trayIcon.LauncherShortcutRetryRequested += () =>
+        {
+            launcher.RetryShortcut();
+            trayIcon.NotifyLauncherShortcut(launcher.HasShortcut ? "Raccourci enregistré." : $"Échec : erreur Windows {launcher.ShortcutError}. Ouvrez le lanceur pour choisir un autre raccourci.");
+        };
         WireTray();
 
         singleInstance.ArgumentsReceived += _ => dispatcher.BeginInvoke(() => Companion.ShowDictationWindow());
