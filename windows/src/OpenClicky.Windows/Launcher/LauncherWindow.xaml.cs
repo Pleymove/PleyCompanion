@@ -32,6 +32,8 @@ public partial class LauncherWindow : Window
     private CancellationTokenSource? pending;
     private bool filesOnly;
     private Border? animatedSelection;
+    private bool? appliedContrast;
+    private bool? appliedMotion;
     private bool catalogLoading = true;
     private bool searchingFiles;
     private string? searchError;
@@ -173,7 +175,15 @@ public partial class LauncherWindow : Window
 
     private void ApplyAppearance()
     {
-        PleyAppearance.Apply(this, preferences.GetBool(DictationSettings.Keys.ReduceAnimation));
+        bool contrast = SystemParameters.HighContrast;
+        bool reduce = preferences.GetBool(DictationSettings.Keys.ReduceAnimation);
+        bool motion = !reduce && SystemParameters.ClientAreaAnimation && !contrast;
+        // WPF can invalidate system metrics without changing our palette or motion policy.
+        // Avoid invalidating every dynamic resource again on those notifications.
+        if (!contrast && appliedContrast == contrast && appliedMotion == motion) return;
+        appliedContrast = contrast;
+        appliedMotion = motion;
+        PleyAppearance.Apply(this, reduce);
         SearchProgress.IsIndeterminate = PleyAppearance.GetMotionEnabled(this);
         SearchProgress.Value = 100;
         if (!PleyAppearance.GetMotionEnabled(this))

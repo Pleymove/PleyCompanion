@@ -8,12 +8,12 @@ if ($before.applicationQuery -ne $after.applicationQuery) { throw 'Different app
 $report = @(
     '# Launcher 0.12.5 → 0.12.6 · Windows x64'
     ''
-    'Same runner, catalogue, query and harness; 25 warm samples after 5 discarded warmups. Opening is measured to dispatcher idle; search covers query assignment and first synchronous layout, excluding asynchronous file lookup. These are hosted-runner observations, not physical hotkey-to-photon latency.'
+    'Same runner, catalogue, query and harness; 25 warm samples after 5 discarded warmups. Opening includes the first synchronous layout, the first WPF Rendering callback (before GPU presentation), and dispatcher idle; search covers query assignment and first synchronous layout, excluding asynchronous file lookup. These are hosted-runner observations, not physical hotkey-to-photon latency.'
     ''
     '| Measurement | 0.12.5 | 0.12.6 | Difference |'
     '| --- | ---: | ---: | ---: |'
 )
-foreach ($metric in @('openLayoutP50Ms', 'openLayoutP95Ms', 'searchLayoutP50Ms', 'searchLayoutP95Ms', 'searchAllocationP50Bytes', 'privateMemoryBytes')) {
+foreach ($metric in @('openFirstLayoutP50Ms', 'openFirstLayoutP95Ms', 'openFirstRenderP50Ms', 'openFirstRenderP95Ms', 'openLayoutP50Ms', 'openLayoutP95Ms', 'searchLayoutP50Ms', 'searchLayoutP95Ms', 'searchAllocationP50Bytes', 'privateMemoryBytes')) {
     $old = [double]$before.$metric
     $new = [double]$after.$metric
     $difference = if ($old -eq 0) { 'n/a' } else { '{0:+0.0;-0.0;0}%' -f (100 * ($new - $old) / $old) }

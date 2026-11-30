@@ -69,6 +69,8 @@ internal static class LauncherProbe
                 };
                 typeof(LauncherWindow).GetProperty("OpenPhase", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(window, phase);
                 var opens = new List<double>();
+                var layouts = new List<double>();
+                var frames = new List<double>();
                 var searches = new List<double>();
                 var allocations = new List<double>();
                 for (int i = 0; i < 30; i++)
@@ -76,9 +78,20 @@ internal static class LauncherProbe
                     window.Hide();
                     recordPhases = i >= 5;
                     var timer = Stopwatch.StartNew();
-                    window.Toggle();
-                    await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                    if (i >= 5) opens.Add(timer.Elapsed.TotalMilliseconds);
+                    var firstFrame = new TaskCompletionSource<double>();
+                    EventHandler rendering = (_, _) => firstFrame.TrySetResult(timer.Elapsed.TotalMilliseconds);
+                    CompositionTarget.Rendering += rendering;
+                    try
+                    {
+                        window.Toggle();
+                        window.UpdateLayout();
+                        if (i >= 5) layouts.Add(timer.Elapsed.TotalMilliseconds);
+                        double frame = await firstFrame.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                        if (i >= 5) frames.Add(frame);
+                        await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                        if (i >= 5) opens.Add(timer.Elapsed.TotalMilliseconds);
+                    }
+                    finally { CompositionTarget.Rendering -= rendering; }
                     window.Query.Text = "";
                     long allocated = GC.GetAllocatedBytesForCurrentThread();
                     timer.Restart();
@@ -143,6 +156,8 @@ internal static class LauncherProbe
                     version = typeof(LauncherWindow).Assembly.GetName().Version?.ToString(),
                     framework = RuntimeInformation.FrameworkDescription, os = RuntimeInformation.OSDescription,
                     samples = opens.Count,
+                    openFirstLayoutP50Ms = Percentile(layouts, .5), openFirstLayoutP95Ms = Percentile(layouts, .95),
+                    openFirstRenderP50Ms = Percentile(frames, .5), openFirstRenderP95Ms = Percentile(frames, .95),
                     openLayoutP50Ms = Percentile(opens, .5), openLayoutP95Ms = Percentile(opens, .95),
                     searchLayoutP50Ms = Percentile(searches, .5), searchLayoutP95Ms = Percentile(searches, .95),
                     searchAllocationP50Bytes = Percentile(allocations, .5),
@@ -153,6 +168,8 @@ internal static class LauncherProbe
                 File.WriteAllLines(Path.Combine(folder, "timings.txt"), [
                     "RegisterHotKey conflict 1409, retry, SendInput Alt+Space and WM_HOTKEY delivery: passed",
                     "WPF keyboard Up/Down, file command, empty query, no results, Escape, calculator copy and obsolete-search cancellation: passed",
+                    $"First synchronous layout p50/p95: {metrics.openFirstLayoutP50Ms:F2}/{metrics.openFirstLayoutP95Ms:F2} ms",
+                    $"First WPF Rendering callback p50/p95: {metrics.openFirstRenderP50Ms:F2}/{metrics.openFirstRenderP95Ms:F2} ms (before GPU presentation)",
                     $"25 samples after 5 warmups. Open to dispatcher idle p50/p95: {metrics.openLayoutP50Ms:F2}/{metrics.openLayoutP95Ms:F2} ms",
                     $"Query assignment + synchronous first layout p50/p95: {metrics.searchLayoutP50Ms:F2}/{metrics.searchLayoutP95Ms:F2} ms",
                     "PNG: WPF raster exports at 96/120/144/192 DPI; physical mixed-monitor validation remains separate. Animations settled before export."
@@ -196,6 +213,15 @@ internal static class LauncherProbe
                 png.Frames.Add(BitmapFrame.Create(image));
                 using var output = File.Create(Path.Combine(folder, $"{state}-{dpi}dpi.png"));
                 png.Save(output);
+            }
+            if (state == "home")
+            {
+                // Capture the actual hosted desktop too, including native window chrome.
+                NativeMethods.GetWindowRect(new WindowInteropHelper(window).Handle, out var bounds);
+                using var bitmap = new System.Drawing.Bitmap(bounds.Right - bounds.Left, bounds.Bottom - bounds.Top);
+                using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+                    graphics.CopyFromScreen(bounds.Left, bounds.Top, 0, 0, bitmap.Size);
+                bitmap.Save(Path.Combine(folder, "home-desktop-native.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
         }
     }
