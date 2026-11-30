@@ -225,9 +225,19 @@ jobs:
           "version=$version" >> $env:GITHUB_OUTPUT
           @("### Publication de PleyCompanion $version", '', "- Brouillon $tag vérifié (SHA256SUMS.txt et flux Velopack), commit $target sur main.") >> $env:GITHUB_STEP_SUMMARY
 
+      # The notes can be corrected on main after the draft (for example a known issue): the text of
+      # windows/release-notes/X.Y.Z.md on main replaces the draft's. The packages are not touched.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: windows/release-notes
+          sparse-checkout-cone-mode: false
+
       - name: Publish
         run: |
-          gh release edit $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --draft=false --latest
+          $notes = "windows/release-notes/$($env:PLEY_TAG.Substring(1)).md"
+          if (!(Test-Path $notes)) { throw "Les nouveautés $notes manquent sur main." }
+          gh release edit $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --notes-file $notes --draft=false --latest
           Start-Sleep -Seconds 5
           # What an installed app sees: the anonymous API.
           $latest = Invoke-RestMethod "https://api.github.com/repos/$env:PLEY_REPOSITORY/releases/latest" -Headers @{ 'User-Agent' = 'pley-publish-check' }
