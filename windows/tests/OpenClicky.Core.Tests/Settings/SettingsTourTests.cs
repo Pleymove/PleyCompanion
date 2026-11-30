@@ -130,9 +130,9 @@ public sealed class SettingsTourTests
         Assert.Equal(SettingsTourStep.All.Select(step => step.Line), narrator.Lines);
         Assert.Equal("begin", pointer.Events[0]);
         Assert.Equal("end", pointer.Events[^1]);
-        Assert.Contains("fly Dictation", pointer.Events);
+        Assert.Contains("fly Dictée", pointer.Events);
         Assert.Contains("fly the key you hold", pointer.Events);
-        // Dictation, Your words (through Dictation), Clicky's Talking, its Pointer, Keys & Account, then back to General.
+        // Dictation, Your words (through Dictation), Clicky's Talking, its Pointer, Clés et compte, then back to General.
         Assert.Equal(6, pointer.Events.Count(eventName => eventName == "click"));
         Assert.Contains(DictationDestination.Of(DictationSettingsPage.Clicky, "Pointer"), visited);
         Assert.Equal(DictationDestination.Of(DictationSettingsPage.General), visited[^1]);

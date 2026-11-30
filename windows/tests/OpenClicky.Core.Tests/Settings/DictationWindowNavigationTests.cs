@@ -99,7 +99,7 @@ public sealed class DictationWindowNavigationTests
     [Fact]
     public void TheSidebarListsTheVoiceModelPages()
     {
-        Assert.Equal(["Dictation", "Clicky", "Reconnaissance vocale", "Synthèse vocale", "Island", "Keys & Account", "Privacy", "General"],
+        Assert.Equal(["Dictée", "Assistant", "Reconnaissance vocale", "Synthèse vocale", "Island", "Clés et compte", "Confidentialité", "Général"],
             DictationDestination.SidebarOrder.Select(destination => destination.Title));
     }
 
@@ -111,7 +111,7 @@ public sealed class DictationWindowNavigationTests
         Assert.Equal(DictationSettingsPage.Dictation, DictationDestination.Of(DictationSection.Writing).SidebarPage);
         Assert.Equal(DictationSettingsPage.Island, DictationDestination.Of(DictationSettingsPage.Calendars).SidebarPage);
         Assert.Equal(DictationSettingsPage.Privacy, DictationDestination.Of(DictationSettingsPage.Privacy).SidebarPage);
-        Assert.Equal("Dictation › The orb", DictationSettingsPage.Orb.SearchTitle());
+        Assert.Equal("Dictée › L’orbe", DictationSettingsPage.Orb.SearchTitle());
     }
 
     [Fact]

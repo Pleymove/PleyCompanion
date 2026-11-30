@@ -1,5 +1,5 @@
 // Ports Dictation/UI/SettingsLayout.swift: where every setting lives, in one table. Six pages in the
-// sidebar (Dictation, Clicky, Island, Keys & Account, Privacy, General) and the pages they open (The
+// sidebar (Dictation, Clicky, Island, Clés et compte, Privacy, General) and the pages they open (The
 // orb, Calendars, Your words, How it writes). The rows are built in SettingsCatalog and drawn by the
 // window's Settings*Page.cs files; this file only decides their page, their group and their order.
 //

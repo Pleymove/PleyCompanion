@@ -1,6 +1,6 @@
 // Ports the model half of Dictation/UI/DictationWindow.swift and the page enum of
 // Dictation/UI/SettingsPages.swift: OpenClicky's one window lists six pages in its sidebar
-// (Dictation, Clicky, Island, Keys & Account, Privacy, General). Rows on a page open the pages under
+// (Dictation, Clicky, Island, Clés et compte, Privacy, General). Rows on a page open the pages under
 // it (Your words, How it writes and The orb under Dictation; Calendars under Island), which keep
 // their parent selected in the sidebar, and the back button returns. Every way into the window
 // (Ctrl+, the tray, the island, the orb's menu) goes through DictationWindowModel.Open, which lands on
@@ -50,7 +50,7 @@ public enum DictationSettingsPage
     Clicky,
     /// <summary>The island: where it lives, its tiles and tools, its look.</summary>
     Island,
-    /// <summary>"Keys & Account".</summary>
+    /// <summary>"Clés et compte".</summary>
     Account,
     Privacy,
     General,
@@ -99,16 +99,16 @@ public static class DictationSettingsPages
 
     public static string Title(this DictationSettingsPage page) => page switch
     {
-        DictationSettingsPage.Dictation => "Dictation",
-        DictationSettingsPage.Clicky => "Clicky",
+        DictationSettingsPage.Dictation => "Dictée",
+        DictationSettingsPage.Clicky => "Assistant",
         DictationSettingsPage.Island => "Island",
-        DictationSettingsPage.Account => "Keys & Account",
-        DictationSettingsPage.Privacy => "Privacy",
-        DictationSettingsPage.General => "General",
-        DictationSettingsPage.Orb => "The orb",
+        DictationSettingsPage.Account => "Clés et compte",
+        DictationSettingsPage.Privacy => "Confidentialité",
+        DictationSettingsPage.General => "Général",
+        DictationSettingsPage.Orb => "L’orbe",
         DictationSettingsPage.Recognition => "Reconnaissance vocale",
         DictationSettingsPage.Synthesis => "Synthèse vocale",
-        _ => "Calendars",
+        _ => "Agendas",
     };
 
     /// <summary>The heading search results are listed under: "Dictation › The orb" for a page opened from a row.</summary>
@@ -118,16 +118,16 @@ public static class DictationSettingsPages
     /// <summary>The page's header card: one line on what lives here.</summary>
     public static string Subtitle(this DictationSettingsPage page) => page switch
     {
-        DictationSettingsPage.Dictation => "Hold your dictation key, speak, and the words land at your cursor.",
-        DictationSettingsPage.Clicky => "Hold Ctrl and Win and ask about what’s on screen.",
-        DictationSettingsPage.Island => "What lives at the top of your screen.",
-        DictationSettingsPage.Account => "Your own keys come first. An account is optional.",
-        DictationSettingsPage.Privacy => "What OpenClicky can see, and what it keeps.",
-        DictationSettingsPage.General => "Startup, the tray and updates.",
-        DictationSettingsPage.Orb => "The small narrator that shows while you dictate.",
-        DictationSettingsPage.Recognition => "Les modèles locaux de l’assistant standard et de la dictée.",
-        DictationSettingsPage.Synthesis => "Les voix locales pour les réponses de l’assistant standard.",
-        _ => "Which calendars the island shows.",
+        DictationSettingsPage.Dictation => "Maintenez la touche de dictée, parlez, et le texte s’insère au curseur.",
+        DictationSettingsPage.Clicky => "Maintenez Ctrl + Windows et posez votre question sur ce qui est à l’écran.",
+        DictationSettingsPage.Island => "Ce qui s’affiche en haut de votre écran.",
+        DictationSettingsPage.Account => "Vos propres clés d’abord. Le compte est facultatif.",
+        DictationSettingsPage.Privacy => "Ce que PleyCompanion peut voir, et ce qu’il conserve.",
+        DictationSettingsPage.General => "Démarrage, zone de notification et mises à jour.",
+        DictationSettingsPage.Orb => "Le petit indicateur affiché pendant la dictée.",
+        DictationSettingsPage.Recognition => "Modèles locaux de transcription pour la dictée et l’assistant. Tout reste sur ce PC.",
+        DictationSettingsPage.Synthesis => "Voix locales qui lisent les réponses de l’assistant. Tout reste sur ce PC.",
+        _ => "Les agendas affichés par l’Island.",
     };
 
     /// <summary>The sidebar icon: a Segoe Fluent Icons glyph (empty: the window draws the orb's capsule), white on <see cref="TintHex"/>.</summary>

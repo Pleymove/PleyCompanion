@@ -25,6 +25,8 @@ public sealed class SettingsSearchTests
         Assert.True(openAtLogin.Matches("log in"));
         Assert.True(openAtLogin.Matches("startup"));
         Assert.True(openAtLogin.Matches("general"));
+        Assert.True(openAtLogin.Matches("Général"));
+        Assert.True(openAtLogin.Matches("GENERAL"));
         Assert.False(openAtLogin.Matches("microphone"));
     }
 
@@ -46,7 +48,7 @@ public sealed class SettingsSearchTests
             Item("c", DictationSettingsPage.Clicky, "Pointer", "Show the pointer"),
         };
         var groups = SettingsSectionGroup.Groups(items, item => item.Page.Title());
-        Assert.Equal(["The orb", "Clicky"], groups.Select(group => group.Title));
+        Assert.Equal(["L’orbe", "Assistant"], groups.Select(group => group.Title));
         Assert.Equal(2, groups[0].Items.Count);
     }
 
@@ -69,8 +71,8 @@ public sealed class SettingsSearchTests
             Item("p", DictationSettingsPage.Privacy, "What it keeps", "Delete all takes", "Your dictionary stays."),
             dictionary,
         };
-        Assert.Equal(["How it writes", "Privacy"], SettingsSectionGroup.SearchResultGroups(matches, "dictionary").Select(group => group.Title));
-        Assert.Equal(["Privacy", "How it writes"], SettingsSectionGroup.SearchResultGroups(matches, "stays").Select(group => group.Title));
+        Assert.Equal(["How it writes", "Confidentialité"], SettingsSectionGroup.SearchResultGroups(matches, "dictionary").Select(group => group.Title));
+        Assert.Equal(["Confidentialité", "How it writes"], SettingsSectionGroup.SearchResultGroups(matches, "stays").Select(group => group.Title));
     }
 
     [Fact]

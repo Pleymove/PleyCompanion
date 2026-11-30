@@ -146,3 +146,9 @@ Le test Windows du client publié vérifie le téléchargement, l'aperçu, l'act
 Le launcher adopte un thème graphite et violet, des catégories, des repères clavier contextuels et des états de chargement et de recherche vide. Les ressources WPF partagées sont disponibles pour les prochaines interfaces. Les raccourcis globaux, les commandes et les moteurs vocaux restent compatibles avec la 0.12.5.
 
 Le [dossier de validation graphique](docs/premium-launcher.md) décrit les captures PNG à 100/125/150/200 %, la comparaison de performances, le test de mise à niveau 0.12.5 → 0.12.6 et les vérifications sur poste Windows 11. Les captures et mesures comparatives sont conservées dans l’artefact Actions `windows-x64-launcher` ; l’installateur est dans `PleyCompanion-windows-x64`.
+
+### Paramètres premium · 0.12.7
+
+La fenêtre des paramètres adopte la palette graphite et violette du launcher et une organisation inspirée de Handy : barre latérale aux icônes monochromes et titres en français, sections réunies dans des conteneurs arrondis, recherche insensible aux accents. Le gestionnaire de modèles vocaux présente chaque modèle dans une carte avec ses badges, ses langues, sa taille, des repères de précision et de vitesse, la progression du téléchargement, l’aperçu de la voix et une confirmation avant suppression. Les réglages, les moteurs et les données restent compatibles avec la 0.12.6.
+
+Le [dossier de validation](docs/premium-settings.md) décrit les captures avant/après conservées dans l’artefact Actions `windows-x64-settings`, le test de mise à niveau 0.12.6 → 0.12.7 et les vérifications à faire sur poste Windows 11.

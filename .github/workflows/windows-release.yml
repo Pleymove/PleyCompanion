@@ -79,6 +79,13 @@ jobs:
           PLEY_BUILD_VERSION: ${{ inputs.version }}
         run: ./installer/build-release.ps1 -Version $env:PLEY_BUILD_VERSION
 
+      - name: Record the installer checksum
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: |
+          $sums = Get-Content 'Releases/win-x64/SHA256SUMS.txt'
+          $sums
+          @('### Installer SHA-256', '', '```', $sums, '```') >> $env:GITHUB_STEP_SUMMARY
+
       - name: Keep the installer with this run
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         uses: actions/upload-artifact@v4
@@ -90,19 +97,20 @@ jobs:
           if-no-files-found: error
 
 
-      - name: Verify upgrade from 0.12.5 and fresh launch
+      - name: Verify upgrade from 0.12.6 and fresh launch
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          git worktree add --detach $baseline a050d92ef434db3f6ff05a294c7e59125f44bac7
+          # 0.12.6, as merged on main (PR #6) and validated on Windows 11.
+          git worktree add --detach $baseline c5aabf4312aac497310bda1fe2d1907f3fb6f63f
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.5.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.6.0' -ExpectedVersion '0.12.7.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Capture and compare the 0.12.5 and 0.12.6 launchers
+      - name: Capture and compare the 0.12.6 and 0.12.7 launchers
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
         run: |
@@ -123,7 +131,7 @@ jobs:
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
             Get-Content "$output/timings.txt"
           }
-          ./scripts/compare-launcher.ps1 -Directory $folder
+          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.6' -After '0.12.7'
           Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
@@ -137,6 +145,37 @@ jobs:
             ${{ runner.temp }}/launcher-probe/**/error.txt
             ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
+
+      - name: Capture the 0.12.6 and 0.12.7 settings windows
+        id: settings-shots
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 8
+        run: |
+          # The same window demo (seeded throwaway profile, every page in light then dark) from both builds.
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          $revisions = @(
+            @{ Name = 'before-0.12.6'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
+            @{ Name = 'after-0.12.7'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+          )
+          $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
+          foreach ($revision in $revisions) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -PassThru -ArgumentList @('--openclicky-window-demo', '--shots', ('"{0}"' -f $output))
+            if (!$process.WaitForExit(300000)) { Stop-Process -Id $process.Id; throw "Window demo timed out: $($revision.Name)" }
+            $count = @(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count
+            "$($revision.Name): exit $($process.ExitCode), $count PNG"
+            if ($process.ExitCode -ne 0 -or $count -lt 10) { throw "Window demo failed: $($revision.Name)" }
+            $summary += "| $($revision.Name) | $count |"
+          }
+          $summary >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.settings-shots.outcome == 'success' || steps.settings-shots.outcome == 'failure') }}
+        with:
+          name: windows-x64-settings
+          path: ${{ runner.temp }}/settings-shots/**/*.png
+          if-no-files-found: warn
 
       - name: Verify French CPU voice
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}

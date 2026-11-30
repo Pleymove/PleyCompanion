@@ -68,9 +68,9 @@ public sealed class SettingsCatalog
                 ["history", "takes", "try"], DictationDestination.Of(DictationSection.Words)),
             Item("dictation.openWriting", "How it writes", "Dictionary, snippets and per-app styles.",
                 ["dictionary", "snippets", "styles"], DictationDestination.Of(DictationSection.Writing)),
-            Item("dictation.openOrb", "The orb", "Style, theme, size and when it appears.",
+            Item("dictation.openOrb", "L’orbe", "Style, theme, size and when it appears.",
                 ["orb", "pill", "look", "theme", "size"], DictationDestination.Of(DictationSettingsPage.Orb)),
-            Item("island.openCalendars", "Calendars", "Which calendars the island shows.",
+            Item("island.openCalendars", "Agendas", "Which calendars the island shows.",
                 ["calendar", "calendars", "hide", "show", "account"], DictationDestination.Of(DictationSettingsPage.Calendars)),
         ];
     }
@@ -509,7 +509,7 @@ public sealed class SettingsCatalog
         ];
     }
 
-    // MARK: - Keys & Account, Account (SettingsAccountPage.swift)
+    // MARK: - Clés et compte, Account (SettingsAccountPage.swift)
 
     public IReadOnlyList<SettingsItem> KeysItems() =>
     [

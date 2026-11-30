@@ -60,7 +60,10 @@ public static class MainWindowDemo
             AppLog.Write($"window demo: no history: {error.Message}");
         }
         var platform = new PlatformServices(application.Dispatcher);
-        var services = MainWindowServices.Detached(platform, settings, spaceStore, takeStore, new TakeAudioStore(), preferences);
+        // The voice model pages show the real model manager, over the throwaway data root (nothing is downloaded unless asked).
+        AppComposition.RegisterLocalModels(platform.Processes, platform.MainThread);
+        var services = MainWindowServices.Detached(platform, settings, spaceStore, takeStore, new TakeAudioStore(), preferences,
+            Core.Speech.VoiceModelRuntime.Shared);
         var window = new DictationWindow(services) { HidesOnClose = false };
         window.Closed += (_, _) =>
         {
