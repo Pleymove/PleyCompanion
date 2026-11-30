@@ -13,7 +13,7 @@ $report = @(
     "| Mesure | $Before | $After | Écart |"
     '| --- | ---: | ---: | ---: |'
 )
-foreach ($metric in @('idleCpuP50Percent', 'idleCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
+foreach ($metric in @('idleOverlayCpuP50Percent', 'idleCpuP50Percent', 'idleCpuP95Percent', 'floorCpuP50Percent', 'floorCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
     $old = [double]$beforeMetrics.$metric
     $new = [double]$afterMetrics.$metric
     $difference = if ($old -eq 0) { 'n/a' } else { '{0:+0.0;-0.0;0}%' -f (100 * ($new - $old) / $old) }
@@ -21,7 +21,8 @@ foreach ($metric in @('idleCpuP50Percent', 'idleCpuP95Percent', 'movingCpuP50Per
 }
 $megabyte = 1MB
 $checks = @(
-    @{ Name = 'CPU au repos (p50) ≤ 0,2 % d''un cœur, boucle arrêtée'; Passed = ([double]$afterMetrics.idleCpuP50Percent -le 0.2 -and $afterMetrics.idleLoopRests -eq $true); Value = ('{0:N3} %, boucle arrêtée : {1}' -f $afterMetrics.idleCpuP50Percent, $afterMetrics.idleLoopRests) },
+    # The pointer's own cost at rest: the process at rest minus the same process without any pointer window.
+    @{ Name = 'CPU du curseur au repos (p50) ≤ 0,2 % d''un cœur, boucle arrêtée'; Passed = ([double]$afterMetrics.idleOverlayCpuP50Percent -le 0.2 -and $afterMetrics.idleLoopRests -eq $true); Value = ('{0:N3} % (processus {1:N3} %, sans fenêtre du curseur {2:N3} %), boucle arrêtée : {3}' -f $afterMetrics.idleOverlayCpuP50Percent, $afterMetrics.idleCpuP50Percent, $afterMetrics.floorCpuP50Percent, $afterMetrics.idleLoopRests) },
     # +10 % of the baseline, with half a percentage point of runner noise for small values.
     @{ Name = 'CPU en mouvement (p50) ≤ avant + 10 %'; Passed = ([double]$afterMetrics.movingCpuP50Percent -le [double]$beforeMetrics.movingCpuP50Percent * 1.10 + 0.5); Value = ('{0:N2} % contre {1:N2} %' -f $afterMetrics.movingCpuP50Percent, $beforeMetrics.movingCpuP50Percent) },
     @{ Name = 'Travail CPU du thread UI par image pendant les vols (p95) ≤ 4 ms'; Passed = ([double]$afterMetrics.renderWorkP95Ms -le 4); Value = ('{0:N2} ms' -f $afterMetrics.renderWorkP95Ms) },

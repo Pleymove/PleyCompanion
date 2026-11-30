@@ -132,7 +132,17 @@ internal static class CursorProbe
                     notes.Add("tokens: Pley.Cursor.* and Pley.Bubble.* in PleyPremium.xaml match the code palette");
                 }
 
-                // Performance. Idle: the mouse still for 6 s (the Éclat breathes once, then the loop rests).
+                // Performance. First the process without any pointer window (the runtime's own background work), the
+                // floor the idle measurement is read against.
+                await WaitForMode(window, "FollowingCursor", 10000);
+                manager.HideOverlay();
+                await Task.Delay(3000);
+                var floor = await SampleCpu();
+                manager.ShowOverlay();
+                window = manager.Windows.FirstOrDefault(candidate => candidate.ScreenFrame.Contains(center)) ?? manager.Windows[0];
+                await Task.Delay(1000);
+
+                // Idle: the mouse still for 6 s (the Éclat breathes once, then the loop rests).
                 await Follow(window, 0);
                 await Task.Delay(6000);
                 var loopRests = typeof(OverlayWindow).GetProperty("IsDrawingFrames", BindingFlags.Instance | BindingFlags.NonPublic) is { } drawing
@@ -196,6 +206,9 @@ internal static class CursorProbe
                     samples = Samples,
                     idleCpuP50Percent = Percentile(idle, .5),
                     idleCpuP95Percent = Percentile(idle, .95),
+                    floorCpuP50Percent = Percentile(floor, .5),
+                    floorCpuP95Percent = Percentile(floor, .95),
+                    idleOverlayCpuP50Percent = Math.Max(0, Percentile(idle, .5) - Percentile(floor, .5)),
                     idleLoopRests = loopRests,
                     movingCpuP50Percent = Percentile(moving, .5),
                     movingCpuP95Percent = Percentile(moving, .95),
@@ -214,6 +227,7 @@ internal static class CursorProbe
                 notes.AddRange([
                     $"version {version}, {metrics.look}, screen scale {scale:0.##}",
                     $"idle CPU (mouse still 6 s, {Warmups} warmups then {Samples} × {SampleMilliseconds} ms) p50/p95: {metrics.idleCpuP50Percent:F3}/{metrics.idleCpuP95Percent:F3} % of one core; loop resting: {loopRests?.ToString() ?? "n/a"}",
+                    $"floor CPU without pointer windows p50/p95: {metrics.floorCpuP50Percent:F3}/{metrics.floorCpuP95Percent:F3} %; the pointer at rest: {metrics.idleOverlayCpuP50Percent:F3} % of one core",
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
                     $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
                     $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
