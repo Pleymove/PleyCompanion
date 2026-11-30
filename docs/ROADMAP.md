@@ -70,7 +70,9 @@ Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté s
 
 Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les paramètres refondus.
 
-**Hermes · niveau 0, test sans code (possible dès maintenant).** Dans les paramètres, choisir « serveur compatible OpenAI » avec l’adresse et la clé d’un profil Hermes dédié. Il faut d’abord activer l’API de Hermes et relier le PC au serveur par un réseau privé. Les questions à trancher sont dans l’[étude Hermes](etudes/hermes.md#8-questions-pour-pierre).
+**Hermes · décisions de Pierre (30 novembre 2026).** Claude reste l’assistant rapide, Hermes devient l’orchestrateur des missions complexes. Hermes s’appelle par la voix et par le launcher. Un profil dédié `pleycompanion` aux permissions limitées lui répond. L’API Hermes n’est jamais exposée publiquement : Tailscale est privilégié, sous réserve de compatibilité. La clé n’est jamais stockée en clair. L’envoi des captures d’écran est facultatif, désactivé par défaut et soumis à son autorisation. La compatibilité du modèle avec les images est à vérifier. Détails dans l’[étude Hermes](etudes/hermes.md#8-décisions-de-pierre-30112026).
+
+**Hermes · niveau 0, test sans code (possible dès maintenant).** À faire par Pierre : vérifier l’activation et la version de l’API Hermes, relier le PC au serveur par Tailscale, puis choisir « serveur compatible OpenAI » dans les paramètres avec l’adresse et la clé du profil `pleycompanion`.
 
 **📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
 
@@ -92,7 +94,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 **📋 0.12.9 · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (écoute, réflexion, parole, vol, pointage, recherche, introuvable).
-- Textes du curseur en français. Les apparences existantes restent disponibles et un choix déjà fait est conservé.
+- Éclat par défaut pour les nouveaux profils et textes du curseur en français (validés par Pierre). Les apparences existantes restent disponibles et une préférence déjà choisie est conservée.
 - Respect de « Réduire les animations », du contraste élevé et de Narrateur.
 - Boucle d’animation arrêtée au repos, avec une sonde CPU et des captures avant/après dans la CI.
 - Cadre autour de la cible et anneau de recherche, à partir du rectangle et de la confiance livrés par la mission précédente.
@@ -103,7 +105,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **Autres sujets prévus**
 
-- **Paramètres entièrement en français** : traduire le contenu des lignes de réglage, que la 0.12.7 laisse en anglais. À regrouper avec la prochaine version qui touche les paramètres.
+- **Application entièrement en français** (objectif validé par Pierre) : traduire progressivement toute l’interface, en commençant par le contenu des lignes de réglage que la 0.12.7 laisse en anglais. Chaque version qui touche une interface la livre en français.
 - **Profil vocal préféré en un geste** : Parakeet Ultra, Claude et Pocket Estelle sélectionnés ensemble, avec vérification des prérequis (AVX2, clé Claude).
 - **Pocket TTS plus rapide** : moteur gardé en mémoire et lecture au fil de l’eau, pour supprimer le délai entre les morceaux ([étude](../windows/docs/natural-voice-investigation.md)).
 

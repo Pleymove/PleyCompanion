@@ -18,6 +18,8 @@ Un assistant desktop qui remplace progressivement Raycast, Handy et HeyClicky, s
 
 Configuration vocale préférée du propriétaire : Parakeet Ultra (STT), Claude (LLM), Pocket TTS Estelle (TTS).
 
+Objectif de langue : toute l’application en français. Chaque nouvelle interface ou interface modifiée est livrée en français.
+
 ## État actuel
 
 - Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
@@ -81,6 +83,7 @@ Documentation technique Windows :
 - Libre choix des modèles STT, TTS et LLM : aucun fournisseur ne devient obligatoire.
 - Ne jamais sacrifier une fonctionnalité validée pour en ajouter une nouvelle.
 - Respecter les protections Windows (UAC, champs sécurisés, fenêtres élevées, SmartScreen) et la confidentialité : audio, captures et textes restent sur le PC sauf choix explicite d’un service distant.
+- Le dépôt est public : n’y écrire aucun détail de l’infrastructure personnelle de Pierre (serveurs, adresses, profils Hermes, abonnements) ni de données professionnelles.
 - Compiler dans le cloud avec GitHub Actions. Aucun service payant ni secret supplémentaire sans accord de Pierre.
 
 ## Méthode de développement

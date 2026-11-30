@@ -111,7 +111,7 @@ Hermes appelle PleyCompanion pour **montrer** quelque chose à l'écran (pointer
 Règles à appliquer :
 - **Profil dédié `pleycompanion`** avec sa propre clé, ses propres outils et **aucun accès** aux profils professionnels ni à leurs données.
 - **Clé Hermes chiffrée sur le PC** (DPAPI Windows, compte utilisateur), jamais dans `shell.json` en clair, jamais dans les journaux.
-- **Captures d'écran** : elles quittent le PC vers le serveur puis vers le modèle distant. Envoi activé pour les questions (comme les autres fournisseurs), **désactivé par défaut pour les tâches** (H2), avec un réglage clair.
+- **Captures d'écran** : elles quittent le PC vers le serveur puis vers le modèle distant. Envoi **facultatif et désactivé par défaut**, pour les questions comme pour les tâches, et seulement après autorisation explicite de Pierre dans les réglages (décision du 30/11/2026).
 - Aucune donnée personnelle ou secret dans le dépôt, les tests ou les artefacts CI. Les tests utilisent un faux serveur.
 
 ## 7. Spécification de la mission H1 (prochaine mission Hermes)
@@ -128,9 +128,9 @@ Règles à appliquer :
    - `X-Hermes-Session-Key: pleycompanion` (mémoire stable de Pierre côté Hermes) ;
    - `X-Hermes-Session-Id` : un identifiant par conversation, renouvelé quand la conversation PleyCompanion est remise à zéro ;
    - `Idempotency-Key` : un identifiant par question (pas de double exécution en cas de nouvelle tentative).
-4. Les outils rapides de PleyCompanion **ne sont pas envoyés** à Hermes (il a les siens) ; le pointage `[POINT]` et la consigne de réponse courte en français restent dans le prompt.
+4. Les outils rapides de PleyCompanion **ne sont pas envoyés** à Hermes (il a les siens) ; la consigne de réponse courte en français reste dans le prompt. La capture d'écran n'est jointe que si Pierre a activé le réglage « Envoyer l'écran à Hermes » (désactivé par défaut) ; la consigne de pointage `[POINT]` n'est ajoutée que dans ce cas.
 5. L'événement `hermes.tool.progress` met à jour le texte de l'îlot (« Hermes : recherche web… ») sans casser la lecture du flux.
-6. Routage : phrase d'appel « Hermes, … » / « Demande à Hermes … » (FR et EN), plus le réglage « Hermes répond à toutes mes questions ». Les autres questions gardent la source actuelle.
+6. Routage : phrase d'appel « Hermes, … » / « Demande à Hermes … » (FR et EN), commande « Hermes » dans le launcher Alt + Espace (texte libre), plus le réglage « Hermes répond à toutes mes questions » (désactivé par défaut). Les autres questions gardent la source actuelle, Claude par défaut.
 7. Clé enregistrée chiffrée via une abstraction de plateforme (`ISecretStore` dans Core, DPAPI dans `OpenClicky.Windows`) ; migration automatique si Pierre avait mis la clé dans « votre serveur OpenAI ».
 8. Erreurs lues à voix haute en français simple : « Hermes ne répond pas », « Hermes a refusé la clé », « Hermes est occupé, réessaie dans un instant » (429).
 
@@ -161,7 +161,18 @@ Règles à appliquer :
 
 Tâches longues (`/v1/runs`, H2), Hermes qui pilote le curseur (niveau 3), installation ou configuration du serveur Hermes lui-même.
 
-## 8. Questions pour Pierre
+## 8. Décisions de Pierre (30/11/2026)
+
+- **API** : Hermes est opérationnel sur son serveur personnel. L'activation de l'API et sa version restent à vérifier (`API_SERVER_ENABLED`, `hermes --version`).
+- **Réseau** : Tailscale privilégié, sous réserve de compatibilité avec ses équipements. L'API Hermes n'est jamais exposée publiquement.
+- **Profil** : un profil dédié `pleycompanion`, aux permissions limitées.
+- **Clé** : jamais stockée en clair (DPAPI côté Windows).
+- **Captures d'écran** : envoi facultatif, désactivé par défaut, soumis à son autorisation.
+- **Invocation** : par la voix et par le launcher.
+- **Rôles** : Claude reste l'assistant rapide, Hermes l'orchestrateur des missions complexes.
+- **Modèles multimodaux** : vérifier que le modèle du profil voit les images avant d'activer l'envoi d'écran et le pointage via Hermes.
+
+## Questions posées à Pierre (historique)
 
 1. **L'API de Hermes est-elle activée** sur le nouveau serveur (`API_SERVER_ENABLED=true`) ? Quelle version tourne (`hermes --version`) ?
 2. **Comment veux-tu relier ton PC au serveur** : Tailscale (recommandé, gratuit), tunnel SSH, ou adresse HTTPS publique ?

@@ -121,7 +121,7 @@ Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçu
 
 ## 6. Spécification de la prochaine mission : « Curseur Pley 1 »
 
-**Version proposée :** 0.12.8 (à confirmer dans la roadmap). **Branche :** `feature/pley-cursor`. **Démarrage :** après fusion de la 0.12.7.
+**Version :** 0.12.9 (validée par Pierre, après le guidage précis en 0.12.8). **Branche :** `feature/pley-cursor`. **Démarrage :** après la livraison de la 0.12.8.
 
 ### Objectif
 
@@ -152,7 +152,7 @@ Remplacer l'identité OpenClicky du curseur par l'Éclat Pley, rendre chaque ét
 ### Tests de non-régression
 
 - Core : choix de l'apparence par défaut et conservation d'une préférence existante ; politique de mouvement réduit ; choix des phrases ; géométrie du cadre de cible limitée à l'écran ; `CursorFlightPlanner` inchangé et vert.
-- Windows (CI) : sonde curseur, sonde launcher, voix française et presse-papiers existantes toujours vertes ; installateur versionné et SHA-256 ; mise à niveau depuis 0.12.7 qui garde la couleur et la forme choisies.
+- Windows (CI) : sonde curseur, sonde launcher, voix française et presse-papiers existantes toujours vertes ; installateur versionné et SHA-256 ; mise à niveau depuis 0.12.8 qui garde la couleur et la forme choisies.
 
 ### Critères d'acceptation
 
@@ -194,8 +194,8 @@ Localisation des éléments (étude « compréhension de l'écran »), personnag
 | Lisibilité du violet sur fonds violets | Double contour graphite et blanc, vérifié sur captures |
 | Ressemblance avec un produit existant | Forme, couleur, étincelle et états propres à Pley ; revue visuelle avant fusion |
 
-## 9. Points à valider par Pierre
+## 9. Décisions de Pierre (30/11/2026)
 
-1. L'Éclat devient l'apparence par défaut pour les profils qui n'ont rien choisi (les choix existants sont conservés).
-2. Textes du curseur en français par défaut.
-3. Ordre : mission « Curseur Pley 1 » juste après la 0.12.7.
+1. **Validé** : l'Éclat devient l'apparence par défaut pour les nouveaux profils. Les préférences existantes sont conservées.
+2. **Validé** : textes du curseur en français.
+3. **Ordre validé** : « Guidage précis et écran privé » en 0.12.8, puis « Curseur Pley 1 » en 0.12.9.
