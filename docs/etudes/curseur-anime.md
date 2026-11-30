@@ -1,6 +1,6 @@
 # Étude : curseur animé PleyCompanion (Windows 11)
 
-Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 », planifiée en **0.13.0** par la feuille de route du 30/11/2026 (après la stabilisation et le nettoyage de la 0.12.9 et les canaux Stable et Bêta de la 0.12.10). Aucune modification du code dans cette étude.
+Statut : **spécification validée par Pierre le 30/11/2026** pour la mission « Curseur Pley 1 », planifiée en **0.13.0** par la feuille de route du 30/11/2026 (après la stabilisation et le nettoyage de la 0.12.9 et les canaux Stable et Bêta de la 0.12.10). Mission lancée officiellement par Pierre le 30/11/2026, après la validation de la 0.12.10 : première préversion `0.13.0-beta.1` sur le canal Bêta, publication stable seulement après ses tests. Aucune modification du code dans cette étude.
 Lue sur `main` au commit `c5aabf4` (0.12.6), puis recoupée avec la branche de la 0.12.7 (PR #8) et l'étude [comprehension-ecran.md](comprehension-ecran.md) le 30/11/2026.
 
 ## Objectif

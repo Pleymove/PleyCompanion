@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (0.12.8 et 0.12.9 publiées, nouvelle feuille de route de la 0.12.9 à la 0.13.4, canaux Stable et Bêta en 0.12.10). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (0.12.10 validée par Pierre, lancement de la 0.13.0 curseur Éclat). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -33,6 +33,8 @@ Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · �
 | ✅ 0.12.6 | Launcher premium graphite et violet, ressources WPF `Pley.*` réutilisables | [#6](https://github.com/Pleymove/PleyCompanion/pull/6) |
 | ✅ 0.12.7 | Paramètres premium et gestionnaire de modèles vocaux façon Handy | [#8](https://github.com/Pleymove/PleyCompanion/pull/8) |
 | ✅ 0.12.8 | Mises à jour intégrées par Velopack et GitHub Releases, première release publique | [#10](https://github.com/Pleymove/PleyCompanion/pull/10) |
+| ✅ 0.12.9 | Stabilisation et nettoyage, première mise à jour distribuée depuis l’application | [#11](https://github.com/Pleymove/PleyCompanion/pull/11) |
+| ✅ 0.12.10 | Canaux de mise à jour Stable et Bêta | [#14](https://github.com/Pleymove/PleyCompanion/pull/14) |
 
 Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
@@ -55,9 +57,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.12.9 | Stabilisation et nettoyage, publiée, en test chez Pierre depuis l’application | [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) |
-| 🚧 0.12.10 | Canaux de mise à jour Stable et Bêta | [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14) |
-| 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Curseur animé Éclat, d’abord en 0.13.0-beta.1 sur le canal Bêta | [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
@@ -69,9 +69,9 @@ Chaque mission démarre après la fusion de la précédente, car elles partagent
 
 PleyCompanion reste entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 
-### 🚧 0.12.9 · Stabilisation et nettoyage
+### ✅ 0.12.9 · Stabilisation et nettoyage
 
-Demandes de Pierre du 30 novembre 2026. [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) fusionnée, puis [release v0.12.9](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.12.9) publiée le 30 novembre 2026 avec l’accord de Pierre. C’est la première vraie mise à jour distribuée depuis l’application : la mise à jour 0.12.8 → 0.12.9 par GitHub Releases a été vérifiée ([run](https://github.com/Pleymove/PleyCompanion/actions/runs/46459063337)). Elle passe à ✅ après le test de Pierre sur son PC.
+Demandes de Pierre du 30 novembre 2026. [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) fusionnée, puis [release v0.12.9](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.12.9) publiée le 30 novembre 2026 avec l’accord de Pierre. C’est la première vraie mise à jour distribuée depuis l’application : la mise à jour 0.12.8 → 0.12.9 par GitHub Releases a été vérifiée ([run](https://github.com/Pleymove/PleyCompanion/actions/runs/46459063337)). Pierre l’a testée sur son PC avec la 0.12.10, qui la contient.
 
 - **Blocages.** Corriger les blocages des menus et des paramètres. Instrumenter le thread d’interface (temps passé sur le dispatcher WPF, opérations longues signalées dans les journaux) pour trouver et prévenir les gels.
 - **Encoche trop rapide.** L’encoche en haut de l’écran apparaît dès que la souris passe et gêne les onglets du navigateur. Ajouter un délai de survol et l’annulation si la souris s’éloigne, sans attendre la refonte de la 0.13.1.
@@ -84,9 +84,9 @@ Demandes de Pierre du 30 novembre 2026. [PR #11](https://github.com/Pleymove/Ple
 
 **Critères d’acceptation.** Aucun gel perceptible en ouvrant les menus et les paramètres, mesuré par l’instrumentation. L’encoche ne s’ouvre plus au simple passage de la souris vers les onglets. Aucune mention commerciale restante dans l’interface. Tous les réglages utiles restent accessibles et gardent leur effet. Suite Core complète, mise à niveau et mise à jour intégrée au vert sur le runner Windows x64. Vérification manuelle par Pierre.
 
-### 🚧 0.12.10 · Canaux de mise à jour Stable et Bêta
+### ✅ 0.12.10 · Canaux de mise à jour Stable et Bêta
 
-Demande de Pierre du 30 novembre 2026 : tester une version depuis l’application avant sa publication stable, sans télécharger d’installateur. En cours dans la [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14), sans autre fonction dans son périmètre. Démarrage après la fusion de la 0.12.9 (mêmes fichiers de paramètres, d’icône de notification et de workflow). Gratuité, vérifications d’intégrité et publication manuelle inchangées.
+Demande de Pierre du 30 novembre 2026 : tester une version depuis l’application avant sa publication stable, sans télécharger d’installateur. [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14) fusionnée, puis [release v0.12.10](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.12.10) publiée le 30 novembre 2026. **Validée entièrement par Pierre** le même jour : 7 vérifications sur 7 réussies sur son PC, canal Bêta activé. Démarrage après la fusion de la 0.12.9 (mêmes fichiers de paramètres, d’icône de notification et de workflow). Gratuité, vérifications d’intégrité et publication manuelle inchangées.
 
 - **Deux canaux.** Stable, activé par défaut, reçoit uniquement les versions `X.Y.Z`. Bêta, activé par le réglage « Recevoir les versions bêta » dans Paramètres › Général › Mises à jour, reçoit les versions `X.Y.Z-beta.N` et les stables, la plus récente l’emportant.
 - **Un seul canal Velopack.** `pleycompanion-win-x64` reste le même. Les bêtas sont publiées comme préversions GitHub, jamais « Latest ». L’application lit les préversions seulement en canal Bêta.
@@ -99,9 +99,23 @@ Demande de Pierre du 30 novembre 2026 : tester une version depuis l’applicatio
 
 **Vérifications manuelles pour Pierre.** Le réglage bêta est désactivé et le panneau affiche « Stable ». Une fois activé, la bêta publiée est proposée, installée, et l’application redémarre en `X.Y.Z-beta.N`. Une fois désactivé, rien n’est rétrogradé. Réglages, clés, modèles et raccourcis sont intacts.
 
-### 📋 0.13.0 · Curseur animé Éclat
+### 🚧 0.13.0 · Curseur animé Éclat
 
-Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.10. Premières versions bêta distribuées par le canal Bêta.
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), lancée officiellement par Pierre le 30 novembre 2026 après la validation de la 0.12.10.
+
+**Consignes de Pierre.**
+
+- Respecter l’identité graphite et violet, les budgets de performance de l’étude et les préférences existantes des utilisateurs.
+- Ne pas modifier les moteurs vocaux, le launcher ni le fonctionnement actuel de Claude sans nécessité démontrée.
+- Hermes et les connecteurs personnalisés restent hors périmètre.
+
+**Livraison par le canal Bêta.**
+
+1. Première préversion `0.13.0-beta.1`, avec captures avant/après, mesures de performances et CI Windows complète.
+2. Distribution par le canal Bêta, seulement après l’autorisation de Pierre (`preparer-beta`, puis `publier-beta`). Vérification que les utilisateurs du canal Stable ne la reçoivent pas.
+3. Aucune publication stable de la 0.13.0 avant les tests et la validation de Pierre.
+
+**Contenu.**
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (suivi, veille, écoute, réflexion, parole, vol, pointage, clic, rangement).
 - Éclat par défaut pour les nouveaux profils seulement. Les profils existants gardent leur apparence, et les autres formes et couleurs restent disponibles.
