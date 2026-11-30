@@ -129,6 +129,7 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
                 SpeechVoiceChoice.Polly => "Amazon Polly, on your own key.",
                 SpeechVoiceChoice.Sarvam => "Sarvam, on your own key.",
                 SpeechVoiceChoice.Piper => "Piper Siwis, sur ce PC.",
+                SpeechVoiceChoice.Pocket => "Pocket TTS Estelle, sur ce PC.",
                 SpeechVoiceChoice.Kokoro => "Kokoro, on this PC. Free, offline, nothing counted.",
                 SpeechVoiceChoice.Account => "ElevenLabs, through OpenClicky.",
                 _ => "this PC’s voice. Free, offline, nothing counted.",
