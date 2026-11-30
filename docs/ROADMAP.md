@@ -102,6 +102,14 @@ But : ne plus télécharger les ZIP GitHub Actions ni réinstaller PleyCompanion
 
 **Validation** : pas seulement l’installateur classique. Une vraie mise à jour déclenchée depuis l’application, entre deux versions successives, sur un flux Velopack de test : téléchargement, application, redémarrage et vérification de la nouvelle version. Conservation des données, erreurs réseau, téléchargement interrompu et package invalide testés. Livrables : PR dédiée, résultats Windows x64, installateur 0.12.8 et procédure de première publication GitHub Releases.
 
+**Demandes de Pierre avant la validation finale (30 novembre 2026)** :
+
+- Vérifier aussi la mise à niveau directe depuis la 0.12.7, en plus de la 0.12.6.
+- Isoler `PLEY_UPDATE_FEED` dans des versions de test compilées exprès pour la CI : une version publique ne peut pas être redirigée vers un autre flux.
+- Ne pas promettre la disparition des avertissements SmartScreen sans signature numérique.
+- Après la première publication, vérifier le vrai flux GitHub Releases, pas seulement le serveur local de test.
+- Préparer un brouillon de GitHub Release pour chaque version validée, publié seulement avec son autorisation.
+
 ### 📋 0.12.9 · Curseur animé Éclat
 
 Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.8.

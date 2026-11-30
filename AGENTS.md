@@ -109,11 +109,26 @@ Chaque version livrée suit cette liste. Une case non vérifiée est signalée c
    dotnet test tests/OpenClicky.Core.Tests -c Release --no-build
    ./installer/build-release.ps1
    ```
-4. Tests de non-régression : suite Core complète, voix et dictée, launcher, mise à niveau depuis la version précédente avec conservation des préférences, modèles et identifiants.
+4. Tests de non-régression : suite Core complète, voix et dictée, launcher, mise à niveau depuis la version précédente avec conservation des préférences, modèles et identifiants. À partir de la 0.12.8, ajouter la vraie mise à jour intégrée vers la nouvelle version (job `windows-update`).
 5. Installateur versionné `PleyCompanion-Setup.exe` et `SHA256SUMS.txt` dans l’artefact `PleyCompanion-windows-x64`.
 6. Changement graphique : captures avant/après (100, 125, 150 et 200 %) dans un artefact, comme pour le launcher 0.12.6.
 7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
 8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
+9. Écrire les nouveautés de la version dans `windows/release-notes/X.Y.Z.md` (obligatoire à partir de la 0.12.8) : elles s’affichent dans l’application et sur la GitHub Release.
+
+### Publier une version (à partir de la 0.12.8)
+
+Procédure détaillée : `windows/docs/updates.md` (PR #10).
+
+1. Après la fusion sur `main` avec l’accord de Pierre, `windows-publish.yml` prépare le **brouillon** de GitHub Release `vX.Y.Z`. Un brouillon est invisible pour les applications installées. Chaque version validée reçoit ainsi son brouillon, jamais une publication automatique.
+2. Pierre relit le brouillon (nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`).
+3. Publication **uniquement à la main et avec l’accord explicite de Pierre** : workflow `windows-publish.yml`, action `publier-brouillon`, confirmation `PUBLIER X.Y.Z`. Une version déjà publiée n’est jamais remplacée.
+4. Ensuite, `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub Releases, pas seulement le serveur local de test. Le résultat réel est rapporté à Pierre.
+
+Règles permanentes :
+
+- `PLEY_UPDATE_FEED` n’existe que dans les versions de test de la CI, compilées avec `build-release.ps1 -UpdateTestFeed`. Ces versions ne sont jamais publiées. Une version publique lit uniquement les GitHub Releases de ce dépôt, sans jeton.
+- Sans signature numérique, Windows SmartScreen, Smart App Control ou un antivirus peuvent afficher des avertissements ou bloquer l’exécution. Ne jamais promettre leur disparition ni expliquer comment les contourner.
 
 ## Règles de compte rendu
 
