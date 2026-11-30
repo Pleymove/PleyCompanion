@@ -1,6 +1,6 @@
 # Signature Windows
 
-PleyCompanion phase 1 génère un installateur non signé remis comme artefact Actions. La chaîne active ne charge aucun secret de signature et ne publie aucune release. Respecter les politiques Windows lors de la validation. [Procédure PleyCompanion](../README.md)
+PleyCompanion génère un installateur et des paquets Velopack non signés. Depuis 0.12.8, ils sont publiés sur GitHub Releases uniquement par le workflow manuel `windows-publish.yml`, sans secret de signature. Conséquences et procédure : [updates.md](updates.md). Respecter les politiques Windows lors de la validation. [Procédure PleyCompanion](../README.md)
 
 ## Référence amont OpenClicky
 
