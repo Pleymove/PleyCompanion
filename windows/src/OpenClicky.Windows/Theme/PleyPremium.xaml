@@ -5,6 +5,7 @@
  <SolidColorBrush x:Key="Pley.Surface.Raised" Color="#211F2B"/>
  <SolidColorBrush x:Key="Pley.Surface.Hover" Color="#292635"/>
  <SolidColorBrush x:Key="Pley.Border" Color="#454050"/>
+ <SolidColorBrush x:Key="Pley.Border.Selected" Color="#9888AB"/>
  <SolidColorBrush x:Key="Pley.Divider" Color="#302C3C"/>
  <SolidColorBrush x:Key="Pley.Text" Color="#F5F2FC"/>
  <SolidColorBrush x:Key="Pley.Text.Secondary" Color="#BBB4CD"/>
@@ -83,7 +84,7 @@
     Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
     Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}">
     <Track.DecreaseRepeatButton><RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Focusable="False" Opacity="0"/></Track.DecreaseRepeatButton>
-    <Track.Thumb><Thumb MinHeight="24" Background="{DynamicResource Pley.Border}">
+    <Track.Thumb><Thumb MinHeight="24" Background="{DynamicResource Pley.Text.Secondary}">
      <Thumb.Template><ControlTemplate TargetType="Thumb">
       <Border Background="{TemplateBinding Background}" CornerRadius="3" Margin="3,1"/>
      </ControlTemplate></Thumb.Template>

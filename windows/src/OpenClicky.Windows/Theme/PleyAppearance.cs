@@ -15,10 +15,10 @@ public static class PleyAppearance
     {
         SetMotionEnabled(target, !reduceMotion && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast);
         string[] keys = ["Pley.Surface", "Pley.Surface.Raised", "Pley.Surface.Hover", "Pley.Border", "Pley.Divider",
-            "Pley.Text", "Pley.Text.Secondary", "Pley.Accent", "Pley.Selection", "Pley.Focus"];
+            "Pley.Text", "Pley.Text.Secondary", "Pley.Accent", "Pley.Selection", "Pley.Focus", "Pley.Border.Selected"];
         Brush[] contrast = [SystemColors.WindowBrush, SystemColors.WindowBrush, SystemColors.ControlBrush,
             SystemColors.WindowTextBrush, SystemColors.WindowTextBrush, SystemColors.WindowTextBrush,
-            SystemColors.WindowTextBrush, SystemColors.WindowTextBrush, SystemColors.HighlightBrush, SystemColors.HighlightBrush];
+            SystemColors.WindowTextBrush, SystemColors.WindowTextBrush, SystemColors.HighlightBrush, SystemColors.HighlightBrush, SystemColors.HighlightTextBrush];
         for (int i = 0; i < keys.Length; i++)
             if (SystemParameters.HighContrast) target.Resources[keys[i]] = contrast[i];
             else target.Resources.Remove(keys[i]);

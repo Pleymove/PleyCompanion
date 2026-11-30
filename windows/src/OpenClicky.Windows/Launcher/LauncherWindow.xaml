@@ -84,7 +84,7 @@
        </DataTrigger>
        <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
         <Setter TargetName="Selection" Property="Opacity" Value="1"/>
-        <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border}"/>
+        <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border.Selected}"/>
         <Setter TargetName="EnterKey" Property="Visibility" Value="Visible"/>
         <Setter TargetName="EnterKey" Property="Background" Value="{DynamicResource Pley.Selection}"/>
         <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
