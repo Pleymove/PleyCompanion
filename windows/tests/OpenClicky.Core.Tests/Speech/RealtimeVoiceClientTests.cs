@@ -500,7 +500,8 @@ public class RealtimeTurnTests : IDisposable
             client.WriteInPlaceHost = host;
         });
         await mainThread.RunAsync(() => client.SendTextTurnAsync("make this sound professional"));
-        Assert.Contains(socket.SentTexts, text => text.Contains("«hey can u send it»"));
+        // The turn's text goes out after the screen context: wait for it (a direct assertion raced it on main, 0.12.8).
+        Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("«hey can u send it»"))));
         socket.Receive("""{"type":"response.function_call_arguments.done","call_id":"w","name":"write_in_place","arguments":"{\"text\":\"Could you send it, please?\"}"}""");
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("function_call_output"))));
         Assert.Equal(["select all", "insert Could you send it, please?", "copy hey can u send it"], host.Steps);

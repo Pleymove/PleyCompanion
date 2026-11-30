@@ -219,7 +219,25 @@ public sealed partial class IslandModel : ObservableObject
         IsSpeaking: IsSpeaking,
         HasCaption: CaptionText is not null,
         IsSideDrawer: Placement.IsSideDrawer(),
-        HoldsOpenForShelf: isDragHovering || isDraggingOut || isHoldingAfterDrop);
+        HoldsOpenForShelf: isDragHovering || isDraggingOut || isHoldingAfterDrop,
+        IsRestOpen: isRestOpen);
+
+    private bool isRestOpen;
+    private double restProgress;
+
+    /// <summary>How full the handle's gauge is while the pointer rests on it, 0 to 1 (IslandHoverIntent).</summary>
+    public double RestProgress => restProgress;
+
+    /// <summary>The gauge moved (the handle redraws it every frame; no other change).</summary>
+    public void SetRestProgress(double progress) => restProgress = Math.Clamp(progress, 0, 1);
+
+    /// <summary>The pointer rested until the gauge filled (true, with hovering), or left (false).</summary>
+    public void SetRestOpen(bool open)
+    {
+        if (isRestOpen == open) return;
+        isRestOpen = open;
+        Reconcile();
+    }
 
     public void SetHovering(bool hovering)
     {

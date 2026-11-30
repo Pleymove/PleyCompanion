@@ -37,38 +37,96 @@ internal interface IIslandContent
 // MARK: - Collapsed
 
 /// <summary>The thin handle at the top edge (or a vertical one against a drawer's edge): a 44 × 6 dark capsule with a
-/// 36 × 2 light line, so there is something to hover.</summary>
+/// 36 × 2 light line, so there is something to hover. Since 0.12.9 the line is also the rest gauge: while the pointer
+/// rests on the handle it fills with Pley's violet from the centre out, and the capsule widens to 64 (IslandHoverIntent).</summary>
 internal sealed class CollapsedHandleView : Grid, IIslandContent
 {
-    public CollapsedHandleView(HUDPlacement placement)
+    private const double RestingLength = 44;
+    private const double ChargingLength = 64;
+    private const double LineInset = 8;
+    private static readonly Color PleyAccent = Color.FromRgb(0xC5, 0xAC, 0xFF);
+
+    private readonly Func<double> restProgress;
+    private readonly Func<bool> reducesMotion;
+    private readonly bool isVertical;
+    private readonly Border? outer;
+    private readonly Border? track;
+    private readonly Border? fill;
+    private double shownProgress;
+    private double shownLength = RestingLength;
+
+    public CollapsedHandleView(HUDPlacement placement, Func<double>? restProgress = null, Func<bool>? reducesMotion = null)
     {
+        this.restProgress = restProgress ?? (() => 0);
+        this.reducesMotion = reducesMotion ?? (() => false);
         IsHitTestVisible = false;
         if (placement == HUDPlacement.Hidden) return;
-        var isVertical = placement.IsSideDrawer();
-        var outer = new Border
+        isVertical = placement.IsSideDrawer();
+        var highContrast = SystemParameters.HighContrast;
+        outer = new Border
         {
-            Width = isVertical ? 6 : 44,
-            Height = isVertical ? 44 : 6,
+            Width = isVertical ? 6 : RestingLength,
+            Height = isVertical ? RestingLength : 6,
             CornerRadius = new CornerRadius(3),
             Background = DS.Brush(Colors.Black, 0.7),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = isVertical ? VerticalAlignment.Center : VerticalAlignment.Top,
             Margin = new Thickness(0, isVertical ? 0 : 3, 0, 0),
         };
-        outer.Child = new Border
+        track = new Border
         {
-            Width = isVertical ? 2 : 36,
-            Height = isVertical ? 36 : 2,
+            Width = isVertical ? 2 : RestingLength - LineInset,
+            Height = isVertical ? RestingLength - LineInset : 2,
             CornerRadius = new CornerRadius(1),
-            Background = DS.Brush(Colors.White, 0.75),
+            Background = highContrast ? SystemColors.WindowTextBrush : DS.Brush(Colors.White, 0.75),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        fill = new Border
+        {
+            Width = isVertical ? 2 : 0,
+            Height = isVertical ? 0 : 2,
+            CornerRadius = new CornerRadius(1),
+            Background = highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(PleyAccent),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var line = new Grid();
+        line.Children.Add(track);
+        line.Children.Add(fill);
+        outer.Child = line;
         Children.Add(outer);
     }
 
     public void Refresh() { }
-    public void Tick() { }
+
+    /// <summary>Each frame: the gauge follows the rest's progress (it fills linearly, and empties in about 120 ms).</summary>
+    public void Tick()
+    {
+        if (outer is null || track is null || fill is null) return;
+        var target = restProgress();
+        // Rising follows the model as it is (already linear in time); falling eases out quickly.
+        shownProgress = target >= shownProgress ? target : Math.Max(target, shownProgress - 0.14);
+        var calm = reducesMotion();
+        var targetLength = calm || shownProgress <= 0 ? RestingLength : RestingLength + (ChargingLength - RestingLength) * Math.Min(1, shownProgress * 3);
+        shownLength += (targetLength - shownLength) * 0.3;
+        if (Math.Abs(shownLength - targetLength) < 0.2) shownLength = targetLength;
+        var lineLength = shownLength - LineInset;
+        if (isVertical)
+        {
+            outer.Height = shownLength;
+            track.Height = lineLength;
+            fill.Height = lineLength * shownProgress;
+            track.Opacity = shownProgress > 0 ? 0.4 : 1;
+        }
+        else
+        {
+            outer.Width = shownLength;
+            track.Width = lineLength;
+            fill.Width = lineLength * shownProgress;
+            track.Opacity = shownProgress > 0 ? 0.4 : 1;
+        }
+    }
 }
 
 // MARK: - Peek
