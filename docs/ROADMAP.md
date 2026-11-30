@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (recentrage décidé par Pierre). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (recentrage décidé par Pierre, puis mises à jour intégrées en 0.12.8). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -49,7 +49,7 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 - Recherche dans les paramètres insensible aux accents.
 - Gestionnaire de modèles vocaux : une carte par modèle avec badges, barres indicatives de précision et de vitesse, progression du téléchargement, aperçu intégré et confirmation avant suppression. Parakeet Ultra et Pocket Estelle sont signalés comme recommandés.
 
-**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages (0.13.1), curseur animé (0.12.8), compréhension de l’écran (0.12.9).
+**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages (0.13.2), mises à jour intégrées (0.12.8), curseur animé (0.12.9), compréhension de l’écran (0.13.0).
 
 **Critères d’acceptation.**
 
@@ -66,19 +66,45 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 | Version | Objectif | Base |
 |---|---|---|
 | 🚧 0.12.7 | Terminer la validation des paramètres premium | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
-| 📋 0.12.8 | Curseur animé Éclat : identité visuelle et animations | [étude curseur](etudes/curseur-anime.md) |
-| 📋 0.12.9 | Compréhension de l’écran, précision du pointage et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
-| 📋 0.13.0 | Refonte complète de l’encoche (Island) avec l’identité premium PleyCompanion | à étudier |
-| 📋 0.13.1 | Nettoyage des menus, traduction française complète, cohérence graphique | à étudier |
-| 📋 0.13.2 | Optimisation : stabilité, latence, consommation, qualité des interactions vocales | à étudier |
+| 📋 0.12.8 | Système de mise à jour intégré (Velopack et GitHub Releases) | décision de Pierre du 30 novembre 2026 |
+| 📋 0.12.9 | Curseur animé Éclat : identité visuelle et animations | [étude curseur](etudes/curseur-anime.md) |
+| 📋 0.13.0 | Compréhension de l’écran, précision du pointage et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
+| 📋 0.13.1 | Refonte complète de l’encoche (Island) avec l’identité premium PleyCompanion | à étudier |
+| 📋 0.13.2 | Nettoyage des menus, traduction française complète, cohérence graphique | à étudier |
+| 📋 0.13.3 | Optimisation : stabilité, latence, consommation, qualité des interactions vocales | à étudier |
 | 💤 Ensuite | Fonctions avancées de productivité façon Raycast | à étudier |
 | 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
 
 Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, workflow Windows).
 
-### 📋 0.12.8 · Curseur animé Éclat
+### 📋 0.12.8 · Mises à jour intégrées
 
-Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), avancée d’une version. Démarrage après la fusion de la 0.12.7.
+But : ne plus télécharger les ZIP GitHub Actions ni réinstaller PleyCompanion à chaque version. Démarrage après la fusion de la 0.12.7.
+
+**Dans l’application** (interface en français, identité graphite et violet) :
+
+- Vérification manuelle depuis les paramètres et le menu de la zone de notification.
+- Vérification automatique réglable, qui ne bloque jamais le démarrage.
+- Notification discrète quand une nouvelle version est disponible.
+- Version installée, version disponible et nouveautés affichées.
+- Téléchargement avec progression, puis bouton « Installer et redémarrer ».
+- Erreurs réseau expliquées, avec possibilité de réessayer.
+- Mises à jour différentielles quand elles existent, sinon package complet.
+- Paramètres, clés API, modèles vocaux et raccourcis intégralement conservés.
+
+**Publication par GitHub Releases** :
+
+- Réutiliser Velopack et le canal `pleycompanion-win-x64` existants, uniquement sur le dépôt Pleymove/PleyCompanion, jamais celui d’OpenClicky.
+- Nouveau workflow de publication : packages Velopack, métadonnées du canal, installateur EXE et SHA-256.
+- Publication uniquement depuis `main`, après validation et autorisation explicite de Pierre. Une version existante n’est jamais republiée ni écrasée.
+- Aucun jeton GitHub dans l’application. Intégrité des packages vérifiée.
+- Limites de l’absence de signature numérique documentées (SmartScreen). Aucun service payant.
+
+**Validation** : pas seulement l’installateur classique. Une vraie mise à jour déclenchée depuis l’application, entre deux versions successives, sur un flux Velopack de test : téléchargement, application, redémarrage et vérification de la nouvelle version. Conservation des données, erreurs réseau, téléchargement interrompu et package invalide testés. Livrables : PR dédiée, résultats Windows x64, installateur 0.12.8 et procédure de première publication GitHub Releases.
+
+### 📋 0.12.9 · Curseur animé Éclat
+
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.8.
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (suivi, veille, écoute, réflexion, parole, vol, pointage, clic, rangement).
 - Éclat par défaut pour les nouveaux profils seulement. Les profils existants gardent leur apparence, et les autres formes et couleurs restent disponibles.
@@ -87,23 +113,23 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), a
 - Respect de « Réduire les animations », du contraste élevé et de Narrateur.
 - Boucle d’animation arrêtée au repos, sonde CPU et captures avant/après dans la CI.
 
-**Dépendances adaptées.** Le curseur passe désormais avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.12.9, la 0.12.8 ajoute elle-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés en 0.12.8 avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.12.9.
+**Dépendances.** Le curseur passe avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.13.0, il ajoute lui-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.13.0.
 
-### 📋 0.12.9 · Compréhension de l’écran et guidage visuel
+### 📋 0.13.0 · Compréhension de l’écran et guidage visuel
 
-Mission « Guidage précis et écran privé » de l’[étude écran](etudes/comprehension-ecran.md), décalée d’une version.
+Mission « Guidage précis et écran privé » de l’[étude écran](etudes/comprehension-ecran.md).
 
 - La voie « question » (Parakeet, Claude, Estelle) utilise la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
-- La chaîne remplit `TargetBounds` et `TargetConfidence` créés par la 0.12.8. Pas de clic automatique en confiance basse.
+- La chaîne remplit `TargetBounds` et `TargetConfidence` créés par la 0.12.9. Pas de clic automatique en confiance basse.
 - Capture Windows.Graphics.Capture, avec repli sur GDI.
 - Confidentialité de l’écran : pause, applications exclues, champs mot de passe masqués.
 - Banc d’essai du pointage en CI, sans appel payant.
 
-### 📋 0.13.0 à 0.13.2
+### 📋 0.13.1 à 0.13.3
 
-- **0.13.0 · Encoche (Island).** Refonte complète de l’îlot en haut de l’écran avec l’identité premium : états, cartes, réponses et consentements cohérents avec le curseur et les paramètres.
-- **0.13.1 · Menus, français et cohérence.** Nettoyage du menu de la zone de notification et des menus contextuels, traduction française complète de l’application, revue graphique de tous les composants.
-- **0.13.2 · Optimisation.** Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste.
+- **0.13.1 · Encoche (Island).** Refonte complète de l’îlot en haut de l’écran avec l’identité premium : états, cartes, réponses et consentements cohérents avec le curseur et les paramètres.
+- **0.13.2 · Menus, français et cohérence.** Nettoyage du menu de la zone de notification et des menus contextuels, traduction française complète de l’application, revue graphique de tous les composants.
+- **0.13.3 · Optimisation.** Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste.
 
 Une étude courte sera rédigée avant chacune de ces versions, comme pour le curseur et l’écran.
 
@@ -111,7 +137,7 @@ Une étude courte sera rédigée avant chacune de ces versions, comme pour le cu
 
 - Fonctions avancées de productivité façon Raycast : presse-papiers, extraits de texte, gestion des fenêtres, extensions.
 - **Curseur Pley 2** : prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
-- Signature de l’installateur, publication de releases et mises à jour automatiques par Velopack (canal `pleycompanion-win-x64`, aujourd’hui désactivé). Demande une phase de validation distincte.
+- Signature numérique de l’installateur et des packages, sans service payant si possible.
 - Version macOS de PleyCompanion à partir du code macOS hérité.
 
 ### 💤 Hermes, reporté

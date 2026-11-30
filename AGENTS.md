@@ -23,8 +23,8 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 ## État actuel
 
 - Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- En validation : **0.12.7**, paramètres et gestionnaire de modèles vocaux premium. Ensuite : 0.12.8 curseur Éclat, 0.12.9 compréhension de l’écran, 0.13.0 encoche, 0.13.1 menus et français, 0.13.2 optimisation. Voir la [feuille de route](docs/ROADMAP.md).
-- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées.
+- En validation : **0.12.7**, paramètres et gestionnaire de modèles vocaux premium. Ensuite : 0.12.8 mises à jour intégrées (Velopack et GitHub Releases), 0.12.9 curseur Éclat, 0.13.0 compréhension de l’écran, 0.13.1 encoche, 0.13.2 menus et français, 0.13.3 optimisation. Voir la [feuille de route](docs/ROADMAP.md).
+- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées jusqu’à la 0.12.8. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
 ## Organisation de l’équipe
 

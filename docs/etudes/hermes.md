@@ -87,7 +87,7 @@ Sources : [API Server](https://hermes-agent.nousresearch.com/docs/user-guide/fea
 - **Invocation** :
   1. Voix : une demande qui commence par « Hermes, … » ou « Demande à Hermes … » part chez Hermes (préfixe retiré). Tout le reste va à Claude.
   2. Launcher : entrée « Hermes » dans Alt + Espace ; le texte tapé après devient la demande.
-- **Captures d'écran** : réglage « Autoriser l'envoi de l'écran à Hermes » **désactivé par défaut**. Il est stocké dans la préférence commune `screen.sharingBySource` (id de source `hermes` → `false` par défaut) créée par la mission 0.12.8 (lot L5, `ScreenPrivacyPolicy`) : une seule règle de confidentialité pour toutes les sources. Quand il est désactivé et que la demande semble porter sur l'écran (« regarde », « ce que je vois », « à l'écran »…), PleyCompanion demande : « Envoyer une capture de l'écran à Hermes ? Oui, une fois / Toujours / Non ». Sans capture, pas de pointage `[POINT]`.
+- **Captures d'écran** : réglage « Autoriser l'envoi de l'écran à Hermes » **désactivé par défaut**. Il sera stocké dans une préférence par source, `screen.sharingBySource` (id de source `hermes` → `false` par défaut), à ajouter dans `ScreenPrivacyPolicy` (mission écran, 0.13.0) **au moment de la reprise de Hermes** : la mission écran ne la fournit plus depuis le report de Hermes. Quand il est désactivé et que la demande semble porter sur l'écran (« regarde », « ce que je vois », « à l'écran »…), PleyCompanion demande : « Envoyer une capture de l'écran à Hermes ? Oui, une fois / Toujours / Non ». Sans capture, pas de pointage `[POINT]`.
 - **Multimodal** : le test de connexion vérifie que le modèle du profil lit une image (section 7, critère T3). Si ce n'est pas le cas, PleyCompanion n'envoie jamais d'image à Hermes et le dit.
 
 ### Niveau 0 — test sans code
@@ -116,7 +116,7 @@ Dès que Tailscale et le gateway dédié sont en place : Paramètres → Modèle
   - `OpenClicky.Core/Hermes/HermesClient.cs` : santé (`/health`, `/health/detailed`), `/v1/models`, `/v1/capabilities`, `/v1/toolsets`, question en flux sur `/v1/chat/completions` avec `X-Hermes-Session-Key`, `X-Hermes-Session-Id`, `Idempotency-Key`, sans les outils de PleyCompanion.
   - `OpenClicky.Core/Hermes/HermesStreamReader.cs` : lecture SSE avec nom d'événement (`hermes.tool.progress` → texte d'avancement), `: keepalive`, erreurs 401 / 404 / 409 / 429 traduites en phrases françaises.
   - `OpenClicky.Core/Hermes/HermesInvocation.cs` : détection et retrait du préfixe vocal (« Hermes, », « Demande à Hermes », variantes de transcription « Hermès », « Ermes »).
-  - `OpenClicky.Core/Hermes/HermesScreenConsent.cs` : gère seulement le consentement **ponctuel** (« Oui, une fois ») et la détection d'une demande qui porte sur l'écran. L'autorisation durable est la valeur `screen.sharingBySource["hermes"]` (défaut `false`), « Toujours » la passe à `true`. La décision finale passe par `ScreenPrivacyPolicy.Decide` de la 0.12.8 (pause, applications exclues, masques). H1 ne recrée pas cette politique : si H1 fusionne avant la 0.12.8, elle lit seulement la clé `screen.sharingBySource` avec la même valeur par défaut, et la 0.12.8 branche ensuite la source Hermes dans sa politique.
+  - `OpenClicky.Core/Hermes/HermesScreenConsent.cs` : gère seulement le consentement **ponctuel** (« Oui, une fois ») et la détection d'une demande qui porte sur l'écran. L'autorisation durable est la valeur `screen.sharingBySource["hermes"]` (défaut `false`), « Toujours » la passe à `true`. La décision finale passe par `ScreenPrivacyPolicy.Decide` de la mission écran (pause, applications exclues, masques). H1 ne recrée pas cette politique : elle y ajoute la préférence `screen.sharingBySource` et la source Hermes.
   - `OpenClicky.Core/Hermes/HermesVisionCheck.cs` : génère une petite image avec un mot connu, la soumet, vérifie la réponse.
   - `OpenClicky.Core/Platform/ISecretStore.cs` (interface) et `OpenClicky.Windows/Platform/DpapiSecretStore.cs` (DPAPI, portée utilisateur).
   - Tests unitaires dans `windows/tests/OpenClicky.Core.Tests/Hermes/` avec faux serveur.
@@ -126,7 +126,7 @@ Dès que Tailscale et le gateway dédié sont en place : Paramètres → Modèle
   - Entrée « Hermes » dans le launcher.
   - Carte de consentement capture dans l'îlot ; texte d'avancement « Hermes : recherche web… ».
   - Champs JSON ajoutés à `shell.json` (sans la clé), noms compatibles.
-  - Points de rencontre avec la 0.12.8 : `AnswerSource.cs` et `CompanionManager.AskLane.cs`. La mission qui fusionne en second rebase.
+  - Points de rencontre avec la mission écran (0.13.0) : `AnswerSource.cs`, `CompanionManager.AskLane.cs` et `ScreenPrivacyPolicy`.
 
 ### Tests et critères d'acceptation
 
