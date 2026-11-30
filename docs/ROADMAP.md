@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (recentrage décidé par Pierre, puis mises à jour intégrées en 0.12.8). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (0.12.7 et 0.12.8 validées par Pierre, nouvelle feuille de route de la 0.12.9 à la 0.13.4). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -15,7 +15,7 @@ PleyCompanion doit devenir un vrai concurrent de HeyClicky, Handy et Raycast, au
 
 Tous les composants partagent une identité visuelle commune, construite sur les ressources `Pley.*` : launcher, paramètres, curseur, encoche, menus, bulles et notifications. Chaque version préserve les acquis et ne doit introduire aucune régression.
 
-Hermes devient une extension facultative à long terme. Son intégration est reportée jusqu’à ce que le produit principal soit mature.
+PleyCompanion est entièrement gratuit, sans compte ni abonnement. Hermes devient une extension facultative à long terme. Son intégration est reportée jusqu’à ce que le produit principal soit mature.
 
 Ce document dit ce qui est livré, ce qui est en cours et ce qui vient ensuite. Il est mis à jour dans chaque PR qui livre une version ou termine une étude. Les règles de travail sont dans [AGENTS.md](../AGENTS.md).
 
@@ -34,112 +34,98 @@ Légende : ✅ livré et validé par Pierre · 🚧 en cours · 🔎 étude · �
 
 Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
-## 🚧 0.12.7 · Paramètres premium et gestionnaire de modèles vocaux
+## 🚧 0.12.7 et 0.12.8 · Validées par Pierre, fusion et publication en préparation
 
-Priorité actuelle : terminer la validation. Objectif : une version fonctionnelle, testée et installable.
+Pierre a validé la 0.12.7 et la 0.12.8 sur son PC le 30 novembre 2026. Elles ne passent à ✅ qu’après leur fusion, et la 0.12.8 qu’après sa publication, chaque fois avec son autorisation explicite.
 
-**But.** Donner aux paramètres et au gestionnaire de modèles vocaux la même qualité que le launcher 0.12.6, en s’inspirant de Handy : navigation claire, réglages lisibles, état des modèles visible d’un coup d’œil.
+- **0.12.7 · Paramètres premium et gestionnaire de modèles vocaux** ([PR #8](https://github.com/Pleymove/PleyCompanion/pull/8), dossier [windows/docs/premium-settings.md](../windows/docs/premium-settings.md)). Paramètres dans la palette graphite et violet, sections groupées façon Handy, titres en français, recherche insensible aux accents, une carte par modèle vocal avec progression, aperçu et confirmation avant suppression.
+- **0.12.8 · Mises à jour intégrées** ([PR #10](https://github.com/Pleymove/PleyCompanion/pull/10), construite sur la PR #8 et fusionnable seulement après elle, guide `windows/docs/updates.md`). Vérification manuelle et automatique, nouveautés affichées, téléchargement avec progression, « Installer et redémarrer », données conservées. Publication par les GitHub Releases de ce dépôt uniquement, canal `pleycompanion-win-x64`, sans jeton dans l’application.
 
-PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon). Dossier de validation : [windows/docs/premium-settings.md](../windows/docs/premium-settings.md).
+**Ordre prévu, chaque étape attendant l’accord de Pierre :**
 
-**Périmètre.**
+1. Fusion de la PR #8 (0.12.7), puis de la PR #10 (0.12.8).
+2. Le workflow `windows-publish.yml` prépare depuis `main` le brouillon de GitHub Release `v0.12.8`. Un brouillon est invisible pour les applications installées.
+3. Pierre relit le brouillon : nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`.
+4. Publication manuelle seulement après son autorisation explicite (action `publier-brouillon`, confirmation `PUBLIER 0.12.8`).
+5. `windows-verify-release.yml` vérifie ensuite le vrai flux GitHub Releases, et le résultat réel est rapporté à Pierre.
 
-- Fenêtre des paramètres dans la palette Pley graphite et violet : surfaces pleines au lieu de Mica, icônes monochromes, sections groupées façon Handy.
-- Titres de pages et chrome de la fenêtre en français. Le contenu des lignes de réglage reste en anglais dans cette version.
-- Recherche dans les paramètres insensible aux accents.
-- Gestionnaire de modèles vocaux : une carte par modèle avec badges, barres indicatives de précision et de vitesse, progression du téléchargement, aperçu intégré et confirmation avant suppression. Parakeet Ultra et Pocket Estelle sont signalés comme recommandés.
+Règles retenues pendant la validation : mise à niveau vérifiée depuis la 0.12.6 et la 0.12.7 ; `PLEY_UPDATE_FEED` réservé aux versions de test de la CI ; aucune promesse sur la disparition des avertissements SmartScreen sans signature numérique ; un brouillon de GitHub Release pour chaque version validée, jamais publié sans son accord.
 
-**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages (0.13.2), mises à jour intégrées (0.12.8), curseur animé (0.12.9), compréhension de l’écran (0.13.0).
-
-**Critères d’acceptation.**
-
-- Tous les réglages existants restent accessibles et gardent leur effet. Aucune fonction validée en 0.12.6 ne régresse : dictée, assistant vocal, launcher, Pocket Estelle.
-- Compilation et suite Core complète au vert sur le runner Windows x64.
-- Installateur `PleyCompanion-Setup.exe` 0.12.7 et `SHA256SUMS.txt` dans l’artefact du run.
-- Mise à niveau 0.12.6 → 0.12.7 vérifiée dans le workflow : réglages, voix, modèles et identifiants conservés.
-- Les ressources `Pley.*` de la 0.12.6 restent inchangées. Les nouvelles clés s’ajoutent.
-- Captures avant/après dans l’artefact `windows-x64-settings`.
-- Validation manuelle par Pierre sur son PC : ouverture des paramètres, recherche, téléchargement et activation d’un modèle, aperçu vocal, dictée dans le Bloc-notes.
+**Défaut signalé pendant les tests** : blocages ponctuels des menus et des paramètres. Il est traité en priorité par la 0.12.9.
 
 ## 📋 Versions suivantes
 
+Feuille de route décidée par Pierre le 30 novembre 2026 :
+
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.12.7 | Terminer la validation des paramètres premium | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
-| 🚧 0.12.8 | Système de mise à jour intégré (Velopack et GitHub Releases) | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
-| 📋 0.12.9 | Curseur animé Éclat : identité visuelle et animations | [étude curseur](etudes/curseur-anime.md) |
-| 📋 0.13.0 | Compréhension de l’écran, précision du pointage et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
-| 📋 0.13.1 | Refonte complète de l’encoche (Island) avec l’identité premium PleyCompanion | à étudier |
-| 📋 0.13.2 | Nettoyage des menus, traduction française complète, cohérence graphique | à étudier |
-| 📋 0.13.3 | Optimisation : stabilité, latence, consommation, qualité des interactions vocales | à étudier |
+| 🚧 0.12.7 | Paramètres premium, validés, fusion à autoriser | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
+| 🚧 0.12.8 | Mises à jour intégrées, validées, fusion et publication à autoriser | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
+| 📋 0.12.9 | Stabilisation et nettoyage | demandes de Pierre ci-dessous |
+| 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
+| 📋 0.13.1 | Encoche premium et interactions | à étudier |
+| 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
+| 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
+| 📋 0.13.4 | Optimisation | à étudier |
 | 💤 Ensuite | Fonctions avancées de productivité façon Raycast | à étudier |
 | 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
 
-Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, workflow Windows).
+Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, encoche, workflow Windows). À partir de la 0.12.9, chaque version validée est distribuée par les GitHub Releases du dépôt : brouillon préparé automatiquement, publication seulement avec l’accord de Pierre.
 
-### 🚧 0.12.8 · Mises à jour intégrées
+PleyCompanion reste entièrement gratuit, sans compte ni abonnement. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 
-But : ne plus télécharger les ZIP GitHub Actions ni réinstaller PleyCompanion à chaque version. PR en cours : [#10](https://github.com/Pleymove/PleyCompanion/pull/10), construite sur la PR #8 de la 0.12.7 et fusionnable seulement après elle. Publication manuelle depuis `main` par le workflow `windows-publish.yml`. Guide : `windows/docs/updates.md` (ajouté par la PR #10).
+### 📋 0.12.9 · Stabilisation et nettoyage
 
-**Dans l’application** (interface en français, identité graphite et violet) :
+Demandes de Pierre du 30 novembre 2026. Démarrage après la fusion de la 0.12.8.
 
-- Vérification manuelle depuis les paramètres et le menu de la zone de notification.
-- Vérification automatique réglable, qui ne bloque jamais le démarrage.
-- Notification discrète quand une nouvelle version est disponible.
-- Version installée, version disponible et nouveautés affichées.
-- Téléchargement avec progression, puis bouton « Installer et redémarrer ».
-- Erreurs réseau expliquées, avec possibilité de réessayer.
-- Mises à jour différentielles quand elles existent, sinon package complet.
-- Paramètres, clés API, modèles vocaux et raccourcis intégralement conservés.
+- **Blocages.** Corriger les blocages des menus et des paramètres. Instrumenter le thread d’interface (temps passé sur le dispatcher WPF, opérations longues signalées dans les journaux) pour trouver et prévenir les gels.
+- **Références commerciales d’OpenClicky.** Retirer « Try for free », les offres, les essais et les abonnements. PleyCompanion est gratuit, sans compte ni abonnement.
+- **Options sans effet.** Retirer les options qui ne fonctionnent pas dans la version Windows.
+- **Crédits.** Conserver les crédits d’OpenClicky et la licence MIT dans la documentation et dans « À propos ».
+- **Voix.** Mettre en avant les modèles vocaux locaux. Les fournisseurs secondaires passent dans une section avancée, sans perdre les réglages existants.
+- **Mises à jour.** Améliorer le panneau des mises à jour de la 0.12.8.
+- **Distribution.** Installateur dans l’artefact de la CI, puis brouillon de GitHub Release `v0.12.9`, publié seulement avec l’accord de Pierre. Mise à jour intégrée vérifiée depuis la 0.12.8.
 
-**Publication par GitHub Releases** :
+**Critères d’acceptation.** Aucun gel perceptible en ouvrant les menus et les paramètres, mesuré par l’instrumentation. Aucune mention commerciale restante dans l’interface. Tous les réglages utiles restent accessibles et gardent leur effet. Suite Core complète, mise à niveau et mise à jour intégrée au vert sur le runner Windows x64. Vérification manuelle par Pierre.
 
-- Réutiliser Velopack et le canal `pleycompanion-win-x64` existants, uniquement sur le dépôt Pleymove/PleyCompanion, jamais celui d’OpenClicky.
-- Nouveau workflow de publication : packages Velopack, métadonnées du canal, installateur EXE et SHA-256.
-- Publication uniquement depuis `main`, après validation et autorisation explicite de Pierre. Une version existante n’est jamais republiée ni écrasée.
-- Aucun jeton GitHub dans l’application. Intégrité des packages vérifiée.
-- Limites de l’absence de signature numérique documentées (SmartScreen). Aucun service payant.
+### 📋 0.13.0 · Curseur animé Éclat
 
-**Validation** : pas seulement l’installateur classique. Une vraie mise à jour déclenchée depuis l’application, entre deux versions successives, sur un flux Velopack de test : téléchargement, application, redémarrage et vérification de la nouvelle version. Conservation des données, erreurs réseau, téléchargement interrompu et package invalide testés. Livrables : PR dédiée, résultats Windows x64, installateur 0.12.8 et procédure de première publication GitHub Releases.
-
-**Demandes de Pierre avant la validation finale (30 novembre 2026)** :
-
-- Vérifier aussi la mise à niveau directe depuis la 0.12.7, en plus de la 0.12.6.
-- Isoler `PLEY_UPDATE_FEED` dans des versions de test compilées exprès pour la CI : une version publique ne peut pas être redirigée vers un autre flux.
-- Ne pas promettre la disparition des avertissements SmartScreen sans signature numérique.
-- Après la première publication, vérifier le vrai flux GitHub Releases, pas seulement le serveur local de test.
-- Préparer un brouillon de GitHub Release pour chaque version validée, publié seulement avec son autorisation.
-
-### 📋 0.12.9 · Curseur animé Éclat
-
-Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.8.
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md). Démarrage après la fusion de la 0.12.9.
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (suivi, veille, écoute, réflexion, parole, vol, pointage, clic, rangement).
 - Éclat par défaut pour les nouveaux profils seulement. Les profils existants gardent leur apparence, et les autres formes et couleurs restent disponibles.
 - Textes du curseur en français, regroupés dans Core pour la traduction complète.
-- Bulles graphite aux couleurs Pley, communes avec les futurs menus et notifications.
+- Bulles graphite aux couleurs Pley, communes avec l’encoche, les menus et les notifications.
 - Respect de « Réduire les animations », du contraste élevé et de Narrateur.
 - Boucle d’animation arrêtée au repos, sonde CPU et captures avant/après dans la CI.
 
-**Dépendances.** Le curseur passe avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.13.0, il ajoute lui-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.13.0.
+**Dépendances.** Le curseur passe avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.13.2, il ajoute lui-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.13.2.
 
-### 📋 0.13.0 · Compréhension de l’écran et guidage visuel
+### 📋 0.13.1 · Encoche premium et interactions
+
+Refonte complète de l’îlot en haut de l’écran (`Windows/Island/`) avec l’identité graphite et violet, cohérente avec le curseur et les paramètres. Une étude courte précède la mission.
+
+- **Survol.** Aujourd’hui, l’encoche réagit trop vite au passage de la souris. Ajouter un délai de survol, un indicateur de progression pendant ce délai, l’annulation si la souris s’éloigne avant la fin, et une animation fluide, sur le modèle de HeyClicky.
+- **Apparence.** États, cartes, réponses et consentements redessinés avec les ressources `Pley.*`.
+- **Accessibilité.** Respect de « Réduire les animations », du contraste élevé et de Narrateur.
+
+### 📋 0.13.2 · Compréhension de l’écran et guidage visuel
 
 Mission « Guidage précis et écran privé » de l’[étude écran](etudes/comprehension-ecran.md).
 
 - La voie « question » (Parakeet, Claude, Estelle) utilise la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
-- La chaîne remplit `TargetBounds` et `TargetConfidence` créés par la 0.12.9. Pas de clic automatique en confiance basse.
+- La chaîne remplit `TargetBounds` et `TargetConfidence` créés par la 0.13.0. Pas de clic automatique en confiance basse.
 - Capture Windows.Graphics.Capture, avec repli sur GDI.
 - Confidentialité de l’écran : pause, applications exclues, champs mot de passe masqués.
 - Banc d’essai du pointage en CI, sans appel payant.
 
-### 📋 0.13.1 à 0.13.3
+### 📋 0.13.3 · Simplification complète des paramètres
 
-- **0.13.1 · Encoche (Island).** Refonte complète de l’îlot en haut de l’écran avec l’identité premium : états, cartes, réponses et consentements cohérents avec le curseur et les paramètres.
-- **0.13.2 · Menus, français et cohérence.** Nettoyage du menu de la zone de notification et des menus contextuels, traduction française complète de l’application, revue graphique de tous les composants.
-- **0.13.3 · Optimisation.** Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste.
+Réorganisation des paramètres autour des usages (voix, dictée, launcher, curseur, écran, mises à jour), réglages avancés regroupés à part, traduction française complète de l’application, nettoyage des menus de la zone de notification et des menus contextuels. Une étude courte précède la mission.
 
-Une étude courte sera rédigée avant chacune de ces versions, comme pour le curseur et l’écran.
+### 📋 0.13.4 · Optimisation
+
+Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste. Une étude courte précède la mission.
 
 ### 💤 Ensuite
 
@@ -150,7 +136,7 @@ Une étude courte sera rédigée avant chacune de ces versions, comme pour le cu
 
 ### 💤 Hermes, reporté
 
-Décision de Pierre du 30 novembre 2026 : Hermes est une extension facultative, à intégrer quand le produit principal sera mature. Les missions H1 et H2 sont suspendues. Aucun développement et aucune configuration de serveur ne sont demandés pour le moment. L’[étude Hermes](etudes/hermes.md) est conservée avec les décisions déjà prises (Claude assistant rapide, Hermes orchestrateur, réseau privé, profil dédié limité, clé chiffrée, captures désactivées par défaut, appel par la voix et le launcher).
+Décision de Pierre du 30 novembre 2026, confirmée avec la nouvelle feuille de route : Hermes reste une extension facultative, à intégrer quand le produit principal sera mature. Les missions H1 et H2 sont suspendues. Aucun développement et aucune configuration de serveur ne sont demandés pour le moment. L’[étude Hermes](etudes/hermes.md) est conservée avec les décisions déjà prises (Claude assistant rapide, Hermes orchestrateur, réseau privé, profil dédié limité, clé chiffrée, captures désactivées par défaut, appel par la voix et le launcher).
 
 ## Bases déjà présentes dans le code
 

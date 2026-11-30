@@ -23,8 +23,10 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 ## État actuel
 
 - Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- En validation : **0.12.7**, paramètres et gestionnaire de modèles vocaux premium. Ensuite : 0.12.8 mises à jour intégrées (Velopack et GitHub Releases), 0.12.9 curseur Éclat, 0.13.0 compréhension de l’écran, 0.13.1 encoche, 0.13.2 menus et français, 0.13.3 optimisation. Voir la [feuille de route](docs/ROADMAP.md).
-- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées jusqu’à la fusion de la 0.12.8 (PR #10). Ensuite, elles passent par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`). Aucune release n’est publiée sans l’autorisation explicite de Pierre.
+- Validées par Pierre le 30 novembre 2026, fusion et publication à autoriser : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8) et **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10).
+- Ensuite : 0.12.9 stabilisation et nettoyage, 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
+- PleyCompanion est entièrement gratuit, sans compte ni abonnement. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
+- L’installateur est non signé. Aucune release n’est encore publique. Les mises à jour intégrées arrivent avec la fusion de la 0.12.8 (PR #10). Ensuite, chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
 ## Organisation de l’équipe
 

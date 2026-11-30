@@ -87,7 +87,7 @@ Sources : [API Server](https://hermes-agent.nousresearch.com/docs/user-guide/fea
 - **Invocation** :
   1. Voix : une demande qui commence par « Hermes, … » ou « Demande à Hermes … » part chez Hermes (préfixe retiré). Tout le reste va à Claude.
   2. Launcher : entrée « Hermes » dans Alt + Espace ; le texte tapé après devient la demande.
-- **Captures d'écran** : réglage « Autoriser l'envoi de l'écran à Hermes » **désactivé par défaut**. Il sera stocké dans une préférence par source, `screen.sharingBySource` (id de source `hermes` → `false` par défaut), à ajouter dans `ScreenPrivacyPolicy` (mission écran, 0.13.0) **au moment de la reprise de Hermes** : la mission écran ne la fournit plus depuis le report de Hermes. Quand il est désactivé et que la demande semble porter sur l'écran (« regarde », « ce que je vois », « à l'écran »…), PleyCompanion demande : « Envoyer une capture de l'écran à Hermes ? Oui, une fois / Toujours / Non ». Sans capture, pas de pointage `[POINT]`.
+- **Captures d'écran** : réglage « Autoriser l'envoi de l'écran à Hermes » **désactivé par défaut**. Il sera stocké dans une préférence par source, `screen.sharingBySource` (id de source `hermes` → `false` par défaut), à ajouter dans `ScreenPrivacyPolicy` (mission écran, 0.13.2) **au moment de la reprise de Hermes** : la mission écran ne la fournit plus depuis le report de Hermes. Quand il est désactivé et que la demande semble porter sur l'écran (« regarde », « ce que je vois », « à l'écran »…), PleyCompanion demande : « Envoyer une capture de l'écran à Hermes ? Oui, une fois / Toujours / Non ». Sans capture, pas de pointage `[POINT]`.
 - **Multimodal** : le test de connexion vérifie que le modèle du profil lit une image (section 7, critère T3). Si ce n'est pas le cas, PleyCompanion n'envoie jamais d'image à Hermes et le dit.
 
 ### Niveau 0 — test sans code
@@ -126,7 +126,7 @@ Dès que Tailscale et le gateway dédié sont en place : Paramètres → Modèle
   - Entrée « Hermes » dans le launcher.
   - Carte de consentement capture dans l'îlot ; texte d'avancement « Hermes : recherche web… ».
   - Champs JSON ajoutés à `shell.json` (sans la clé), noms compatibles.
-  - Points de rencontre avec la mission écran (0.13.0) : `AnswerSource.cs`, `CompanionManager.AskLane.cs` et `ScreenPrivacyPolicy`.
+  - Points de rencontre avec la mission écran (0.13.2) : `AnswerSource.cs`, `CompanionManager.AskLane.cs` et `ScreenPrivacyPolicy`.
 
 ### Tests et critères d'acceptation
 
