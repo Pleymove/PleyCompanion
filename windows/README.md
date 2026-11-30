@@ -140,3 +140,9 @@ Cette voix nécessite Windows x64 et AVX2. Le moteur Rust officiel Kyutai (relea
 Limitation de cette livraison : les réponses utilisent les morceaux déjà préparés par l'assistant. Chaque morceau démarre un processus natif et charge les poids, puis son WAV complet est lu. Il n'y a pas encore de streaming natif ni de moteur conservé en mémoire ; cela ajoute un délai entre les morceaux. L'annulation termine le processus de génération ; la lecture conserve son mécanisme d'arrêt existant. Le préchargement Pocket est désactivé pour éviter une synthèse supplémentaire inutile.
 
 Le test Windows du client publié vérifie le téléchargement, l'aperçu, l'activation persistée, la génération via `CloudVoiceSpeaker`, l'annulation et la suppression. Les WAV Pocket, Kokoro et Piper sont conservés dans `windows-x64-voice-measurements`. Le test d'installation exige une mise à niveau de 0.12.4 vers **0.12.5.0** et la conservation des paramètres et des fichiers de modèles témoins. Il ne remplace pas un essai manuel complet de conversation et d'écoute sur le PC de l'utilisateur.
+
+### Launcher premium · 0.12.6
+
+Le launcher adopte un thème graphite et violet, des catégories, des repères clavier contextuels et des états de chargement et de recherche vide. Les ressources WPF partagées sont disponibles pour les prochaines interfaces. Les raccourcis globaux, les commandes et les moteurs vocaux restent compatibles avec la 0.12.5.
+
+Le [dossier de validation graphique](docs/premium-launcher.md) décrit les captures PNG à 100/125/150/200 %, la comparaison de performances, le test de mise à niveau 0.12.5 → 0.12.6 et les vérifications sur poste Windows 11. Les captures et mesures comparatives sont conservées dans l’artefact Actions `windows-x64-launcher` ; l’installateur est dans `PleyCompanion-windows-x64`.

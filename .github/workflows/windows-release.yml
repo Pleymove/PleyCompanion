@@ -90,21 +90,53 @@ jobs:
           if-no-files-found: error
 
 
-      - name: Measure and capture the Windows launcher
+      - name: Verify upgrade from 0.12.5 and fresh launch
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 2
+        timeout-minutes: 10
         run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          git worktree add --detach $baseline a050d92ef434db3f6ff05a294c7e59125f44bac7
+          & (Join-Path $baseline 'windows/installer/build-release.ps1')
+          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
+              -ExpectedBaselineVersion '0.12.5.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+          '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
+          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Capture and compare the 0.12.5 and 0.12.6 launchers
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          # The baseline was packaged by the upgrade step. Replace only its probe with the
+          # identical new harness, then rebuild to a separate directory for a fair comparison.
+          Copy-Item 'src/OpenClicky.Windows/Launcher/LauncherProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Launcher/LauncherProbe.cs')
+          # Copy-Item preserves timestamps: clean prevents reuse of the old compiled probe.
+          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
+          $probePublish = Join-Path $baseline 'windows/probe-publish'
+          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $probePublish
+          $before = Join-Path $probePublish 'PleyCompanion.exe'
+          $after = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
           $folder = Join-Path $env:RUNNER_TEMP 'launcher-probe'
-          $process = Start-Process 'publish/win-x64/PleyCompanion.exe' -Wait -PassThru -ArgumentList @('--pley-smoke-launcher', ('"{0}"' -f $folder))
-          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt"; throw "Launcher probe failed" }
-          Get-Content "$folder/timings.txt" | Tee-Object -Variable measurements
-          $measurements >> $env:GITHUB_STEP_SUMMARY
+          foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -Wait -PassThru -ArgumentList @('--pley-smoke-launcher', ('"{0}"' -f $output))
+            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
+            Get-Content "$output/timings.txt"
+          }
+          ./scripts/compare-launcher.ps1 -Directory $folder
+          Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
           name: windows-x64-launcher
-          path: ${{ runner.temp }}/launcher-probe/
+          path: |
+            ${{ runner.temp }}/launcher-probe/**/*.png
+            ${{ runner.temp }}/launcher-probe/**/metrics.json
+            ${{ runner.temp }}/launcher-probe/**/timings.txt
+            ${{ runner.temp }}/launcher-probe/**/error.txt
+            ${{ runner.temp }}/launcher-probe/comparison.md
+          if-no-files-found: error
 
       - name: Verify French CPU voice
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
@@ -133,18 +165,6 @@ jobs:
             Get-Content $report
           }
           if ($process.ExitCode -ne 0) { throw "Win32 clipboard probe failed with exit code $($process.ExitCode)." }
-
-      - name: Verify upgrade from 0.12.4 and fresh launch
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 10
-        run: |
-          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          git worktree add --detach $baseline 0c5efac26b042ef152202b4dfc0a99476ae50f8b
-          & (Join-Path $baseline 'windows/installer/build-release.ps1')
-          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.4.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
-          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
       - name: Keep the French voice measurements
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
