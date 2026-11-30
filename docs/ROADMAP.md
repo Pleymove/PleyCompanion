@@ -70,9 +70,9 @@ Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté s
 
 Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les paramètres refondus.
 
-**Hermes · décisions de Pierre (30 novembre 2026).** Claude reste l’assistant rapide, Hermes devient l’orchestrateur des missions complexes. Hermes s’appelle par la voix et par le launcher. Un profil dédié `pleycompanion` aux permissions limitées lui répond. L’API Hermes n’est jamais exposée publiquement : Tailscale est privilégié, sous réserve de compatibilité. La clé n’est jamais stockée en clair. L’envoi des captures d’écran est facultatif, désactivé par défaut et soumis à son autorisation. La compatibilité du modèle avec les images est à vérifier. Détails dans l’[étude Hermes](etudes/hermes.md#8-décisions-de-pierre-30112026).
+**Hermes · décisions de Pierre (30 novembre 2026).** Claude reste l’assistant rapide, Hermes devient l’orchestrateur des missions complexes. Hermes s’appelle par la voix et par le launcher. Un profil Hermes dédié, aux permissions limitées, lui répond. L’API Hermes n’est jamais exposée publiquement : Tailscale est privilégié, sous réserve de compatibilité. La clé n’est jamais stockée en clair. L’envoi des captures d’écran est facultatif, désactivé par défaut et soumis à son autorisation. La compatibilité du modèle avec les images est à vérifier. Détails dans l’[étude Hermes](etudes/hermes.md) (section 2).
 
-**Hermes · niveau 0, test sans code (possible dès maintenant).** À faire par Pierre : vérifier l’activation et la version de l’API Hermes, relier le PC au serveur par Tailscale, puis choisir « serveur compatible OpenAI » dans les paramètres avec l’adresse et la clé du profil `pleycompanion`.
+**Hermes · niveau 0, vérification (à faire par Pierre).** Vérifier l’activation et la version de l’API Hermes, installer Tailscale sur le serveur et le PC, lancer le gateway du profil dédié. Un test rapide avec le réglage « serveur compatible OpenAI » reste possible, mais il enregistre la clé en clair et envoie les captures : à réserver à un essai court, puis effacer la clé.
 
 **📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
 
@@ -83,13 +83,14 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 - Banc d’essai du pointage en CI, sans appel payant.
 - Environ 5 à 6 jours d’agent, en une ou deux PR.
 
-**📋 Hermes H1 · Hermes comme fournisseur de réponses** ([spécification](etudes/hermes.md#7-spécification-de-la-mission-h1-prochaine-mission-hermes)).
+**📋 Hermes H1 · Connexion et appel de Hermes** ([spécification](etudes/hermes.md), section 7). Environ 2 jours.
 
-- Source « Hermes » dédiée avec test de connexion, mémoire de conversation, clé chiffrée par DPAPI, avancement des outils affiché dans l’îlot.
-- Appel par « Hermes, … » ou par un réglage. Claude reste la voix rapide par défaut.
-- Environ 1 à 2 jours, une PR. Prérequis : test du niveau 0 par Pierre.
+- **H1a, possible pendant la validation de la 0.12.7** : uniquement des fichiers nouveaux dans `Core/Hermes/`, le stockage chiffré de la clé (DPAPI) et leurs tests, sans toucher aux fichiers existants.
+- **H1b, après la validation de la 0.12.7** : bloc Hermes dans la page Modèles, appel par « Hermes, … » et par le launcher, carte de consentement pour les captures, avancement dans l’îlot.
+- Test de connexion qui vérifie aussi que le modèle du profil lit les images. Sans cela, aucune capture n’est envoyée.
+- Les captures passent par la même règle de confidentialité que la 0.12.8, désactivées par défaut pour Hermes.
 
-**📋 Hermes H2 · Hermes comme voie agent.** Tâches longues via `/v1/runs`, suivi dans l’îlot, approbations à la voix, carte de résultat. Remplace la voie Codex héritée sans la supprimer.
+**📋 Hermes H2 · Missions Hermes.** Tâches longues via `/v1/runs`, suivi dans l’îlot et dans le panneau Agents, validations et questions lues par Estelle, arrêt à la voix, carte de résultat. La voie Codex héritée reste disponible. Environ 3 jours, après H1.
 
 **📋 0.12.9 · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
 
