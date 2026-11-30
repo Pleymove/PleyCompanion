@@ -21,7 +21,7 @@
  <Thickness x:Key="Pley.Space.Content">22,0</Thickness>
  <Thickness x:Key="Pley.Space.Row">12,9</Thickness>
  <Thickness x:Key="Pley.Border.Hairline">1</Thickness>
- <CornerRadius x:Key="Pley.Radius.Window">18</CornerRadius>
+ <CornerRadius x:Key="Pley.Radius.Window">8</CornerRadius>
  <CornerRadius x:Key="Pley.Radius.Control">9</CornerRadius>
  <Duration x:Key="Pley.Motion.Selection">0:0:0.09</Duration>
  <DoubleAnimation x:Key="Pley.Motion.Select" From="0.45" To="1" Duration="{StaticResource Pley.Motion.Selection}" FillBehavior="Stop"/>

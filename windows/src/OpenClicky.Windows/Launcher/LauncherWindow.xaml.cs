@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Shell;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using OpenClicky.Core.Configuration;
@@ -49,6 +50,13 @@ public partial class LauncherWindow : Window
     internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry)
     {
         InitializeComponent();
+        // Native chrome keeps the rounded, borderless launcher on WPF's normal compositor,
+        // avoiding the per-pixel layered window's repeated software composition on opening.
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0),
+            CornerRadius = (CornerRadius)FindResource("Pley.Radius.Window"), UseAeroCaptionButtons = false
+        });
         this.screens = screens;
         this.preferences = preferences;
         ApplyAppearance();

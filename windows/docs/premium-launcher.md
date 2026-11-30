@@ -2,7 +2,7 @@
 
 ## Design
 
-Le launcher utilise une palette graphite et violette, une recherche au premier plan, des catégories intégrées aux résultats et une sélection avec son action clavier. Les pictogrammes système proviennent de Segoe Fluent Icons avec repli MDL2 ; les applications gardent leurs véritables icônes Shell. Aucun appel réseau ni service IA n’est ajouté à la saisie.
+Le launcher conserve WPF et utilise son cadre natif `WindowChrome` pour éviter une fenêtre à transparence par pixel. Il utilise une palette graphite et violette, une recherche au premier plan, des catégories intégrées aux résultats et une sélection avec son action clavier. Les pictogrammes système proviennent de Segoe Fluent Icons avec repli MDL2 ; les applications gardent leurs véritables icônes Shell. Aucun appel réseau ni service IA n’est ajouté à la saisie.
 
 `Theme/PleyPremium.xaml` expose des ressources nommées `Pley.*` pour les couleurs, la typographie, les espacements en DIPs, les rayons, bordures, boutons, menus, touches et transitions. Importer ce dictionnaire dans une future fenêtre et utiliser explicitement ses clés. Il n’installe aucun style implicite dans l’application. `PleyAppearance.Apply` utilise les couleurs de contraste élevé et la préférence Windows `ClientAreaAnimation` et le réglage existant Réduire les animations de PleyCompanion. `MotionEnabled` est hérité par les éléments ; la sélection, l’ouverture, la fermeture et la progression respectent cette valeur. Le launcher réagit aussi aux changements système pendant son utilisation.
 
