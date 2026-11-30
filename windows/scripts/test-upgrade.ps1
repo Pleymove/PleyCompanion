@@ -74,7 +74,7 @@ $hashes = Get-FileHash -LiteralPath @($shell, $preferences, $model, $voices, $ul
 
 Install-PleyCompanion $Installer (Join-Path $env:RUNNER_TEMP 'pley-phase2-setup.log')
 $newVersion = [version](Get-Item $executable).VersionInfo.FileVersion
-if ($newVersion -ne [version]'0.12.5.0') { throw "Expected installer 0.12.5.0, got $newVersion." }
+if ($newVersion -ne [version]'0.12.6.0') { throw "Expected installer 0.12.6.0, got $newVersion." }
 if ($newVersion -le $baselineVersion) { throw "The new installer did not replace $baselineVersion with a later version." }
 foreach ($record in $hashes) {
     if ((Get-FileHash -LiteralPath $record.Path).Hash -ne $record.Hash) {

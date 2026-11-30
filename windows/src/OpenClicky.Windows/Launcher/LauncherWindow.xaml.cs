@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,12 +10,13 @@ using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Launcher;
 using OpenClicky.Core.Platform;
 using OpenClicky.Windows.Platform;
+using OpenClicky.Windows.Theme;
 
 namespace OpenClicky.Windows.Launcher;
 
 public partial class LauncherWindow : Window
 {
-    private sealed record Row(string Name, string Detail, string Glyph, Action Run, BitmapSource? Icon = null, Action? Reveal = null, bool KeepOpen = false);
+    private sealed record Row(string Name, string Detail, string Glyph, Action Run, BitmapSource? Icon = null, Action? Reveal = null, bool KeepOpen = false, string Category = "Applications", string Heading = "");
     private readonly LauncherApplications apps;
     private readonly LauncherFiles files;
     private readonly LocalToolRegistry tools;
@@ -23,8 +24,12 @@ public partial class LauncherWindow : Window
     private readonly Preferences preferences;
     private readonly Dictionary<string, BitmapSource?> icons = new();
     private readonly nint handle;
+    private readonly ContextMenu shortcutMenu;
     private CancellationTokenSource? pending;
     private bool filesOnly;
+    private bool catalogLoading = true;
+    private bool searchingFiles;
+    private string? searchError;
     private int registeredId;
     private int selectedShortcut;
     internal int ShortcutError { get; private set; }
@@ -38,6 +43,8 @@ public partial class LauncherWindow : Window
     internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry)
     {
         InitializeComponent();
+        PleyAppearance.Apply(this);
+        SystemParameters.StaticPropertyChanged += AppearanceChanged;
         this.screens = screens;
         this.preferences = preferences;
         tools = registry;
@@ -47,7 +54,11 @@ public partial class LauncherWindow : Window
         handle = new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle).AddHook(Messages);
         Bind(Math.Clamp(preferences.GetInt("launcher.shortcut"), 0, Bindings.Length - 1), false);
-        var menu = new ContextMenu();
+        var menu = shortcutMenu = new ContextMenu
+        {
+            Style = (Style)FindResource("Pley.Menu"),
+            ItemContainerStyle = (Style)FindResource("Pley.MenuItem")
+        };
         for (int i = 0; i < Bindings.Length; i++)
         {
             int choice = i;
@@ -55,21 +66,23 @@ public partial class LauncherWindow : Window
             item.Click += (_, _) => Bind(choice, true);
             menu.Items.Add(item);
         }
-        menu.Items.Add(new Separator());
+        menu.Items.Add(new Separator { Margin = new Thickness(6, 3, 6, 3) });
         var retry = new MenuItem { Header = "Réessayer le raccourci" };
         retry.Click += (_, _) => RetryShortcut();
         menu.Items.Add(retry);
         Shortcut.Click += (_, _) => { menu.PlacementTarget = Shortcut; menu.IsOpen = true; };
         PreviewKeyDown += OnKey;
         Query.TextChanged += (_, _) => Refresh();
+        Results.SelectionChanged += (_, _) => UpdateActionHint();
         Results.MouseDoubleClick += (_, _) => Execute(false);
-        Closed += (_, _) => { Cancel(); UnregisterHotKey(handle, registeredId); };
+        Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; Cancel(); UnregisterHotKey(handle, registeredId); };
     }
 
     internal async Task Load()
     {
-        try { await apps.Load(); if (IsVisible) Refresh(); }
+        try { await apps.Load(); }
         catch (Exception e) { AppLog.Write($"launcher catalog: {e.Message}"); }
+        finally { catalogLoading = false; if (IsVisible) Refresh(); }
     }
 
     internal void RetryShortcut()
@@ -102,9 +115,53 @@ public partial class LauncherWindow : Window
         if (persist) preferences.Set("launcher.shortcut", choice);
         Footer();
     }
-    private void Footer() => Status.Text = HasShortcut
-        ? $"↑ ↓  Parcourir     Entrée  Ouvrir     Ctrl + Entrée  Emplacement     ·     {shortcutLabel}"
-        : $"{shortcutLabel} indisponible (Windows ou Raycast). Choisissez un autre raccourci.";
+    private void Footer()
+    {
+        Shortcut.Content = shortcutLabel;
+        if (!HasShortcut)
+            Status.Text = $"{shortcutLabel} indisponible. Choisissez un autre raccourci.";
+        else if (searchError != null) Status.Text = searchError;
+        else if (searchingFiles || catalogLoading) Status.Text = "Recherche en cours…";
+        else if (filesOnly && Query.Text.Trim().Length < 2) Status.Text = "Saisissez au moins deux caractères pour rechercher des fichiers.";
+        else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur cet ordinateur";
+    }
+
+    private void UpdateActionHint()
+    {
+        if (Results.SelectedItem is not Row row) { ActionHint.Text = ""; return; }
+        ActionHint.Text = row.Reveal != null ? "Ctrl + ↵  Emplacement    ↵  Ouvrir"
+            : row.Category == "Calculatrice" ? "↵  Copier le résultat" : row.Category == "Commandes" ? "↵  Exécuter" : "↵  Ouvrir";
+    }
+
+    private void AppearanceChanged(object? sender, PropertyChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
+    {
+        PleyAppearance.Apply(this);
+        SearchProgress.IsIndeterminate = PleyAppearance.GetMotionEnabled(this);
+        SearchProgress.Value = 100;
+        if (!PleyAppearance.GetMotionEnabled(this))
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = 1;
+            if (closing) { Hide(); closing = false; }
+        }
+    });
+
+    private void UpdateState()
+    {
+        bool busy = searchingFiles || catalogLoading;
+        SearchProgress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        SearchProgress.IsIndeterminate = PleyAppearance.GetMotionEnabled(this);
+        SearchProgress.Value = 100;
+        EmptyState.Visibility = Results.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool prompt = filesOnly && Query.Text.Trim().Length < 2;
+        EmptyTitle.Text = busy ? "Un instant…" : prompt ? "Vos fichiers, à portée de clavier" : "Aucun résultat";
+        EmptyDetail.Text = busy ? "Recherche sur cet ordinateur…" : prompt
+            ? "Saisissez au moins deux caractères.\nBureau, Documents, Téléchargements et emplacements indexés."
+            : "Essayez un autre nom ou vérifiez l’orthographe.";
+        ModeLabel.Text = filesOnly ? "FICHIERS ET DOSSIERS" : "RECHERCHE LOCALE";
+        Footer();
+        UpdateActionHint();
+    }
     internal bool HasShortcut => registeredId != 0;
 
     private nint Messages(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -122,10 +179,8 @@ public partial class LauncherWindow : Window
         var screen = screens.All().FirstOrDefault(s => s.MonitorHandle == monitor) ?? screens.CursorScreen();
         if (screen != null)
         {
-            var work = screen.WorkArea;
-            int w = Math.Min(work.Width, (int)(640 * screen.Scale));
-            int h = Math.Min(work.Height, (int)(428 * screen.Scale));
-            SetWindowPos(handle, 0, work.Left + (work.Width - w) / 2, work.Top + (work.Height - h) / 2, w, h, 0x14);
+            var bounds = LauncherLayout.Place(screen.WorkArea, screen.Scale);
+            SetWindowPos(handle, 0, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x14);
         }
         filesOnly = false;
         Query.Clear();
@@ -134,7 +189,10 @@ public partial class LauncherWindow : Window
         Query.Focus();
         Footer();
         Refresh();
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0.5, 1, TimeSpan.FromMilliseconds(90)));
+        BeginAnimation(OpacityProperty, null);
+        Opacity = 1;
+        if (PleyAppearance.GetMotionEnabled(this))
+            BeginAnimation(OpacityProperty, ((DoubleAnimation)FindResource("Pley.Motion.Open")).Clone());
     }
 
     private void Dismiss()
@@ -142,7 +200,8 @@ public partial class LauncherWindow : Window
         if (closing) return;
         closing = true;
         Cancel();
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(65));
+        if (!PleyAppearance.GetMotionEnabled(this)) { Hide(); closing = false; return; }
+        var fade = ((DoubleAnimation)FindResource("Pley.Motion.Close")).Clone();
         fade.Completed += (_, _) => { Hide(); closing = false; };
         BeginAnimation(OpacityProperty, fade);
     }
@@ -158,6 +217,8 @@ public partial class LauncherWindow : Window
         Cancel();
         if (!IsVisible || closing) return;
         var query = Query.Text.Trim();
+        searchError = null;
+        searchingFiles = query.Length >= 2;
         Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, un fichier…";
         Hint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
@@ -165,10 +226,10 @@ public partial class LauncherWindow : Window
         if (!filesOnly)
         {
             if (query.Length > 0 && Calculator.Evaluate(query) is { } value)
-                rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF", () => Clipboard.SetText(value)));
+                rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF", () => Clipboard.SetText(value), Category: "Calculatrice"));
             foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, query)))
                 if (LauncherSearch.Score(tool.Name, query) > 0)
-                    rows.Add(new(tool.Name, "Commande", "\uE756", () => tools.Execute(tool.Id), KeepOpen: tool.Id == "files"));
+                    rows.Add(new(tool.Name, "Commande", "\uE756", () => tools.Execute(tool.Id), KeepOpen: tool.Id == "files", Category: "Commandes"));
             foreach (var app in apps.Search(query))
             {
                 var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
@@ -176,8 +237,10 @@ public partial class LauncherWindow : Window
                 rows.Add(new(app.DisplayName, "Application", icon == null ? "\uECAA" : "", () => apps.Launch(app), icon));
             }
         }
+        ApplyHeadings();
         Results.ItemsSource = rows;
         Results.SelectedIndex = rows.Count > 0 ? 0 : -1;
+        UpdateState();
         using var source = new CancellationTokenSource();
         pending = source;
         var token = source.Token;
@@ -186,14 +249,29 @@ public partial class LauncherWindow : Window
             await Task.WhenAll(LoadIcons(), FindFiles());
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) { if (!token.IsCancellationRequested) Status.Text = e.Message; }
-        finally { if (pending == source) pending = null; }
+        catch (Exception e) { if (!token.IsCancellationRequested) searchError = e.Message; }
+        finally
+        {
+            if (pending == source) { pending = null; searchingFiles = false; UpdateState(); }
+        }
+
+        void ApplyHeadings()
+        {
+            string? category = null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                rows[i] = rows[i] with { Heading = category != rows[i].Category ? rows[i].Category : "" };
+                category = rows[i].Category;
+            }
+        }
 
         void UpdateResults()
         {
             var selection = Results.SelectedIndex;
+            ApplyHeadings();
             Results.Items.Refresh();
             if (rows.Count > 0) Results.SelectedIndex = Math.Clamp(selection, 0, rows.Count - 1);
+            UpdateState();
         }
 
         async Task LoadIcons()
@@ -214,13 +292,15 @@ public partial class LauncherWindow : Window
             await Task.Delay(140, token);
             var matches = await files.Search(query, token);
             token.ThrowIfCancellationRequested();
-            rows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5", f.Open, Reveal: () => f.Reveal())));
+            rows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5", f.Open, Reveal: () => f.Reveal(), Category: "Fichiers et dossiers")));
+            searchingFiles = false;
             UpdateResults();
         }
     }
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (shortcutMenu.IsOpen) return;
         if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; }
         if (e.Key is Key.Up or Key.Down && Results.Items.Count > 0)
         {
