@@ -2,7 +2,8 @@
 // with progress, and installs on request. Stages: Idle → Checking → UpToDate | Available → Downloading
 // → ReadyToInstall → Restarting, and Failed from Checking or Downloading, which Retry repeats.
 // The engine (Velopack on Windows) does the work; this class owns the state, the French wording of
-// failures (UpdateErrors), the automatic schedule and the "new version" notification.
+// failures (UpdateErrors), the automatic schedule, the "new version" notification and the channel
+// (Stable or Beta, 0.12.10): a version the channel does not accept is never offered (UpdateChannels).
 
 using System.ComponentModel;
 using System.Globalization;
@@ -57,6 +58,40 @@ public sealed class UpdateController : IAppUpdater, IDisposable
 
     public string CurrentVersion => engine?.CurrentVersion ?? AppVersion.ShortVersion;
 
+    /// <summary>
+    /// Stable (the default) or Beta. Changing it forgets the version found on the other channel and checks
+    /// again; a package already downloaded stays ready only when the new channel accepts it. Never a
+    /// downgrade: back on Stable, an installed beta stays until a newer stable version is published.
+    /// While a check, a download or the restart runs, the choice is saved and applies to the next check.
+    /// </summary>
+    public UpdateChannel Channel
+    {
+        get => UpdateChannels.Parse(preferences.GetString(UpdateChannels.PreferenceKey));
+        set
+        {
+            if (value == Channel) return;
+            preferences.Set(UpdateChannels.PreferenceKey, UpdateChannels.Name(value));
+            AppLog.Write($"updates: channel {UpdateChannels.Name(value)}");
+            Raise();
+            if (engine is null) return;
+            bool recheck;
+            lock (gate)
+            {
+                if (isWorking) return;
+                var keep = status is { Stage: UpdateStage.ReadyToInstall, Release: { } ready } && UpdateChannels.Accepts(value, ready.Version);
+                recheck = !keep && status.Stage != UpdateStage.Idle;
+            }
+            if (recheck)
+            {
+                SetStatus(UpdateStatus.Idle);
+                CheckNow();
+            }
+        }
+    }
+
+    /// <summary>The last version the feed offered that the channel turned down (a prerelease on Stable), for the log and the tests.</summary>
+    public string? IgnoredVersion { get; private set; }
+
     /// <summary>On unless turned off (null, never set, counts as on).</summary>
     public bool AutomaticallyChecks
     {
@@ -86,7 +121,7 @@ public sealed class UpdateController : IAppUpdater, IDisposable
         if (engine is null) return;
         try
         {
-            if (engine.PendingRestart is { } pending)
+            if (engine.PendingRestart is { } pending && UpdateChannels.Accepts(Channel, pending.Version))
             {
                 SetStatus(UpdateStatus.Ready(pending));
                 AppLog.Write($"updates: {pending.Version} already downloaded");
@@ -129,15 +164,23 @@ public sealed class UpdateController : IAppUpdater, IDisposable
         try
         {
             SetStatus(UpdateStatus.Checking);
-            var found = await engine.CheckAsync(CancellationToken.None).ConfigureAwait(false);
+            var channel = Channel;
+            var found = await engine.CheckAsync(channel, CancellationToken.None).ConfigureAwait(false);
             preferences.Set(LastCheckKey, now().ToString("O", CultureInfo.InvariantCulture));
+            // The channel read again: it may have changed during the check.
+            if (found is not null && !UpdateChannels.Accepts(Channel, found.Version))
+            {
+                IgnoredVersion = found.Version;
+                AppLog.Write($"updates: {found.Version} ignored, a prerelease is never offered on the stable channel");
+                found = null;
+            }
             if (found is null)
             {
-                AppLog.Write($"updates: {(automatic ? "automatic" : "manual")} check, up to date ({CurrentVersion})");
+                AppLog.Write($"updates: {(automatic ? "automatic" : "manual")} check on the {UpdateChannels.Name(channel)} channel, up to date ({CurrentVersion})");
                 SetStatus(UpdateStatus.UpToDate);
                 return;
             }
-            AppLog.Write($"updates: {(automatic ? "automatic" : "manual")} check, {found.Version} available ({CurrentVersion} installed, " +
+            AppLog.Write($"updates: {(automatic ? "automatic" : "manual")} check on the {UpdateChannels.Name(channel)} channel, {found.Version} available ({CurrentVersion} installed, " +
                          $"full {found.FullSizeBytes} bytes, delta {found.DeltaSizeBytes} bytes)");
             if (SafePending() is { } pending && pending.Version == found.Version)
             {
@@ -206,6 +249,7 @@ public sealed class UpdateController : IAppUpdater, IDisposable
     public void InstallAndRestart()
     {
         if (engine is null || status is not { Stage: UpdateStage.ReadyToInstall, Release: { } release }) return;
+        if (!UpdateChannels.Accepts(Channel, release.Version)) return;
         if (!TryBegin(allowed: [UpdateStage.ReadyToInstall])) return;
         try
         {

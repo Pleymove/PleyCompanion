@@ -23,10 +23,15 @@ internal sealed class FakeUpdateEngine : IUpdateEngine
     public int Downloads { get; private set; }
     public List<string> Applied { get; } = [];
 
-    public Task<UpdateRelease?> CheckAsync(CancellationToken cancellationToken)
+    /// <summary>When set, answers by channel (a feed with prereleases); otherwise OnCheck answers.</summary>
+    public Func<UpdateChannel, UpdateRelease?>? OnCheckFor { get; set; }
+    public List<UpdateChannel> CheckedChannels { get; } = [];
+
+    public Task<UpdateRelease?> CheckAsync(UpdateChannel channel, CancellationToken cancellationToken)
     {
         Checks++;
-        return Task.FromResult(OnCheck());
+        CheckedChannels.Add(channel);
+        return Task.FromResult(OnCheckFor is { } byChannel ? byChannel(channel) : OnCheck());
     }
 
     public Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancellationToken)

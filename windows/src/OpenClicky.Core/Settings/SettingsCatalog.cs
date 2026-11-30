@@ -130,6 +130,9 @@ public sealed class SettingsCatalog
                  "redémarrer", "update", "updates", "velopack", "github", "release"]),
             Item("about.autoUpdate", "Rechercher automatiquement", "Une fois par jour, en arrière-plan, sans ralentir le démarrage. Une notification discrète annonce chaque nouvelle version.",
                 ["mise à jour", "mises à jour", "automatique", "quotidien", "notification", "update", "updates", "automatic", "velopack", "version"]),
+            Item("updates.beta", "Recevoir les versions bêta",
+                "Les versions de test, avant leur publication stable. Elles peuvent contenir des défauts. En revenant au canal stable, vous gardez la version installée jusqu’à la prochaine version stable.",
+                ["bêta", "beta", "canal", "stable", "préversion", "test", "tester", "mise à jour", "mises à jour", "channel", "prerelease", "update"]),
         ];
     }
 

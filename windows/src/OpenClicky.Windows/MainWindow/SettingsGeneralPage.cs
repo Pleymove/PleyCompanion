@@ -68,6 +68,8 @@ internal sealed partial class SettingsRowFactory
                 return UpdatesPanel(item, query);
             case "about.autoUpdate":
                 return AutoUpdateRow(item, query);
+            case "updates.beta":
+                return BetaChannelRow(item, query);
             default:
                 return null;
         }

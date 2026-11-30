@@ -37,23 +37,34 @@ public static partial class UpdateText
 {
     public static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
-    public static UpdatePresentation Present(UpdateStatus status, string currentVersion, string appName = "PleyCompanion")
+    public static UpdatePresentation Present(UpdateStatus status, string currentVersion, string appName = "PleyCompanion",
+        UpdateChannel channel = UpdateChannel.Stable)
     {
         UpdatePresentation Make(string title, string detail, UpdateAction primary, UpdateAction secondary = UpdateAction.None) =>
             new(title, detail, primary, UpdatePresentation.LabelFor(primary), secondary, UpdatePresentation.LabelFor(secondary));
         var release = status.Release;
+        var current = VersionLabel(currentVersion);
+        // Back on Stable with a beta installed: nothing is downgraded, the beta stays until a newer stable version.
+        var keptBeta = channel == UpdateChannel.Stable && UpdateChannels.IsPrerelease(currentVersion)
+            ? $" Canal stable : vous gardez la {current} jusqu’à la prochaine version stable."
+            : "";
+        var source = channel == UpdateChannel.Beta
+            ? "Canal bêta : vous recevez les versions de test avant leur publication stable, et les versions stables."
+            : "Les nouvelles versions sont publiées sur GitHub par Pleymove.";
         return status.Stage switch
         {
             UpdateStage.Disabled => Make("Mises à jour indisponibles",
                 "Cette copie n’a pas été installée avec l’installateur PleyCompanion : elle ne peut pas se mettre à jour toute seule.", UpdateAction.None),
-            UpdateStage.Idle => Make($"{appName} {currentVersion}", "Les nouvelles versions sont publiées sur GitHub par Pleymove.", UpdateAction.Check),
+            UpdateStage.Idle => Make($"{appName} {current}", keptBeta.Length > 0 ? keptBeta.TrimStart() : source, UpdateAction.Check),
             UpdateStage.Checking => Make("Recherche en cours…", "Interrogation des versions publiées sur GitHub.", UpdateAction.None),
-            UpdateStage.UpToDate => Make("PleyCompanion est à jour", $"Vous utilisez la dernière version publiée ({currentVersion}).", UpdateAction.Check),
-            UpdateStage.Available when release is not null => Make($"Version {release.Version} disponible",
-                $"Vous avez la version {currentVersion}. Téléchargement de {DownloadSizeText(release)}.", UpdateAction.Download),
-            UpdateStage.Downloading when release is not null => Make($"Téléchargement de la version {release.Version}",
+            UpdateStage.UpToDate => Make("PleyCompanion est à jour",
+                (channel == UpdateChannel.Beta ? $"Vous utilisez la dernière version publiée, bêta comprise ({current})." : $"Vous utilisez la dernière version publiée ({current}).") + keptBeta,
+                UpdateAction.Check),
+            UpdateStage.Available when release is not null => Make($"Version {VersionLabel(release.Version)} disponible",
+                $"Vous avez la version {current}. Téléchargement de {DownloadSizeText(release)}.", UpdateAction.Download),
+            UpdateStage.Downloading when release is not null => Make($"Téléchargement de la version {VersionLabel(release.Version)}",
                 DownloadProgressText(release, status.Percent), UpdateAction.Cancel),
-            UpdateStage.ReadyToInstall when release is not null => Make($"Version {release.Version} prête",
+            UpdateStage.ReadyToInstall when release is not null => Make($"Version {VersionLabel(release.Version)} prête",
                 $"{appName} va se fermer quelques secondes, puis se rouvrir. Vos réglages, clés, modèles vocaux et raccourcis sont conservés.",
                 UpdateAction.InstallAndRestart),
             UpdateStage.Restarting => Make("Installation…", $"{appName} se ferme et redémarre dans la nouvelle version.", UpdateAction.None),
@@ -63,6 +74,9 @@ public static partial class UpdateText
             _ => Make($"{appName} {currentVersion}", "", UpdateAction.Check),
         };
     }
+
+    /// <summary>"0.13.0-beta.1 (bêta)" for a prerelease, the version as it is otherwise.</summary>
+    public static string VersionLabel(string version) => UpdateChannels.IsPrerelease(version) ? $"{version} (bêta)" : version;
 
     /// <summary>"Dernière vérification : aujourd’hui à 9:41", or "Jamais vérifié".</summary>
     public static string LastCheck(DateTimeOffset? lastCheck, DateTimeOffset now)

@@ -3,16 +3,28 @@ name: Windows x64 - verify the published update feed
 # After a publication, checks the real GitHub Releases feed, not a test server: installs the previous
 # published version (or the latest when it is the only one) from its own release, lets the installed
 # public build check GitHub anonymously, download, verify and apply the latest version, and checks the
-# restart. Read-only for the repository. Script: windows/scripts/test-github-release.ps1.
+# restart. After a beta (a GitHub prerelease, 0.12.10): from the latest stable version, the Stable
+# channel must find nothing, then the Beta channel must install the beta. Read-only for the repository.
+# Script: windows/scripts/test-github-release.ps1.
 
 on:
   release:
     types: [published]
   workflow_call:
+    inputs:
+      channel:
+        type: string
+        required: false
+        default: stable
   workflow_dispatch:
     inputs:
+      channel:
+        description: 'stable : la dernière version stable. beta : la dernière bêta (préversion).'
+        type: choice
+        options: [stable, beta]
+        default: stable
       from_version:
-        description: 'Version installée au départ (X.Y.Z). Vide : la publication précédente, ou la dernière s’il n’y en a qu’une.'
+        description: 'Version installée au départ (X.Y.Z). Vide : la publication précédente, ou la dernière s’il n’y en a qu’une (pour une bêta : la dernière stable).'
         type: string
         required: false
 
@@ -30,17 +42,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PLEY_FROM: ${{ inputs.from_version }}
+      PLEY_CHANNEL: ${{ github.event_name == 'release' && (github.event.release.prerelease && 'beta' || 'stable') || inputs.channel || 'stable' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Update through the real GitHub feed
-        run: ./scripts/test-github-release.ps1 -Repository $env:GITHUB_REPOSITORY -FromVersion "$env:PLEY_FROM" -OutputDirectory "$env:RUNNER_TEMP/github-release-check"
+        run: ./scripts/test-github-release.ps1 -Repository $env:GITHUB_REPOSITORY -Channel $env:PLEY_CHANNEL -FromVersion "$env:PLEY_FROM" -OutputDirectory "$env:RUNNER_TEMP/github-release-check"
       - name: Summarize
         if: ${{ !cancelled() }}
         run: |
           $summary = Join-Path $env:RUNNER_TEMP 'github-release-check/summary.txt'
-          '### Real GitHub Releases feed' >> $env:GITHUB_STEP_SUMMARY
+          "### Real GitHub Releases feed ($env:PLEY_CHANNEL)" >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
