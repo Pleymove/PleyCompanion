@@ -3,7 +3,7 @@
 - **Date** : 30 novembre 2026
 - **Base étudiée** : `main` au commit `c5aabf4` (0.12.6)
 - **Plateforme** : Windows 11 x64 d'abord, macOS ensuite
-- **Statut** : étude seulement. Aucun code modifié. La spécification de la section 6 est prête pour une mission de développement après la 0.12.7.
+- **Statut** : étude seulement. Aucun code modifié. Mission planifiée en **0.12.9**, après le curseur Éclat (0.12.8), selon la feuille de route validée par Pierre le 30/11/2026. La spécification détaillée et à jour de la mission est `windows/docs/precise-pointing.md`, ajoutée par la PR de la mission ; la section 6 ci-dessous en donne le résumé d'origine.
 
 ## En bref
 
@@ -11,7 +11,7 @@
 2. **Le plus gros manque touche la configuration préférée de Pierre.** La voie « question » (Parakeet, Claude, Pocket TTS) pointe à la coordonnée brute donnée par Claude. Seule la voie vocale temps réel passe par la chaîne de recalage (OCR, UI Automation, grounding). Claude choisit le bon élément mais peut se tromper de 30 à 150 px. C'est la cause probable des pointages « à côté ».
 3. **La confidentialité de l'écran n'a pas de réglage dédié.** La dictée a un mode incognito, l'écran n'en a pas : pas de pause, pas de liste d'applications exclues (gestionnaires de mots de passe, banque), pas de masquage des champs mot de passe.
 4. **La capture utilise GDI BitBlt**, qui déchire sur les fenêtres DirectComposition (mesuré : 16 captures sur 200 abîmées sur la scène de dessin). Windows.Graphics.Capture est déjà dans le code, mais seulement pour les tests.
-5. **Recommandation** : une mission « Guidage précis et écran privé » (0.12.8), sans nouveau service payant, organisée en sept lots, détaillés à la section 6. Un modèle de vision local reste une option pour plus tard, comme fournisseur interchangeable.
+5. **Recommandation** : une mission « Guidage précis et écran privé » (0.12.9, après le curseur), sans nouveau service payant, organisée en sept lots, détaillés à la section 6. Un modèle de vision local reste une option pour plus tard, comme fournisseur interchangeable.
 
 ---
 
@@ -167,7 +167,7 @@ Principes retenus, alignés sur les instructions du projet :
                 SystemPromptGuard ─► Overlay (rendu : étude du curseur animé)
 ```
 
-**Contrat avec l'étude du curseur animé** (convenu avec ce fil) : l'overlay garde `DetectedElementScreenLocation`, `DetectedElementBubbleText` et `PointerStaysOnTarget`, et reçoit en plus `TargetBounds` (rectangle facultatif) et `TargetConfidence`. Le rendu et le mouvement relèvent de l'étude du curseur. La recherche de la cible relève de cette étude.
+**Contrat avec le curseur animé** (mis à jour avec la feuille de route du 30/11/2026) : l'overlay garde `DetectedElementScreenLocation`, `DetectedElementBubbleText` et `PointerStaysOnTarget`. La 0.12.8 (curseur Éclat) **crée** `PointingConfidence`, `TargetBounds` (rectangle facultatif) et `TargetConfidence`, vides par défaut, ainsi que leur rendu. La 0.12.9 (cette étude) **les remplit** grâce à `ElementLocator`, sans les redéfinir. Le rendu et le mouvement relèvent du curseur. La recherche de la cible relève de cette étude.
 
 Niveaux de confiance :
 
@@ -184,7 +184,7 @@ Règle de sécurité : **pas de clic automatique en confiance basse**. Pley poin
 ## 5. Pistes écartées pour l'instant
 
 - **Surveillance continue de l'écran** pour des suggestions proactives : coûteuse, intrusive, sans demande de Pierre. À reconsidérer plus tard avec les événements UI Automation, sans captures.
-- **Agent qui enchaîne seul plusieurs clics** (type « computer use ») : le projet a déjà un clic unitaire protégé. L'autonomie complète relève de l'intégration Hermes et demande une étude de sécurité à part.
+- **Agent qui enchaîne seul plusieurs clics** (type « computer use ») : le projet a déjà un clic unitaire protégé. L'autonomie complète demande une étude de sécurité à part, plus tard.
 - **OmniParser intégré** : licence AGPL du détecteur.
 - **Modèle de vision local imposé** : contraire au libre choix des modèles. Il viendra en option.
 
@@ -192,11 +192,11 @@ Règle de sécurité : **pas de clic automatique en confiance basse**. Pley poin
 
 ## 6. Spécification de la prochaine mission
 
-### Mission « Guidage précis et écran privé » (cible 0.12.8)
+### Mission « Guidage précis et écran privé » (cible 0.12.9)
 
 **Objectif** : le curseur tombe sur le bon élément avec Claude comme avec la voix temps réel, l'écran ne part jamais quand il ne doit pas partir, et c'est mesuré.
 
-**Préalable** : la 0.12.7 est fusionnée. Le lot L5 modifie les Paramètres, refondus en 0.12.7.
+**Préalable** : la 0.12.7 (paramètres) et la 0.12.8 (curseur Éclat) sont fusionnées. La 0.12.8 crée `TargetBounds`, `TargetConfidence` et leur rendu ; cette mission les remplit.
 
 **Branche** : `feature/precise-pointing` · une PR · commits par lot.
 
@@ -220,8 +220,8 @@ Règle de sécurité : **pas de clic automatique en confiance basse**. Pley poin
 
 #### L3. Cible enrichie vers l'overlay
 
-- `OverlayModel` : ajouter `TargetBounds` et `TargetConfidence`, sans rendu nouveau dans cette mission. Le rendu (contour, animation « je cherche ») vient de la mission du curseur animé.
-- `CompanionManager.PointAt` accepte un `PointingTarget`. Les anciens appels continuent de fonctionner.
+- `TargetBounds`, `TargetConfidence` et leur rendu (cadre, anneau « je cherche ») existent déjà, livrés par la 0.12.8 (curseur Éclat). Cette mission ne les redéfinit pas.
+- `CompanionManager.PointAt` accepte un `PointingTarget` et remplit ces deux propriétés. Les anciens appels continuent de fonctionner, avec des valeurs vides.
 
 #### L4. Capture Windows.Graphics.Capture
 
@@ -251,9 +251,9 @@ Règle de sécurité : **pas de clic automatique en confiance basse**. Pley poin
 
 ### Fichiers touchés (pour éviter les conflits)
 
-`Core/Pointing/*` (nouveau `ElementLocator.cs`, `PointTagParser.cs`), `Core/Speech/RealtimeVoiceClient.cs` (retrait de la chaîne), `Core/Companion/CompanionManager.{Pointing,AskLane,Realtime}.cs`, `Core/Companion/OverlayModel.cs` (2 propriétés), `Core/Answers/AskLanePrompts.cs`, `Core/Answers/GuidedSteps.cs`, `Core/Configuration/ScreenPrivacySettings.cs` (nouveau), `Windows/Platform/ScreenCapture.cs` + nouveau `WgcScreenCapture.cs`, une page Paramètres, le menu de la zone de notification, les tests et les fixtures.
+`Core/Pointing/*` (nouveau `ElementLocator.cs`, `PointTagParser.cs`), `Core/Speech/RealtimeVoiceClient.cs` (retrait de la chaîne), `Core/Companion/CompanionManager.{Pointing,AskLane,Realtime}.cs`, `Core/Companion/OverlayModel.cs` (propriétés de la 0.12.8, remplies seulement), `Core/Answers/AskLanePrompts.cs`, `Core/Answers/GuidedSteps.cs`, `Core/Configuration/ScreenPrivacySettings.cs` (nouveau), `Windows/Platform/ScreenCapture.cs` + nouveau `WgcScreenCapture.cs`, une page Paramètres, le menu de la zone de notification, les tests et les fixtures.
 
-Risque de conflit : la mission du curseur animé touche aussi `OverlayModel.cs`. Règle proposée : cette mission ajoute seulement les deux propriétés, et la mission du curseur s'en sert ensuite.
+Pas de conflit avec le curseur : la 0.12.8 touche `OverlayModel.cs` et elle est fusionnée avant le démarrage de cette mission.
 
 ### Critères d'acceptation
 
@@ -266,7 +266,7 @@ Risque de conflit : la mission du curseur animé touche aussi `OverlayModel.cs`.
 | A5 | Une app exclue au premier plan n'est jamais capturée ; visible derrière, elle est noircie | Capture du JSON de debug en mode test |
 | A6 | Pas de clic en confiance basse | Test unitaire et journal |
 | A7 | WGC sans déchirure sur la scène de dessin (200 captures) ; repli BitBlt fonctionnel | Smoke existant |
-| A8 | Installateur versionné + SHA-256, mise à niveau depuis 0.12.7 vérifiée | Lien vers l'artefact GitHub |
+| A8 | Installateur versionné + SHA-256, mise à niveau depuis 0.12.8 vérifiée | Lien vers l'artefact GitHub |
 
 ### Tests manuels pour Pierre (Windows, configuration Parakeet + Claude + Estelle)
 
@@ -278,7 +278,7 @@ Risque de conflit : la mission du curseur animé touche aussi `OverlayModel.cs`.
 
 ### Hors périmètre
 
-Rendu du contour et animations (mission du curseur animé), modèle de vision local, surveillance continue, agent autonome, macOS.
+Rendu du cadre et des animations (livré par la 0.12.8, curseur Éclat), modèle de vision local, surveillance continue, agent autonome, macOS.
 
 ### Estimation
 
@@ -293,7 +293,7 @@ L1 et L2 : 1 à 1,5 jour. L3 : 0,5 jour. L4 : 1 jour. L5 : 1,5 jour. L6 : 1 jour
 | B | Fournisseur de grounding interchangeable : Claude Haiku, modèle local via un serveur compatible OpenAI (Ollama, LM Studio), ou désactivé | Après les mesures de L6 |
 | C | OCR Windows AI APIs sur PC Copilot+, détecté automatiquement | Si Pierre a ou vise un tel PC |
 | D | UI Automation sur toutes les fenêtres visibles, pas seulement au premier plan | Si le banc d'essai montre des échecs |
-| E | Compréhension légère et proactive par événements UI Automation (sans captures) | Avec l'étude Hermes |
+| E | Compréhension légère et proactive par événements UI Automation (sans captures) | Après la 0.13.2 |
 | F | Portage macOS (la version Swift d'OpenClicky existe déjà) | Après Windows |
 
 ## 8. Coûts
