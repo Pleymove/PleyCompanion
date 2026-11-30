@@ -52,9 +52,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
       <Setter Property="AutomationProperties.ItemType" Value="{Binding Category}"/>
-      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter>
-     </Style></ListBox.ItemContainerStyle>
-     <ListBox.ItemTemplate><DataTemplate>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
       <StackPanel>
        <TextBlock x:Name="CategoryHeading" Text="{Binding Heading}" Style="{StaticResource Pley.Caption}" FontSize="11" FontWeight="SemiBold" Margin="12,10,0,7"/>
        <Border x:Name="Row" CornerRadius="{StaticResource Pley.Radius.Control}" BorderThickness="1" BorderBrush="Transparent">
@@ -77,12 +75,12 @@
         </Grid>
        </Border>
       </StackPanel>
-      <DataTemplate.Triggers>
+      <ControlTemplate.Triggers>
        <DataTrigger Binding="{Binding Heading}" Value=""><Setter TargetName="CategoryHeading" Property="Visibility" Value="Collapsed"/></DataTrigger>
-       <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+       <Trigger Property="IsMouseOver" Value="True">
         <Setter TargetName="Row" Property="Background" Value="{DynamicResource Pley.Surface.Hover}"/>
-       </DataTrigger>
-       <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+       </Trigger>
+       <Trigger Property="IsSelected" Value="True">
         <Setter TargetName="Selection" Property="Opacity" Value="1"/>
         <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border.Selected}"/>
         <Setter TargetName="EnterKey" Property="Visibility" Value="Visible"/>
@@ -90,19 +88,20 @@
         <Setter TargetName="NameText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
         <Setter TargetName="DetailText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
         <Setter TargetName="EnterText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
-       </DataTrigger>
-       <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+       </Trigger>
+       <Trigger Property="IsKeyboardFocusWithin" Value="True">
         <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Focus}"/>
-       </DataTrigger>
-       <MultiDataTrigger><MultiDataTrigger.Conditions>
-        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
-        <Condition Binding="{Binding Path=(theme:PleyAppearance.MotionEnabled), RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
-       </MultiDataTrigger.Conditions><MultiDataTrigger.EnterActions><BeginStoryboard x:Name="SelectionTransition"><Storyboard>
+       </Trigger>
+       <MultiTrigger><MultiTrigger.Conditions>
+        <Condition Property="IsSelected" Value="True"/>
+        <Condition Property="theme:PleyAppearance.MotionEnabled" Value="True"/>
+       </MultiTrigger.Conditions><MultiTrigger.EnterActions><BeginStoryboard x:Name="SelectionTransition"><Storyboard>
         <DoubleAnimation Storyboard.TargetName="Selection" Storyboard.TargetProperty="Opacity" From="0.45" To="1" Duration="{StaticResource Pley.Motion.Selection}" FillBehavior="Stop"/>
-       </Storyboard></BeginStoryboard></MultiDataTrigger.EnterActions>
-       <MultiDataTrigger.ExitActions><StopStoryboard BeginStoryboardName="SelectionTransition"/></MultiDataTrigger.ExitActions></MultiDataTrigger>
-      </DataTemplate.Triggers>
-     </DataTemplate></ListBox.ItemTemplate>
+       </Storyboard></BeginStoryboard></MultiTrigger.EnterActions>
+       <MultiTrigger.ExitActions><StopStoryboard BeginStoryboardName="SelectionTransition"/></MultiTrigger.ExitActions></MultiTrigger>
+      </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+     </Style></ListBox.ItemContainerStyle>
     </ListBox>
     <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20" Visibility="Collapsed" IsHitTestVisible="False">
      <TextBlock Text="&#xE721;" FontFamily="{StaticResource Pley.Icons}" FontSize="28" Foreground="{DynamicResource Pley.Accent}" HorizontalAlignment="Center" Margin="0,0,0,15"/>

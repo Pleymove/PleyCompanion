@@ -24,7 +24,7 @@
  <CornerRadius x:Key="Pley.Radius.Window">18</CornerRadius>
  <CornerRadius x:Key="Pley.Radius.Control">9</CornerRadius>
  <Duration x:Key="Pley.Motion.Selection">0:0:0.09</Duration>
- <DoubleAnimation x:Key="Pley.Motion.Open" From="0" To="1" Duration="0:0:0.12"/>
+ <DoubleAnimation x:Key="Pley.Motion.Open" From="0.5" To="1" Duration="0:0:0.09"/>
  <DoubleAnimation x:Key="Pley.Motion.Close" To="0" Duration="0:0:0.08"/>
  <Style x:Key="Pley.Caption" TargetType="TextBlock">
   <Setter Property="FontSize" Value="{StaticResource Pley.Type.Caption}"/>

@@ -55,12 +55,26 @@ internal static class LauncherProbe
                 if (string.IsNullOrEmpty(name)) throw new InvalidOperationException("Catalogue applicatif vide.");
 
                 // Identical harness compiled into both revisions; no real applications are launched.
+                var phases = new Dictionary<string, List<double>>();
+                bool recordPhases = false;
+                long phaseStart = 0;
+                Action<string> phase = stage =>
+                {
+                    if (stage != "start" && recordPhases)
+                    {
+                        if (!phases.TryGetValue(stage, out var values)) phases[stage] = values = [];
+                        values.Add(Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds);
+                    }
+                    phaseStart = Stopwatch.GetTimestamp();
+                };
+                typeof(LauncherWindow).GetProperty("OpenPhase", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(window, phase);
                 var opens = new List<double>();
                 var searches = new List<double>();
                 var allocations = new List<double>();
                 for (int i = 0; i < 30; i++)
                 {
                     window.Hide();
+                    recordPhases = i >= 5;
                     var timer = Stopwatch.StartNew();
                     window.Toggle();
                     await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -78,6 +92,7 @@ internal static class LauncherProbe
                     }
                     await Settle();
                 }
+                recordPhases = false;
                 Capture("search");
                 window.Query.Text = "";
                 await Settle();
@@ -131,7 +146,8 @@ internal static class LauncherProbe
                     openLayoutP50Ms = Percentile(opens, .5), openLayoutP95Ms = Percentile(opens, .95),
                     searchLayoutP50Ms = Percentile(searches, .5), searchLayoutP95Ms = Percentile(searches, .95),
                     searchAllocationP50Bytes = Percentile(allocations, .5),
-                    privateMemoryBytes = Process.GetCurrentProcess().PrivateMemorySize64, applicationQuery = name
+                    privateMemoryBytes = Process.GetCurrentProcess().PrivateMemorySize64, applicationQuery = name,
+                    openingStageP50Ms = phases.ToDictionary(pair => pair.Key, pair => Percentile(pair.Value, .5))
                 };
                 File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
                 File.WriteAllLines(Path.Combine(folder, "timings.txt"), [

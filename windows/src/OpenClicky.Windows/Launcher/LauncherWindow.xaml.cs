@@ -37,6 +37,8 @@ public partial class LauncherWindow : Window
     private int selectedShortcut;
     internal int ShortcutError { get; private set; }
     internal int HotkeyMessages { get; private set; }
+    // Populated only by the diagnostic probe; normal openings allocate no profiling data.
+    internal Action<string>? OpenPhase { get; set; }
     private bool closing;
     private nint previous;
     private string shortcutLabel = "";
@@ -182,6 +184,7 @@ public partial class LauncherWindow : Window
     {
         if (closing) return;
         if (IsVisible) { Dismiss(); return; }
+        OpenPhase?.Invoke("start");
         previous = NativeMethods.GetForegroundWindow();
         var monitor = MonitorFromWindow(previous, 2);
         var screen = screens.All().FirstOrDefault(s => s.MonitorHandle == monitor) ?? screens.CursorScreen();
@@ -190,19 +193,24 @@ public partial class LauncherWindow : Window
             var bounds = LauncherLayout.Place(screen.WorkArea, screen.Scale);
             SetWindowPos(handle, 0, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x14);
         }
+        OpenPhase?.Invoke("placement");
         filesOnly = false;
         Query.Clear();
         // Prepare the new query before Show performs its synchronous first layout. Otherwise
         // WPF lays out the previous results, then discards them and lays out the home list again.
         Refresh(opening: true);
+        OpenPhase?.Invoke("results");
         Show();
+        OpenPhase?.Invoke("show");
         Activate();
         Query.Focus();
+        OpenPhase?.Invoke("focus");
         Footer();
         BeginAnimation(OpacityProperty, null);
         Opacity = 1;
         if (PleyAppearance.GetMotionEnabled(this))
             BeginAnimation(OpacityProperty, ((DoubleAnimation)FindResource("Pley.Motion.Open")).Clone());
+        OpenPhase?.Invoke("motion");
     }
 
     private void Dismiss()
