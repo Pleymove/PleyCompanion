@@ -322,6 +322,8 @@ public static class OpenClickyConfiguration
         preferences.Set(Dictation.DictationSettings.Keys.Language, "fr-FR");
         preferences.SetEnum(Dictation.DictationSettings.Keys.Engine, Dictation.DictationEngineChoice.Parakeet);
         preferences.Set(Companion.CompanionManager.RealtimeVoiceEnabledKey, false);
+        // The Éclat in the Pley violet, for new profiles only (0.13.0); older profiles keep their pointer.
+        Pointing.PointerLookDefaults.ApplyToNewProfile(preferences);
     }
 
     public static void EnsureSettingsFileExists()
