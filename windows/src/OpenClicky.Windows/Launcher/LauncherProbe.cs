@@ -24,11 +24,11 @@ internal static class LauncherProbe
             try
             {
                 await window.Load();
-                window.Toggle();
+                await TriggerShortcutAsync(window);
                 await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 window.Hide();
                 var timer = Stopwatch.StartNew();
-                window.Toggle();
+                await TriggerShortcutAsync(window);
                 await app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 double warm = timer.Elapsed.TotalMilliseconds;
                 // Select a real installed app regardless of the runner's display language.
@@ -63,4 +63,19 @@ internal static class LauncherProbe
         };
         return app.Run();
     }
+    private static async Task TriggerShortcutAsync(LauncherWindow window)
+    {
+        window.RetryShortcut();
+        if (!window.HasShortcut) throw new InvalidOperationException($"RegisterHotKey: error {window.ShortcutError}");
+        var received = window.HotkeyMessages;
+        var sent = NativeMethods.Send(
+            NativeMethods.VirtualKeyInput(0x12, false), NativeMethods.VirtualKeyInput(0x20, false),
+            NativeMethods.VirtualKeyInput(0x20, true), NativeMethods.VirtualKeyInput(0x12, true));
+        if (sent != 4) throw new InvalidOperationException("SendInput did not inject Alt+Space.");
+        var deadline = Stopwatch.StartNew();
+        while (window.HotkeyMessages == received && deadline.Elapsed < TimeSpan.FromSeconds(3)) await Task.Delay(20);
+        if (window.HotkeyMessages != received + 1 || !window.IsVisible)
+            throw new InvalidOperationException("Global Alt+Space did not deliver WM_HOTKEY and open the launcher.");
+    }
+
 }
