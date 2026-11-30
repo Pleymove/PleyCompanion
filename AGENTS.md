@@ -118,6 +118,7 @@ Chaque version livrée suit cette liste. Une case non vérifiée est signalée c
 7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
 8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
 9. Écrire les nouveautés de la version dans `windows/release-notes/X.Y.Z.md` (obligatoire à partir de la 0.12.8) : elles s’affichent dans l’application et sur la GitHub Release.
+10. Tenir à jour la page GitHub du dépôt : le [README](README.md) (fonctions, version en cours, feuille de route résumée) et, si besoin, la description « About », le lien et les sujets du dépôt, modifiés seulement avec l’accord de Pierre. La page présente PleyCompanion, jamais OpenClicky, et garde les crédits d’OpenClicky et la licence MIT.
 
 ### Publier une version (à partir de la 0.12.8)
 
