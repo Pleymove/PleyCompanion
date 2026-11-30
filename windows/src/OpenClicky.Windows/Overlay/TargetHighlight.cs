@@ -146,7 +146,8 @@ internal sealed class TargetHighlight
 
     /// <summary>Whether anything still shows or moves.</summary>
     public bool IsActive(double now) =>
-        mark is not null || now - rippleStartedAt < RippleSeconds + RippleRingDelaySeconds * (ripples.Length - 1);
+        // A little past the last ring, so the frame after it hides it.
+        mark is not null || now - rippleStartedAt < RippleSeconds + RippleRingDelaySeconds * (ripples.Length - 1) + 0.1;
 
     public void Update(double now, CursorChoreography choreography, Action<UIElement, double, double> place)
     {

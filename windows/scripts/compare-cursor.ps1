@@ -1,0 +1,36 @@
+#Requires -Version 7.4
+# The pointer before and after (the same CursorProbe.cs compiled into both), and the 0.13.0 performance budgets.
+param([Parameter(Mandatory)] [string] $Directory, [string] $Before = '0.12.10', [string] $After = '0.13.0')
+$ErrorActionPreference = 'Stop'
+$before = Get-Content (Join-Path $Directory 'before/metrics.json') -Raw | ConvertFrom-Json
+$after = Get-Content (Join-Path $Directory 'after/metrics.json') -Raw | ConvertFrom-Json
+if ($before.framework -ne $after.framework) { throw 'Different .NET runtime versions; comparison is invalid.' }
+$report = @(
+    "# Curseur $Before → $After · Windows x64"
+    ''
+    "Même runner, même sonde (``--pley-smoke-cursor``), overlay seul (sans îlot ni orbe). Avant : $($before.look). Après : $($after.look). $($after.samples) échantillons de 200 ms après 5 d’échauffement, médiane (p50) et p95. CPU en % d’un cœur."
+    ''
+    "| Mesure | $Before | $After | Écart |"
+    '| --- | ---: | ---: | ---: |'
+)
+foreach ($metric in @('idleCpuP50Percent', 'idleCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
+    $old = [double]$before.$metric
+    $new = [double]$after.$metric
+    $difference = if ($old -eq 0) { 'n/a' } else { '{0:+0.0;-0.0;0}%' -f (100 * ($new - $old) / $old) }
+    $report += '| {0} | {1:N3} | {2:N3} | {3} |' -f $metric, $old, $new, $difference
+}
+$megabyte = 1MB
+$checks = @(
+    @{ Name = 'CPU au repos (p50) ≤ 0,2 % d’un cœur, boucle arrêtée'; Passed = ([double]$after.idleCpuP50Percent -le 0.2 -and $after.idleLoopRests -eq $true); Value = ('{0:N3} %, boucle arrêtée : {1}' -f $after.idleCpuP50Percent, $after.idleLoopRests) },
+    # +10 % of the baseline, with half a percentage point of runner noise for small values.
+    @{ Name = 'CPU en mouvement (p50) ≤ avant + 10 %'; Passed = ([double]$after.movingCpuP50Percent -le [double]$before.movingCpuP50Percent * 1.10 + 0.5); Value = ('{0:N2} % contre {1:N2} %' -f $after.movingCpuP50Percent, $before.movingCpuP50Percent) },
+    @{ Name = 'Travail du thread UI par image pendant les vols (p95) ≤ 4 ms'; Passed = ([double]$after.renderWorkP95Ms -le 4); Value = ('{0:N2} ms' -f $after.renderWorkP95Ms) },
+    @{ Name = 'Mémoire après 50 vols ≤ avant + 5 Mo'; Passed = ([double]$after.privateMemoryGrowthBytes -le [double]$before.privateMemoryGrowthBytes + 5 * $megabyte); Value = ('{0:+0.00;-0.00} Mo contre {1:+0.00;-0.00} Mo' -f ($after.privateMemoryGrowthBytes / $megabyte), ($before.privateMemoryGrowthBytes / $megabyte)) },
+    @{ Name = 'Départ du vol ≤ 1 image'; Passed = ([int]$after.flightStartsWithinOneFrame -eq [int]$after.flights); Value = ('{0}/{1}' -f $after.flightStartsWithinOneFrame, $after.flights) }
+)
+$report += @('', '## Budgets de la 0.13.0', '', '| Budget | Résultat | Mesure |', '| --- | --- | --- |')
+foreach ($check in $checks) { $report += '| {0} | {1} | {2} |' -f $check.Name, ($(if ($check.Passed) { 'respecté' } else { 'DÉPASSÉ' })), $check.Value }
+$report += @('', 'Les PNG sont des rendus WPF de la zone de l’overlay à 96, 120, 144 et 192 DPI (fond graphite, et fond clair à 96 DPI). Les variantes « contraste élevé » simulent le réglage dans l’overlay avec les couleurs système du runner. La fluidité perçue sur un vrai GPU, le Narrateur et deux écrans de mise à l’échelle différente restent des vérifications manuelles.')
+$report | Set-Content (Join-Path $Directory 'comparison.md') -Encoding utf8
+$failed = @($checks | Where-Object { -not $_.Passed })
+if ($failed.Count -gt 0) { throw "Budget du curseur dépassé : $(($failed | ForEach-Object { $_.Name }) -join ' ; ')" }

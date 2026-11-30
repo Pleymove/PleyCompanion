@@ -63,6 +63,7 @@ internal sealed class CursorTrail
 
     public void Clear()
     {
+        if (sampleCount == 0 && !isVisible) return;
         sampleCount = 0;
         newestSample = -1;
         Hide();

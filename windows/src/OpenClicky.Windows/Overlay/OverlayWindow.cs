@@ -723,8 +723,9 @@ public sealed class OverlayWindow : Window
             trail.Record(now, trianglePosition, rotationDegrees);
             trail.Update(now, choreography, eclat.Opacity, Place);
         }
-        else if (trail.IsVisible)
+        else
         {
+            // Forget the samples too, so the next flight's first echoes are not drawn where this one ended.
             trail.Clear();
         }
 

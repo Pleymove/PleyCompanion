@@ -1,0 +1,416 @@
+//
+//  CursorProbe.cs
+//  PleyCompanion 0.13.0
+//
+//  `--pley-smoke-cursor <folder>`: the pointer overlay alone (an OverlayModel and its windows, no
+//  island, no orb, a throwaway profile), driven through every state, captured and measured. The CI
+//  copies this same file into the previous version (0.12.10) and runs both, so the comparison uses one
+//  harness: features that only exist from 0.13.0 (the Éclat, reduced motion, high contrast, target
+//  rectangles and confidence, "not found") are reached by reflection and skipped where absent.
+//
+//  Writes, per run: PNG of each state (96, 120, 144 and 192 DPI on graphite, 96 DPI on light too),
+//  metrics.json (idle and moving CPU, UI-thread render work during flights, memory after 50 flights)
+//  and timings.txt. The budgets are checked by scripts/compare-cursor.ps1 against the previous version.
+//
+
+using System.Collections;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using OpenClicky.Core.Companion;
+using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Platform;
+using OpenClicky.Core.Pointing;
+using OpenClicky.Windows.Platform;
+
+namespace OpenClicky.Windows.Overlay;
+
+internal static class CursorProbe
+{
+    private const int Warmups = 5;
+    private const int Samples = 25;
+    private const int SampleMilliseconds = 200;
+    private const int Flights = 50;
+
+    internal static int Run(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        OpenClickyPaths.OverrideRoots(folder, folder);
+        try { return RunIsolated(folder); }
+        catch (Exception e) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString()); return 1; }
+        finally { OpenClickyPaths.ResetOverrides(); }
+    }
+
+    private static int RunIsolated(string folder)
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        using var screens = new Screens();
+        var model = new OverlayModel();
+        var manager = new OverlayWindowManager(model, screens);
+        var notes = new List<string>();
+        var version = typeof(CursorProbe).Assembly.GetName().Version?.ToString() ?? "?";
+        var primary = screens.Primary() ?? throw new InvalidOperationException("No screen.");
+        var bounds = primary.Bounds;
+        var scale = primary.Scale;
+        var center = new ScreenPoint(bounds.Left + bounds.Width / 2.0, bounds.Top + bounds.Height / 2.0);
+        var frame = new ScreenRect(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        var hasEclat = Enum.TryParse<PointerStyle>("Eclat", out var eclatStyle);
+        var pointAtWithTarget = typeof(OverlayModel).GetMethods().FirstOrDefault(method => method.Name == "PointAt" && method.GetParameters().Length == 5);
+        var notFound = typeof(OverlayModel).GetMethod("ShowTargetNotFound");
+        var reduceMotion = typeof(OverlayModel).GetProperty("ReduceMotion");
+        var highContrast = typeof(OverlayModel).GetProperty("HighContrast");
+
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                MoveMouse(center.X, center.Y);
+                manager.ShowOverlay();
+                var window = manager.Windows.FirstOrDefault(candidate => candidate.ScreenFrame.Contains(center)) ?? manager.Windows[0];
+
+                // The first launch's welcome.
+                await Task.Delay(3800);
+                Capture(window, "welcome");
+                await WaitUntil(() => Field(window, "showWelcome") is false, 8000, "welcome to end");
+                var welcome = Field(window, "welcomeText") as string ?? "";
+                notes.Add($"welcome: {welcome}");
+                if (hasEclat) Check(welcome == "Bonjour, je suis Pley.", $"French welcome, got \"{welcome}\"");
+
+                // The new look for new profiles (0.13.0); the previous version keeps its only default, the red triangle.
+                if (hasEclat) PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("violet")), eclatStyle);
+                await CaptureStates(window, "", full: true);
+
+                if (hasEclat)
+                {
+                    // The inherited look, for non-regression: the red triangle with the new bubbles.
+                    PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("red")), PointerStyle.Triangle);
+                    await CaptureStates(window, "triangle-", full: false);
+                    PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("violet")), eclatStyle);
+                }
+                if (highContrast is not null)
+                {
+                    highContrast.SetValue(model, true);
+                    await CaptureStates(window, "contrast-", full: false);
+                    highContrast.SetValue(model, false);
+                }
+                if (reduceMotion is not null)
+                {
+                    reduceMotion.SetValue(model, true);
+                    await Follow(window, 0);
+                    PointAt(new ScreenPoint(center.X - 420, center.Y - 120), null, null);
+                    await Task.Delay(60);
+                    Capture(window, "reduced-flight");
+                    await WaitForMode(window, "PointingAtTarget", 3000);
+                    await Task.Delay(900);
+                    Capture(window, "reduced-pointing");
+                    await WaitForMode(window, "FollowingCursor", 8000);
+                    notFound?.Invoke(model, null);
+                    await Task.Delay(150);
+                    Capture(window, "reduced-not-found");
+                    await Task.Delay(3200);
+                    reduceMotion.SetValue(model, false);
+                }
+
+                // Tokens: the code's palette and PleyPremium.xaml agree.
+                var palette = typeof(CursorProbe).Assembly.GetType("OpenClicky.Windows.Theme.PleyCursorPalette");
+                if (palette?.GetProperty("Tokens")?.GetValue(null) is IEnumerable tokens)
+                {
+                    var premium = new ResourceDictionary { Source = new Uri($"pack://application:,,,/{typeof(CursorProbe).Assembly.GetName().Name};component/Theme/PleyPremium.xaml", UriKind.Absolute) };
+                    foreach (var token in tokens)
+                    {
+                        var key = (string)token.GetType().GetField("Item1")!.GetValue(token)!;
+                        var color = (Color)token.GetType().GetField("Item2")!.GetValue(token)!;
+                        Check(premium[key] is SolidColorBrush brush && brush.Color == color, $"PleyPremium.xaml {key} matches the palette");
+                    }
+                    notes.Add("tokens: Pley.Cursor.* and Pley.Bubble.* in PleyPremium.xaml match the code palette");
+                }
+
+                // Performance. Idle: the mouse still for 6 s (the Éclat breathes once, then the loop rests).
+                await Follow(window, 0);
+                await Task.Delay(6000);
+                var loopRests = typeof(OverlayWindow).GetProperty("IsDrawingFrames", BindingFlags.Instance | BindingFlags.NonPublic) is { } drawing
+                    ? drawing.GetValue(window) is false : (bool?)null;
+                if (hasEclat) Check(loopRests == true, "The frame loop rests with the mouse still");
+                var idle = await SampleCpu();
+
+                // Moving: a synthetic mouse circling at about 60 Hz.
+                var angle = 0.0;
+                var mover = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(16) };
+                mover.Tick += (_, _) =>
+                {
+                    angle += 0.05;
+                    MoveMouse(center.X + 150 * Math.Cos(angle), center.Y + 150 * Math.Sin(angle));
+                };
+                mover.Start();
+                await Task.Delay(500);
+                var moving = await SampleCpu();
+                mover.Stop();
+                await Follow(window, 0);
+                await Task.Delay(1000);
+
+                // 50 flights between two targets, retargeted on arrival; the render operations' duration on the UI thread.
+                ForceCollection();
+                var memoryBefore = Process.GetCurrentProcess().PrivateMemorySize64;
+                var renderWork = new List<double>();
+                var started = new Dictionary<DispatcherOperation, long>();
+                DispatcherHookEventHandler onStarted = (_, hook) => { if (hook.Operation.Priority == DispatcherPriority.Render) started[hook.Operation] = Stopwatch.GetTimestamp(); };
+                DispatcherHookEventHandler onCompleted = (_, hook) =>
+                {
+                    if (started.Remove(hook.Operation, out var start)) renderWork.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                };
+                var hooks = app.Dispatcher.Hooks;
+                hooks.OperationStarted += onStarted;
+                hooks.OperationCompleted += onCompleted;
+                var startsAtOnce = 0;
+                var flightClock = Stopwatch.StartNew();
+                for (var flight = 0; flight < Flights; flight++)
+                {
+                    var target = flight % 2 == 0 ? new ScreenPoint(center.X - 360, center.Y - 100) : new ScreenPoint(center.X + 300, center.Y + 120);
+                    model.PointAt(target, frame, "Ici");
+                    if (Field(window, "currentFlight") is not null) startsAtOnce++;
+                    await WaitForMode(window, "PointingAtTarget", 4000);
+                }
+                var flightSeconds = flightClock.Elapsed.TotalSeconds;
+                hooks.OperationStarted -= onStarted;
+                hooks.OperationCompleted -= onCompleted;
+                await WaitForMode(window, "FollowingCursor", 10000);
+                ForceCollection();
+                var memoryAfter = Process.GetCurrentProcess().PrivateMemorySize64;
+                Check(startsAtOnce == Flights, $"Every flight starts on the next frame ({startsAtOnce}/{Flights})");
+
+                var metrics = new
+                {
+                    version,
+                    framework = RuntimeInformation.FrameworkDescription,
+                    os = RuntimeInformation.OSDescription,
+                    processorCount = Environment.ProcessorCount,
+                    screenScale = scale,
+                    look = hasEclat ? "eclat-violet" : "triangle-red",
+                    samples = Samples,
+                    idleCpuP50Percent = Percentile(idle, .5),
+                    idleCpuP95Percent = Percentile(idle, .95),
+                    idleLoopRests = loopRests,
+                    movingCpuP50Percent = Percentile(moving, .5),
+                    movingCpuP95Percent = Percentile(moving, .95),
+                    flights = Flights,
+                    flightsSeconds = flightSeconds,
+                    flightStartsWithinOneFrame = startsAtOnce,
+                    renderOperations = renderWork.Count,
+                    renderWorkP50Ms = Percentile(renderWork, .5),
+                    renderWorkP95Ms = Percentile(renderWork, .95),
+                    privateMemoryBeforeFlightsBytes = memoryBefore,
+                    privateMemoryAfterFlightsBytes = memoryAfter,
+                    privateMemoryGrowthBytes = memoryAfter - memoryBefore,
+                };
+                File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
+                notes.AddRange([
+                    $"version {version}, {metrics.look}, screen scale {scale:0.##}",
+                    $"idle CPU (mouse still 6 s, {Warmups} warmups then {Samples} × {SampleMilliseconds} ms) p50/p95: {metrics.idleCpuP50Percent:F3}/{metrics.idleCpuP95Percent:F3} % of one core; loop resting: {loopRests?.ToString() ?? "n/a"}",
+                    $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
+                    $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread render operations p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count}",
+                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
+                    "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
+                ]);
+                File.WriteAllLines(Path.Combine(folder, "timings.txt"), notes);
+                manager.Dispose();
+                app.Shutdown(0);
+            }
+            catch (Exception e)
+            {
+                File.WriteAllLines(Path.Combine(folder, "timings.txt"), notes);
+                File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString());
+                app.Shutdown(1);
+            }
+        };
+        return app.Run();
+
+        void PointAt(ScreenPoint target, ScreenRect? rect, string? confidence, string? label = null)
+        {
+            if (pointAtWithTarget is not null && (rect is not null || confidence is not null))
+            {
+                var confidenceType = Nullable.GetUnderlyingType(pointAtWithTarget.GetParameters()[4].ParameterType)!;
+                pointAtWithTarget.Invoke(model, [target, frame, label, rect, confidence is null ? null : Enum.Parse(confidenceType, confidence)]);
+            }
+            else
+            {
+                model.PointAt(target, frame, label);
+            }
+        }
+
+        async Task Follow(OverlayWindow window, int settleMilliseconds)
+        {
+            await WaitForMode(window, "FollowingCursor", 10000);
+            MoveMouse(center.X + 40, center.Y + 10);
+            await Task.Delay(50);
+            MoveMouse(center.X, center.Y);
+            if (settleMilliseconds > 0) await Task.Delay(settleMilliseconds);
+        }
+
+        async Task CaptureStates(OverlayWindow window, string prefix, bool full)
+        {
+            await Follow(window, 700);
+            Capture(window, prefix + "follow");
+            if (full)
+            {
+                // The mouse still: the Éclat breathes once, its sparkle at the height of the breath.
+                await Task.Delay(2200);
+                Capture(window, prefix + "rest");
+            }
+
+            model.VoiceState = CompanionVoiceState.Listening;
+            model.CurrentAudioPowerLevel = 0.6;
+            await Task.Delay(450);
+            Capture(window, prefix + "listening");
+            model.VoiceState = CompanionVoiceState.Processing;
+            await Task.Delay(450);
+            Capture(window, prefix + "thinking");
+            model.VoiceState = CompanionVoiceState.Responding;
+            model.ShowLiveCaption("Voici ce que j’ai trouvé sur votre écran.");
+            await Task.Delay(700);
+            Capture(window, prefix + "speaking");
+            model.DismissCursorCaption();
+            model.CurrentAudioPowerLevel = 0;
+            model.VoiceState = CompanionVoiceState.Idle;
+            await Task.Delay(500);
+
+            // A plain point (all pointing until 0.13.2): flight, arrival, bubble.
+            PointAt(new ScreenPoint(center.X - 420, center.Y - 120), null, null);
+            if (full)
+            {
+                await Task.Delay(330);
+                Capture(window, prefix + "flight");
+            }
+            await WaitForMode(window, "PointingAtTarget", 3000);
+            if (full)
+            {
+                await Task.Delay(110);
+                Capture(window, prefix + "arrival");
+            }
+            await Task.Delay(full ? 800 : 900);
+            Capture(window, prefix + "pointing");
+            if (full)
+            {
+                model.ShowPointerClick();
+                await Task.Delay(140);
+                Capture(window, prefix + "click");
+            }
+            await WaitForMode(window, "FollowingCursor", 8000);
+
+            // Demonstration values for 0.13.2: a sure target with its rectangle, then a guess.
+            if (pointAtWithTarget is not null)
+            {
+                var target = new ScreenPoint(center.X - 300, center.Y - 60);
+                var rect = new ScreenRect(target.X - 70 * scale, target.Y - 18 * scale, 140 * scale, 36 * scale);
+                PointAt(target, rect, "High", "Envoyer");
+                await WaitForMode(window, "PointingAtTarget", 3000);
+                await Task.Delay(700);
+                Capture(window, prefix + "frame");
+                await WaitForMode(window, "FollowingCursor", 8000);
+                if (full)
+                {
+                    PointAt(target, null, "Low");
+                    await WaitForMode(window, "PointingAtTarget", 3000);
+                    await Task.Delay(1100);
+                    Capture(window, prefix + "searching");
+                    await WaitForMode(window, "FollowingCursor", 8000);
+                }
+            }
+            if (notFound is not null)
+            {
+                await Follow(window, 500);
+                notFound.Invoke(model, null);
+                await Task.Delay(120);
+                Capture(window, prefix + "not-found");
+                await Task.Delay(3200);
+            }
+        }
+
+        async Task WaitForMode(OverlayWindow window, string mode, int timeoutMilliseconds) =>
+            await WaitUntil(() => Field(window, "buddyNavigationMode")?.ToString() == mode, timeoutMilliseconds, $"the pointer to be {mode}");
+
+        void Capture(OverlayWindow window, string state)
+        {
+            window.UpdateLayout();
+            var root = (FrameworkElement)window.Content;
+            var size = new Size(root.ActualWidth, root.ActualHeight);
+            foreach (var dpi in new[] { 96, 120, 144, 192 })
+            {
+                var pixelWidth = (int)Math.Ceiling(size.Width * dpi / 96);
+                var pixelHeight = (int)Math.Ceiling(size.Height * dpi / 96);
+                var layer = new RenderTargetBitmap(pixelWidth, pixelHeight, dpi, dpi, PixelFormats.Pbgra32);
+                layer.Render(root);
+                foreach (var (name, background) in dpi == 96 ? new[] { ("graphite", "#1F1D26"), ("light", "#F3F2F7") } : new[] { ("graphite", "#1F1D26") })
+                {
+                    var composed = new DrawingVisual();
+                    using (var context = composed.RenderOpen())
+                    {
+                        context.DrawRectangle(Theme.DS.Brush(Theme.DS.Hex(background)), null, new Rect(size));
+                        context.DrawImage(layer, new Rect(size));
+                    }
+                    var image = new RenderTargetBitmap(pixelWidth, pixelHeight, dpi, dpi, PixelFormats.Pbgra32);
+                    image.Render(composed);
+                    var png = new PngBitmapEncoder();
+                    png.Frames.Add(BitmapFrame.Create(image));
+                    using var output = File.Create(Path.Combine(folder, $"{state}-{name}-{dpi}dpi.png"));
+                    png.Save(output);
+                }
+            }
+        }
+    }
+
+    /// <summary>Process CPU as a percentage of one core, over <see cref="Samples"/> windows after <see cref="Warmups"/>.</summary>
+    private static async Task<List<double>> SampleCpu()
+    {
+        var process = Process.GetCurrentProcess();
+        var values = new List<double>();
+        for (var index = 0; index < Warmups + Samples; index++)
+        {
+            process.Refresh();
+            var cpu = process.TotalProcessorTime;
+            var clock = Stopwatch.StartNew();
+            await Task.Delay(SampleMilliseconds);
+            process.Refresh();
+            var used = (process.TotalProcessorTime - cpu).TotalMilliseconds;
+            if (index >= Warmups) values.Add(100 * used / clock.Elapsed.TotalMilliseconds);
+        }
+        return values;
+    }
+
+    private static double Percentile(List<double> values, double percentile) =>
+        values.Count == 0 ? 0 : values.Order().ElementAt(Math.Max((int)Math.Ceiling(values.Count * percentile) - 1, 0));
+
+    private static void ForceCollection()
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+        GC.WaitForPendingFinalizers();
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+    }
+
+    private static object? Field(object target, string name) =>
+        target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(target);
+
+    private static async Task WaitUntil(Func<bool> condition, int timeoutMilliseconds, string what)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (clock.ElapsedMilliseconds > timeoutMilliseconds) throw new TimeoutException($"Timed out waiting for {what}.");
+            await Task.Delay(10);
+        }
+    }
+
+    private static void Check(bool passed, string message)
+    {
+        if (!passed) throw new InvalidOperationException(message);
+    }
+
+    private static void MoveMouse(double x, double y) => SetCursorPos((int)Math.Round(x), (int)Math.Round(y));
+
+    [DllImport("user32")] private static extern bool SetCursorPos(int x, int y);
+}

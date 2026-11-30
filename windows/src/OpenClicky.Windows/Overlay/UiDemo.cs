@@ -224,6 +224,24 @@ public static class UiDemo
             Shot("overlay-click-ripple", new PixelRect(mouse.X - 120, mouse.Y - 120, 300, 260));
             await Wait(0.6);
 
+            // 0.13.0: what 0.13.2 will send (a sure target with its rectangle, then a guess), and "not found".
+            var sureTarget = new ScreenPoint(primary.Bounds.Left + primary.Bounds.Width * 0.30, primary.Bounds.Top + primary.Bounds.Height * 0.40);
+            var sureRegion = new PixelRect((int)sureTarget.X - (int)(260 * primary.Scale), (int)sureTarget.Y - (int)(140 * primary.Scale), (int)(420 * primary.Scale), (int)(220 * primary.Scale));
+            overlayModel.PointAt(sureTarget, primary.FrameInPixels(), "Envoyer",
+                new ScreenRect(sureTarget.X - 70 * primary.Scale, sureTarget.Y - 18 * primary.Scale, 140 * primary.Scale, 36 * primary.Scale), PointingConfidence.High);
+            await Wait(1.8);
+            Shot("overlay-target-frame", sureRegion);
+            await Wait(4.5);
+            overlayModel.PointAt(sureTarget, primary.FrameInPixels(), null, null, PointingConfidence.Low);
+            await Wait(2.2);
+            Shot("overlay-target-searching", sureRegion);
+            await Wait(4.5);
+            overlayModel.ShowTargetNotFound();
+            await Wait(0.12);
+            mouse = FloatingWindowSupport.CursorPixel();
+            Shot("overlay-not-found", new PixelRect(mouse.X - 120, mouse.Y - 120, (int)(360 * primary.Scale), (int)(200 * primary.Scale)));
+            await Wait(3.2);
+
             // The full panel (hover).
             islandManager.OpenPanel();
             await Wait(0.3);
