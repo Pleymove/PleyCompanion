@@ -2,6 +2,8 @@
 // notes, the download's progress, and one clear action at a time (Rechercher, Télécharger, Annuler,
 // Installer et redémarrer, Réessayer). The card is drawn like a voice model's card (0.12.7) and
 // updates in place as the updater's status changes, so the progress bar moves smoothly.
+// 0.12.10: « Recevoir les versions bêta » switches the channel (Stable by default, Beta for the test
+// versions); it waits while a check, a download or the restart runs.
 
 using System.ComponentModel;
 using System.Windows;
@@ -24,6 +26,16 @@ internal sealed partial class SettingsRowFactory
         return Ui.Card(Ui.Row(item.Title, detail, query,
             Ui.Toggle(updater.AutomaticallyChecks, isOn => updater.AutomaticallyChecks = isOn, isEnabled: updater.IsConfigured)));
     }, Changes.Of(services.Updater, nameof(IAppUpdater.AutomaticallyChecks)));
+
+    private UIElement BetaChannelRow(SettingsItem item, string query) => new LiveContent(() =>
+    {
+        var updater = services.Updater;
+        var detail = updater.IsConfigured ? item.Detail : "Indisponible pour cette copie (elle n’a pas été installée avec l’installateur).";
+        var toggle = Ui.Toggle(updater.Channel == UpdateChannel.Beta, isOn => updater.Channel = isOn ? UpdateChannel.Beta : UpdateChannel.Stable,
+            isEnabled: updater.IsConfigured && !updater.Status.IsBusy);
+        Ui.AutomationProperties(toggle, item.Title);
+        return Ui.Card(Ui.Row(item.Title, detail, query, toggle));
+    }, Changes.WhenChanged(services.Updater, () => services.Updater.Status.IsBusy));
 
     /// <summary>"Recommandé"-style tag: violet text on soft violet (shared with the voice model cards).</summary>
     internal static Border UpdateAccentTag(string text) => AccentTag(text);
@@ -123,7 +135,7 @@ internal sealed class UpdatesPanelView : Border
     private void Refresh()
     {
         var status = updater.Status;
-        var presentation = UpdateText.Present(status, updater.CurrentVersion);
+        var presentation = UpdateText.Present(status, updater.CurrentVersion, channel: updater.Channel);
         title.Content = Ui.Highlighted(presentation.Title, query, 15, SettingsLook.TextPrimary, FontWeights.SemiBold);
         detail.Text = presentation.Detail;
         detail.Visibility = presentation.Detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -136,7 +148,7 @@ internal sealed class UpdatesPanelView : Border
         progress.Value = status.Percent;
 
         // The buttons and the facts change only with the stage or the release, so a click is never lost to a redraw.
-        var releaseKey = status.Release?.Version;
+        var releaseKey = status.Release?.Version + "|" + updater.Channel;
         if (shownStage != status.Stage || shownRelease != releaseKey)
         {
             shownStage = status.Stage;
@@ -166,7 +178,8 @@ internal sealed class UpdatesPanelView : Border
     private void BuildVersions(UpdateStatus status)
     {
         versions.Children.Clear();
-        versions.Children.Add(VersionFact("", $"Installée : {updater.CurrentVersion}"));
+        versions.Children.Add(VersionFact("", $"Installée : {UpdateText.VersionLabel(updater.CurrentVersion)}"));
+        versions.Children.Add(VersionFact("", updater.Channel == UpdateChannel.Beta ? "Canal : bêta" : "Canal : stable"));
         if (status.Release is { } release && status.Stage != UpdateStage.UpToDate)
         {
             var available = SettingsRowFactory.UpdateAccentTag($"Disponible : {release.Version}");

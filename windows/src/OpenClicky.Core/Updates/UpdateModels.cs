@@ -85,8 +85,11 @@ public interface IUpdateEngine
     /// <summary>A release already downloaded and verified in an earlier session, waiting to be applied.</summary>
     UpdateRelease? PendingRestart { get; }
 
-    /// <summary>The newer release on the feed, or null when the installed version is the newest.</summary>
-    Task<UpdateRelease?> CheckAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// The newer release on the feed, or null when the installed version is the newest. On Beta the feed
+    /// includes the GitHub prereleases; on Stable it does not. Never a version older than the installed one.
+    /// </summary>
+    Task<UpdateRelease?> CheckAsync(UpdateChannel channel, CancellationToken cancellationToken);
 
     /// <summary>Downloads and verifies <paramref name="release"/> (deltas first when possible, else the full package).</summary>
     Task DownloadAsync(UpdateRelease release, Action<int> progress, CancellationToken cancellationToken);

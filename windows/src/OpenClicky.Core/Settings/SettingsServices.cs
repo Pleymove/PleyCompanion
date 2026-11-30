@@ -117,6 +117,9 @@ public interface IAppUpdater : INotifyPropertyChanged
     /// <summary>Where the update stands (raised as PropertyChanged("Status")).</summary>
     OpenClicky.Core.Updates.UpdateStatus Status { get; }
 
+    /// <summary>Stable (the default) or Beta, which also receives the test versions (0.12.10).</summary>
+    OpenClicky.Core.Updates.UpdateChannel Channel { get; set; }
+
     void CheckNow();
 
     void Download();
@@ -335,6 +338,8 @@ public sealed class UnconfiguredAppUpdater : ObservableObject, IAppUpdater
 
     public OpenClicky.Core.Updates.UpdateStatus Status => OpenClicky.Core.Updates.UpdateStatus.Disabled;
 
+    public OpenClicky.Core.Updates.UpdateChannel Channel { get; set; }
+
     public void CheckNow() { }
 
     public void Download() { }
@@ -368,6 +373,14 @@ public sealed class PreviewAppUpdater(string currentVersion) : ObservableObject,
     {
         get => status;
         set => SetProperty(ref status, value);
+    }
+
+    private OpenClicky.Core.Updates.UpdateChannel channel;
+
+    public OpenClicky.Core.Updates.UpdateChannel Channel
+    {
+        get => channel;
+        set => SetProperty(ref channel, value);
     }
 
     public void CheckNow() { }
