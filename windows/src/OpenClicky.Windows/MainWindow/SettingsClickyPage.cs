@@ -31,10 +31,11 @@ internal sealed partial class SettingsRowFactory
                         services.Preferences.GetString(PointerLook.ColorPreferenceKey) ?? PointerLook.DefaultColor,
                         name => services.Preferences.Set(PointerLook.ColorPreferenceKey, name), 160)));
             case "clicky.pointerStyle":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.HStack(10,
+                    new LiveContent(PointerPreview, PointerLookChanges),
                     Ui.Picker(PointerLook.Styles.Select(style => (style, style.Title())),
                         PointerLook.StyleFrom(services.Preferences.GetString(PointerLook.StylePreferenceKey)),
-                        style => services.Preferences.Set(PointerLook.StylePreferenceKey, style.RawValue()), 160)));
+                        style => services.Preferences.Set(PointerLook.StylePreferenceKey, style.RawValue()), 160))));
             case "keyboard.mouseTalk":
             {
                 var picked = MouseTalkButtons.FromRawValue(services.Preferences.GetString(MouseTalkButtons.PreferenceKey));
@@ -75,6 +76,47 @@ internal sealed partial class SettingsRowFactory
             default:
                 return null;
         }
+    }
+
+    /// <summary>The pointer as it looks now (0.13.0), still: on a graphite tile beside the shape picker.</summary>
+    private static UIElement PointerPreview()
+    {
+        FrameworkElement drawing;
+        if (Overlay.PointerTriangleView.CurrentStyle == PointerStyle.Eclat)
+        {
+            var eclat = new Overlay.PleyCursorView { Margin = new Thickness(-(Overlay.PleyCursorView.HostSize - 40) / 2) };
+            eclat.ApplyColors(Overlay.PointerTriangleView.CurrentColor, SystemParameters.HighContrast);
+            drawing = eclat;
+        }
+        else
+        {
+            drawing = new Overlay.PointerTriangleView { RotationDegrees = Overlay.PointerTriangleView.CurrentStyle == PointerStyle.Triangle ? -35 : 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        }
+        return new System.Windows.Controls.Border
+        {
+            Width = 40,
+            Height = 40,
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Background = SystemParameters.HighContrast ? SystemColors.WindowBrush : Theme.DS.Brush(Theme.PleyCursorPalette.Outline),
+            BorderBrush = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Theme.DS.Brush(Theme.PleyCursorPalette.BubbleBorder),
+            ClipToBounds = true,
+            Child = drawing,
+            ToolTip = "Aperçu du curseur",
+        };
+    }
+
+    /// <summary>The picked colour or shape changed (applied by AppComposition from the preferences).</summary>
+    private static Func<Action, IDisposable> PointerLookChanges => changed =>
+    {
+        Overlay.PointerTriangleView.LookChanged += changed;
+        return new PointerLookSubscription(() => Overlay.PointerTriangleView.LookChanged -= changed);
+    };
+
+    private sealed class PointerLookSubscription(Action dispose) : IDisposable
+    {
+        private Action? disposeAction = dispose;
+        public void Dispose() => Interlocked.Exchange(ref disposeAction, null)?.Invoke();
     }
 
     private LiveContent CompanionToggle(SettingsItem item, string query, Func<bool> read, Action<bool> write, string propertyName) =>

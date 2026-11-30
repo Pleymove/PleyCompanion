@@ -95,6 +95,9 @@ internal sealed class Spring2D
         horizontal.Step(deltaSeconds);
         vertical.Step(deltaSeconds);
     }
+
+    /// <summary>At its target and still: nothing left to draw.</summary>
+    public bool IsSettled => horizontal.IsSettled && vertical.IsSettled;
 }
 
 internal enum Easing

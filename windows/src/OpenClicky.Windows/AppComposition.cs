@@ -50,6 +50,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Action refreshMarkerKeys;
     private readonly IDisposable pointerColorObservation;
     private readonly IDisposable pointerStyleObservation;
+    private readonly IDisposable reduceMotionObservation;
+    private readonly System.ComponentModel.PropertyChangedEventHandler systemAppearanceChanged;
     private readonly GuidedStepInputSource guidedStepInput;
     private readonly UpdateController updater;
     private readonly TrayIcon trayIcon;
@@ -96,6 +98,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         void ApplyMouseTalk() => mouseTalk.Button = MouseTalkButtons.FromRawValue(preferences.GetString(MouseTalkButtons.PreferenceKey));
         ApplyMouseTalk();
         mouseTalkObservation = preferences.Observe(MouseTalkButtons.PreferenceKey, () => platform.MainThread.Post(ApplyMouseTalk));
+        // 0.13.0: a profile from before the Éclat keeps the pointer it had (written once: red triangle unless chosen);
+        // new profiles were given the Éclat by InitializeNewWindowsProfile.
+        if (PointerLookDefaults.MigrateExistingProfile(preferences)) AppLog.Write("pointer: existing profile keeps its pointer look");
         // The pointer's colour and shape (Settings → Clicky → Pointer), applied now and whenever they change.
         void ApplyPointerLook() => Overlay.PointerTriangleView.ApplyLook(
             Theme.DS.Hex(PointerLook.HexFor(preferences.GetString(PointerLook.ColorPreferenceKey))),
@@ -103,6 +108,20 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         ApplyPointerLook();
         pointerColorObservation = preferences.Observe(PointerLook.ColorPreferenceKey, () => platform.MainThread.Post(ApplyPointerLook));
         pointerStyleObservation = preferences.Observe(PointerLook.StylePreferenceKey, () => platform.MainThread.Post(ApplyPointerLook));
+        // Reduce motion (the app's setting or Windows' animations off) and high contrast, followed live by the pointer.
+        void ApplyPointerAccessibility()
+        {
+            companionUi.Overlay.ReduceMotion = preferences.GetBool(DictationSettings.Keys.ReduceAnimation) || !SystemParameters.ClientAreaAnimation;
+            companionUi.Overlay.HighContrast = SystemParameters.HighContrast;
+        }
+        ApplyPointerAccessibility();
+        reduceMotionObservation = preferences.Observe(DictationSettings.Keys.ReduceAnimation, () => platform.MainThread.Post(ApplyPointerAccessibility));
+        systemAppearanceChanged = (_, change) =>
+        {
+            if (change.PropertyName is null or nameof(SystemParameters.HighContrast) or nameof(SystemParameters.ClientAreaAnimation))
+                platform.MainThread.Post(ApplyPointerAccessibility);
+        };
+        SystemParameters.StaticPropertyChanged += systemAppearanceChanged;
         guidedStepInput = new GuidedStepInputSource(platform.KeyboardMonitor);
         var services = new CompanionServices
         {
@@ -404,6 +423,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
         pointerColorObservation.Dispose();
         pointerStyleObservation.Dispose();
+        reduceMotionObservation.Dispose();
+        SystemParameters.StaticPropertyChanged -= systemAppearanceChanged;
         mouseTalk.Dispose();
         screenMarker.Dispose();
         try
