@@ -215,7 +215,7 @@ internal sealed partial class SettingsRowFactory
     /// <summary>
     /// Who speaks the answers: Automatic, every voice there is a key or an account for, Kokoro and
     /// this PC; the line under it names who speaks now. Kokoro and this PC's voice each get their own
-    /// rows under it, and "More voices" points at Clés et compte.
+    /// rows under it, and "More voices" points at Clés API.
     /// </summary>
     private StackPanel SpeechVoiceRows(SettingsItem item, string query)
     {
@@ -237,7 +237,7 @@ internal sealed partial class SettingsRowFactory
             var vendors = Settings.Region.OffersIndianOptions()
                 ? "OpenAI, ElevenLabs, Gemini, Google Cloud, Amazon Polly or Sarvam"
                 : "OpenAI, ElevenLabs, Gemini, Google Cloud or Amazon Polly";
-            stack.Children.Add(Ui.Card(Ui.Row("More voices", $"Add an {vendors} key under Clés et compte, and its voice shows up here.", query,
+            stack.Children.Add(Ui.Card(Ui.Row("More voices", $"Add an {vendors} key under Clés API, and its voice shows up here.", query,
                 Ui.Button("Add a Key…", () => actions.ShowSettings(DictationSettingsPage.Account)))));
         }
         return stack;

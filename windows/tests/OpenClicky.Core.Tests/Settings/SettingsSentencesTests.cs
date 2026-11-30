@@ -127,6 +127,6 @@ public sealed class SettingsSentencesTests
         Assert.True(DictationCleanUp.SwitchShowsOn(settings));
         DictationCleanUp.SetSwitch(settings, false);
         Assert.False(DictationCleanUp.SwitchShowsOn(settings));
-        Assert.EndsWith("free OpenClicky account.", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
+        Assert.EndsWith("(Settings → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
     }
 }

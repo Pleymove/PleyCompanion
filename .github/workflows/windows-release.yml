@@ -97,16 +97,16 @@ jobs:
           if-no-files-found: error
 
 
-      - name: Verify upgrade from 0.12.6 and fresh launch
+      - name: Verify upgrade from 0.12.8 and fresh launch
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 10
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          # 0.12.6, as merged on main (PR #6) and validated on Windows 11.
-          git worktree add --detach $baseline c5aabf4312aac497310bda1fe2d1907f3fb6f63f
+          # 0.12.8, as merged on main (PR #10) and validated by Pierre on Windows 11.
+          git worktree add --detach $baseline c888d8e7742b168aaa6dd4e1bb6519fefaa14b74
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.6.0' -ExpectedVersion '0.12.8.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.8.0' -ExpectedVersion '0.12.9.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
@@ -114,7 +114,7 @@ jobs:
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 3
         run: |
-          # The 0.12.8 the upgrade step installed, asked to use a local feed: a public build must ignore it
+          # The 0.12.9 the upgrade step installed, asked to use a local feed: a public build must ignore it
           # and query Pleymove/PleyCompanion's GitHub releases (up to date while nothing is published).
           $report = Join-Path $env:RUNNER_TEMP 'public-feed-check.txt'
           $env:PLEY_UPDATE_FEED = 'http://127.0.0.1:9/'
@@ -130,7 +130,7 @@ jobs:
           }
           if ($run.ExitCode -notin 0, 10, 20) { throw "Unexpected exit code $($run.ExitCode)." }
 
-      - name: Capture and compare the 0.12.6 and 0.12.8 launchers
+      - name: Capture and compare the 0.12.8 and 0.12.9 launchers
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 5
         run: |
@@ -151,7 +151,7 @@ jobs:
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
             Get-Content "$output/timings.txt"
           }
-          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.6' -After '0.12.8'
+          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.8' -After '0.12.9'
           Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v4
@@ -166,7 +166,7 @@ jobs:
             ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
 
-      - name: Capture the 0.12.6 and 0.12.8 settings windows
+      - name: Capture the 0.12.8 and 0.12.9 settings windows
         id: settings-shots
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 8
@@ -175,8 +175,8 @@ jobs:
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
           $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
           $revisions = @(
-            @{ Name = 'before-0.12.6'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
-            @{ Name = 'after-0.12.8'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+            @{ Name = 'before-0.12.8'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
+            @{ Name = 'after-0.12.9'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
           )
           $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
           foreach ($revision in $revisions) {
@@ -195,6 +195,41 @@ jobs:
         with:
           name: windows-x64-settings
           path: ${{ runner.temp }}/settings-shots/**/*.png
+          if-no-files-found: warn
+
+      - name: Stress the settings navigation (the 0.12.8 freeze)
+        id: navigation-stress
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 8
+        run: |
+          # Every page with its scroll bar arrows hovered then left, 300 quick clicks, the search, and a download
+          # reporting progress 20,000 times. First without the 0.12.9 protection (it should reproduce Pierre's
+          # ArgumentNullException), then with it (nothing may throw and the window must keep answering).
+          $app = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path
+          $folder = Join-Path $env:RUNNER_TEMP 'navigation-stress'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $summary = @('### Settings navigation stress', '')
+          foreach ($run in @(@{ Name = 'without-fix'; Extra = @('--without-fix') }, @{ Name = 'with-fix'; Extra = @() })) {
+            $report = Join-Path $folder "$($run.Name).txt"
+            $arguments = @('--openclicky-window-demo', '--pley-navigation-stress', ('"{0}"' -f $report)) + $run.Extra
+            $process = Start-Process $app -PassThru -ArgumentList $arguments
+            if (!$process.WaitForExit(240000)) { Stop-Process -Id $process.Id -Force; throw "Navigation stress timed out: $($run.Name)" }
+            $lines = if (Test-Path $report) { Get-Content $report } else { @('no report') }
+            "--- $($run.Name): exit $($process.ExitCode)"
+            $lines
+            $summary += "**$($run.Name)** (exit $($process.ExitCode))", ''
+            $summary += $lines | ForEach-Object { "- $_" }
+            $summary += ''
+            if ($run.Name -eq 'with-fix' -and $process.ExitCode -ne 0) { $failed = $true }
+          }
+          $summary >> $env:GITHUB_STEP_SUMMARY
+          if ($failed) { throw 'The settings window failed the navigation stress test with the fix on.' }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.navigation-stress.outcome == 'success' || steps.navigation-stress.outcome == 'failure') }}
+        with:
+          name: windows-x64-navigation-stress
+          path: ${{ runner.temp }}/navigation-stress
           if-no-files-found: warn
 
       - name: Verify French CPU voice
@@ -261,7 +296,7 @@ jobs:
             ${{ runner.temp }}/pocket-fr-report.txt
           if-no-files-found: warn
 
-  # 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
+  # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
   windows-update:
     runs-on: windows-2025
     timeout-minutes: 50
@@ -284,24 +319,24 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.8.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.12.9.md `
               -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
           # A version above this one, packed with this one as its delta base.
-          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.9-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.12.10-updatetest.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-a-release" -PublishDirectory "$temp/pley-b-publish" -ReleaseDirectory "$temp/pley-b-release"
           Get-ChildItem "$temp/pley-b-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
 
       - name: Update from inside the installed app
         run: >
           ./scripts/test-update.ps1 -Installer "$env:RUNNER_TEMP/pley-a-release/PleyCompanion-Setup.exe"
-          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.12.8.0' -TargetVersion '0.12.9.0'
+          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.12.9.0' -TargetVersion '0.12.10.0'
           -OutputDirectory "$env:RUNNER_TEMP/update-test"
 
       - name: Summarize the update test
         if: ${{ !cancelled() }}
         run: |
           $summary = Join-Path $env:RUNNER_TEMP 'update-test/summary.txt'
-          '### In-app update (0.12.8 → 0.12.9-updatetest.1)' >> $env:GITHUB_STEP_SUMMARY
+          '### In-app update (0.12.9 → 0.12.10-updatetest.1)' >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
           else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
 
@@ -311,35 +346,3 @@ jobs:
           name: windows-x64-update-test
           path: ${{ runner.temp }}/update-test
           if-no-files-found: warn
-
-  # 0.12.7 (PR #8, not yet on main) upgraded by the 0.12.8 installer, with the same checks as from 0.12.6.
-  windows-upgrade-from-0127:
-    runs-on: windows-2025
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: windows
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: windows/global.json
-
-      - name: Package this version
-        run: ./installer/build-release.ps1
-
-      - name: Verify upgrade from 0.12.7 and fresh launch
-        timeout-minutes: 20
-        run: |
-          $baseline = Join-Path $env:RUNNER_TEMP 'pley-0127-baseline'
-          # 0.12.7 as validated in CI: the head of PR #8 (claude/project-thread-05kw54).
-          git worktree add --detach $baseline 4532e0b95f76619e614ebe430899f743c2c91254
-          & (Join-Path $baseline 'windows/installer/build-release.ps1')
-          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.7.0' -ExpectedVersion '0.12.8.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Installation and upgrade from 0.12.7' >> $env:GITHUB_STEP_SUMMARY
-          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY

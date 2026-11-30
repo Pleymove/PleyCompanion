@@ -117,7 +117,9 @@ internal sealed partial class SettingsRowFactory
                 return new LiveContent(() => Ui.Card(AboutAppRow(item), new Thickness(16, 14, 16, 14)),
                     Changes.Of(Settings, nameof(DictationSettings.AppIconColor)));
             case "about.source":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("GitHub ↗", () => Ui.OpenExternal(AppVersion.SourceUrl))));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.HStack(8,
+                    Ui.Button("GitHub ↗", () => Ui.OpenExternal(AppVersion.SourceUrl)),
+                    Ui.Button("OpenClicky ↗", () => Ui.OpenExternal(AppVersion.UpstreamUrl)))));
             case "about.reportBug":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.HStack(8,
                     Ui.Button("Show Log", () => Ui.RevealInExplorer(AppLog.FilePath)),
@@ -148,6 +150,8 @@ internal sealed partial class SettingsRowFactory
         };
         version.SetResourceReference(Control.ForegroundProperty, SettingsLook.TextSecondary);
         text.Children.Add(version);
+        // Keeps the MIT licence's credit to OpenClicky in the app (0.12.9).
+        text.Children.Add(Ui.Text(AppVersion.Credits, SettingsLook.CaptionSize, SettingsLook.TextSecondary));
         var row = new DockPanel { LastChildFill = true };
         // HStack sets each later child's left margin to its spacing: the gap is given here.
         row.Children.Add(Ui.HStack(14, icon, text));

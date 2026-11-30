@@ -42,12 +42,16 @@ public static class PocketModelFiles
                 {
                     var buffer = new byte[65536];
                     long total = 0;
+                    long lastReported = 0;
                     int read;
                     while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                     {
                         total += read;
                         if (total > 1_000_000_000) throw new IOException("Le fichier dépasse la taille autorisée.");
                         await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                        // A report per megabyte is plenty for a progress bar (a report per chunk froze the settings window).
+                        if (total - lastReported < 1 << 20) continue;
+                        lastReported = total;
                         var length = response.Content.Headers.ContentLength;
                         progress((i + (length is > 0 ? Math.Min(.99, total / (double)length.Value) : 0)) / Files.Length);
                     }

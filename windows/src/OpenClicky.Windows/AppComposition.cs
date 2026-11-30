@@ -71,6 +71,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         this.singleInstance = singleInstance;
         dispatcher = application.Dispatcher;
         platform = new PlatformServices(dispatcher);
+        // PleyCompanion has no account: OpenClicky's hosted service is never called (0.12.9).
+        OpenClickyConfiguration.HostedAccountsEnabled = false;
         OpenClickyConfiguration.InitializeNewWindowsProfile();
         preferences = Preferences.Shared;
         dictationSettings = DictationSettings.Shared;
@@ -195,7 +197,18 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         _ = launcher.Load();
         companionUi.Show();
         trayIcon.IsVisible = TrayShouldShow();
-        if (!launcher.HasShortcut) trayIcon.NotifyShortcutConflict();
+        // The launcher retries its shortcut on its own (an update restart can find it still held for a moment):
+        // the person is told only if it is still missing after half a minute (0.12.9).
+        if (!launcher.HasShortcut)
+        {
+            var notice = new System.Windows.Threading.DispatcherTimer { Interval = Core.Launcher.ShortcutRetrySchedule.NotifyAfter };
+            notice.Tick += (_, _) =>
+            {
+                notice.Stop();
+                if (!launcher.HasShortcut) trayIcon.NotifyShortcutConflict();
+            };
+            notice.Start();
+        }
         updater.Start();
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
@@ -239,7 +252,6 @@ public sealed class AppComposition : ICompanionHost, IDisposable
 
     private void WireTray()
     {
-        trayIcon.AgentModeToggled += () => Companion.SetAgentModeEnabled(!Companion.IsAgentModeEnabled);
         trayIcon.OpenWindowRequested += () => Companion.ShowDictationWindow(DictationSection.Words);
         trayIcon.OpenIslandRequested += companionUi.IslandWindows.OpenPanel;
         trayIcon.SettingsRequested += () => Companion.ShowSettings();

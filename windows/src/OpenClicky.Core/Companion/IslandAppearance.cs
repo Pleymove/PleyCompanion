@@ -112,7 +112,22 @@ public static class IslandPeekDirections
 /// written in the preferences; <see cref="Observe"/> follows either changing.</summary>
 public sealed class IslandAppearanceSettings(Preferences preferences)
 {
-    public static IReadOnlyList<string> Keys { get; } = [IslandLooks.DefaultsKey, IslandLooks.LegacyGlassLevelKey, IslandPeekDirections.DefaultsKey];
+    public static IReadOnlyList<string> Keys { get; } =
+        [IslandLooks.DefaultsKey, IslandLooks.LegacyGlassLevelKey, IslandPeekDirections.DefaultsKey, IslandHoverIntent.OpensOnRestKey, IslandHoverIntent.RestDelayKey];
+
+    /// <summary>"S’ouvre quand le pointeur s’y pose" (0.12.9, on by default): resting opens it; off, hovering peeks and a click opens.</summary>
+    public bool OpensOnRest
+    {
+        get => preferences.GetBool(IslandHoverIntent.OpensOnRestKey, defaultValue: true);
+        set => preferences.Set(IslandHoverIntent.OpensOnRestKey, value);
+    }
+
+    /// <summary>"Délai d’ouverture": "short", "normal" (the default) or "long".</summary>
+    public string RestDelay
+    {
+        get => preferences.GetString(IslandHoverIntent.RestDelayKey) switch { "short" => "short", "long" => "long", _ => "normal" };
+        set => preferences.Set(IslandHoverIntent.RestDelayKey, value);
+    }
 
     /// <summary>"Style": blend, liquid glass or black (the default).</summary>
     public IslandLook Look

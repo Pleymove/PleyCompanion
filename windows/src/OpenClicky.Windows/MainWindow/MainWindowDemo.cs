@@ -79,6 +79,13 @@ public static class MainWindowDemo
         {
             window.Loaded += async (_, _) => await TakeScreenshotsAsync(window, settings, updater, shotsFolder, onlyPage);
         }
+        var stressIndex = Array.IndexOf(args, "--pley-navigation-stress");
+        if (stressIndex >= 0 && stressIndex + 1 < args.Length)
+        {
+            var reportPath = Path.GetFullPath(args[stressIndex + 1]);
+            PageSwap.Mitigates = !args.Contains("--without-fix");
+            window.Loaded += async (_, _) => await NavigationStress.RunAsync(window, platform, reportPath);
+        }
         window.Open(section: DictationSection.Words);
         if (ownsApplication) application.Run(window);
     }
@@ -238,7 +245,7 @@ public static class MainWindowDemo
         window.Close();
     }
 
-    private static ScrollViewer? FindScroller(DependencyObject root)
+    internal static ScrollViewer? FindScroller(DependencyObject root)
     {
         for (var index = 0; index < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); index++)
         {
@@ -249,7 +256,7 @@ public static class MainWindowDemo
         return null;
     }
 
-    private static Task Delay(int milliseconds)
+    internal static Task Delay(int milliseconds)
     {
         var completion = new TaskCompletionSource();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };

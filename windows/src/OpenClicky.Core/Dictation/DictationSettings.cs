@@ -101,7 +101,7 @@ public static class DictationEngineChoices
         DictationEngineChoice.Offline => "Windows speech recognition",
         DictationEngineChoice.Parakeet => "Parakeet, on this PC",
         DictationEngineChoice.Sarvam => "Sarvam",
-        DictationEngineChoice.OpenClicky => "OpenAI, via OpenClicky",
+        DictationEngineChoice.OpenClicky => "OpenAI, with your key",
         _ => "AssemblyAI, via OpenClicky",
     };
 
@@ -129,20 +129,20 @@ public static class DictationEngineChoices
         DictationEngineChoice.Offline => "Windows speech recognition hears you. With Windows’ online speech recognition on, it may use Microsoft’s online speech service.",
         DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Your voice stays on this PC.",
         DictationEngineChoice.Sarvam => "Audio goes to Sarvam with your key.",
-        DictationEngineChoice.OpenClicky => "Audio goes to OpenAI through the OpenClicky backend.",
+        DictationEngineChoice.OpenClicky => "Audio goes to OpenAI with your key.",
         _ => "Audio goes to AssemblyAI through the OpenClicky backend.",
     };
 
     /// <summary>What the engine does and what it needs, under its name in Settings.</summary>
     public static string SettingsDetail(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Moonshine => "A small model that comes with OpenClicky. Works the moment it’s installed, and nothing leaves this PC. English only.",
+        DictationEngineChoice.Moonshine => "A small model that comes with PleyCompanion. Works the moment it’s installed, and nothing leaves this PC. English only.",
         DictationEngineChoice.Offline => "Windows’ own recogniser. No key, no account. When online speech recognition is on in Windows settings (privacy & security, speech), it may use Microsoft’s online speech service.",
         DictationEngineChoice.Parakeet => ParakeetFacts.IsRecommendedForThisPC
             ? $"Far more accurate than Windows speech recognition, and nothing leaves this PC. English and 24 European languages. A {ParakeetFacts.DownloadSizeText} download."
             : $"NVIDIA’s open model, offline. English and 24 European languages. A {ParakeetFacts.DownloadSizeText} download.",
         DictationEngineChoice.Sarvam => "Saaras hears eleven Indian languages. Billed by Sarvam to your key.",
-        DictationEngineChoice.OpenClicky => "Needs an OpenClicky account or your own OpenAI key.",
+        DictationEngineChoice.OpenClicky => "Whisper at OpenAI, billed by OpenAI to your own key.",
         _ => "Words appear as you speak. Needs the OpenClicky backend.",
     };
 

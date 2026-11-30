@@ -456,9 +456,14 @@ public class RealtimeTurnTests : IDisposable
         var (client, socket, _) = await ConnectedClientAsync();
         var action = new TaskCompletionSource<RealtimeToolResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var screensAttached = 0;
+        var actionStarted = 0;
         await mainThread.InvokeAsync(() =>
         {
-            client.OnDesktopAction = (_, _) => action.Task;
+            client.OnDesktopAction = (_, _) =>
+            {
+                Interlocked.Exchange(ref actionStarted, 1);
+                return action.Task;
+            };
             client.ScreenContextProvider = () =>
             {
                 screensAttached++;
@@ -468,13 +473,10 @@ public class RealtimeTurnTests : IDisposable
         socket.Receive("""{"type":"response.created","response":{"id":"r1"}}""");
         socket.Receive("""{"type":"response.done","response":{"id":"r1","status":"completed"}}""");
         socket.Receive("""{"type":"response.function_call_arguments.done","name":"open_url","call_id":"c1","response_id":"r1","arguments":"{\"url\":\"https://mail.google.com\"}"}""");
-        var busy = false;
-        for (var attempt = 0; attempt < 500 && !busy; attempt++)
-        {
-            busy = await mainThread.InvokeAsync(() => client.IsBusy);
-            if (!busy) await Task.Delay(10);
-        }
-        Assert.True(busy);
+        // The events are read in order: once the action has started, the response's end has been read too (on a slow
+        // runner, "busy" alone could be seen while the response was still active, and Esc then rightly cancels it).
+        Assert.True(await Eventually.TrueAsync(() => Volatile.Read(ref actionStarted) == 1));
+        Assert.True(await mainThread.InvokeAsync(() => client.IsBusy));
 
         await mainThread.InvokeAsync(client.StopSpeaking);
         action.SetResult(new RealtimeToolResult("Opened Gmail.", ThenLooksAtScreen: true));
@@ -500,7 +502,8 @@ public class RealtimeTurnTests : IDisposable
             client.WriteInPlaceHost = host;
         });
         await mainThread.RunAsync(() => client.SendTextTurnAsync("make this sound professional"));
-        Assert.Contains(socket.SentTexts, text => text.Contains("«hey can u send it»"));
+        // The turn's text goes out after the screen context: wait for it (a direct assertion raced it on main, 0.12.8).
+        Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("«hey can u send it»"))));
         socket.Receive("""{"type":"response.function_call_arguments.done","call_id":"w","name":"write_in_place","arguments":"{\"text\":\"Could you send it, please?\"}"}""");
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("function_call_output"))));
         Assert.Equal(["select all", "insert Could you send it, please?", "copy hey can u send it"], host.Steps);

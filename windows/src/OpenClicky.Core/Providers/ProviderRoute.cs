@@ -163,7 +163,7 @@ public sealed record ProviderCredentials
     };
 
     public static ProviderCredentials FromSettings(OpenClickyShellSettings settings) =>
-        new(settings.OpenaiApiKey, settings.AnthropicApiKey, settings.Token,
+        new(settings.OpenaiApiKey, settings.AnthropicApiKey, OpenClickyConfiguration.HostedAccountsEnabled ? settings.Token : null,
             openRouterKey: settings.OpenRouterApiKey, geminiKey: settings.GeminiApiKey, groqKey: settings.GroqApiKey,
             mistralKey: settings.MistralApiKey, xaiKey: settings.XaiApiKey,
             claudeCodePlanOn: settings.UseClaudeCodePlan == true, codexPlanOn: settings.UseCodexPlan == true,

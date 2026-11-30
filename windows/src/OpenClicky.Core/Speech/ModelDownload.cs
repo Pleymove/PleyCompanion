@@ -220,4 +220,12 @@ public abstract record ModelInstallState
     public static ModelInstallState Failed(string message) => new FailedState(message);
 
     public bool IsBusy => this is DownloadingState or UnpackingState or RemovingState;
+
+    /// <summary>The whole percent a download shows (0 to 100).</summary>
+    public static int Percent(double fraction) => (int)Math.Floor(Math.Clamp(double.IsNaN(fraction) ? 0 : fraction, 0, 1) * 100);
+
+    /// <summary>True when <paramref name="next"/> would show the same thing as <paramref name="previous"/>: two download
+    /// progress reports on the same whole percent. Any other change of state always counts.</summary>
+    public static bool IsSameStep(ModelInstallState? previous, ModelInstallState next) =>
+        previous is DownloadingState before && next is DownloadingState after && Percent(before.Fraction) == Percent(after.Fraction);
 }
