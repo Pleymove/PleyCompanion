@@ -25,24 +25,26 @@ Priorité actuelle. Objectif : une version fonctionnelle, testée et installable
 
 **But.** Donner aux paramètres et au gestionnaire de modèles vocaux la même qualité que le launcher 0.12.6, en s’inspirant de Handy : navigation claire, réglages lisibles, état des modèles visible d’un coup d’œil.
 
+PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon). Dossier de validation : [windows/docs/premium-settings.md](../windows/docs/premium-settings.md).
+
 **Périmètre.**
 
-- Fenêtre des paramètres sur les ressources `Pley.*` : navigation latérale, en-têtes de section, lignes de réglage, interrupteurs, listes et boutons homogènes.
-- Gestionnaire de modèles vocaux (reconnaissance et synthèse) : une carte par modèle avec son nom, sa langue, sa taille, sa licence et son état (non installé, téléchargement avec progression, installé, actif), et les actions Télécharger, Annuler, Utiliser, Écouter, Supprimer.
-- Modèle actif mis en évidence pour la dictée, l’assistant et la synthèse.
-- Contraste élevé, Réduire les animations, navigation complète au clavier et Narrateur.
+- Fenêtre des paramètres dans la palette Pley graphite et violet : surfaces pleines au lieu de Mica, icônes monochromes, sections groupées façon Handy.
+- Titres de pages et chrome de la fenêtre en français. Le contenu des lignes de réglage reste en anglais dans cette version.
+- Recherche dans les paramètres insensible aux accents.
+- Gestionnaire de modèles vocaux : une carte par modèle avec badges, barres indicatives de précision et de vitesse, progression du téléchargement, aperçu intégré et confirmation avant suppression. Parakeet Ultra et Pocket Estelle sont signalés comme recommandés.
 
-**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, curseur animé, compréhension de l’écran, Hermes.
+**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages, curseur animé, compréhension de l’écran, Hermes.
 
 **Critères d’acceptation.**
 
 - Tous les réglages existants restent accessibles et gardent leur effet. Aucune fonction validée en 0.12.6 ne régresse : dictée, assistant vocal, launcher, Pocket Estelle.
-- Les profils existants gardent réglages, voix, modèles et identifiants après mise à niveau 0.12.6 → 0.12.7 (test de mise à niveau dans le workflow).
-- Les ressources `Pley.*` de la 0.12.6 restent inchangées. Les nouvelles clés s’ajoutent.
-- Suite Core complète au vert sur le runner Windows x64, plus des tests pour la nouvelle logique de présentation des modèles.
-- Captures avant/après des paramètres et du gestionnaire à 100, 125, 150 et 200 %, en thème normal et contraste élevé.
+- Compilation et suite Core complète au vert sur le runner Windows x64.
 - Installateur `PleyCompanion-Setup.exe` 0.12.7 et `SHA256SUMS.txt` dans l’artefact du run.
-- Vérification manuelle par Pierre sur son PC : ouverture des paramètres, téléchargement et activation d’un modèle, aperçu vocal, dictée dans le Bloc-notes.
+- Mise à niveau 0.12.6 → 0.12.7 vérifiée dans le workflow : réglages, voix, modèles et identifiants conservés.
+- Les ressources `Pley.*` de la 0.12.6 restent inchangées. Les nouvelles clés s’ajoutent.
+- Captures avant/après dans l’artefact `windows-x64-settings`.
+- Validation manuelle par Pierre sur son PC : ouverture des paramètres, recherche, téléchargement et activation d’un modèle, aperçu vocal, dictée dans le Bloc-notes.
 
 ## 🔎 Études préparatoires
 
@@ -101,6 +103,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **Autres sujets prévus**
 
+- **Paramètres entièrement en français** : traduire le contenu des lignes de réglage, que la 0.12.7 laisse en anglais. À regrouper avec la prochaine version qui touche les paramètres.
 - **Profil vocal préféré en un geste** : Parakeet Ultra, Claude et Pocket Estelle sélectionnés ensemble, avec vérification des prérequis (AVX2, clé Claude).
 - **Pocket TTS plus rapide** : moteur gardé en mémoire et lecture au fil de l’eau, pour supprimer le délai entre les morceaux ([étude](../windows/docs/natural-voice-investigation.md)).
 
