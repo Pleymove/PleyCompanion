@@ -107,14 +107,14 @@ Le framework cible actuel (`net8.0-windows10.0.19041.0`) donne déjà accès à 
 
 ## 5. Budgets de performance
 
-Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (0.12.7) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
+Mesurés par une nouvelle sonde `--pley-smoke-cursor <dossier>` sur le runner Windows x64, avant (version précédente) et après, même machine, 5 échauffements puis 25 échantillons, médiane et p95, comme la sonde du launcher.
 
 | Mesure | Budget |
 |---|---|
 | CPU du processus, souris immobile depuis 2 s, curseur visible | ≤ 0,2 % d'un cœur (boucle d'animation arrêtée) |
-| CPU du processus, souris en mouvement continu (`SetCursorPos` synthétique, 60 Hz) | ≤ valeur 0.12.7 + 10 % |
+| CPU du processus, souris en mouvement continu (`SetCursorPos` synthétique, 60 Hz) | ≤ valeur de la version précédente + 10 % |
 | Temps de travail du thread UI par image pendant un vol | p95 ≤ 4 ms |
-| Mémoire privée après 50 vols | ≤ valeur 0.12.7 + 5 Mo, pas de croissance continue |
+| Mémoire privée après 50 vols | ≤ valeur de la version précédente + 5 Mo, pas de croissance continue |
 | Latence de démarrage du vol après `PointAt` | ≤ 1 image |
 
 Les chiffres CI ne remplacent pas un essai sur un vrai GPU : la fluidité perçue et le multi-écran DPI mixte restent des tests manuels.
