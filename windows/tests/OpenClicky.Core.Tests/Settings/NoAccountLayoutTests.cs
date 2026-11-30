@@ -53,3 +53,15 @@ public class NoAccountLayoutTests
         Assert.DoesNotContain("OpenClicky", SettingsCatalog.KeysNoteText);
     }
 }
+
+public class AboutCreditsTests
+{
+    [Fact]
+    public void AboutCreditsOpenClickyAndTheMitLicence()
+    {
+        Assert.Contains("OpenClicky", AppVersion.Credits);
+        Assert.Contains("MIT", AppVersion.Credits);
+        Assert.Contains("Prasanth Sasikumar", AppVersion.Credits);
+        Assert.StartsWith("https://github.com/prasanthsasikumar/openclicky", AppVersion.UpstreamUrl);
+    }
+}

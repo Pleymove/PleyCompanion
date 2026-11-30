@@ -649,7 +649,8 @@ public sealed class SettingsCatalog
         [
             Item("about.app", "", AppIdentity.Name, VersionLine(AppVersion.ShortVersion, AppVersion.BuildNumber),
                 ["version", "about", "build", "mit", "license", "à propos", "licence"]),
-            Item("about.source", "Help", "Source code", "Issues and pull requests welcome.", ["github", "source", "license", "mit", "code"]),
+            Item("about.source", "Help", "Code source et crédits", "PleyCompanion sur GitHub, et OpenClicky, le projet dont il est issu. Licence MIT.",
+                ["github", "source", "license", "licence", "mit", "code", "openclicky", "crédits", "credits"]),
             Item("about.reportBug", "Help", "Report a bug", "Attach the log. It lists what each take did, not what you said.",
                 ["bug", "log", "issue", "problem", "feedback", "app.log"]),
         ];
@@ -680,4 +681,11 @@ public static class AppVersion
     public const string SourceUrl = AppIdentity.RepositoryUrl;
     public const string IssuesUrl = SourceUrl + "/issues";
     public const string ReadmeUrl = SourceUrl + "#readme";
+
+    /// <summary>OpenClicky, which PleyCompanion is a fork of (MIT): credited in About and in the docs.</summary>
+    public const string UpstreamUrl = "https://github.com/prasanthsasikumar/openclicky";
+
+    /// <summary>The credit line under the version in About.</summary>
+    public const string Credits = "Gratuit, sans compte ni abonnement. Logiciel libre sous licence MIT, issu d’OpenClicky "
+        + "(© 2026 Prasanth Sasikumar et les contributeurs d’OpenClicky).";
 }
