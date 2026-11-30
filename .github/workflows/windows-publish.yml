@@ -124,7 +124,8 @@ jobs:
       - name: Package the release (public build)
         if: ${{ steps.request.outputs.skip == 'false' }}
         run: |
-          $previous = if ($env:PLEY_PREVIOUS) { @('-PreviousReleaseDirectory', "$env:RUNNER_TEMP/previous-release") } else { @() }
+          # A hashtable: an array would pass '-PreviousReleaseDirectory' as a positional value, not as the parameter's name.
+          $previous = if ($env:PLEY_PREVIOUS) { @{ PreviousReleaseDirectory = "$env:RUNNER_TEMP/previous-release" } } else { @{} }
           # No -UpdateTestFeed: the published app reads only GitHub releases.
           ./installer/build-release.ps1 -Version $env:PLEY_VERSION -ReleaseNotes "release-notes/$env:PLEY_VERSION.md" @previous
           $report = Join-Path $env:RUNNER_TEMP 'public-build.txt'
