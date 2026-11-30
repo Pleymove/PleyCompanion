@@ -56,7 +56,7 @@ Elles avancent en parallèle de la 0.12.7 et ne modifient pas le code. Chaque é
 | Compréhension de l’écran et guidage visuel | Comment voir l’écran, désigner le bon élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | 📝 spécification rendue | Mission « Guidage précis et écran privé » |
 | Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | 📝 spécification rendue | Test sans code, puis missions H1 et H2 |
 
-Les numéros de version ci-dessous sont provisoires et l’ordre reste à confirmer par Pierre.
+Ordre validé par Pierre : guidage précis (0.12.8), puis curseur (0.12.9). Hermes avance à part.
 
 ## Bases déjà présentes dans le code
 
@@ -66,13 +66,13 @@ Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté s
 - **Écran** : capture GDI par moniteur avec exclusion des fenêtres du compagnon, OCR `Windows.Media.Ocr`, UI Automation, onglets de navigateur, balises `[POINT:x,y:label:screenN]` et ancrage par modèle de vision (`Windows/Platform/ScreenCapture.cs`, `Core/Pointing/*`, `Core/Answers/ScreenElementGrounding.cs`).
 - **Fournisseurs** : Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, xAI, Ollama, LM Studio, serveur compatible OpenAI, Claude Code, Codex (`Core/Providers/AnswerSource.cs`). Hermes pourrait s’ajouter ici ou comme agent.
 
-## 📋 Ensuite (après la 0.12.7, ordre à confirmer)
+## 📋 Ensuite (après la 0.12.7)
 
 Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les paramètres refondus.
 
 **Hermes · niveau 0, test sans code (possible dès maintenant).** Dans les paramètres, choisir « serveur compatible OpenAI » avec l’adresse et la clé d’un profil Hermes dédié. Il faut d’abord activer l’API de Hermes et relier le PC au serveur par un réseau privé. Les questions à trancher sont dans l’[étude Hermes](etudes/hermes.md#8-questions-pour-pierre).
 
-**📋 0.12.8 (proposé) · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
+**📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
 
 - La voie « question » (Parakeet, Claude, Estelle) utilise enfin la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
 - La cible transmise au curseur porte un rectangle et un niveau de confiance. Pas de clic automatique en confiance basse.
@@ -89,7 +89,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **📋 Hermes H2 · Hermes comme voie agent.** Tâches longues via `/v1/runs`, suivi dans l’îlot, approbations à la voix, carte de résultat. Remplace la voie Codex héritée sans la supprimer.
 
-**📋 0.12.9 (proposé) · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
+**📋 0.12.9 · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
 
 - Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (écoute, réflexion, parole, vol, pointage, recherche, introuvable).
 - Textes du curseur en français. Les apparences existantes restent disponibles et un choix déjà fait est conservé.
@@ -99,7 +99,7 @@ Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les pa
 
 **💤 Curseur Pley 2.** Prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
 
-**Pourquoi cet ordre.** Le guidage précis corrige d’abord un défaut réel de la configuration préférée (Claude pointe parfois à côté) et produit le rectangle et la confiance que le nouveau curseur affiche. Les deux missions touchent `Core/Companion/OverlayModel.cs` : elles ne doivent pas tourner en même temps. L’ordre inverse est possible si Pierre préfère voir d’abord le nouveau curseur.
+**Pourquoi cet ordre.** Le guidage précis corrige d’abord un défaut réel de la configuration préférée (Claude pointe parfois à côté) et produit le rectangle et la confiance que le nouveau curseur affiche. Les deux missions touchent `Core/Companion/OverlayModel.cs` : elles ne doivent pas tourner en même temps. Pierre a validé cet ordre le 30 novembre 2026.
 
 **Autres sujets prévus**
 
