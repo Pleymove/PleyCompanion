@@ -66,7 +66,7 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 | Version | Objectif | Base |
 |---|---|---|
 | 🚧 0.12.7 | Terminer la validation des paramètres premium | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
-| 📋 0.12.8 | Système de mise à jour intégré (Velopack et GitHub Releases) | décision de Pierre du 30 novembre 2026 |
+| 🚧 0.12.8 | Système de mise à jour intégré (Velopack et GitHub Releases) | [PR #10](https://github.com/Pleymove/PleyCompanion/pull/10) |
 | 📋 0.12.9 | Curseur animé Éclat : identité visuelle et animations | [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.0 | Compréhension de l’écran, précision du pointage et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.1 | Refonte complète de l’encoche (Island) avec l’identité premium PleyCompanion | à étudier |
@@ -77,9 +77,9 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 
 Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, workflow Windows).
 
-### 📋 0.12.8 · Mises à jour intégrées
+### 🚧 0.12.8 · Mises à jour intégrées
 
-But : ne plus télécharger les ZIP GitHub Actions ni réinstaller PleyCompanion à chaque version. Démarrage après la fusion de la 0.12.7.
+But : ne plus télécharger les ZIP GitHub Actions ni réinstaller PleyCompanion à chaque version. PR en cours : [#10](https://github.com/Pleymove/PleyCompanion/pull/10), construite sur la PR #8 de la 0.12.7 et fusionnable seulement après elle. Publication manuelle depuis `main` par le workflow `windows-publish.yml`. Guide : `windows/docs/updates.md` (ajouté par la PR #10).
 
 **Dans l’application** (interface en français, identité graphite et violet) :
 

@@ -24,7 +24,7 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 
 - Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
 - En validation : **0.12.7**, paramètres et gestionnaire de modèles vocaux premium. Ensuite : 0.12.8 mises à jour intégrées (Velopack et GitHub Releases), 0.12.9 curseur Éclat, 0.13.0 compréhension de l’écran, 0.13.1 encoche, 0.13.2 menus et français, 0.13.3 optimisation. Voir la [feuille de route](docs/ROADMAP.md).
-- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées jusqu’à la 0.12.8. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
+- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées jusqu’à la fusion de la 0.12.8 (PR #10). Ensuite, elles passent par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`). Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
 ## Organisation de l’équipe
 
@@ -58,6 +58,7 @@ Documentation technique Windows :
 - [windows/docs/premium-launcher.md](windows/docs/premium-launcher.md) : système visuel `Pley.*` et protocole de validation graphique.
 - [windows/docs/natural-voice-investigation.md](windows/docs/natural-voice-investigation.md) : étude Pocket TTS.
 - [windows/docs/code-signing.md](windows/docs/code-signing.md) : état de la signature.
+- `windows/docs/updates.md` (à partir de la 0.12.8, PR #10) : mises à jour intégrées et procédure de publication GitHub Releases.
 
 ## Architecture Windows en bref
 
