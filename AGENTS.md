@@ -128,6 +128,22 @@ Procédure détaillée : `windows/docs/updates.md` (PR #10).
 3. Publication **uniquement à la main et avec l’accord explicite de Pierre** : workflow `windows-publish.yml`, action `publier-brouillon`, confirmation `PUBLIER X.Y.Z`. Une version déjà publiée n’est jamais remplacée.
 4. Ensuite, `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub Releases, pas seulement le serveur local de test. Le résultat réel est rapporté à Pierre.
 
+### Publier une bêta (à partir de la 0.12.10)
+
+Procédure détaillée : `windows/docs/updates.md`, section « Canaux Stable et Bêta » (PR #14). Une bêta permet à Pierre de tester une version depuis l’application avant sa publication stable.
+
+1. Sur la branche de la PR, `windows/Directory.Build.props` porte déjà la version visée `X.Y.Z`. Nouveautés dans `windows/release-notes/X.Y.Z-beta.N.md`, sinon `X.Y.Z.md`.
+2. Préparation : workflow `windows-publish.yml` lancé **depuis la branche de la PR**, action `preparer-beta`, version `X.Y.Z-beta.N`. Le workflow refuse une version qui n’est pas plus récente que toutes les publications, bêtas comprises. Il compile, lance les tests Core, vérifie chaque SHA-256, crée le **brouillon de préversion** `vX.Y.Z-beta.N`, puis le retélécharge et le revérifie.
+3. Publication **uniquement avec l’accord explicite de Pierre** : même workflow lancé **depuis `main`**, action `publier-beta`, confirmation `PUBLIER BETA X.Y.Z-beta.N`. La bêta est publiée comme préversion GitHub, jamais « Latest ».
+4. `windows-verify-release.yml` (canal `beta`) vérifie que le canal Stable ignore la bêta et que le canal Bêta la télécharge, l’installe et redémarre. Le résultat réel est rapporté à Pierre.
+5. Une fois la PR validée et fusionnée, la stable `X.Y.Z` suit la procédure habituelle et remplace la bêta chez tout le monde.
+
+Règles des canaux :
+
+- Un seul canal Velopack, `pleycompanion-win-x64`. Le canal Stable, par défaut, ne reçoit jamais de bêta (filtre de Velopack, filtre de l’application, contrôles du workflow). Les actions stables refusent toute version avec suffixe.
+- Revenir au canal Stable ne rétrograde rien : la bêta reste installée jusqu’à la stable suivante, et les données de `%LOCALAPPDATA%\PleyCompanion` ne sont jamais touchées.
+- Velopack ne lit que les 10 dernières publications : le workflow refuse une 9e bêta après la dernière stable. Supprimer d’anciennes bêtas reste manuel et soumis à l’accord de Pierre.
+
 Règles permanentes :
 
 - `PLEY_UPDATE_FEED` n’existe que dans les versions de test de la CI, compilées avec `build-release.ps1 -UpdateTestFeed`. Ces versions ne sont jamais publiées. Une version publique lit uniquement les GitHub Releases de ce dépôt, sans jeton.
