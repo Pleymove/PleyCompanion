@@ -394,7 +394,8 @@ internal sealed class LiveContent : ContentControl
     public void Rebuild()
     {
         rebuildQueued = false;
-        Content = build();
+        // Through PageSwap (0.12.9): the content leaving may hold a hover animation that throws when torn down.
+        PageSwap.Replace(this, build());
     }
 
     private void QueueRebuild()

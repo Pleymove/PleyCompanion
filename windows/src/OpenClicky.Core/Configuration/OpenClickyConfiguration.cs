@@ -122,11 +122,20 @@ public static class OpenClickyConfiguration
             watcherContext = context ?? SynchronizationContext.Current;
             settingsDirectoryWatcher = watcher;
         }
-        FileSystemEventHandler onChange = (_, _) => ScheduleReloadAfterExternalChange();
+        // The folder also holds preferences.json, the dictation database and its journal, written all the time: only
+        // shell.json (or an editor's temporary file renamed onto it) is worth a reload (0.12.9).
+        var fileName = Path.GetFileName(SettingsFilePath);
+        FileSystemEventHandler onChange = (_, change) =>
+        {
+            if (IsSettingsFileEvent(fileName, change.Name)) ScheduleReloadAfterExternalChange();
+        };
         watcher.Changed += onChange;
         watcher.Created += onChange;
         watcher.Deleted += onChange;
-        watcher.Renamed += (_, _) => ScheduleReloadAfterExternalChange();
+        watcher.Renamed += (_, rename) =>
+        {
+            if (IsSettingsFileEvent(fileName, rename.Name) || IsSettingsFileEvent(fileName, rename.OldName)) ScheduleReloadAfterExternalChange();
+        };
         watcher.EnableRaisingEvents = true;
     }
 
@@ -156,12 +165,28 @@ public static class OpenClickyConfiguration
         }
     }
 
+    /// <summary>Whether a change in the settings folder named <paramref name="changedName"/> concerns shell.json.</summary>
+    public static bool IsSettingsFileEvent(string settingsFileName, string? changedName) =>
+        changedName is not null && string.Equals(Path.GetFileName(changedName), settingsFileName, StringComparison.OrdinalIgnoreCase);
+
     private static void ReloadAfterExternalChange()
     {
-        var fingerprintBefore = CredentialFingerprint(Settings);
-        Reload();
-        if (CredentialFingerprint(Settings).SequenceEqual(fingerprintBefore)) return;
+        var before = Settings;
+        var loaded = Load();
+        // The app's own write (Update reloads at once) or a save that changed nothing: no need to redraw every page.
+        if (HaveSameContent(before, loaded)) return;
+        var fingerprintBefore = CredentialFingerprint(before);
+        lock (SettingsLock) settings = loaded;
+        SettingsChanged?.Invoke();
+        if (CredentialFingerprint(loaded).SequenceEqual(fingerprintBefore)) return;
         CredentialsChanged?.Invoke();
+    }
+
+    /// <summary>True when two readings of shell.json say the same thing.</summary>
+    public static bool HaveSameContent(OpenClickyShellSettings first, OpenClickyShellSettings second)
+    {
+        try { return first.Encode() == second.Encode(); }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException) { return false; }
     }
 
     // MARK: - Reading

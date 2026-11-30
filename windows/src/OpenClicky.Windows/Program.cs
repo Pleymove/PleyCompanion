@@ -39,7 +39,8 @@ public static class Program
         if (args.Contains("--openclicky-window-demo"))
         {
             MainWindowDemo.Run(args);
-            return 0;
+            // The navigation stress test sets its verdict here.
+            return Environment.ExitCode;
         }
 
         AppLog.Write($"launch: {AppIdentity.Name} {typeof(Program).Assembly.GetName().Version} ({RuntimeInformation.ProcessArchitecture}, {Environment.OSVersion.VersionString})");
@@ -63,6 +64,8 @@ public static class Program
         AppComposition? composition = null;
         application.Startup += (_, _) =>
         {
+            // Logs any moment the UI thread stops answering, and what held it (0.12.9).
+            UiThreadWatchdog.Start(application.Dispatcher);
             try
             {
                 composition = new AppComposition(application, singleInstance, args);
@@ -74,7 +77,11 @@ public static class Program
                 application.Shutdown(1);
             }
         };
-        application.Exit += (_, _) => composition?.Dispose();
+        application.Exit += (_, _) =>
+        {
+            composition?.Dispose();
+            UiThreadWatchdog.Current?.Dispose();
+        };
         return application.Run();
     }
 
