@@ -1,0 +1,55 @@
+using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Settings;
+
+namespace OpenClicky.Core.Tests.Settings;
+
+/// <summary>0.12.9: PleyCompanion has no account, and rows that do nothing on Windows are gone.</summary>
+public class NoAccountLayoutTests
+{
+    private static IEnumerable<string> LaidOutIds => SettingsLayout.Groups.SelectMany(group => group.ItemIds);
+
+    [Theory]
+    [InlineData("account.profile")]
+    [InlineData("account.plan")]
+    [InlineData("account.usage.backend")]
+    [InlineData("account.backendHost")]
+    [InlineData("account.backendToken")]
+    [InlineData("privacy.memoryOnThisMac")]
+    [InlineData("clicky.agentMode")]
+    [InlineData("clicky.workspace")]
+    [InlineData("clicky.drawingScriptFont")]
+    public void RowsWithoutAUseAreNotLaidOut(string id) => Assert.DoesNotContain(id, LaidOutIds);
+
+    [Fact]
+    public void OtherProvidersFoldIntoTheAdvancedGroup()
+    {
+        var advanced = Assert.Single(SettingsLayout.Groups, group => group.Page == DictationSettingsPage.Account && group.IsAdvanced);
+        Assert.Equal("Fournisseurs avancés", advanced.Title);
+        Assert.Equal(["account.claudeCodePlan", "account.codexPlan", "account.plansNote", "account.usage.sarvam"], advanced.ItemIds);
+        Assert.Equal("Clés API", DictationSettingsPage.Account.Title());
+    }
+
+    [Fact]
+    public void TheIslandOffersRestToOpen()
+    {
+        var first = SettingsLayout.Groups.First(group => group.Page == DictationSettingsPage.Island);
+        Assert.Contains("island.openOnRest", first.ItemIds);
+        Assert.Contains("island.restDelay", first.ItemIds);
+    }
+
+    [Fact]
+    public void WithoutAnAccountOpenAIHearsOnlyOnYourKeyAndAssemblyAINever()
+    {
+        Assert.Null(DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.OpenClicky, hasOpenAIKey: true));
+        Assert.Equal("needs your openai key", DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.OpenClicky, hasOpenAIKey: false));
+        Assert.NotNull(DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.AssemblyAI, hasOpenAIKey: true));
+        Assert.DoesNotContain("OpenClicky", DictationEngineChoice.OpenClicky.SettingsTitle());
+    }
+
+    [Fact]
+    public void TheKeysNoteMentionsNoFreeCredits()
+    {
+        Assert.DoesNotContain("free credits", SettingsCatalog.KeysNoteText);
+        Assert.DoesNotContain("OpenClicky", SettingsCatalog.KeysNoteText);
+    }
+}

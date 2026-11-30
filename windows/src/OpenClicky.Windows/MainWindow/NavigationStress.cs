@@ -16,8 +16,10 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Speech;
@@ -36,6 +38,7 @@ internal static class NavigationStress
         public int Navigations;
         public int HoversArmed;
         public int RealHovers;
+        public int TemplateHovers;
         public string SlowestPage = "";
         public double SlowestPageMilliseconds;
 
@@ -95,7 +98,12 @@ internal static class NavigationStress
                     await MainWindowDemo.Delay(80);
                     if (round == 0) results.RealHovers += await HoverWithThePointerAsync(scroller);
                     results.HoversArmed += ArmScrollBarHovers(scroller);
-                    await MainWindowDemo.Delay(150);
+                    // The templates' own hover storyboards (EventTriggers on MouseEnter and MouseLeave), as the pointer
+                    // crossing the page would start them; the next page replaces this one while they still run.
+                    results.TemplateHovers += RaiseHoverEvents(scroller, Mouse.MouseEnterEvent);
+                    await MainWindowDemo.Delay(120);
+                    results.TemplateHovers += RaiseHoverEvents(scroller, Mouse.MouseLeaveEvent);
+                    await MainWindowDemo.Delay(round == 0 ? 0 : 20);
                 }
             }
         }
@@ -133,7 +141,7 @@ internal static class NavigationStress
             .AppendLine(CultureInfo.InvariantCulture, $"navigation stress: {(passed ? "PASSED" : "FAILED")}")
             .AppendLine(CultureInfo.InvariantCulture, $"protection (PageSwap): {(PageSwap.Mitigates ? "on" : "off")}")
             .AppendLine(CultureInfo.InvariantCulture, $"pages and sections: {destinations.Length}, navigations: {results.Navigations}")
-            .AppendLine(CultureInfo.InvariantCulture, $"scroll bar hovers armed: {results.HoversArmed} (with the real pointer: {results.RealHovers})")
+            .AppendLine(CultureInfo.InvariantCulture, $"scroll bar hovers armed: {results.HoversArmed} (with the real pointer: {results.RealHovers}); template hover events: {results.TemplateHovers}")
             .AppendLine(CultureInfo.InvariantCulture, $"exceptions: {results.Failures.Count} (unhandled: {unhandled}); swaps retried: {PageSwap.FailureCount}")
             .AppendLine(CultureInfo.InvariantCulture, $"slowest page: {results.SlowestPageMilliseconds:0} ms ({results.SlowestPage})")
             .AppendLine(CultureInfo.InvariantCulture, $"flooded download: {(finished ? "installed" : "did not finish")} in {downloadSeconds:0.0} s")
@@ -180,6 +188,35 @@ internal static class NavigationStress
             armed++;
         }
         return armed;
+    }
+
+    /// <summary>Raises <paramref name="routedEvent"/> (MouseEnter or MouseLeave) on every visible element under <paramref name="root"/>, so
+    /// the templates' EventTrigger storyboards run as they do under a real pointer. Returns how many elements got it.</summary>
+    private static int RaiseHoverEvents(DependencyObject root, RoutedEvent routedEvent)
+    {
+        var raised = 0;
+        var pending = new Stack<DependencyObject>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            if (element is UIElement { IsVisible: true } visible)
+            {
+                try
+                {
+                    visible.RaiseEvent(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = routedEvent });
+                    raised++;
+                }
+                catch (Exception error)
+                {
+                    // A template that throws here is the bug itself: the run reports it.
+                    AppLog.Write($"navigation stress: {routedEvent.Name} on {element.GetType().Name} threw {error.GetType().Name}");
+                }
+            }
+            if (element is not Visual) continue;
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(element); index++) pending.Push(VisualTreeHelper.GetChild(element, index));
+        }
+        return raised;
     }
 
     /// <summary>The arrow buttons of every scroll bar under <paramref name="root"/>, templates applied.</summary>

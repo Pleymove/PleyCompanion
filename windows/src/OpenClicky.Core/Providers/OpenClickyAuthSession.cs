@@ -90,6 +90,11 @@ public sealed partial class OpenClickyAuthSession : ObservableObject
     /// </summary>
     public void Start(SynchronizationContext? context = null)
     {
+        if (!OpenClickyConfiguration.HostedAccountsEnabled)
+        {
+            AppLog.Write("sign-in: off, PleyCompanion has no account (own keys and local models only)");
+            return;
+        }
         uiContext = context ?? SynchronizationContext.Current;
         refreshTimer?.Dispose();
         refreshTimer = new Timer(_ => OnUiThread(() => _ = RefreshIfNeededAsync()), null, RefreshTimerInterval, RefreshTimerInterval);
@@ -259,6 +264,11 @@ public sealed partial class OpenClickyAuthSession : ObservableObject
     /// <summary>Asks the backend whether it takes new accounts; a failure leaves the last answer.</summary>
     public async Task RefreshAccountsOpenAsync()
     {
+        if (!OpenClickyConfiguration.HostedAccountsEnabled)
+        {
+            AccountsOpen = false;
+            return;
+        }
         try { AccountsOpen = (await AuthConfigAsync()).AccountsOpen; }
         catch { }
     }
@@ -290,7 +300,7 @@ public sealed partial class OpenClickyAuthSession : ObservableObject
     /// </summary>
     public async Task<bool> StartGuestWithoutEmailAsync()
     {
-        if (OpenClickyConfiguration.IsConfigured) return false;
+        if (OpenClickyConfiguration.IsConfigured || !OpenClickyConfiguration.HostedAccountsEnabled) return false;
         var device = DeviceIdentity.Current;
         if (device is null) return false;
         var request = Post(OpenClickyConfiguration.BackendBaseUrl, "/auth/guest", new() { ["device"] = device });
@@ -333,6 +343,7 @@ public sealed partial class OpenClickyAuthSession : ObservableObject
     /// </summary>
     public async Task StartGuestIfNothingCanAnswerAsync()
     {
+        if (!OpenClickyConfiguration.HostedAccountsEnabled) return;
         if (!ShouldStartGuestBeforeAsking(ProviderRouter.Current(ProviderCapability.Claude), OpenClickyConfiguration.HasAccountToken)) return;
         AppLog.Write("sign-in: nothing can answer this question; starting a guest first");
         await StartGuestWithoutEmailAsync();

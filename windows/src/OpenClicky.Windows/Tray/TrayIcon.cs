@@ -41,7 +41,6 @@ public sealed class TrayIcon : IDisposable
     private readonly Func<TrayMenuState> readState;
     private Icon icon;
 
-    public event Action? AgentModeToggled;
     public event Action? LauncherRequested;
     public event Action? LauncherShortcutRetryRequested;
     public void NotifyLauncherShortcut(string message) => notifyIcon.ShowBalloonTip(5000, "Lanceur PleyCompanion", message, ToolTipIcon.Info);
@@ -131,16 +130,15 @@ public sealed class TrayIcon : IDisposable
             Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold),
             ForeColor = state.StatusText == "Ready" ? Color.FromArgb(0x2E, 0x9E, 0x4F) : Color.FromArgb(0xD9, 0x7A, 0x00),
         });
-        menu.Items.Add(new ToolStripLabel($"Hold Ctrl + Win to talk · hold {state.DictationKeyLabel} to dictate") { ForeColor = SystemColors.GrayText });
+        menu.Items.Add(new ToolStripLabel($"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter") { ForeColor = SystemColors.GrayText });
+        // 0.12.9: no "Agent Mode" here; it needed OpenClicky's Node agent, which PleyCompanion does not ship.
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item("Agent Mode", () => AgentModeToggled?.Invoke(), state.IsAgentModeEnabled));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item($"Open {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
+        menu.Items.Add(Item($"Ouvrir {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir le lanceur", () => LauncherRequested?.Invoke()));
         menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
-        menu.Items.Add(Item("Open the Island", () => OpenIslandRequested?.Invoke()));
-        menu.Items.Add(Item("Settings…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
-        menu.Items.Add(Item("Replay Welcome…", () => ReplayWelcomeRequested?.Invoke()));
+        menu.Items.Add(Item("Ouvrir l’encoche", () => OpenIslandRequested?.Invoke()));
+        menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
+        menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
         if (state.UpdatesEnabled)
         {
             menu.Items.Add(new ToolStripSeparator());
@@ -156,7 +154,7 @@ public sealed class TrayIcon : IDisposable
             }
         }
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Item($"Quit {AppIdentity.Name}", () => QuitRequested?.Invoke()));
+        menu.Items.Add(Item($"Quitter {AppIdentity.Name}", () => QuitRequested?.Invoke()));
     }
 
     private static ToolStripMenuItem Item(string title, Action onClick, bool? isOn = null, string? shortcut = null)

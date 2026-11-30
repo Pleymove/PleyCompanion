@@ -30,6 +30,9 @@ public static class Program
         if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 
+        // PleyCompanion has no account: the windows and demos below never call OpenClicky's hosted service (0.12.9).
+        OpenClickyConfiguration.HostedAccountsEnabled = false;
+
         if (args.Contains("--openclicky-ui-demo"))
         {
             var folderIndex = Array.IndexOf(args, "--shots");

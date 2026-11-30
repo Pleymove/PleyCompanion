@@ -116,7 +116,7 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
             var standIn = speaking == SpeechVoiceChoice.Account ? "the free voice" : "this PC’s voice";
             sentence = VoiceModelCatalog.FindVoice(picked) is not null
                 ? $"{speaking.Title()} · {picked.Title()} indisponible pour la langue ou le modèle sélectionné."
-                : $"{standIn}: {picked.Title()} needs its key under Clés et compte.";
+                : $"{standIn}: {picked.Title()} needs its key under Clés API.";
         }
         else
         {

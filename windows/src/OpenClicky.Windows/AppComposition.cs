@@ -71,6 +71,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         this.singleInstance = singleInstance;
         dispatcher = application.Dispatcher;
         platform = new PlatformServices(dispatcher);
+        // PleyCompanion has no account: OpenClicky's hosted service is never called (0.12.9).
+        OpenClickyConfiguration.HostedAccountsEnabled = false;
         OpenClickyConfiguration.InitializeNewWindowsProfile();
         preferences = Preferences.Shared;
         dictationSettings = DictationSettings.Shared;
@@ -250,7 +252,6 @@ public sealed class AppComposition : ICompanionHost, IDisposable
 
     private void WireTray()
     {
-        trayIcon.AgentModeToggled += () => Companion.SetAgentModeEnabled(!Companion.IsAgentModeEnabled);
         trayIcon.OpenWindowRequested += () => Companion.ShowDictationWindow(DictationSection.Words);
         trayIcon.OpenIslandRequested += companionUi.IslandWindows.OpenPanel;
         trayIcon.SettingsRequested += () => Companion.ShowSettings();

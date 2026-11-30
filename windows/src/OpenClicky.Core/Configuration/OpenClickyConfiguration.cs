@@ -453,7 +453,15 @@ public static class OpenClickyConfiguration
     public static string BackendHostDescription =>
         Uri.TryCreate(BackendBaseUrl, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host) ? uri.Host : BackendBaseUrl;
 
-    public static string? Token => Cleaned(Settings.Token);
+    /// <summary>
+    /// PleyCompanion has no account of its own (0.12.9). Off, OpenClicky's hosted service is never called (sign-in,
+    /// guest, credits, usage, the music search) and a token an older version left in shell.json is ignored, so only
+    /// the person's own keys, plans and local models answer. The app turns it off at startup; Core tests leave it on
+    /// to keep covering the inherited code.
+    /// </summary>
+    public static bool HostedAccountsEnabled { get; set; } = true;
+
+    public static string? Token => HostedAccountsEnabled ? Cleaned(Settings.Token) : null;
 
     /// <summary>True when this PC is signed in to an OpenClicky account (a token in shell.json).</summary>
     public static bool HasAccountToken => Token is not null;

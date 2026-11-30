@@ -22,7 +22,7 @@ public sealed class GeminiAudioTranscriptionProvider(Func<string?>? language = n
     public string DisplayName => "Gemini";
     public bool RequiresSpeechRecognitionPermission => false;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(OpenClickyConfiguration.Settings.GeminiApiKey);
-    public string? UnavailableExplanation => IsConfigured ? null : "Add a Gemini key under Clés et compte to be heard in this language.";
+    public string? UnavailableExplanation => IsConfigured ? null : "Add a Gemini key under Clés API to be heard in this language.";
 
     public Task<IBuddyStreamingTranscriptionSession> StartStreamingSessionAsync(
         IReadOnlyList<string> keyterms,

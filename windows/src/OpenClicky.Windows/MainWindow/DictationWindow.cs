@@ -1,5 +1,5 @@
 // Ports the window half of Dictation/UI/DictationWindow.swift: OpenClicky's one window. A Fluent
-// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés et compte,
+// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés API,
 // Confidentialité, Général — in PleyCompanion's graphite and violet look (0.12.7, after Handy's settings), with
 // a search over every setting at the top and incognito and the account at the foot. Rows on a page
 // open the pages under it (Your words, How it writes and The orb under Dictation; Calendars under
@@ -519,7 +519,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         return tile;
     }
 
-    /// <summary>The sidebar's foot: incognito, and who is signed in (a click opens Account).</summary>
+    /// <summary>The sidebar's foot: incognito (and, where accounts exist, who is signed in).</summary>
     private StackPanel SidebarFooter()
     {
         var footer = new StackPanel { Margin = new Thickness(4, 0, 4, 4) };
@@ -541,6 +541,8 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
             return row;
         }, Changes.Of(services.Settings, nameof(DictationSettings.Incognito)));
         footer.Children.Add(incognitoRow);
+        // No account in PleyCompanion (0.12.9): the foot ends with incognito.
+        if (!OpenClickyConfiguration.HostedAccountsEnabled) return footer;
         var secondDivider = new Border { Height = 1, Margin = new Thickness(8, 4, 8, 4) };
         secondDivider.SetResourceReference(Border.BackgroundProperty, SettingsLook.Divider);
         footer.Children.Add(secondDivider);
@@ -550,6 +552,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
 
     private void RenderFooterAccount()
     {
+        if (!OpenClickyConfiguration.HostedAccountsEnabled) return;
         var auth = services.Auth;
         var name = AccountRows.AccountName(auth.AccountEmail, WindowsUserName.FullName);
         var text = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };

@@ -167,8 +167,8 @@ public static class FirstRunTourCards
                 return new FirstRunTourCard(step,
                     inputs.DictationKey == DictationHotkeys.Default ? "hold right ctrl or right alt and say something" : $"hold {dictationKeyLabel} and say something",
                     inputs.DictationKey == DictationHotkeys.Default
-                        ? "no right ctrl? right alt is just right of the space bar. try “hello openclicky, this is my first take”, then let go."
-                        : "try “hello openclicky, this is my first take”, then let go.",
+                        ? "no right ctrl? right alt is just right of the space bar. try “bonjour, voici ma première dictée”, then let go."
+                        : "try “bonjour, voici ma première dictée”, then let go.",
                     new[] { IslandTexts.ShortKeycapLabel(inputs.DictationKey) }, null, inputs.Status, inputs.StatusIsGood,
                     inputs.MicrophoneName, inputs.OffersMicrophoneChange, null,
                     inputs.SuggestsBuiltInMicrophone ? "use built-in mic" : null, "skip");

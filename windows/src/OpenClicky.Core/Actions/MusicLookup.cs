@@ -101,7 +101,7 @@ public sealed class MusicLookup(MusicLookupRoute route, HttpClient? client = nul
     /// <summary>The route the app's settings give now.</summary>
     public static MusicLookupRoute CurrentRoute() =>
         MusicLookupRoute.For(OpenClickyConfiguration.Settings.SpotifyCredentials,
-                             Uri.TryCreate(OpenClickyConfiguration.BackendBaseUrl, UriKind.Absolute, out var backend) ? backend : null);
+                             OpenClickyConfiguration.HostedAccountsEnabled && Uri.TryCreate(OpenClickyConfiguration.BackendBaseUrl, UriKind.Absolute, out var backend) ? backend : null);
 
     public async Task<IReadOnlyList<MusicTrack>> SearchAsync(string query, CancellationToken cancellationToken = default)
     {

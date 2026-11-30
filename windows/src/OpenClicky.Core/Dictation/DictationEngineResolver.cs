@@ -46,8 +46,20 @@ public static class DictationEngineResolver
 
     /// <summary>Null when the engine can be used; otherwise one line saying what is missing.</summary>
     public static string? UnavailableReason(DictationEngineChoice choice) =>
-        UnavailableReason(choice, AccountCapabilities.Current().Kind, OpenClickyConfiguration.IsConfigured,
-            OpenClickyConfiguration.HasAccountToken, OpenClickyConfiguration.Settings.SarvamKey);
+        !OpenClickyConfiguration.HostedAccountsEnabled && choice is DictationEngineChoice.OpenClicky or DictationEngineChoice.AssemblyAI
+            ? WithoutAccountReason(choice, ProviderCredentials.Current().OpenAIKey is not null)
+            : UnavailableReason(choice, AccountCapabilities.Current().Kind, OpenClickyConfiguration.IsConfigured,
+                OpenClickyConfiguration.HasAccountToken, OpenClickyConfiguration.Settings.SarvamKey);
+
+    /// <summary>
+    /// PleyCompanion has no account (0.12.9): OpenAI hears you only on the person's own key, and AssemblyAI, whose
+    /// token OpenClicky's backend minted on its own key, cannot be used at all.
+    /// </summary>
+    public static string? WithoutAccountReason(DictationEngineChoice choice, bool hasOpenAIKey) => choice switch
+    {
+        DictationEngineChoice.AssemblyAI => "assemblyai needed an openclicky account, which pleycompanion does not use",
+        _ => hasOpenAIKey ? null : "needs your openai key",
+    };
 
     /// <summary>
     /// The backend engines hear through OpenAI (/agent/transcribe, or OpenAI itself on an own key) and
