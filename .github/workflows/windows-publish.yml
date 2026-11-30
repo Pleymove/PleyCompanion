@@ -1,0 +1,166 @@
+name: Windows x64 - publish a GitHub release
+
+# Publishes one Windows version to the GitHub Releases of this repository, where the app's updater
+# (Velopack, channel pleycompanion-win-x64) finds it. Run by hand only, from main, after Pierre's
+# explicit go-ahead. Procedure: windows/docs/updates.md.
+#
+# Safety:
+#   - started only by hand (workflow_dispatch), only on main, only at main's latest commit;
+#   - the version must match windows/Directory.Build.props, be newer than the latest release, and
+#     the confirmation must read "PUBLIER <version>";
+#   - an existing release, draft or tag with that version stops the run: nothing is replaced;
+#   - the build and the Core tests must pass; every file is checked against the SHA-256 in the
+#     Velopack feed, then downloaded again from GitHub and checked against SHA256SUMS.txt;
+#   - "brouillon" (the default) leaves a draft that nobody's app can see until it is published on
+#     GitHub; "publique" publishes it at the end of the run.
+#   - The token is the workflow's own GITHUB_TOKEN; nothing is embedded in the app.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (X.Y.Z), identique à windows/Directory.Build.props'
+        type: string
+        required: true
+      confirmation:
+        description: 'Recopier exactement : PUBLIER X.Y.Z'
+        type: string
+        required: true
+      publication:
+        description: 'brouillon : visible seulement sur GitHub, à publier à la main. publique : les applications installées la voient tout de suite.'
+        type: choice
+        options: [brouillon, publique]
+        default: brouillon
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    # Optional gate: add Pierre as a required reviewer of this environment (Settings › Environments).
+    environment: publication-windows
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLEY_VERSION: ${{ inputs.version }}
+      PLEY_CONFIRMATION: ${{ inputs.confirmation }}
+      PLEY_PUBLICATION: ${{ inputs.publication }}
+      PLEY_REPOSITORY: ${{ github.repository }}
+      PLEY_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the request before building anything
+        run: |
+          $version = $env:PLEY_VERSION.Trim()
+          if ($version -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw "« $version » n'est pas une version X.Y.Z." }
+          if ($env:PLEY_CONFIRMATION -cne "PUBLIER $version") { throw "La confirmation doit être exactement « PUBLIER $version »." }
+          [xml] $props = Get-Content -Raw Directory.Build.props
+          if ($props.Project.PropertyGroup.Version -ne $version) { throw "windows/Directory.Build.props indique $($props.Project.PropertyGroup.Version), pas $version." }
+          if (!(Test-Path "release-notes/$version.md")) { throw "Les nouveautés windows/release-notes/$version.md manquent." }
+          $main = gh api "repos/$env:PLEY_REPOSITORY/commits/main" --jq .sha
+          if ($main -ne $env:PLEY_SHA) { throw "main a avancé ($main) depuis le lancement ($env:PLEY_SHA). Relancez la publication." }
+          $tag = "v$version"
+          if (git ls-remote --tags origin "refs/tags/$tag") { throw "L'étiquette $tag existe déjà : rien n'est remplacé." }
+          $releases = gh api "repos/$env:PLEY_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
+          $same = @($releases | Where-Object { $_.tag_name -eq $tag -or $_.name -eq "PleyCompanion $version" })
+          if ($same) { throw "Une publication $tag existe déjà (brouillon : $($same[0].draft)). Rien n'est remplacé ; supprimez-la vous-même si elle doit être refaite." }
+          $published = @($releases | Where-Object { !$_.draft -and !$_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+$' })
+          $latest = $published | ForEach-Object { [version]$_.tag_name.Substring(1) } | Sort-Object -Descending | Select-Object -First 1
+          if ($latest -and [version]$version -le $latest) { throw "$version n'est pas plus récente que la dernière publication ($latest)." }
+          "PLEY_TAG=$tag" >> $env:GITHUB_ENV
+          "PLEY_PREVIOUS=$latest" >> $env:GITHUB_ENV
+          @("### Publication de PleyCompanion $version", '', "- Commit : $env:PLEY_SHA (main)", "- Mode : $env:PLEY_PUBLICATION",
+            "- Version précédente publiée : $(if ($latest) { $latest } else { 'aucune (première publication)' })") >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Build and run the Core tests
+        run: |
+          dotnet build OpenClicky.Windows.sln -c Release -p:RestoreLockedMode=true
+          dotnet test tests/OpenClicky.Core.Tests -c Release --no-build
+
+      - name: Fetch the previous release for the delta package
+        if: ${{ env.PLEY_PREVIOUS != '' }}
+        run: |
+          dotnet tool restore
+          dotnet tool run vpk -- --skip-updates download github --repoUrl "https://github.com/$env:PLEY_REPOSITORY" `
+              --channel pleycompanion-win-x64 --token $env:GH_TOKEN -o "$env:RUNNER_TEMP/previous-release"
+          Get-ChildItem "$env:RUNNER_TEMP/previous-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
+
+      - name: Package the release
+        run: |
+          $previous = if ($env:PLEY_PREVIOUS) { @('-PreviousReleaseDirectory', "$env:RUNNER_TEMP/previous-release") } else { @() }
+          ./installer/build-release.ps1 -Version $env:PLEY_VERSION -ReleaseNotes "release-notes/$env:PLEY_VERSION.md" @previous
+
+      - name: Check every file against the Velopack feed and write SHA256SUMS.txt
+        run: |
+          $directory = Resolve-Path 'Releases/win-x64'
+          $feed = Get-Content -Raw (Join-Path $directory 'releases.pleycompanion-win-x64.json') | ConvertFrom-Json
+          $packages = @($feed.Assets | Where-Object { $_.Version -eq $env:PLEY_VERSION })
+          if (!($packages | Where-Object { "$($_.Type)" -in @('Full', '1') })) { throw "Le flux ne contient pas le paquet complet $env:PLEY_VERSION." }
+          foreach ($package in $packages) {
+            $file = Get-Item (Join-Path $directory $package.FileName)
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+            if ($file.Length -ne $package.Size -or $hash -ne $package.SHA256) { throw "$($package.FileName) ne correspond pas au flux Velopack." }
+            "$($package.Type) $($package.FileName): $($file.Length) octets, SHA-256 conforme au flux"
+          }
+          $assets = @($packages | ForEach-Object FileName) + @('releases.pleycompanion-win-x64.json', 'PleyCompanion-Setup.exe')
+          $sums = foreach ($name in $assets) { "$((Get-FileHash (Join-Path $directory $name) -Algorithm SHA256).Hash.ToLowerInvariant())  $name" }
+          $sums | Set-Content (Join-Path $directory 'SHA256SUMS.txt') -Encoding ascii
+          ($assets + 'SHA256SUMS.txt') -join "`n" | Set-Content "$env:RUNNER_TEMP/release-assets.txt"
+          @('', '#### Fichiers', '', '```', $sums, '```') >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Create the draft release
+        run: |
+          $directory = Resolve-Path 'Releases/win-x64'
+          $files = Get-Content "$env:RUNNER_TEMP/release-assets.txt" | ForEach-Object { Join-Path $directory $_ }
+          gh release create $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --draft --target $env:PLEY_SHA `
+              --title "PleyCompanion $env:PLEY_VERSION" --notes-file "release-notes/$env:PLEY_VERSION.md" @files
+
+      - name: Download the draft again and check SHA256SUMS.txt
+        run: |
+          $check = Join-Path $env:RUNNER_TEMP 'release-check'
+          gh release download $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --dir $check
+          foreach ($line in Get-Content (Join-Path $check 'SHA256SUMS.txt')) {
+            $hash, $name = $line -split '  ', 2
+            if ((Get-FileHash (Join-Path $check $name) -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) { throw "$name a changé pendant l'envoi." }
+          }
+          $expected = Get-Content "$env:RUNNER_TEMP/release-assets.txt" | Sort-Object
+          $actual = Get-ChildItem $check -File | ForEach-Object Name | Sort-Object
+          if (Compare-Object $expected $actual) { throw "Les fichiers de la publication ne sont pas ceux attendus." }
+          '- Brouillon vérifié : chaque fichier téléchargé depuis GitHub correspond à SHA256SUMS.txt.' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Publish the release
+        if: ${{ inputs.publication == 'publique' }}
+        run: |
+          gh release edit $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --draft=false --latest
+          # What an installed app sees: the anonymous API and the feed file.
+          Start-Sleep -Seconds 5
+          $latest = Invoke-RestMethod "https://api.github.com/repos/$env:PLEY_REPOSITORY/releases/latest" -Headers @{ 'User-Agent' = 'pley-publish-check' }
+          if ($latest.tag_name -ne $env:PLEY_TAG) { throw "La dernière publication visible est $($latest.tag_name), pas $env:PLEY_TAG." }
+          if (!($latest.assets | Where-Object name -eq 'releases.pleycompanion-win-x64.json')) { throw 'Le flux Velopack est absent de la publication.' }
+          "- Publiée : $($latest.html_url)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Explain how to publish the draft
+        if: ${{ inputs.publication != 'publique' }}
+        run: |
+          @('', "- Brouillon prêt : https://github.com/$env:PLEY_REPOSITORY/releases (PleyCompanion $env:PLEY_VERSION).",
+            '- Aucune application ne le voit tant qu''il n''est pas publié. Pour le publier : ouvrir le brouillon, « Edit », cocher « Set as the latest release », puis « Publish release ».') >> $env:GITHUB_STEP_SUMMARY
