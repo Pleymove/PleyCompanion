@@ -46,6 +46,7 @@
      ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
      AutomationProperties.Name="Résultats" HorizontalContentAlignment="Stretch" KeyboardNavigation.TabNavigation="Once">
+     <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource Pley.Scrollbar}"/></ListBox.Resources>
      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
       <Setter Property="Padding" Value="0"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>

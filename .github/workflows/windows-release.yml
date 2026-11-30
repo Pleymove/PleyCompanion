@@ -110,6 +110,8 @@ jobs:
           # The baseline was packaged by the upgrade step. Replace only its probe with the
           # identical new harness, then rebuild to a separate directory for a fair comparison.
           Copy-Item 'src/OpenClicky.Windows/Launcher/LauncherProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Launcher/LauncherProbe.cs')
+          # Copy-Item preserves timestamps: clean prevents reuse of the old compiled probe.
+          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
           $probePublish = Join-Path $baseline 'windows/probe-publish'
           dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $probePublish
           $before = Join-Path $probePublish 'PleyCompanion.exe'
@@ -128,7 +130,12 @@ jobs:
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         with:
           name: windows-x64-launcher
-          path: ${{ runner.temp }}/launcher-probe/
+          path: |
+            ${{ runner.temp }}/launcher-probe/**/*.png
+            ${{ runner.temp }}/launcher-probe/**/metrics.json
+            ${{ runner.temp }}/launcher-probe/**/timings.txt
+            ${{ runner.temp }}/launcher-probe/**/error.txt
+            ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
 
       - name: Verify French CPU voice

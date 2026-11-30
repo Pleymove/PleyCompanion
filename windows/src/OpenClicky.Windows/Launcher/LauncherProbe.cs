@@ -43,6 +43,7 @@ internal static class LauncherProbe
                     throw new InvalidOperationException($"Expected conflict 1409, got {window.ShortcutError}.");
                 UnregisterHotKey(blocker.Handle, 91);
                 window.RetryShortcut();
+                SetCursorPos(0, 0); // Avoid a pointer-hover highlight obscuring the keyboard selection in exports.
                 await TriggerShortcutAsync(window);
                 await Task.Delay(160);
                 Capture("loading");
@@ -189,6 +190,7 @@ internal static class LauncherProbe
         if (!passed) throw new InvalidOperationException(message);
     }
 
+    [DllImport("user32")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32", SetLastError = true)] private static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint key);
     [DllImport("user32", SetLastError = true)] private static extern bool UnregisterHotKey(nint hwnd, int id);
 
