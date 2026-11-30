@@ -1,6 +1,21 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026. Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 30 novembre 2026 (recentrage décidé par Pierre). Plateforme prioritaire : Windows 11 x64, puis macOS.
+
+## Cap
+
+PleyCompanion doit devenir un vrai concurrent de HeyClicky, Handy et Raycast, autonome et semi-local :
+
+- **Parakeet Ultra en local** pour la reconnaissance vocale.
+- **Pocket TTS Estelle en local** pour la synthèse vocale.
+- **API Claude** pour l’intelligence et la vision.
+- **Compréhension de l’écran et guidage visuel.**
+- **Curseur IA animé.**
+- **Launcher et outils locaux.**
+
+Tous les composants partagent une identité visuelle commune, construite sur les ressources `Pley.*` : launcher, paramètres, curseur, encoche, menus, bulles et notifications. Chaque version préserve les acquis et ne doit introduire aucune régression.
+
+Hermes devient une extension facultative à long terme. Son intégration est reportée jusqu’à ce que le produit principal soit mature.
 
 Ce document dit ce qui est livré, ce qui est en cours et ce qui vient ensuite. Il est mis à jour dans chaque PR qui livre une version ou termine une étude. Les règles de travail sont dans [AGENTS.md](../AGENTS.md).
 
@@ -21,7 +36,7 @@ Le détail de chaque version est dans [windows/README.md](../windows/README.md).
 
 ## 🚧 0.12.7 · Paramètres premium et gestionnaire de modèles vocaux
 
-Priorité actuelle. Objectif : une version fonctionnelle, testée et installable.
+Priorité actuelle : terminer la validation. Objectif : une version fonctionnelle, testée et installable.
 
 **But.** Donner aux paramètres et au gestionnaire de modèles vocaux la même qualité que le launcher 0.12.6, en s’inspirant de Handy : navigation claire, réglages lisibles, état des modèles visible d’un coup d’œil.
 
@@ -34,7 +49,7 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 - Recherche dans les paramètres insensible aux accents.
 - Gestionnaire de modèles vocaux : une carte par modèle avec badges, barres indicatives de précision et de vitesse, progression du téléchargement, aperçu intégré et confirmation avant suppression. Parakeet Ultra et Pocket Estelle sont signalés comme recommandés.
 
-**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages, curseur animé, compréhension de l’écran, Hermes.
+**Hors périmètre.** Nouveaux moteurs vocaux, changement du format de `shell.json`, francisation complète des réglages (0.13.1), curseur animé (0.12.8), compréhension de l’écran (0.12.9).
 
 **Critères d’acceptation.**
 
@@ -46,78 +61,72 @@ PR en cours : [#8](https://github.com/Pleymove/PleyCompanion/pull/8) (brouillon)
 - Captures avant/après dans l’artefact `windows-x64-settings`.
 - Validation manuelle par Pierre sur son PC : ouverture des paramètres, recherche, téléchargement et activation d’un modèle, aperçu vocal, dictée dans le Bloc-notes.
 
-## 🔎 Études préparatoires
+## 📋 Versions suivantes
 
-Elles avancent en parallèle de la 0.12.7 et ne modifient pas le code. Chaque étude aboutit à une spécification prête à développer : architecture, fichiers touchés, découpage en PR, critères d’acceptation, risques et coût éventuel. Index et format : [docs/etudes/README.md](etudes/README.md).
+| Version | Objectif | Base |
+|---|---|---|
+| 🚧 0.12.7 | Terminer la validation des paramètres premium | [PR #8](https://github.com/Pleymove/PleyCompanion/pull/8) |
+| 📋 0.12.8 | Curseur animé Éclat : identité visuelle et animations | [étude curseur](etudes/curseur-anime.md) |
+| 📋 0.12.9 | Compréhension de l’écran, précision du pointage et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
+| 📋 0.13.0 | Refonte complète de l’encoche (Island) avec l’identité premium PleyCompanion | à étudier |
+| 📋 0.13.1 | Nettoyage des menus, traduction française complète, cohérence graphique | à étudier |
+| 📋 0.13.2 | Optimisation : stabilité, latence, consommation, qualité des interactions vocales | à étudier |
+| 💤 Ensuite | Fonctions avancées de productivité façon Raycast | à étudier |
+| 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
 
-| Étude | Question principale | Document | État | Suite proposée |
-|---|---|---|---|---|
-| Curseur animé façon HeyClicky | Quel compagnon animé, avec quel rendu, quelles animations et quel coût CPU/GPU sur Windows ? | [curseur-anime.md](etudes/curseur-anime.md) | 📝 spécification rendue | Missions « Curseur Pley 1 » et « Curseur Pley 2 » |
-| Compréhension de l’écran et guidage visuel | Comment voir l’écran, désigner le bon élément et guider pas à pas, en respectant la confidentialité ? | [comprehension-ecran.md](etudes/comprehension-ecran.md) | 📝 spécification rendue | Mission « Guidage précis et écran privé » |
-| Intégration de Hermes | Comment PleyCompanion parle à l’orchestrateur personnel de Pierre : protocole, sécurité, place dans les fournisseurs et les outils ? | [hermes.md](etudes/hermes.md) | 📝 spécification rendue | Test sans code, puis missions H1 et H2 |
+Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, workflow Windows).
 
-Ordre validé par Pierre : guidage précis (0.12.8), puis curseur (0.12.9). Hermes avance à part.
+### 📋 0.12.8 · Curseur animé Éclat
 
-## Bases déjà présentes dans le code
+Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), avancée d’une version. Démarrage après la fusion de la 0.12.7.
 
-Les études partent de ce qui existe déjà, hérité d’OpenClicky et porté sous Windows :
+- Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (suivi, veille, écoute, réflexion, parole, vol, pointage, clic, rangement).
+- Éclat par défaut pour les nouveaux profils seulement. Les profils existants gardent leur apparence, et les autres formes et couleurs restent disponibles.
+- Textes du curseur en français, regroupés dans Core pour la traduction complète.
+- Bulles graphite aux couleurs Pley, communes avec les futurs menus et notifications.
+- Respect de « Réduire les animations », du contraste élevé et de Narrateur.
+- Boucle d’animation arrêtée au repos, sonde CPU et captures avant/après dans la CI.
 
-- **Curseur** : overlay transparent par moniteur, vols en arc de Bézier, bulle de texte, styles de pointeur (`Windows/Overlay/OverlayWindow.cs`, `Core/Pointing/CursorFlightPlanner.cs`, `Core/Pointing/PointerLook.cs`).
-- **Écran** : capture GDI par moniteur avec exclusion des fenêtres du compagnon, OCR `Windows.Media.Ocr`, UI Automation, onglets de navigateur, balises `[POINT:x,y:label:screenN]` et ancrage par modèle de vision (`Windows/Platform/ScreenCapture.cs`, `Core/Pointing/*`, `Core/Answers/ScreenElementGrounding.cs`).
-- **Fournisseurs** : Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, xAI, Ollama, LM Studio, serveur compatible OpenAI, Claude Code, Codex (`Core/Providers/AnswerSource.cs`). Hermes pourrait s’ajouter ici ou comme agent.
+**Dépendances adaptées.** Le curseur passe désormais avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.12.9, la 0.12.8 ajoute elle-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés en 0.12.8 avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.12.9.
 
-## 📋 Ensuite (après la 0.12.7)
+### 📋 0.12.9 · Compréhension de l’écran et guidage visuel
 
-Ces missions démarrent après la fusion de la 0.12.7, car elles touchent les paramètres refondus.
+Mission « Guidage précis et écran privé » de l’[étude écran](etudes/comprehension-ecran.md), décalée d’une version.
 
-**Hermes · décisions de Pierre (30 novembre 2026).** Claude reste l’assistant rapide, Hermes devient l’orchestrateur des missions complexes. Hermes s’appelle par la voix et par le launcher. Un profil Hermes dédié, aux permissions limitées, lui répond. L’API Hermes n’est jamais exposée publiquement : Tailscale est privilégié, sous réserve de compatibilité. La clé n’est jamais stockée en clair. L’envoi des captures d’écran est facultatif, désactivé par défaut et soumis à son autorisation. La compatibilité du modèle avec les images est à vérifier. Détails dans l’[étude Hermes](etudes/hermes.md) (section 2).
-
-**Hermes · niveau 0, vérification (à faire par Pierre).** Vérifier l’activation et la version de l’API Hermes, installer Tailscale sur le serveur et le PC, lancer le gateway du profil dédié. Un test rapide avec le réglage « serveur compatible OpenAI » reste possible, mais il enregistre la clé en clair et envoie les captures : à réserver à un essai court, puis effacer la clé.
-
-**📋 0.12.8 · Guidage précis et écran privé** ([spécification](etudes/comprehension-ecran.md#6-spécification-de-la-prochaine-mission)).
-
-- La voie « question » (Parakeet, Claude, Estelle) utilise enfin la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
-- La cible transmise au curseur porte un rectangle et un niveau de confiance. Pas de clic automatique en confiance basse.
+- La voie « question » (Parakeet, Claude, Estelle) utilise la chaîne de recalage (OCR, UI Automation, recalage par Claude) au lieu de la coordonnée brute.
+- La chaîne remplit `TargetBounds` et `TargetConfidence` créés par la 0.12.8. Pas de clic automatique en confiance basse.
 - Capture Windows.Graphics.Capture, avec repli sur GDI.
 - Confidentialité de l’écran : pause, applications exclues, champs mot de passe masqués.
 - Banc d’essai du pointage en CI, sans appel payant.
-- Environ 5 à 6 jours d’agent, en une ou deux PR.
 
-**📋 Hermes H1 · Connexion et appel de Hermes** ([spécification](etudes/hermes.md), section 7). Environ 2 jours.
+### 📋 0.13.0 à 0.13.2
 
-- **H1a, possible pendant la validation de la 0.12.7** : uniquement des fichiers nouveaux dans `Core/Hermes/`, le stockage chiffré de la clé (DPAPI) et leurs tests, sans toucher aux fichiers existants.
-- **H1b, après la validation de la 0.12.7** : bloc Hermes dans la page Modèles, appel par « Hermes, … » et par le launcher, carte de consentement pour les captures, avancement dans l’îlot.
-- Test de connexion qui vérifie aussi que le modèle du profil lit les images. Sans cela, aucune capture n’est envoyée.
-- Les captures passent par la même règle de confidentialité que la 0.12.8, désactivées par défaut pour Hermes.
+- **0.13.0 · Encoche (Island).** Refonte complète de l’îlot en haut de l’écran avec l’identité premium : états, cartes, réponses et consentements cohérents avec le curseur et les paramètres.
+- **0.13.1 · Menus, français et cohérence.** Nettoyage du menu de la zone de notification et des menus contextuels, traduction française complète de l’application, revue graphique de tous les composants.
+- **0.13.2 · Optimisation.** Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste.
 
-**📋 Hermes H2 · Missions Hermes.** Tâches longues via `/v1/runs`, suivi dans l’îlot et dans le panneau Agents, validations et questions lues par Estelle, arrêt à la voix, carte de résultat. La voie Codex héritée reste disponible. Environ 3 jours, après H1.
+Une étude courte sera rédigée avant chacune de ces versions, comme pour le curseur et l’écran.
 
-**📋 0.12.9 · Curseur Pley 1** ([spécification](etudes/curseur-anime.md)).
+### 💤 Ensuite
 
-- Nouvelle apparence originale « l’Éclat » : flèche violet Pley, étincelle, un rendu propre à chaque état (écoute, réflexion, parole, vol, pointage, recherche, introuvable).
-- Éclat par défaut pour les nouveaux profils et textes du curseur en français (validés par Pierre). Les apparences existantes restent disponibles et une préférence déjà choisie est conservée.
-- Respect de « Réduire les animations », du contraste élevé et de Narrateur.
-- Boucle d’animation arrêtée au repos, avec une sonde CPU et des captures avant/après dans la CI.
-- Cadre autour de la cible et anneau de recherche, à partir du rectangle et de la confiance livrés par la mission précédente.
-
-**💤 Curseur Pley 2.** Prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
-
-**Pourquoi cet ordre.** Le guidage précis corrige d’abord un défaut réel de la configuration préférée (Claude pointe parfois à côté) et produit le rectangle et la confiance que le nouveau curseur affiche. Les deux missions touchent `Core/Companion/OverlayModel.cs` : elles ne doivent pas tourner en même temps. Pierre a validé cet ordre le 30 novembre 2026.
-
-**Autres sujets prévus**
-
-- **Application entièrement en français** (objectif validé par Pierre) : traduire progressivement toute l’interface, en commençant par le contenu des lignes de réglage que la 0.12.7 laisse en anglais. Chaque version qui touche une interface la livre en français.
-- **Profil vocal préféré en un geste** : Parakeet Ultra, Claude et Pocket Estelle sélectionnés ensemble, avec vérification des prérequis (AVX2, clé Claude).
-- **Pocket TTS plus rapide** : moteur gardé en mémoire et lecture au fil de l’eau, pour supprimer le délai entre les morceaux ([étude](../windows/docs/natural-voice-investigation.md)).
-
-## 💤 Plus tard
-
+- Fonctions avancées de productivité façon Raycast : presse-papiers, extraits de texte, gestion des fenêtres, extensions.
+- **Curseur Pley 2** : prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
 - Signature de l’installateur, publication de releases et mises à jour automatiques par Velopack (canal `pleycompanion-win-x64`, aujourd’hui désactivé). Demande une phase de validation distincte.
 - Version macOS de PleyCompanion à partir du code macOS hérité.
-- Remplacement complet de Raycast : extensions, presse-papiers, extraits de texte, gestion des fenêtres.
+
+### 💤 Hermes, reporté
+
+Décision de Pierre du 30 novembre 2026 : Hermes est une extension facultative, à intégrer quand le produit principal sera mature. Les missions H1 et H2 sont suspendues. Aucun développement et aucune configuration de serveur ne sont demandés pour le moment. L’[étude Hermes](etudes/hermes.md) est conservée avec les décisions déjà prises (Claude assistant rapide, Hermes orchestrateur, réseau privé, profil dédié limité, clé chiffrée, captures désactivées par défaut, appel par la voix et le launcher).
+
+## Bases déjà présentes dans le code
+
+- **Curseur** : overlay transparent par moniteur, vols en arc de Bézier, bulle de texte, styles de pointeur (`Windows/Overlay/OverlayWindow.cs`, `Core/Pointing/CursorFlightPlanner.cs`, `Core/Pointing/PointerLook.cs`).
+- **Écran** : capture GDI par moniteur avec exclusion des fenêtres du compagnon, OCR `Windows.Media.Ocr`, UI Automation, onglets de navigateur, balises `[POINT:x,y:label:screenN]` et ancrage par modèle de vision (`Windows/Platform/ScreenCapture.cs`, `Core/Pointing/*`, `Core/Answers/ScreenElementGrounding.cs`).
+- **Encoche** : îlot en haut de chaque écran, hérité d’OpenClicky (`Windows/Island/`).
+- **Fournisseurs** : Claude, OpenAI, OpenRouter, Gemini, Groq, Mistral, xAI, Ollama, LM Studio, serveur compatible OpenAI, Claude Code, Codex (`Core/Providers/AnswerSource.cs`).
 
 ## Comment cette feuille de route évolue
 
 - Une version passe à ✅ quand Pierre l’a validée sur son PC et que la PR est fusionnée avec son accord.
-- Une étude passe de 🔎 à 📋 quand sa spécification est rendue et que Pierre a validé l’ordre des versions.
+- Une version passe de 📋 à 🚧 quand sa mission démarre, après la fusion de la précédente.
 - Toute nouvelle demande de Pierre est ajoutée ici avant d’être développée.

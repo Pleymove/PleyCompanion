@@ -3,6 +3,8 @@
 Version 2 du 30/11/2026, mise à jour avec les décisions de Pierre. Auteur : Claude (mission 5). Statut : étude, aucun code modifié.
 Chemin dans le dépôt : `docs/etudes/hermes.md`. **Le dépôt est public** : ce document ne contient ni nom ni adresse de serveur, ni nom de profil personnel, ni secret.
 
+> **Statut au 30/11/2026, 13 h : suspendu.** Pierre recentre PleyCompanion sur le fonctionnement autonome semi-local (Parakeet, Pocket TTS Estelle, API Claude). Hermes devient une extension facultative à long terme, reportée jusqu'à ce que le produit principal soit mûr. Les missions H1 et H2 ne sont pas engagées ; cette étude est conservée telle quelle pour la reprise.
+
 Légende : **[vérifié]** lu dans le code ou la documentation officielle · **[à vérifier]** à confirmer sur l'instance réelle.
 
 ---

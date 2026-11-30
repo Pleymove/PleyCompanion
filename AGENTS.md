@@ -6,24 +6,24 @@ PleyCompanion est un fork sous licence MIT d’[OpenClicky](https://github.com/p
 
 ## Vision
 
-Un assistant desktop qui remplace progressivement Raycast, Handy et HeyClicky, sans abonnement supplémentaire obligatoire.
+Un assistant desktop autonome et semi-local qui remplace progressivement Raycast, Handy et HeyClicky, sans abonnement supplémentaire obligatoire.
 
 - Launcher et outils de productivité (Alt + Espace).
 - Dictée vocale universelle.
 - Assistant vocal naturel en français.
 - Curseur IA animé.
 - Compréhension de l’écran et guidage visuel.
-- Intégration de l’orchestrateur personnel Hermes.
+- Plus tard, en extension facultative : intégration de l’orchestrateur personnel Hermes (reportée, voir la [feuille de route](docs/ROADMAP.md)).
 - Fournisseurs IA et modèles vocaux interchangeables (STT, TTS, LLM).
 
-Configuration vocale préférée du propriétaire : Parakeet Ultra (STT), Claude (LLM), Pocket TTS Estelle (TTS).
+Configuration cible : Parakeet Ultra en local (STT), Pocket TTS Estelle en local (TTS), API Claude pour l’intelligence et la vision.
 
 Objectif de langue : toute l’application en français. Chaque nouvelle interface ou interface modifiée est livrée en français.
 
 ## État actuel
 
 - Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- Prochaine version : **0.12.7**, refonte premium des paramètres et du gestionnaire de modèles vocaux. Voir la [feuille de route](docs/ROADMAP.md).
+- En validation : **0.12.7**, paramètres et gestionnaire de modèles vocaux premium. Ensuite : 0.12.8 curseur Éclat, 0.12.9 compréhension de l’écran, 0.13.0 encoche, 0.13.1 menus et français, 0.13.2 optimisation. Voir la [feuille de route](docs/ROADMAP.md).
 - L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées.
 
 ## Organisation de l’équipe
@@ -70,7 +70,7 @@ Documentation technique Windows :
 
 ## Direction artistique
 
-- Identité premium graphite et violet.
+- Identité premium graphite et violet, **commune à tous les composants** : launcher, paramètres, curseur, encoche, menus, bulles et notifications.
 - Références : Raycast pour le launcher, Handy pour les paramètres, HeyClicky pour le compagnon animé.
 - Toute nouvelle interface WPF importe `Theme/PleyPremium.xaml` et utilise explicitement les clés `Pley.*`. Ne pas renommer, supprimer ou changer le sens des ressources `Pley.*` introduites en 0.12.6 : ajouter de nouvelles clés plutôt que modifier les existantes.
 - Respecter le contraste élevé, la préférence Windows d’animations et le réglage Réduire les animations (`PleyAppearance`).

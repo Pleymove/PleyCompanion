@@ -6,9 +6,9 @@ Une étude prépare une future mission de développement sans modifier le code. 
 
 | Étude | Document | État |
 |---|---|---|
-| Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 📝 spécification rendue |
-| Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 📝 spécification rendue |
-| Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 📝 spécification rendue |
+| Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 📝 spécification rendue, mission 0.12.8 |
+| Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 📝 spécification rendue, mission 0.12.9 |
+| Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 💤 suspendue, conservée pour plus tard |
 
 ## Format d’une étude
 
