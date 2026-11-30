@@ -58,7 +58,11 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         var outcome = ModelInstallState.Installed;
         try
         {
-            await Package.Download.InstallAsync(Package.Folder,
+            if (Package.InstallOverride is { } install)
+            {
+                await install(Package.Folder, fraction => SetState(fraction >= 1 ? ModelInstallState.Unpacking : ModelInstallState.Downloading(fraction)), cancellation.Token).ConfigureAwait(false);
+            }
+            else await Package.Download.InstallAsync(Package.Folder,
                 fraction => SetState(fraction >= 1 ? ModelInstallState.Unpacking : ModelInstallState.Downloading(fraction)),
                 processes, cancellation.Token,
                 staging => Package.HasRequiredFiles(Path.Combine(staging, Package.ArchiveFolder))).ConfigureAwait(false);
@@ -136,6 +140,17 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         {
             inference.Release();
         }
+    }
+
+    protected async Task<T> WithInstalledModelAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+    {
+        await inference.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!IsModelInstalled) throw new InvalidOperationException("Téléchargez " + Info.Name + " dans les paramètres de synthèse vocale.");
+            return await action().ConfigureAwait(false);
+        }
+        finally { inference.Release(); }
     }
 
     // The helper exits after 180 seconds without a request. A later request restarts it on demand.

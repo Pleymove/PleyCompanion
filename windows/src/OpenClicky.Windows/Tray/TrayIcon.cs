@@ -37,6 +37,8 @@ public sealed class TrayIcon : IDisposable
 
     public event Action? AgentModeToggled;
     public event Action? LauncherRequested;
+    public event Action? LauncherShortcutRetryRequested;
+    public void NotifyLauncherShortcut(string message) => notifyIcon.ShowBalloonTip(5000, "Lanceur PleyCompanion", message, ToolTipIcon.Info);
     public void NotifyShortcutConflict() => notifyIcon.ShowBalloonTip(5000, "Lanceur PleyCompanion",
         "Raccourci indisponible. Ouvrez le lanceur depuis ce menu pour le modifier.", ToolTipIcon.Info);
     public event Action? OpenWindowRequested;
@@ -91,6 +93,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item($"Open {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir le lanceur", () => LauncherRequested?.Invoke()));
+        menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
         menu.Items.Add(Item("Open the Island", () => OpenIslandRequested?.Invoke()));
         menu.Items.Add(Item("Settings…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
         menu.Items.Add(Item("Replay Welcome…", () => ReplayWelcomeRequested?.Invoke()));

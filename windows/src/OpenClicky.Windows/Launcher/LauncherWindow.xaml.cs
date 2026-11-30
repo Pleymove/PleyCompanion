@@ -26,6 +26,9 @@ public partial class LauncherWindow : Window
     private CancellationTokenSource? pending;
     private bool filesOnly;
     private int registeredId;
+    private int selectedShortcut;
+    internal int ShortcutError { get; private set; }
+    internal int HotkeyMessages { get; private set; }
     private bool closing;
     private nint previous;
     private string shortcutLabel = "";
@@ -52,6 +55,10 @@ public partial class LauncherWindow : Window
             item.Click += (_, _) => Bind(choice, true);
             menu.Items.Add(item);
         }
+        menu.Items.Add(new Separator());
+        var retry = new MenuItem { Header = "Réessayer le raccourci" };
+        retry.Click += (_, _) => RetryShortcut();
+        menu.Items.Add(retry);
         Shortcut.Click += (_, _) => { menu.PlacementTarget = Shortcut; menu.IsOpen = true; };
         PreviewKeyDown += OnKey;
         Query.TextChanged += (_, _) => Refresh();
@@ -65,19 +72,31 @@ public partial class LauncherWindow : Window
         catch (Exception e) { AppLog.Write($"launcher catalog: {e.Message}"); }
     }
 
+    internal void RetryShortcut()
+    {
+        if (HasShortcut) UnregisterHotKey(handle, registeredId);
+        registeredId = 0;
+        Bind(selectedShortcut, false);
+    }
+
     private void Bind(int choice, bool persist)
     {
+        selectedShortcut = choice;
         var binding = Bindings[choice];
         if (HasShortcut && shortcutLabel == binding.Name) return;
         int nextId = registeredId == 1 ? 2 : 1;
         if (!RegisterHotKey(handle, nextId, binding.Mod | 0x4000, binding.Key))
         {
-            Status.Text = $"{binding.Name} indisponible (Windows ou Raycast). " +
+            ShortcutError = Marshal.GetLastWin32Error();
+            AppLog.Write($"launcher: RegisterHotKey failed hwnd=0x{handle:X} id={nextId} shortcut={binding.Name} error={ShortcutError} ({new System.ComponentModel.Win32Exception(ShortcutError).Message}) saved={preferences.GetInt("launcher.shortcut")}");
+            Status.Text = $"{binding.Name} indisponible (erreur Windows {ShortcutError}). " +
                 (HasShortcut ? $"{shortcutLabel} reste actif." : "Choisissez un autre raccourci.");
             if (!HasShortcut) shortcutLabel = binding.Name;
             return;
         }
         if (HasShortcut) UnregisterHotKey(handle, registeredId);
+        ShortcutError = 0;
+        AppLog.Write($"launcher: RegisterHotKey success hwnd=0x{handle:X} id={nextId} shortcut={binding.Name}");
         registeredId = nextId;
         shortcutLabel = binding.Name;
         if (persist) preferences.Set("launcher.shortcut", choice);
@@ -90,7 +109,7 @@ public partial class LauncherWindow : Window
 
     private nint Messages(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
-        if (msg == 0x312 && wParam == registeredId) { handled = true; Toggle(); }
+        if (msg == 0x312 && registeredId != 0 && wParam == registeredId) { HotkeyMessages++; AppLog.Write($"launcher: WM_HOTKEY hwnd=0x{hwnd:X} id={wParam}"); handled = true; Toggle(); }
         return 0;
     }
 
@@ -231,7 +250,7 @@ public partial class LauncherWindow : Window
         catch (Exception e) { Show(); Activate(); Status.Text = e.Message; }
     }
 
-    [DllImport("user32")] private static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint key);
+    [DllImport("user32", SetLastError = true)] private static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint key);
     [DllImport("user32")] private static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport("user32")] private static extern nint MonitorFromWindow(nint hwnd, uint flags);
     [DllImport("user32")] private static extern bool SetForegroundWindow(nint hwnd);

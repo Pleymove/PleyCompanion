@@ -12,10 +12,10 @@ public class LocalSpeechVoice(LocalTtsModel model, IProcessRunner processes, str
 
     public void PrepareForAnswer()
     {
-        if (SpeechVoiceChoices.Current() == Model.Choice) WarmUp(() => AudioAsync("ok"));
+        if (Model.Choice != SpeechVoiceChoice.Pocket && SpeechVoiceChoices.Current() == Model.Choice) WarmUp(() => AudioAsync("ok"));
     }
 
-    public async Task<byte[]> AudioAsync(string text, string? languageCode = null, CancellationToken cancellationToken = default)
+    public virtual async Task<byte[]> AudioAsync(string text, string? languageCode = null, CancellationToken cancellationToken = default)
     {
         languageCode ??= ReplyLanguage.CurrentCode;
         var speaker = Model.SpeakerFor(languageCode, PickedSpeaker())

@@ -306,7 +306,7 @@ internal static class SmokeCommands
         var scratch = Directory.CreateTempSubdirectory("pley-voice-smoke-").FullName;
         OpenClickyPaths.OverrideRoots(scratch, scratch);
         using var report = new StreamWriter(reportPath) { AutoFlush = true };
-        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(12));
         var cancellationToken = deadline.Token;
         const string sentence = "Bonjour, j’ai préparé le café. Où est passée la clé ?";
         try
@@ -330,6 +330,9 @@ internal static class SmokeCommands
                 var wav = await kokoro.AudioAsync(sentence, "fr", cancellationToken);
                 var ttsMilliseconds = timer.Elapsed.TotalMilliseconds;
                 using var reader = new WaveFileReader(new MemoryStream(wav));
+                if (iteration == 1)
+                    await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "kokoro-fr.wav"), wav, cancellationToken);
+                report.WriteLine(FormattableString.Invariant($"Kokoro run {iteration} complete-audio RTF: {ttsMilliseconds / 1000 / reader.TotalTime.TotalSeconds:F3}"));
                 var samples = ReadMono16k(reader.ToSampleProvider());
                 var pcm = BuddyPCM16AudioConverter.FloatToPcm16(samples);
                 timer.Restart();
@@ -343,7 +346,7 @@ internal static class SmokeCommands
 
             await kokoro.UnloadAsync();
             await parakeet.UnloadAsync();
-            await VoiceModelManagerSmokeAsync(report, cancellationToken);
+            await VoiceModelManagerSmokeAsync(report, reportPath, sentence, cancellationToken);
             return 0;
         }
         catch (Exception error)
@@ -359,7 +362,7 @@ internal static class SmokeCommands
         }
     }
 
-    private static async Task VoiceModelManagerSmokeAsync(TextWriter report, CancellationToken cancellationToken)
+    private static async Task VoiceModelManagerSmokeAsync(TextWriter report, string reportPath, string phrase, CancellationToken cancellationToken)
     {
         var runtime = VoiceModelRuntime.Shared!;
         var piper = runtime.FindVoice(SpeechVoiceChoice.Piper)!;
@@ -397,14 +400,15 @@ internal static class SmokeCommands
             || settings.Engine != DictationEngineChoice.Parakeet || OpenClickyConfiguration.Settings.KokoroSpeaker != 30)
             throw new InvalidOperationException("The selected models did not persist or changed the Kokoro speaker.");
 
-        const string phrase = "Bonjour, ceci est un test de reconnaissance vocale en français.";
         var timer = Stopwatch.StartNew();
         var wav = await CloudVoiceSpeaker.AudioAsync(phrase, SpeechVoiceChoices.Current(), cancellationToken: cancellationToken);
+        var generationTime = timer.Elapsed;
+        await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "piper-fr.wav"), wav, cancellationToken);
         using var reader = new WaveFileReader(new MemoryStream(wav));
         if (reader.WaveFormat.SampleRate != 22_050 || reader.TotalTime.TotalSeconds < 1)
             throw new InvalidOperationException("Piper did not return the expected French audio.");
         var pcm = BuddyPCM16AudioConverter.FloatToPcm16(ReadMono16k(reader.ToSampleProvider()));
-        report.WriteLine(FormattableString.Invariant($"Piper generated {reader.TotalTime.TotalSeconds:F2} s in {timer.Elapsed.TotalMilliseconds:F0} ms."));
+        report.WriteLine(FormattableString.Invariant($"Piper generated {reader.TotalTime.TotalSeconds:F2} s in {generationTime.TotalMilliseconds:F0} ms; complete-audio RTF {generationTime.TotalSeconds / reader.TotalTime.TotalSeconds:F3}."));
 
         IOfflineSpeechRecognizer offline = new WindowsSpeechRecognizer();
         var dictation = DictationEngineResolver.MakeProvider(settings.Engine, settings, new DictationProviderFactory(offline));
@@ -423,8 +427,8 @@ internal static class SmokeCommands
                 localSession.RequestFinalTranscript();
                 var heard = await result.Task.WaitAsync(cancellationToken);
                 report.WriteLine(FormattableString.Invariant($"{name} through Ultra ({timer.Elapsed.TotalMilliseconds:F0} ms): {heard}"));
-                if (!heard.Contains("reconnaissance vocale", StringComparison.OrdinalIgnoreCase)
-                    || !heard.Contains("français", StringComparison.OrdinalIgnoreCase))
+                if (!heard.Contains("préparé", StringComparison.OrdinalIgnoreCase)
+                    || !heard.Contains("clé", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"{name} missed the expected French words.");
             }
             finally
@@ -432,6 +436,45 @@ internal static class SmokeCommands
                 session.Cancel();
             }
         }
+
+        var pocket = runtime.FindVoice(SpeechVoiceChoice.Pocket)!;
+        pocket.Download();
+        await WaitForModelAsync(() => pocket.State, cancellationToken);
+        if (SpeechVoiceChoices.Current() != SpeechVoiceChoice.Piper || ParakeetDictation.Current != ultra)
+            throw new InvalidOperationException("Pocket installation changed the user selection.");
+        // Preview through the same service used by Settings, before activation.
+        var preview = await pocket.AudioAsync(phrase, "fr", cancellationToken);
+        using (var previewReader = new WaveFileReader(new MemoryStream(preview)))
+            if (previewReader.TotalTime.TotalSeconds < 1) throw new InvalidOperationException("Pocket preview is empty.");
+        runtime.SelectVoice(VoiceModelCatalog.Pocket);
+        OpenClickyConfiguration.Reload();
+        if (SpeechVoiceChoices.Current() != SpeechVoiceChoice.Pocket || ParakeetDictation.Current != ultra)
+            throw new InvalidOperationException("Pocket activation did not persist or changed Ultra.");
+        timer.Restart();
+        var pocketWav = await CloudVoiceSpeaker.AudioAsync(phrase, SpeechVoiceChoices.Current(), cancellationToken: cancellationToken);
+        var pocketTime = timer.Elapsed;
+        await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "pocket-estelle-fr.wav"), pocketWav, cancellationToken);
+        using (var pocketReader = new WaveFileReader(new MemoryStream(pocketWav)))
+        {
+            report.WriteLine(FormattableString.Invariant($"Pocket assistant chunk: {pocketTime.TotalMilliseconds:F0} ms for {pocketReader.TotalTime.TotalSeconds:F2} s audio; complete-audio RTF {pocketTime.TotalSeconds / pocketReader.TotalTime.TotalSeconds:F3}."));
+            if (pocketReader.WaveFormat.SampleRate != 24_000 || pocketReader.TotalTime.TotalSeconds < 1)
+                throw new InvalidOperationException("Pocket assistant audio is invalid.");
+        }
+        using (var interrupted = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+        {
+            interrupted.CancelAfter(50);
+            try
+            {
+                await pocket.AudioAsync(string.Join(" ", Enumerable.Repeat(phrase, 20)), "fr", interrupted.Token);
+                throw new InvalidOperationException("Pocket generation was not cancelled.");
+            }
+            catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { }
+        }
+        await pocket.RemoveAsync();
+        if (pocket.IsModelInstalled || SpeechVoiceChoices.Current() != SpeechVoiceChoice.Kokoro)
+            throw new InvalidOperationException("Pocket removal or local fallback failed.");
+        report.WriteLine("Pocket: verified download, preview, persisted activation, assistant WAV, cancellation and removal passed; Ultra selection preserved.");
+        runtime.SelectVoice(VoiceModelCatalog.Piper);
 
         await runtime.RemoveRecognizerAsync(VoiceModelCatalog.ParakeetUltra);
         await piper.RemoveAsync();

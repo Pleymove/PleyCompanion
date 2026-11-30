@@ -1,0 +1,36 @@
+# Synthèse vocale naturelle : état de l'étude
+
+État : l'intégration 0.12.5 utilise désormais le moteur natif pour Estelle dans le catalogue, l'aperçu et les réponses de l'assistant. Le test de l'application publiée a validé téléchargement, activation persistée, génération, annulation et suppression. Voir [le guide actuel](../README.md#pocket-tts--estelle-0125) pour l'utilisation et les limitations. Les sections d'étude ci-dessous conservent les vérifications initiales ; le streaming natif et le maintien du moteur en mémoire sont reportés.
+
+## Pocket TTS
+
+- [Implémentation officielle](https://github.com/kyutai-labs/pocket-tts), code consulté au commit `9c26eb08dcdc4b2bcec88036f0e97f55db676610` : port Rust, binaires Windows x64, synthèse par blocs, modèles français et choix de voix. Les binaires x64 normaux demandent AVX2 ; une variante v2 existe pour les processeurs SSE4.2. Le code est MIT.
+- La configuration française distingue les [poids avec clonage](https://huggingface.co/kyutai/pocket-tts) des [poids sans clonage](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning). Les cartes indiquent CC BY 4.0 ; les poids avec clonage sont soumis à acceptation des conditions sur Hugging Face. La gestion du consentement et de l'accès doit être conçue avant toute option de clonage. Les licences des [enregistrements de référence](https://huggingface.co/kyutai/tts-voices) sont distinctes et doivent être vérifiées par voix.
+- La documentation officielle identifie Estelle comme voix française. Les fichiers et les embeddings compatibles avec la version exacte du modèle et du moteur restent à vérifier en exécutant une synthèse Windows ; il ne faut pas déduire que toutes les autres voix prédéfinies sont françaises.
+- Le port Rust applique la configuration de fin de phrase du modèle et ignore une détection EOS prématurée au début. Ce comportement mérite une comparaison avec les phrases longues et courtes ; il ne prouve pas l'absence de troncature pour tous les modèles. Un [signalement Sherpa](https://github.com/k2-fsa/sherpa-onnx/issues/3755) décrit des troncatures avec des exports français et une version précise de Sherpa. Cela ne permet pas de conclure que tous les exports ou versions actuels sont incompatibles.
+- Le serveur officiel diffuse le WAV progressivement, mais il faut encore valider le protocole, l'annulation, la durée de vie du processus et la lecture au fil de l'eau dans PleyCompanion. Le chemin actuel de `LocalSpeechVoice` attend un WAV complet : le simple ajout d'un modèle ne fournit pas le streaming.
+
+## Alternative Phonon
+
+Le moteur [xn-ptts](https://github.com/gradium-ai/xn-ptts) est proposé sous licences MIT/Apache-2.0 ; les droits des modèles sont distincts. [Phonon 40M français](https://huggingface.co/gradium/phonon-40m-fr) est annoncé sous CC BY-NC 4.0 avec accès soumis à conditions ; ce n'est pas une substitution générale sans restriction commerciale. Aucun essai de ce modèle n'a été effectué ici.
+
+## Critères de validation initiaux (historique)
+
+Épingler et vérifier les binaires, les poids et les voix, puis tester sur Windows x64 le téléchargement, l'installation, la sélection, la suppression, la prévisualisation, les longues phrases et l'arrêt pendant génération et lecture. Mesurer sur le même matériel la latence jusqu'au premier échantillon, les temps froid et chaud, le facteur temps réel et le pic mémoire du processus moteur. Contrôler la mise à niveau depuis 0.12.4 et écouter les WAV comparatifs avant toute conclusion perceptive.
+
+Le smoke test existant enregistre désormais `kokoro-fr.wav` et `piper-fr.wav` sur la même phrase dans l'artefact `windows-x64-voice-measurements`. Le rapport indique les temps de génération complète et le rapport durée de génération / durée audio ; ce n'est ni une mesure de premier son ni un benchmark contrôlé. Les fichiers et chiffres n'existent que si le job Windows a effectivement réussi à les produire.
+
+## Première synthèse Pocket sur Windows x64
+
+Le [job Windows du 29 novembre 2026](https://github.com/Pleymove/PleyCompanion/actions/runs/46272921199/job/141377649412) a exécuté le binaire officiel de la release `v4.0.1` (CLI 3.3.0) avec la configuration française, les poids sans clonage et l'embedding Estelle locaux. La sortie est disponible dans [l'artefact WAV](https://github.com/Pleymove/PleyCompanion/actions/runs/46272921199/artifacts/15314309688). Le WAV est structurellement valide ; aucune écoute ni vérification de l'intégralité de la phrase n'a été faite.
+
+Empreintes SHA-256 relevées lors de l'essai et désormais vérifiées par le script :
+
+- Archive Windows x64 : `98753041f2e65744b989776f87bccb93f1f574a08afe1890c5427ec94cd6309c` (correspond au SHA256SUMS de la release).
+- Poids français : `56366cfed6c25bfcd3bf4c61e66e06efaf52e78a5d06e1dcade1c588495bc699`.
+- Tokenizer : `6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f`.
+- Embedding Estelle : `d9efd55657f74ba9483caec23f9fd1d155e121b058feef86af3760d54ea8aa15`.
+
+La carte des voix Kyutai décrit l'enregistrement source d'Estelle `unmute-prod-website/developpeuse-3.wav` comme CC0 (les exceptions nommées dans la [carte](https://huggingface.co/kyutai/tts-voices) ne le concernent pas). Les poids restent soumis aux conditions CC BY 4.0 de leur dépôt. L'exécutable testé demande AVX2 selon la documentation officielle ; ce seul essai ne valide pas les machines plus anciennes.
+
+Le processus a mis 1,224 s pour générer un WAV de 3,04 s sur ce runner, chargement compris. Ce chiffre isolé n'est pas une mesure de latence du premier son ni une comparaison à chaud ou une mesure de mémoire.
