@@ -6,23 +6,27 @@ PleyCompanion est un fork sous licence MIT d’[OpenClicky](https://github.com/p
 
 ## Vision
 
-Un assistant desktop qui remplace progressivement Raycast, Handy et HeyClicky, sans abonnement supplémentaire obligatoire.
+Un assistant desktop autonome et semi-local qui remplace progressivement Raycast, Handy et HeyClicky, sans abonnement supplémentaire obligatoire.
 
 - Launcher et outils de productivité (Alt + Espace).
 - Dictée vocale universelle.
 - Assistant vocal naturel en français.
 - Curseur IA animé.
 - Compréhension de l’écran et guidage visuel.
-- Intégration de l’orchestrateur personnel Hermes.
+- Plus tard, en extension facultative : intégration de l’orchestrateur personnel Hermes (reportée, voir la [feuille de route](docs/ROADMAP.md)).
 - Fournisseurs IA et modèles vocaux interchangeables (STT, TTS, LLM).
 
-Configuration vocale préférée du propriétaire : Parakeet Ultra (STT), Claude (LLM), Pocket TTS Estelle (TTS).
+Configuration cible : Parakeet Ultra en local (STT), Pocket TTS Estelle en local (TTS), API Claude pour l’intelligence et la vision.
+
+Objectif de langue : toute l’application en français. Chaque nouvelle interface ou interface modifiée est livrée en français.
 
 ## État actuel
 
-- Version Windows validée et fusionnée : **0.12.6** (launcher premium et ressources `Pley.*`). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- Prochaine version : **0.12.7**, refonte premium des paramètres et du gestionnaire de modèles vocaux. Voir la [feuille de route](docs/ROADMAP.md).
-- L’installateur est non signé et conservé comme artefact GitHub Actions. Aucune release publique. Les mises à jour automatiques sont désactivées.
+- Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8) et **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
+- Brouillon de GitHub Release `v0.12.8` préparé. Sa publication attend l’autorisation explicite de Pierre.
+- Ensuite : 0.12.9 stabilisation et nettoyage (gel du menu, encoche trop rapide, références commerciales, options), première mise à jour distribuée depuis l’application, 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
+- PleyCompanion est entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
+- L’installateur est non signé. Aucune release n’est encore publique. Chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. La 0.12.9 sera la première vraie mise à jour distribuée depuis l’application. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
 ## Organisation de l’équipe
 
@@ -56,6 +60,7 @@ Documentation technique Windows :
 - [windows/docs/premium-launcher.md](windows/docs/premium-launcher.md) : système visuel `Pley.*` et protocole de validation graphique.
 - [windows/docs/natural-voice-investigation.md](windows/docs/natural-voice-investigation.md) : étude Pocket TTS.
 - [windows/docs/code-signing.md](windows/docs/code-signing.md) : état de la signature.
+- `windows/docs/updates.md` (à partir de la 0.12.8, PR #10) : mises à jour intégrées et procédure de publication GitHub Releases.
 
 ## Architecture Windows en bref
 
@@ -68,7 +73,7 @@ Documentation technique Windows :
 
 ## Direction artistique
 
-- Identité premium graphite et violet.
+- Identité premium graphite et violet, **commune à tous les composants** : launcher, paramètres, curseur, encoche, menus, bulles et notifications.
 - Références : Raycast pour le launcher, Handy pour les paramètres, HeyClicky pour le compagnon animé.
 - Toute nouvelle interface WPF importe `Theme/PleyPremium.xaml` et utilise explicitement les clés `Pley.*`. Ne pas renommer, supprimer ou changer le sens des ressources `Pley.*` introduites en 0.12.6 : ajouter de nouvelles clés plutôt que modifier les existantes.
 - Respecter le contraste élevé, la préférence Windows d’animations et le réglage Réduire les animations (`PleyAppearance`).
@@ -81,6 +86,7 @@ Documentation technique Windows :
 - Libre choix des modèles STT, TTS et LLM : aucun fournisseur ne devient obligatoire.
 - Ne jamais sacrifier une fonctionnalité validée pour en ajouter une nouvelle.
 - Respecter les protections Windows (UAC, champs sécurisés, fenêtres élevées, SmartScreen) et la confidentialité : audio, captures et textes restent sur le PC sauf choix explicite d’un service distant.
+- Le dépôt est public : n’y écrire aucun détail de l’infrastructure personnelle de Pierre (serveurs, adresses, profils Hermes, abonnements) ni de données professionnelles.
 - Compiler dans le cloud avec GitHub Actions. Aucun service payant ni secret supplémentaire sans accord de Pierre.
 
 ## Méthode de développement
@@ -105,11 +111,26 @@ Chaque version livrée suit cette liste. Une case non vérifiée est signalée c
    dotnet test tests/OpenClicky.Core.Tests -c Release --no-build
    ./installer/build-release.ps1
    ```
-4. Tests de non-régression : suite Core complète, voix et dictée, launcher, mise à niveau depuis la version précédente avec conservation des préférences, modèles et identifiants.
+4. Tests de non-régression : suite Core complète, voix et dictée, launcher, mise à niveau depuis la version précédente avec conservation des préférences, modèles et identifiants. À partir de la 0.12.8, ajouter la vraie mise à jour intégrée vers la nouvelle version (job `windows-update`).
 5. Installateur versionné `PleyCompanion-Setup.exe` et `SHA256SUMS.txt` dans l’artefact `PleyCompanion-windows-x64`.
 6. Changement graphique : captures avant/après (100, 125, 150 et 200 %) dans un artefact, comme pour le launcher 0.12.6.
 7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
 8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
+9. Écrire les nouveautés de la version dans `windows/release-notes/X.Y.Z.md` (obligatoire à partir de la 0.12.8) : elles s’affichent dans l’application et sur la GitHub Release.
+
+### Publier une version (à partir de la 0.12.8)
+
+Procédure détaillée : `windows/docs/updates.md` (PR #10).
+
+1. Après la fusion sur `main` avec l’accord de Pierre, `windows-publish.yml` prépare le **brouillon** de GitHub Release `vX.Y.Z`. Un brouillon est invisible pour les applications installées. Chaque version validée reçoit ainsi son brouillon, jamais une publication automatique.
+2. Pierre relit le brouillon (nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`).
+3. Publication **uniquement à la main et avec l’accord explicite de Pierre** : workflow `windows-publish.yml`, action `publier-brouillon`, confirmation `PUBLIER X.Y.Z`. Une version déjà publiée n’est jamais remplacée.
+4. Ensuite, `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub Releases, pas seulement le serveur local de test. Le résultat réel est rapporté à Pierre.
+
+Règles permanentes :
+
+- `PLEY_UPDATE_FEED` n’existe que dans les versions de test de la CI, compilées avec `build-release.ps1 -UpdateTestFeed`. Ces versions ne sont jamais publiées. Une version publique lit uniquement les GitHub Releases de ce dépôt, sans jeton.
+- Sans signature numérique, Windows SmartScreen, Smart App Control ou un antivirus peuvent afficher des avertissements ou bloquer l’exécution. Ne jamais promettre leur disparition ni expliquer comment les contourner.
 
 ## Règles de compte rendu
 
