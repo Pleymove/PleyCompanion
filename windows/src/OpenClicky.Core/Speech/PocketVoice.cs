@@ -28,7 +28,20 @@ public sealed class PocketVoice(IProcessRunner processes, string executablePath,
                     throw new InvalidOperationException("Pocket TTS a renvoyé un audio invalide.");
                 return wav;
             }
-            finally { if (File.Exists(output)) File.Delete(output); }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+            finally
+            {
+                // Process-tree termination can briefly retain the file handle on Windows.
+                for (int attempt = 0; attempt < 10 && File.Exists(output); attempt++)
+                {
+                    try { File.Delete(output); }
+                    catch (IOException) { await Task.Delay(20).ConfigureAwait(false); }
+                    catch (UnauthorizedAccessException) { break; }
+                }
+            }
         }, cancellationToken);
     }
 }

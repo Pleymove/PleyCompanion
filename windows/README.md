@@ -130,3 +130,13 @@ Le catalogue est chargé en arrière-plan au démarrage depuis le menu Démarrer
 La recherche de fichiers commence après deux caractères et utilise SYSTEMINDEX. Si le fournisseur est indisponible, le secours examine au plus 300 entrées directement dans chacun des dossiers Bureau, Documents et Téléchargements et garde cette liste une minute. La couverture dépend des emplacements indexés. Aucune requête IA pendant la saisie.
 
 Le workflow Windows produit le ZIP de l’installateur et un artefact windows-x64-launcher contenant le rendu PNG et deux mesures ponctuelles sur le runner. La latence du raccourci physique, le focus de dictée, les icônes Store et le placement entre écrans à DPI différents demandent une vérification interactive sous Windows 11.
+
+## Pocket TTS · Estelle (0.12.5)
+
+Dans **Paramètres → Synthèse vocale**, télécharger **Pocket TTS · Estelle**, puis choisir **Utiliser**. Le bouton **Écouter** génère un aperçu français ; **Supprimer** retire le moteur et ses poids. Le téléchargement seul ne change pas la voix sélectionnée. La sélection est conservée dans `shell.json` (`speechVoice: pocket-estelle`). Piper, Kokoro et les modèles Parakeet restent disponibles.
+
+Cette voix nécessite Windows x64 et AVX2. Le moteur Rust officiel Kyutai (release v4.0.1, CLI 3.3.0), les poids français sans clonage et l'embedding Estelle sont téléchargés à la demande et vérifiés par SHA-256. L'installation inclut les attributions : runtime MIT, poids CC BY 4.0, enregistrement source Estelle CC0. Aucun compte Hugging Face, abonnement ou GPU n'est nécessaire pour ces fichiers publics.
+
+Limitation de cette livraison : les réponses utilisent les morceaux déjà préparés par l'assistant. Chaque morceau démarre un processus natif et charge les poids, puis son WAV complet est lu. Il n'y a pas encore de streaming natif ni de moteur conservé en mémoire ; cela ajoute un délai entre les morceaux. L'annulation termine le processus de génération ; la lecture conserve son mécanisme d'arrêt existant. Le préchargement Pocket est désactivé pour éviter une synthèse supplémentaire inutile.
+
+Le test Windows du client publié vérifie le téléchargement, l'aperçu, l'activation persistée, la génération via `CloudVoiceSpeaker`, l'annulation et la suppression. Les WAV Pocket, Kokoro et Piper sont conservés dans `windows-x64-voice-measurements`. Le test d'installation exige une mise à niveau de 0.12.4 vers **0.12.5.0** et la conservation des paramètres et des fichiers de modèles témoins. Il ne remplace pas un essai manuel complet de conversation et d'écoute sur le PC de l'utilisateur.

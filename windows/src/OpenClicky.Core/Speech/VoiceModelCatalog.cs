@@ -62,7 +62,7 @@ public static class VoiceModelCatalog
 
     public static readonly LocalTtsModel Pocket = new(
         new("pocket-estelle", "Pocket TTS · Estelle", "Kyutai · CPU AVX2 · voix naturelle · sans clonage", "Français (France)", "Environ 250 Mo"),
-        new VoiceModelPackage("PocketEstelle", "french", new(new Uri(PocketModelFiles.BinaryUrl), PocketModelFiles.BinaryHash, 1),
+        new VoiceModelPackage("PocketEstelle", "french", new(new Uri(PocketModelFiles.BinaryUrl), PocketModelFiles.BinaryHash, 7_914_990),
             PocketModelFiles.IsInstalledIn) { InstallOverride = PocketModelFiles.InstallAsync },
         "--pley-pocket-helper", SpeechVoiceChoice.Pocket,
         (language, _) => language == "fr" ? new KokoroVoice.Speaker(0, "Estelle", "fr", "France") : null, _ => "fr");

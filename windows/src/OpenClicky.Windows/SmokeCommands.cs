@@ -450,10 +450,13 @@ internal static class SmokeCommands
         OpenClickyConfiguration.Reload();
         if (SpeechVoiceChoices.Current() != SpeechVoiceChoice.Pocket || ParakeetDictation.Current != ultra)
             throw new InvalidOperationException("Pocket activation did not persist or changed Ultra.");
+        timer.Restart();
         var pocketWav = await CloudVoiceSpeaker.AudioAsync(phrase, SpeechVoiceChoices.Current(), cancellationToken: cancellationToken);
+        var pocketTime = timer.Elapsed;
         await File.WriteAllBytesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "pocket-estelle-fr.wav"), pocketWav, cancellationToken);
         using (var pocketReader = new WaveFileReader(new MemoryStream(pocketWav)))
         {
+            report.WriteLine(FormattableString.Invariant($"Pocket assistant chunk: {pocketTime.TotalMilliseconds:F0} ms for {pocketReader.TotalTime.TotalSeconds:F2} s audio; complete-audio RTF {pocketTime.TotalSeconds / pocketReader.TotalTime.TotalSeconds:F3}."));
             if (pocketReader.WaveFormat.SampleRate != 24_000 || pocketReader.TotalTime.TotalSeconds < 1)
                 throw new InvalidOperationException("Pocket assistant audio is invalid.");
         }
