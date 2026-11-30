@@ -94,7 +94,7 @@ Le profil (réglages, clés, modèles, raccourcis) est vérifié à la fin. Rapp
 
 Le job `windows-update` du workflow « Windows x64 - build, tests and installer » réalise une vraie mise à jour sur le runner Windows :
 
-1. Il construit, en versions de test des mises à jour (`-UpdateTestFeed`), la 0.12.8 et une version `0.12.9-updatetest.1` jamais publiée, avec son paquet différentiel.
+1. Il construit, en versions de test des mises à jour (`-UpdateTestFeed`), la version courante et la suivante (0.12.10 et 0.12.11 pour la 0.12.10), jamais publiées, la seconde avec son paquet différentiel. Depuis la 0.12.10, la version suivante ne porte plus d’étiquette comme `-updatetest.1` : en canal Stable, l’application refuse toute version avec étiquette de préversion.
 2. Il installe la 0.12.8 avec `PleyCompanion-Setup.exe` et crée un profil avec réglages, fausses clés API, marqueurs de modèles Parakeet Ultra et Pocket Estelle et raccourcis.
 3. `scripts/update-feed-server.py` sert le flux sur `127.0.0.1` dans plusieurs situations. La variable `PLEY_UPDATE_FEED`, lue seulement par ces versions de test et seulement pour une adresse locale, y redirige l’application installée.
 4. Scénarios (`scripts/test-update.ps1`) : connexion impossible, paquets invalides, delta invalide avec repli sur le paquet complet, téléchargement coupé à mi-parcours puis « Réessayer », et enfin la vraie mise à jour : l’application est ouverte sur le panneau et `scripts/update-ui-driver.ps1` appuie par UI Automation sur « Rechercher les mises à jour », « Télécharger », puis « Installer et redémarrer ». Le test attend le redémarrage en 0.12.9 et vérifie que le profil est intact.
