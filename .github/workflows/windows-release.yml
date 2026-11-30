@@ -169,15 +169,6 @@ jobs:
             $summary += "| $($revision.Name) | $count |"
           }
           $summary >> $env:GITHUB_STEP_SUMMARY
-          # TEMPORARY review aid (removed before merge): a few captures inline in the log.
-          $keys = @('recognition-dark', 'recognition-light', 'synthesis-dark', 'dictation-dark', 'dictation-light', 'general-dark', 'privacy-light', 'search-dark', 'clicky-pointer-dark', 'account-dark')
-          foreach ($revision in @('after-0.12.7', 'before-0.12.6')) {
-            foreach ($key in $keys) {
-              if ($revision -eq 'before-0.12.6' -and $key -notin @('recognition-dark', 'dictation-light')) { continue }
-              $png = Join-Path $folder "$revision/window-$key.png"
-              if (Test-Path $png) { "PLEYPNG $revision/$key " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)) }
-            }
-          }
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.settings-shots.outcome == 'success' || steps.settings-shots.outcome == 'failure') }}
