@@ -65,6 +65,7 @@ public sealed class ClipLauncherAndDeliveryTests
         Assert.Equal("dernière copie", rows[1].Title);
         Assert.Contains("épinglé", rows[0].Subtitle);
         Assert.Contains("Microsoft Word", rows[0].Subtitle);
+        Assert.All(rows, row => Assert.True(row.IsPrivate));
         Assert.True(ClipLauncherProvider.IsScoped(new LauncherQuery("presse-papiers facture")));
     }
 

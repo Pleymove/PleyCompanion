@@ -121,6 +121,8 @@ public sealed class ClipLauncherProvider : ILauncherProvider
             new LauncherAction("Copier", invocation => Deliver(id, invocation.TargetWindow, ClipDeliveryMode.Copy)))
         {
             Actions = store.IsReadOnly ? [actions[1]] : actions,
+            // Never remembered by the launcher (frequents, favourites, aliases): a copy's text never reaches launcher.json.
+            IsPrivate = true,
             Preview = item.Kind == ClipKind.Image ? null : Preview(item, details),
             LoadPreview = item.Kind == ClipKind.Image ? cancellation => Task.Run(() => ImagePreview(item, details), cancellation) : null,
         };
