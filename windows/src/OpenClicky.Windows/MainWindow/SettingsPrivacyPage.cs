@@ -28,6 +28,8 @@ internal sealed partial class SettingsRowFactory
                 return PreferenceToggleRow(item, query, ScreenPrivacySettings.PausedKey, false);
             case ScreenPrivacySettings.HidePrivateBrowsingKey:
                 return PreferenceToggleRow(item, query, ScreenPrivacySettings.HidePrivateBrowsingKey, true);
+            case ScreenPrivacySettings.MaskPasswordFieldsKey:
+                return PreferenceToggleRow(item, query, ScreenPrivacySettings.MaskPasswordFieldsKey, true);
             case ScreenPrivacySettings.ExcludedAppsKey:
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, ExcludedAppsBox()));
             case "privacy.readNearbyText":

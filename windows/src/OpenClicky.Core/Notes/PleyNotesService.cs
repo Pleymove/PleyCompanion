@@ -70,7 +70,7 @@ public sealed class PleyNotesService : IAnswerNotes
     /// <summary>A new personal note from the launcher or a spoken command; opened unless asked otherwise.</summary>
     public PleyNote Create(string content, string title = "", bool open = true)
     {
-        var note = Store.Create(title, content, NoteOrigin.Personal, window: new NoteWindowState { IsOpen = open });
+        var note = Store.Create(title, content, NoteOrigin.Personal, window: Store.NewWindow(open));
         if (open) Windows?.Open(note.Id, activate: true);
         return note;
     }
@@ -88,7 +88,7 @@ public sealed class PleyNotesService : IAnswerNotes
             Windows?.Open(previousId, activate: false);
             return Store.Find(previousId)!;
         }
-        var note = Store.Create(title, answer, NoteOrigin.Assistant, isKept: false, new NoteWindowState { IsOpen = true });
+        var note = Store.Create(title, answer, NoteOrigin.Assistant, isKept: false, Store.NewWindow(true));
         temporaryAnswerId = note.Id;
         Windows?.Open(note.Id, activate: false);
         return note;
@@ -96,7 +96,7 @@ public sealed class PleyNotesService : IAnswerNotes
 
     public PleyNote Keep(string title, string content, bool open = true)
     {
-        var note = Store.Create(title, content, NoteOrigin.Assistant, isKept: true, new NoteWindowState { IsOpen = open });
+        var note = Store.Create(title, content, NoteOrigin.Assistant, isKept: true, Store.NewWindow(open));
         if (open) Windows?.Open(note.Id, activate: false);
         return note;
     }
@@ -139,12 +139,16 @@ public sealed class PleyNotesService : IAnswerNotes
                 Windows?.Open(note.Id, activate: true);
                 return new(true, $"Note « {note.DisplayTitle} » ouverte.");
             case NoteVoiceCommand.KeepLastAnswer:
-                if (temporaryAnswerId is { } shownId && Store.Find(shownId) is { IsDeleted: false } shown)
+                // The note on screen is reused only when it shows the last answer: after a long answer A then a short
+                // answer B, « garde ta réponse » keeps B (Codex review, PR #21).
+                var hasLast = lastAnswer is { } latest && latest.Answer.Trim().Length > 0;
+                if (temporaryAnswerId is { } shownId && Store.Find(shownId) is { IsDeleted: false } shown
+                    && (!hasLast || shown.Content == lastAnswer!.Value.Answer))
                 {
                     Store.Keep(shown.Id);
                     return new(true, $"Réponse gardée dans la note « {shown.DisplayTitle} ».");
                 }
-                if (lastAnswer is not { } last || last.Answer.Trim().Length == 0)
+                if (lastAnswer is not { } last || !hasLast)
                     return new(false, "Je n’ai pas encore de réponse à garder.");
                 var kept = Keep(AnswerTitle(last.Question), last.Answer);
                 return new(true, $"Réponse gardée dans la note « {kept.DisplayTitle} ».");

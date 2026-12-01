@@ -205,8 +205,15 @@ internal static class CursorProbe
                 ulong? lastThreadCycles = null;
                 var frameClock = Stopwatch.StartNew();
                 double? lastFrameAt = null;
+                var recording = true;
                 EventHandler onFrame = (_, _) =>
                 {
+                    if (!recording)
+                    {
+                        lastThreadCycles = null;
+                        lastFrameAt = null;
+                        return;
+                    }
                     QueryThreadCycleTime(GetCurrentThread(), out var cycles);
                     if (lastThreadCycles is { } last) renderWork.Add((cycles - last) / CyclesPerMillisecond);
                     lastThreadCycles = cycles;
@@ -216,6 +223,7 @@ internal static class CursorProbe
                 };
                 CompositionTarget.Rendering += onFrame;
                 var startsAtOnce = 0;
+                long memoryMiddle = 0, managedMiddle = 0;
                 var flightClock = Stopwatch.StartNew();
                 for (var flight = 0; flight < Flights; flight++)
                 {
@@ -223,6 +231,20 @@ internal static class CursorProbe
                     model.PointAt(target, frame, "Ici");
                     if (Field(window, "currentFlight") is not null) startsAtOnce++;
                     await WaitForMode(window, "PointingAtTarget", 4000);
+                    if (flight == Flights / 2 - 1)
+                    {
+                        // Halfway, the same reading as before and after, outside the frame statistics: what the second
+                        // half adds is the leak test, since one-time costs land in the first.
+                        recording = false;
+                        flightClock.Stop();
+                        await WaitForMode(window, "FollowingCursor", 10000);
+                        ForceCollection();
+                        memoryMiddle = Process.GetCurrentProcess().PrivateMemorySize64;
+                        managedMiddle = GC.GetTotalMemory(forceFullCollection: true);
+                        await Task.Delay(500);
+                        flightClock.Start();
+                        recording = true;
+                    }
                 }
                 var flightSeconds = flightClock.Elapsed.TotalSeconds;
                 CompositionTarget.Rendering -= onFrame;
@@ -263,6 +285,8 @@ internal static class CursorProbe
                     privateMemoryAfterFlightsBytes = memoryAfter,
                     privateMemoryGrowthBytes = memoryAfter - memoryBefore,
                     managedMemoryGrowthBytes = managedAfter - managedBefore,
+                    privateMemorySecondHalfGrowthBytes = memoryAfter - memoryMiddle,
+                    managedMemorySecondHalfGrowthBytes = managedAfter - managedMiddle,
                 };
                 File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
                 notes.AddRange([
@@ -272,7 +296,7 @@ internal static class CursorProbe
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
                     $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
                     $"frame pacing in flight p50/p95: {metrics.frameIntervalP50Ms:F1}/{metrics.frameIntervalP95Ms:F1} ms, {metrics.longFramesPercent:F1} % of frames after a gap over 25 ms",
-                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB (managed heap {(managedAfter - managedBefore) / 1048576.0:+0.00;-0.00} MB)",
+                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB (managed heap {(managedAfter - managedBefore) / 1048576.0:+0.00;-0.00} MB), of which the last {Flights - Flights / 2}: {(memoryAfter - memoryMiddle) / 1048576.0:+0.00;-0.00} MB (managed heap {(managedAfter - managedMiddle) / 1048576.0:+0.00;-0.00} MB)",
                     "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
                 ]);
                 File.WriteAllLines(Path.Combine(folder, "timings.txt"), notes);

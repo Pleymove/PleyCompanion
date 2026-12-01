@@ -3,7 +3,7 @@
 // (a password manager) or a private browsing window is in front; otherwise excluded and private windows behind, and the
 // password fields of the window in front, are painted over before the image is encoded.
 //
-// The wiring (capture masks, settings page, tray entry, island indicator) comes in the next step of the mission.
+// The wiring is in CompanionManager.ScreenUnderstanding.cs (capture masks), the settings page and the tray entry.
 
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
@@ -100,6 +100,29 @@ public static class ScreenPrivacyPolicy
         }
         if (settings.MaskPasswordFields) masks.AddRange(passwordFieldBounds.Where(field => !field.IsEmpty));
         return new ScreenDecision.Send(masks);
+    }
+
+    /// <summary>
+    /// <see cref="Decide"/> with the password fields read only when they matter: not when the screen is withheld, not
+    /// when the setting is off. A reading that fails leaves the fields unmasked (they show dots) and is reported.
+    /// </summary>
+    public static async Task<ScreenDecision> DecideAsync(ScreenPrivacySettings settings, OnScreenWindowInfo? foreground,
+        IReadOnlyList<OnScreenWindowInfo> visibleWindows, Func<CancellationToken, Task<IReadOnlyList<PixelRect>>> readPasswordFields,
+        Action<string>? log = null, CancellationToken cancellationToken = default)
+    {
+        var decision = Decide(settings, foreground, visibleWindows, []);
+        if (decision is not ScreenDecision.Send || !settings.MaskPasswordFields) return decision;
+        IReadOnlyList<PixelRect> fields;
+        try { fields = await readPasswordFields(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception error)
+        {
+            log?.Invoke($"screen privacy: password fields unreadable ({error.GetType().Name})");
+            return decision;
+        }
+        if (fields.Count == 0) return decision;
+        log?.Invoke($"screen privacy: {fields.Count} password field{(fields.Count == 1 ? "" : "s")} found");
+        return Decide(settings, foreground, visibleWindows, fields);
     }
 
     public static bool IsExcluded(OnScreenWindowInfo window, ScreenPrivacySettings settings) =>

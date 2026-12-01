@@ -186,6 +186,11 @@ jobs:
           Get-Content "$folder/results.txt"
           '### Pley Notes' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/results.txt" | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          # A few captures also go to the log as base64 (between markers), for a review without downloading the artifact.
+          foreach ($name in @('readability-busy-auto', 'readability-light-auto', 'menu-background-96dpi')) {
+            $png = Join-Path $folder "$name.png"
+            if (Test-Path $png) { "PLEY-PNG-BEGIN $name"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)); "PLEY-PNG-END $name" }
+          }
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.notes-probe.outcome == 'success' || steps.notes-probe.outcome == 'failure') }}

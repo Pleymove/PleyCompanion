@@ -152,8 +152,8 @@ public sealed partial class CompanionManager
     // MARK: - Screen privacy (0.13.2, L5)
 
     /// <summary>What a question may send of the screen now: decided before any capture from the windows on screen
-    /// (PleyCompanion's own left out) and the settings in preferences.json.</summary>
-    private ScreenDecision DecideScreenPrivacy()
+    /// (PleyCompanion's own left out), the password fields of the window in front and the settings in preferences.json.</summary>
+    private async Task<ScreenDecision> DecideScreenPrivacyAsync(CancellationToken cancellationToken)
     {
         var settings = ScreenPrivacySettings.Load(preferences);
         IReadOnlyList<OnScreenWindowInfo> visible;
@@ -175,15 +175,16 @@ public sealed partial class CompanionManager
         }
         catch (Exception) { }
         foreground ??= visible.Where(window => !window.IsToolWindow).OrderBy(window => window.ZOrder).FirstOrDefault();
-        return ScreenPrivacyPolicy.Decide(settings, foreground, visible, []);
+        return await ScreenPrivacyPolicy.DecideAsync(settings, foreground, visible,
+            services.FocusedElements.PasswordFieldsInForegroundWindowAsync, AppLog.Write, cancellationToken);
     }
 
     /// <summary>The screens a question sends, after the privacy decision: none when withheld (with the reason), else the
-    /// capture with excluded and private windows painted over.</summary>
+    /// capture with excluded and private windows, and password fields, painted over.</summary>
     private async Task<(IReadOnlyList<CompanionScreenCapture> Captures, ScreenWithheldReason? Withheld)> CaptureScreensPrivatelyAsync(
         string lane, bool cursorScreenOnly, CancellationToken cancellationToken)
     {
-        var decision = DecideScreenPrivacy();
+        var decision = await DecideScreenPrivacyAsync(cancellationToken);
         if (decision is ScreenDecision.Withhold withhold)
         {
             AppLog.Write($"{lane}: screen not sent ({withhold.Reason})");
@@ -199,6 +200,27 @@ public sealed partial class CompanionManager
     public static string NoScreenPromptLines(ScreenWithheldReason reason) =>
         $"\n\n{ScreenPrivacyPolicy.NoScreenPromptLine} no screenshot comes with this question, on purpose: never point, never draw, "
         + $"never describe the screen. start your reply with \"{ScreenPrivacyPolicy.SpokenSentence(reason)}\" then answer from what they said.";
+
+    /// <summary>What the fast voice is told on a turn that does not share the screen (screen privacy).</summary>
+    public static string RealtimeNoScreenNotice(ScreenWithheldReason reason) =>
+        $"{ScreenPrivacyPolicy.NoScreenPromptLine} No screenshot comes with this turn, on purpose, and earlier screenshots no longer "
+        + $"show what is on screen: never point, never click, never describe the screen. Start your reply with \"{ScreenPrivacyPolicy.SpokenSentence(reason)}\" then answer from what they said.";
+
+    /// <summary>
+    /// Screen privacy (0.13.2): the text a "rephrase this" would use (the focused text box, else the highlight) is read
+    /// only when the screen is shared. An excluded app or a private window in front is not read in any way.
+    /// </summary>
+    internal static async Task<(WritingTarget? Target, string? SelectedText)> ReadFrontAppTextAsync(ScreenWithheldReason? withheld,
+        Func<Task<WritingTarget?>> readWritingTarget, Func<Task<string?>> readSelectedText, Action<string>? log = null)
+    {
+        if (withheld is { } reason)
+        {
+            log?.Invoke($"ask: app in front not read ({reason})");
+            return (null, null);
+        }
+        var target = await readWritingTarget();
+        return (target, target is null ? await readSelectedText() : null);
+    }
 
     /// <summary>For the log: "element (high)", "point (medium)", "zone (low)".</summary>
     private static string Describe(FoundElement found) =>

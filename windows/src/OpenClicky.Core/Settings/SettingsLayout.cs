@@ -86,7 +86,7 @@ public static class SettingsLayout
     private static readonly IReadOnlyList<Group> PrivacyGroups =
     [
         new(DictationSettingsPage.Privacy, "Permissions", ["privacy.microphone", "calendar.access"]),
-        new(DictationSettingsPage.Privacy, "Écran", ["screen.paused", "screen.excludedApps", "screen.hidePrivateBrowsing", "privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
+        new(DictationSettingsPage.Privacy, "Écran", ["screen.paused", "screen.excludedApps", "screen.hidePrivateBrowsing", "screen.maskPasswordFields", "privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
             ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.

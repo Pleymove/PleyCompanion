@@ -32,8 +32,16 @@ using OpenClicky.Core.Providers;
 namespace OpenClicky.Core.Speech;
 
 /// <summary>The screen context attached to a Realtime turn: the JPEG the model sees, a caption with the
-/// pointer position, and the capture it came from, so `point_at` coordinates map back onto the display.</summary>
-public sealed record RealtimeScreenContext(byte[] Jpeg, string Caption, CompanionScreenCapture Capture);
+/// pointer position, and the capture it came from, so `point_at` coordinates map back onto the display.
+/// <see cref="Withheld"/> (screen privacy, 0.13.2): this turn does not share the screen on purpose.</summary>
+public sealed record RealtimeScreenContext(byte[] Jpeg, string Caption, CompanionScreenCapture? Capture)
+{
+    /// <summary>True for a turn whose screen was withheld: <see cref="Caption"/> is then what the model is told.</summary>
+    public bool IsWithheld { get; private init; }
+
+    /// <summary>No image, and the previous turn's screenshot, text and writing target are dropped.</summary>
+    public static RealtimeScreenContext Withheld(string notice) => new([], notice, null) { IsWithheld = true };
+}
 
 /// <summary>What a desktop action (the fast lane) said: the sentence for the person, and whether the
 /// arguments were refused rather than the action run.</summary>
@@ -1187,6 +1195,22 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
             Log("no screen context (screen capture failed?)");
             return;
         }
+        if (context.IsWithheld || context.Capture is null)
+        {
+            ForgetScreen();
+            TrySend(new JsonObject
+            {
+                ["type"] = "conversation.item.create",
+                ["item"] = new JsonObject
+                {
+                    ["type"] = "message",
+                    ["role"] = "user",
+                    ["content"] = new JsonArray(new JsonObject { ["type"] = "input_text", ["text"] = $"[Screen context, not spoken] {context.Caption}" }),
+                },
+            });
+            Log("screen withheld for this turn: previous screenshot dropped");
+            return;
+        }
         LastWritingTarget = null;
         if (WritingTargetProvider is { } writingTargetProvider)
         {
@@ -1218,6 +1242,22 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         lastScreenTextCancellation = textCancellation;
         lastScreenText = RecognizeScreenTextAsync(context.Jpeg, textCancellation.Token);
         Log($"screen attached ({context.Jpeg.Length / 1024} KB, {(int)(now() - started).TotalMilliseconds} ms)");
+    }
+
+    /// <summary>
+    /// Screen privacy (0.13.2): a turn that does not share the screen leaves nothing of the last one behind. point_at and
+    /// click then answer "no screenshot attached", a pointing still flying stops, and write_in_place has no target.
+    /// </summary>
+    private void ForgetScreen()
+    {
+        LastScreenCapture = null;
+        LastWritingTarget = null;
+        lastScreenTextCancellation?.Cancel();
+        lastScreenTextCancellation = null;
+        lastScreenText = null;
+        pointingCancellation.Cancel();
+        pointingCancellation = new CancellationTokenSource();
+        pointingChain = null;
     }
 
     private async Task<IReadOnlyList<ScreenTextLine>> RecognizeScreenTextAsync(byte[] jpeg, CancellationToken cancellationToken)

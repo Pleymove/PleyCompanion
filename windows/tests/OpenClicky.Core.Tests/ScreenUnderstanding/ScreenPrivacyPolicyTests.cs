@@ -72,6 +72,66 @@ public class ScreenPrivacyPolicyTests
     }
 
     [Fact]
+    public async Task PasswordFieldsAreReadOnlyWhenTheScreenIsSentAndTheSettingIsOn()
+    {
+        var field = new PixelRect(120, 220, 260, 28);
+        var reads = 0;
+        Task<IReadOnlyList<PixelRect>> Read(CancellationToken _)
+        {
+            reads++;
+            return Task.FromResult<IReadOnlyList<PixelRect>>([field]);
+        }
+
+        var sent = Assert.IsType<ScreenDecision.Send>(await ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default, Notepad, [Notepad, KeePass], Read));
+        Assert.Equal([KeePass.Bounds, field], sent.Masks);
+        Assert.Equal(1, reads);
+
+        Assert.IsType<ScreenDecision.Withhold>(await ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default with { Paused = true }, Notepad, [Notepad], Read));
+        Assert.IsType<ScreenDecision.Withhold>(await ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default, KeePass, [KeePass], Read));
+        var off = Assert.IsType<ScreenDecision.Send>(await ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default with { MaskPasswordFields = false }, Notepad, [Notepad], Read));
+        Assert.Empty(off.Masks);
+        Assert.Equal(1, reads);
+    }
+
+    [Fact]
+    public async Task AFailedPasswordReadingStillSendsTheOtherMasksAndSaysSo()
+    {
+        var log = new List<string>();
+        var decision = Assert.IsType<ScreenDecision.Send>(await ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default, Notepad, [Notepad, KeePass],
+            _ => throw new InvalidOperationException("uia"), log.Add));
+        Assert.Equal([KeePass.Bounds], decision.Masks);
+        Assert.Contains("screen privacy: password fields unreadable (InvalidOperationException)", log);
+    }
+
+    [Fact]
+    public async Task ACancelledQuestionStopsTheDecision()
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ScreenPrivacyPolicy.DecideAsync(ScreenPrivacySettings.Default, Notepad, [Notepad],
+            token => Task.FromCanceled<IReadOnlyList<PixelRect>>(token), cancellationToken: cancelled.Token));
+    }
+
+    [Fact]
+    public async Task AReaderWithoutPasswordSupportFindsNone()
+    {
+        IFocusedElementReader reader = new NoPasswordReader();
+        Assert.Empty(await reader.PasswordFieldsInForegroundWindowAsync());
+    }
+
+    private sealed class NoPasswordReader : IFocusedElementReader
+    {
+        public Task<FocusedFieldSnapshot> SnapshotAsync(CancellationToken cancellationToken = default) => Task.FromResult(FocusedFieldSnapshot.Unknown);
+        public Task<FocusedTextTarget?> FocusedTextTargetAsync(CancellationToken cancellationToken = default) => Task.FromResult<FocusedTextTarget?>(null);
+        public Task<bool> StillHasFocusAsync(FocusedTextTarget target, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        public Task<IReadOnlyList<string>> NearbyTermsAsync(int limit = 40, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<string?> SelectedTextAsync(CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task<string?> FocusedBoxTextAsync(int maximumCharacters = 6_000, CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+        public Task<IReadOnlyList<AccessibleControl>> CaptionedControlsInForegroundWindowAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<AccessibleControl>>([]);
+    }
+
+    [Fact]
     public void MinimisedWindowsNeedNoMask()
     {
         var minimised = KeePass with { IsMinimized = true };
@@ -118,6 +178,44 @@ public class ScreenPrivacyPolicyTests
 
 public class NoScreenPromptTests
 {
+    [Fact]
+    public async Task AWithheldScreenReadsNothingOfTheAppInFront()
+    {
+        var reads = new List<string>();
+        Task<OpenClicky.Core.Answers.WritingTarget?> ReadTarget()
+        {
+            reads.Add("target");
+            return Task.FromResult<OpenClicky.Core.Answers.WritingTarget?>(null);
+        }
+        Task<string?> ReadSelection()
+        {
+            reads.Add("selection");
+            return Task.FromResult<string?>("mot de passe copié");
+        }
+
+        foreach (var reason in Enum.GetValues<ScreenWithheldReason>())
+        {
+            var (target, selection) = await OpenClicky.Core.Companion.CompanionManager.ReadFrontAppTextAsync(reason, ReadTarget, ReadSelection);
+            Assert.Null(target);
+            Assert.Null(selection);
+        }
+        Assert.Empty(reads);
+
+        var (_, shared) = await OpenClicky.Core.Companion.CompanionManager.ReadFrontAppTextAsync(null, ReadTarget, ReadSelection);
+        Assert.Equal("mot de passe copié", shared);
+        Assert.Equal(["target", "selection"], reads);
+    }
+
+    [Fact]
+    public void TheFastVoiceIsToldNotToUseEarlierScreenshots()
+    {
+        var notice = OpenClicky.Core.Companion.CompanionManager.RealtimeNoScreenNotice(ScreenWithheldReason.PrivateBrowsing);
+        Assert.StartsWith("L'utilisateur n'a pas partagé son écran pour cette question.", notice);
+        Assert.Contains("earlier screenshots no longer show what is on screen", notice);
+        Assert.Contains("never click", notice);
+        Assert.Contains("\"Je ne regarde pas cette application.\"", notice);
+    }
+
     [Fact]
     public void TheQuestionSaysTheScreenWasNotSharedAndHowToStart()
     {
