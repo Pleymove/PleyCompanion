@@ -4,6 +4,7 @@
 // one reached (a request to /leak* would be a leak), `record` draws samples/fusee-fr-reply.md and saves screenshots and a
 // video of it into <outDir>. Fonts and icons are Linux's, not Windows'.
 // Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record]
+/* global window, document, drawStage -- code passed to page.evaluate runs in the browser page. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
