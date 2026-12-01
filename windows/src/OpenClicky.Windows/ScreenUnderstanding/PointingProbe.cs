@@ -253,6 +253,9 @@ internal static class PointingProbe
         markdown.AppendLine($"Confidentialité : champ de mot de passe trouvé par UI Automation : {(passwordFound ? "oui" : "NON")} ({passwordFields.Count} champ(s), p50 {Percentile(passwordTimes, 0.5):0} ms, p95 {Percentile(passwordTimes, 0.95):0} ms) ; masqué avant l'encodage : {(passwordMasked ? "oui" : "NON")}.");
         File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
 
+        // Capture engines (0.13.2, L4): Windows.Graphics.Capture against GDI, the windows kept out of captures, the border.
+        var engines = await MeasureEnginesAsync(folder, screens, windowCenter, markdown, report);
+
         report["timings"] = new
         {
             captureP50 = Percentile(captureTimes, 0.5), captureP95 = Percentile(captureTimes, 0.95),
@@ -265,7 +268,127 @@ internal static class PointingProbe
         File.WriteAllText(Path.Combine(folder, "pointing-report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
         window.Close();
-        return !maskApplied ? 2 : !passwordMasked ? 3 : 0;
+        return !maskApplied ? 2 : !passwordMasked ? 3 : engines;
+    }
+
+    // MARK: - Capture engines
+
+    /// <summary>0 when fine; 4 when a window kept out of captures shows in a WGC capture; 5 when « auto » would take WGC
+    /// and the yellow border is still drawn.</summary>
+    private static async Task<int> MeasureEnginesAsync(string folder, Screens screens, WpfPoint windowCenter, StringBuilder markdown, Dictionary<string, object?> report)
+    {
+        markdown.AppendLine();
+        markdown.AppendLine("## Moteurs de capture (Windows.Graphics.Capture et GDI)");
+        markdown.AppendLine();
+        var availability = await Task.Run(() => WgcScreenCapture.Availability);
+        markdown.AppendLine($"Windows.Graphics.Capture : {(availability.Supported ? "disponible" : "indisponible")}, sans bordure : {(availability.Borderless ? "oui" : "non")}, Direct3D : {WgcScreenCapture.DeviceKind ?? "aucun"}"
+                            + (WgcScreenCapture.AvailabilityNote is { } note ? $" ({note})." : "."));
+        markdown.AppendLine($"Choix du mode « auto » : {ScreenCaptureEngineChoice.Choose(null, availability)}.");
+        markdown.AppendLine();
+        markdown.AppendLine("| Moteur demandé | Moteur utilisé | p50 (ms) | p95 (ms) |");
+        markdown.AppendLine("|---|---|---|---|");
+        var engineReport = new Dictionary<string, object?>
+        {
+            ["supported"] = availability.Supported, ["borderless"] = availability.Borderless,
+            ["device"] = WgcScreenCapture.DeviceKind, ["note"] = WgcScreenCapture.AvailabilityNote,
+            ["autoChoice"] = ScreenCaptureEngineChoice.Choose(null, availability).ToString(),
+        };
+        foreach (var setting in new[] { "gdi", "wgc" })
+        {
+            var capturer = new ScreenCapture(screens, () => setting);
+            var times = new List<double>();
+            CompanionScreenCapture? last = null;
+            for (var run = 0; run < TimedRuns; run++)
+            {
+                var watch = Stopwatch.StartNew();
+                last = (await capturer.CaptureAllScreensAsync(new ScreenCaptureOptions { CursorScreenOnly = true })).FirstOrDefault();
+                times.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            if (last is not null) File.WriteAllBytes(Path.Combine(folder, $"capture-{setting}.jpg"), last.ImageData);
+            markdown.AppendLine($"| {setting} | {capturer.LastEngine} | {Percentile(times, 0.5):0} | {Percentile(times, 0.95):0} |");
+            engineReport[$"{setting}Used"] = capturer.LastEngine.ToString();
+            engineReport[$"{setting}P50"] = Percentile(times, 0.5);
+            engineReport[$"{setting}P95"] = Percentile(times, 0.95);
+        }
+
+        var exitCode = 0;
+        // A window kept out of captures (WDA_EXCLUDEFROMCAPTURE, as the overlay, the island and the orb): a magenta square.
+        var square = new Window
+        {
+            Width = 220, Height = 220, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
+            Topmost = true, ShowActivated = false, Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x00, 0xFF)),
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = windowCenter.X - 110, Top = windowCenter.Y - 110,
+        };
+        square.Show();
+        await Task.Delay(400);
+        var squareCenter = square.PointToScreen(new WpfPoint(110, 110));
+        var handle = new System.Windows.Interop.WindowInteropHelper(square).Handle;
+        var wgc = new ScreenCapture(screens, () => "wgc");
+        var visibleWhenIncluded = await IsMagentaAsync(wgc, squareCenter);
+        var usedWgc = wgc.LastEngine == ScreenCaptureEngine.Wgc;
+        var excluded = WindowCaptureExclusion.Exclude(handle);
+        await Task.Delay(300);
+        var visibleWhenExcluded = await IsMagentaAsync(wgc, squareCenter);
+        square.Close();
+        markdown.AppendLine();
+        markdown.AppendLine($"Fenêtre exclue des captures (WDA_EXCLUDEFROMCAPTURE) avec {wgc.LastEngine} : visible avant l'exclusion : {(visibleWhenIncluded ? "oui" : "non")} ; "
+                            + $"exclusion acceptée : {(excluded ? "oui" : "non")} ; absente après : {(visibleWhenExcluded ? "NON" : "oui")}.");
+        engineReport["exclusion"] = new { usedWgc, visibleWhenIncluded, excluded, visibleWhenExcluded };
+        if (usedWgc && excluded && visibleWhenExcluded) exitCode = 4;
+
+        // The yellow border: a GDI capture taken while a WGC session runs, with and without the border.
+        var screen = screens.All().FirstOrDefault(each => each.Bounds.Contains(windowCenter.X, windowCenter.Y)) ?? screens.All()[0];
+        var borders = new Dictionary<bool, (double Yellow, string? Failure)>();
+        foreach (var required in new[] { true, false })
+        {
+            string? failure = null;
+            var share = await Task.Run(() => WgcScreenCapture.WhileCapturing(screen, required, () =>
+            {
+                using var shot = ScreenCapture.CaptureRegion(screen.Bounds);
+                return shot is null ? (double?)null : YellowEdgeShare(shot);
+            }, out failure));
+            borders[required] = (share ?? -1, failure);
+        }
+        var borderSeenWhenRequired = borders[true].Yellow > 0.3;
+        var borderSeenWhenOff = borders[false].Yellow > 0.3;
+        markdown.AppendLine($"Bordure jaune (capture GDI pendant une session WGC, part jaune du bord de l'écran) : bordure demandée {Share(borders[true])} ; bordure retirée {Share(borders[false])}."
+                            + (borderSeenWhenRequired ? "" : " La bordure n'est pas visible par GDI ici : mesure non concluante."));
+        engineReport["border"] = new { requiredYellowShare = borders[true].Yellow, requiredFailure = borders[true].Failure, offYellowShare = borders[false].Yellow, offFailure = borders[false].Failure };
+        if (availability is { Supported: true, Borderless: true } && borderSeenWhenOff) exitCode = 5;
+        report["engines"] = engineReport;
+        return exitCode;
+
+        static string Share((double Yellow, string? Failure) border) =>
+            border.Failure is { } failure ? $"non mesurée ({failure})" : border.Yellow < 0 ? "non mesurée" : border.Yellow.ToString("P0", CultureInfo.GetCultureInfo("fr-FR"));
+    }
+
+    private static async Task<bool> IsMagentaAsync(ScreenCapture capturer, WpfPoint point)
+    {
+        var capture = (await capturer.CaptureAllScreensAsync()).FirstOrDefault(each => Contains(each.DisplayFrame, point));
+        if (capture is null) return false;
+        using var stream = new MemoryStream(capture.ImageData);
+        using var image = new System.Drawing.Bitmap(stream);
+        var (x, y) = capture.ScreenshotPoint(new PixelPoint((int)point.X, (int)point.Y));
+        var pixel = image.GetPixel(Math.Clamp((int)x, 0, image.Width - 1), Math.Clamp((int)y, 0, image.Height - 1));
+        return pixel.R > 200 && pixel.G < 70 && pixel.B > 200;
+    }
+
+    /// <summary>The share of the screen's outer ring (3 px) that is the capture border's yellow.</summary>
+    private static double YellowEdgeShare(System.Drawing.Bitmap shot)
+    {
+        int yellow = 0, total = 0;
+        void Sample(int x, int y)
+        {
+            var pixel = shot.GetPixel(x, y);
+            total++;
+            if (pixel.R > 200 && pixel.G > 150 && pixel.B < 90) yellow++;
+        }
+        for (var ring = 0; ring < 3; ring++)
+        {
+            for (var x = 0; x < shot.Width; x += 4) { Sample(x, ring); Sample(x, shot.Height - 1 - ring); }
+            for (var y = 0; y < shot.Height; y += 4) { Sample(ring, y); Sample(shot.Width - 1 - ring, y); }
+        }
+        return total == 0 ? 0 : yellow / (double)total;
     }
 
     // MARK: - The test window

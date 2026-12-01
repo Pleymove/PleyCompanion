@@ -53,6 +53,21 @@ Les masques sont peints sur l'image native, avant la mise à l'échelle et l'enc
 
 Réglages : section « Écran » de Paramètres › Confidentialité et entrée « Ne pas regarder l'écran » de la zone de notification (intégrées avec la PR #26).
 
+## Moteur de capture (Windows.Graphics.Capture et GDI)
+
+`ScreenCapture` choisit le moteur à chaque écran capturé, selon `screen.captureEngine` dans `preferences.json` (non affiché dans les paramètres, pour le diagnostic) :
+
+| Valeur | Effet |
+|---|---|
+| `auto` (défaut) | Windows.Graphics.Capture seulement s'il fonctionne **sans la bordure jaune** (`IsBorderRequired = false`, Windows 11) ; sinon GDI. |
+| `wgc` | Windows.Graphics.Capture, même avec la bordure (diagnostic). |
+| `gdi` | GDI `BitBlt`, comme jusqu'à la 0.13.0. |
+
+- `WgcScreenCapture` : une session par capture, curseur exclu, première image copiée vers le processeur, puis les mêmes masques, la même mise à l'échelle et le même encodage que GDI. Appareil Direct3D matériel, sinon WARP.
+- Tout échec (pas d'appareil, session refusée, aucune image en 500 ms, taille inattendue) repasse en GDI pour cet écran, avec une ligne `capture: windows graphics capture failed (…)` dans le journal. Le moteur choisi est écrit une fois : `capture: windows graphics capture (matériel)` ou `capture: gdi, …`.
+- La projection 19041 du projet ne contient ni `IsBorderRequired` ni `GraphicsCaptureAccess` : ils sont appelés par leurs interfaces COM, sans changer la cible du projet.
+- La sonde `--pley-smoke-pointing` compare les deux moteurs (p50, p95), vérifie qu'une fenêtre `WDA_EXCLUDEFROMCAPTURE` reste absente d'une capture WGC (code 4 sinon) et cherche la bordure jaune sur une capture GDI prise pendant une session WGC, avec et sans bordure (code 5 si `auto` choisirait WGC alors que la bordure reste).
+
 ## Mesures
 
 ### Banc synthétique (tests Core, déterministe, sans écran ni réseau)
@@ -91,6 +106,6 @@ Constats : l'OCR seul ne lit pas les légendes des boutons WPF gris de la barre 
 
 ## Reste à faire (suite de la mission)
 
-- Capture Windows.Graphics.Capture avec repli GDI (L4).
+- Capture Windows.Graphics.Capture (L4) : vérifier sur le PC de Pierre l'absence de bordure jaune et le moteur indiqué dans le journal ; ajouter la régression « 200 captures de la scène de dessin » si WGC devient le moteur par défaut.
 - Confidentialité de l'écran, suite (L5) : l'indicateur de l'encoche (fichiers de l'encoche) et une ligne de paramètres pour `screen.maskPasswordFields` (fichiers du fil d'intégration).
 - Compteur quotidien des recalages par Claude dans le journal (L8).
