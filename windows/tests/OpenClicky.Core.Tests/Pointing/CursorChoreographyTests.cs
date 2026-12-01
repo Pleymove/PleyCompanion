@@ -144,4 +144,27 @@ public class CursorChoreographyTests
         Assert.True(heights.Distinct().Count() > 1);
         Assert.NotEqual(choreography.VoiceBarHeight(2, 0, 0.1), choreography.VoiceBarHeight(2, 0, 0.5));
     }
+
+    [Fact]
+    public void TheFrameClosesInOnItsElementThenItsGlowSettles()
+    {
+        var motion = CursorChoreography.Default;
+        Assert.Equal(motion.FrameFocusScale, motion.FrameFocus(0), 9);
+        Assert.Equal(1, motion.FrameFocus(motion.FrameDrawSeconds), 9);
+        Assert.Equal(1, motion.FrameFocus(10), 9);
+        var previous = double.MaxValue;
+        for (var time = 0.0; time <= motion.FrameDrawSeconds; time += 0.01)
+        {
+            var focus = motion.FrameFocus(time);
+            Assert.InRange(focus, 1, previous);
+            previous = focus;
+        }
+        Assert.Equal(1, motion.FrameGlow(motion.FrameDrawSeconds / 2));
+        Assert.Equal(0.55, motion.FrameGlow(motion.FrameDrawSeconds + motion.FrameSettleSeconds), 9);
+        Assert.InRange(motion.FrameGlow(motion.FrameDrawSeconds + motion.FrameSettleSeconds / 2), 0.55, 1);
+
+        var still = CursorChoreography.Reduced;
+        Assert.Equal(1, still.FrameFocus(0));
+        Assert.Equal(0.55, still.FrameGlow(0));
+    }
 }

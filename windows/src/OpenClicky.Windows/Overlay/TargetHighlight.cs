@@ -1,15 +1,18 @@
 //
 //  TargetHighlight.cs
-//  PleyCompanion 0.13.0-beta.2
+//  PleyCompanion 0.13.0-beta.4
 //
 //  What the cursor shows on its target, as TargetPresentation decides, never more precise than it
 //  was told:
-//    - an element whose rectangle is known: a frame traced round it, growing both ways from the
-//      point nearest the tip and closing on the far side (0.45 s, eased), a thin line over a soft
-//      wider one, then a faint fill;
-//    - a bare point: a small ring that settles round the tip;
-//    - an estimate: a dashed zone of the estimate's size, turning slowly, with a faint fill;
+//    - an element whose rectangle is known: a frame drawn round it like a pen stroke, growing both
+//      ways from the point nearest the tip and closing on the far side (0.7 s, eased), two small
+//      bright heads leading the line, the frame closing in on the element as it is drawn (from 5 %
+//      larger), then its soft glow settling and a faint fill coming in;
+//    - a bare point: a small ring drawn round the tip from the top, both ways, as it settles;
+//    - an estimate: a dashed zone of the estimate's size, easing in and turning slowly;
 //    - a demonstrated click: two rings growing from the tip, one after the other.
+//  Leaving, each mark fades while widening slightly, rather than vanishing.
+//  beta.4 after Pierre's review of beta.2 ("trop sèches") : longer, softer traces and transitions.
 //  Reduced motion shows each at once, still. High contrast uses the system highlight, no fills.
 //  The overlay calls Update each frame while one of them shows.
 //
@@ -29,9 +32,13 @@ internal sealed class TargetHighlight
     private const double FrameMaxRadius = 8;
     private const double ZoneThickness = 1.5;
     private const double PointRadius = 9;
+    private const double PointThickness = 1.5;
+    private const double HeadRadius = 3;
+    private const double FillSeconds = 0.35;
+    private const double LeaveGrowth = 0.03;
     private const double ClickRadius = 17;
     private const double FadeSeconds = 0.3;
-    private const double AppearSeconds = 0.3;
+    private const double ZoneAppearSeconds = 0.5;
 
     private readonly Path frameFill;
     private readonly Path frameSoft;
@@ -39,7 +46,11 @@ internal sealed class TargetHighlight
     private readonly Ellipse zoneFill;
     private readonly Ellipse zoneRing;
     private readonly RotateTransform zoneRotation = new();
-    private readonly Ellipse pointRing;
+    private readonly Path pointRing;
+    private readonly ScaleTransform frameScale = new(1, 1);
+    private readonly ScaleTransform pointScale = new(1, 1, PointRadius, PointRadius);
+    private readonly Ellipse[] frameHeads = new Ellipse[2];
+    private PathGeometry? frameFlat;
     private readonly Ellipse[] clickRings = new Ellipse[2];
     private readonly ScaleTransform[] clickScales = new ScaleTransform[2];
 
@@ -57,9 +68,15 @@ internal sealed class TargetHighlight
 
     public TargetHighlight()
     {
-        frameFill = new Path { IsHitTestVisible = false, Opacity = 0 };
+        frameFill = new Path { IsHitTestVisible = false, Opacity = 0, RenderTransform = frameScale };
         frameSoft = MakeLine(FrameSoftThickness);
         frameLine = MakeLine(FrameThickness);
+        frameSoft.RenderTransform = frameScale;
+        frameLine.RenderTransform = frameScale;
+        for (var index = 0; index < frameHeads.Length; index++)
+        {
+            frameHeads[index] = new Ellipse { Width = 2 * HeadRadius, Height = 2 * HeadRadius, IsHitTestVisible = false, Opacity = 0 };
+        }
         zoneFill = new Ellipse { IsHitTestVisible = false, Opacity = 0 };
         zoneRing = new Ellipse
         {
@@ -70,7 +87,9 @@ internal sealed class TargetHighlight
             Opacity = 0,
             RenderTransform = zoneRotation,
         };
-        pointRing = new Ellipse { StrokeThickness = 1.5, IsHitTestVisible = false, Opacity = 0 };
+        pointRing = MakeLine(PointThickness);
+        pointRing.Data = Circle(PointRadius);
+        pointRing.RenderTransform = pointScale;
         for (var index = 0; index < clickRings.Length; index++)
         {
             clickScales[index] = new ScaleTransform(1, 1, ClickRadius, ClickRadius);
@@ -99,7 +118,7 @@ internal sealed class TargetHighlight
     };
 
     /// <summary>Under the pointer: the frame, the zone and the point ring.</summary>
-    public IEnumerable<UIElement> UnderElements => new UIElement[] { frameFill, zoneFill, frameSoft, frameLine, zoneRing, pointRing };
+    public IEnumerable<UIElement> UnderElements => new UIElement[] { frameFill, zoneFill, frameSoft, frameLine, frameHeads[0], frameHeads[1], zoneRing, pointRing };
 
     /// <summary>Over the pointer: the click rings.</summary>
     public IEnumerable<UIElement> OverElements => clickRings;
@@ -115,7 +134,17 @@ internal sealed class TargetHighlight
         zoneRing.Stroke = line;
         zoneFill.Fill = highContrast ? null : DS.Brush(glowColor, 0.08);
         pointRing.Stroke = line;
-        pointRing.Fill = highContrast ? null : DS.Brush(glowColor, 0.1);
+        pointRing.Fill = null;
+        // The pen's heads: a bright core fading into the glow colour.
+        var (light, _, _) = PleyCursorPalette.GradientFor(picked);
+        Brush head = highContrast ? SystemColors.HighlightBrush : new RadialGradientBrush(new GradientStopCollection
+        {
+            new(PleyCursorPalette.SparkleFill, 0),
+            new(light, 0.45),
+            new(Color.FromArgb(0, glowColor.R, glowColor.G, glowColor.B), 1),
+        });
+        head.Freeze();
+        foreach (var dot in frameHeads) dot.Fill = head;
         foreach (var ring in clickRings) ring.Stroke = line;
     }
 
@@ -129,6 +158,10 @@ internal sealed class TargetHighlight
         frameRect = rect;
         var (outline, perimeter) = RoundedFrame(new Rect(0, 0, Math.Max(rect.Width, 2), Math.Max(rect.Height, 2)), new Point(tip.X - rect.X, tip.Y - rect.Y));
         framePerimeter = perimeter;
+        frameFlat = PathGeometry.CreateFromGeometry(outline).GetFlattenedPathGeometry();
+        frameFlat.Freeze();
+        frameScale.CenterX = rect.Width / 2;
+        frameScale.CenterY = rect.Height / 2;
         frameLine.Data = outline;
         frameSoft.Data = outline;
         frameFill.Data = outline;
@@ -209,37 +242,44 @@ internal sealed class TargetHighlight
     {
         if (mark is null) return;
         var fade = 1.0;
+        var leaving = 0.0;
         if (hiddenAt > shownAt)
         {
-            fade = 1 - CursorChoreography.EaseInOut((now - hiddenAt) / FadeSeconds);
+            leaving = CursorChoreography.EaseInOut((now - hiddenAt) / FadeSeconds);
+            fade = 1 - leaving;
             if (fade <= 0.001)
             {
                 ClearMarks();
                 return;
             }
         }
+        // Leaving, a mark widens a little as it fades (none under reduced motion).
+        var widen = choreography.FrameFocusScale == 1 ? 1 : 1 + LeaveGrowth * leaving;
         var elapsed = now - shownAt;
         switch (mark)
         {
             case TargetMark.Frame:
             {
                 var traced = choreography.FrameProgress(elapsed);
-                Trace(frameLine, FrameThickness, traced);
-                Trace(frameSoft, FrameSoftThickness, traced);
+                Trace(frameLine, FrameThickness, traced, framePerimeter);
+                Trace(frameSoft, FrameSoftThickness, traced, framePerimeter);
+                var focus = choreography.FrameFocus(elapsed) * widen;
+                if (frameScale.ScaleX != focus) frameScale.ScaleX = frameScale.ScaleY = focus;
                 frameLine.Opacity = emphasis * fade;
-                frameSoft.Opacity = emphasis * fade;
-                // The fill comes once the line has closed.
-                frameFill.Opacity = emphasis * fade * Math.Clamp((traced - 0.6) / 0.4, 0, 1);
+                frameSoft.Opacity = emphasis * fade * choreography.FrameGlow(elapsed);
+                // The fill comes in softly as the line closes.
+                frameFill.Opacity = emphasis * fade * CursorChoreography.EaseInOut((elapsed - 0.8 * choreography.FrameDrawSeconds) / FillSeconds);
                 foreach (var element in new UIElement[] { frameLine, frameSoft, frameFill }) place(element, frameRect.X, frameRect.Y);
+                PlaceHeads(traced, focus, emphasis * fade, place);
                 break;
             }
             case TargetMark.Zone:
             {
-                var appear = choreography.ZoneTurnSeconds <= 0 ? 1 : CursorChoreography.EaseOut(elapsed / AppearSeconds);
+                var appear = choreography.ZoneTurnSeconds <= 0 ? 1 : CursorChoreography.EaseOut(elapsed / ZoneAppearSeconds);
                 zoneRotation.Angle = choreography.ZoneTurnSeconds > 0 ? now % choreography.ZoneTurnSeconds / choreography.ZoneTurnSeconds * 360 : 0;
                 zoneRing.Opacity = 0.9 * appear * fade;
                 zoneFill.Opacity = appear * fade;
-                var radius = zoneRadius * (0.9 + 0.1 * appear);
+                var radius = zoneRadius * (0.88 + 0.12 * appear) * widen;
                 var diameter = 2 * radius;
                 if (zoneRing.Width != diameter)
                 {
@@ -252,31 +292,68 @@ internal sealed class TargetHighlight
             }
             case TargetMark.Point:
             {
-                var settle = choreography.PointMarkSeconds <= 0 ? 1 : CursorChoreography.EaseOut(elapsed / choreography.PointMarkSeconds);
-                var radius = PointRadius * (0.45 + 0.55 * settle);
-                var diameter = Math.Round(2 * radius * 4) / 4;
-                if (pointRing.Width != diameter) pointRing.Width = pointRing.Height = diameter;
-                // Fades in quickly, brightest early, then rests at 60 %.
-                pointRing.Opacity = emphasis * fade * (0.6 + 0.3 * (1 - settle)) * Math.Min(1, settle * 4);
-                place(pointRing, center.X - diameter / 2, center.Y - diameter / 2);
+                // Drawn round the tip from the top, both ways, while it settles from 80 % of its size.
+                var progress = choreography.PointMarkSeconds <= 0 ? 1 : Math.Clamp(elapsed / choreography.PointMarkSeconds, 0, 1);
+                Trace(pointRing, PointThickness, CursorChoreography.EaseInOut(progress), 2 * Math.PI * PointRadius);
+                var size = (0.8 + 0.2 * CursorChoreography.EaseOut(progress)) * widen;
+                if (pointScale.ScaleX != size) pointScale.ScaleX = pointScale.ScaleY = size;
+                // Brightest while drawn, then rests at 65 %.
+                pointRing.Opacity = emphasis * fade * (0.65 + 0.25 * Math.Sin(Math.PI * progress));
+                place(pointRing, center.X - PointRadius, center.Y - PointRadius);
                 break;
             }
         }
     }
 
-    /// <summary>Shows <paramref name="share"/> of the frame: a dash centred on its start (the point nearest the tip),
-    /// growing both ways round the outline; the whole line once complete.</summary>
-    private void Trace(Path line, double thickness, double share)
+    /// <summary>Shows <paramref name="share"/> of a closed outline: a dash centred on its start, growing both ways round
+    /// it; the whole line once complete.</summary>
+    private static void Trace(Path line, double thickness, double share, double perimeter)
     {
-        if (share >= 0.999 || framePerimeter <= 0)
+        if (share >= 0.999 || perimeter <= 0)
         {
             if (line.StrokeDashArray is { Count: > 0 }) { line.StrokeDashArray = null; line.StrokeDashOffset = 0; }
             return;
         }
-        var drawn = Math.Max(share, 0.0001) * framePerimeter / thickness;
-        var gap = framePerimeter / thickness - drawn;
+        var drawn = Math.Max(share, 0.0001) * perimeter / thickness;
+        var gap = perimeter / thickness - drawn;
         line.StrokeDashArray = new DoubleCollection { drawn, gap };
         line.StrokeDashOffset = drawn / 2;
+    }
+
+    /// <summary>The pen's two heads at the growing ends of the frame, brightest mid-trace, gone once it closes.</summary>
+    private void PlaceHeads(double traced, double focus, double opacity, Action<UIElement, double, double> place)
+    {
+        var strength = highContrast || frameFlat is null || traced <= 0 || traced >= 0.999 ? 0 : opacity * Math.Sin(Math.PI * traced);
+        for (var index = 0; index < frameHeads.Length; index++)
+        {
+            var head = frameHeads[index];
+            if (strength <= 0.001)
+            {
+                if (head.Opacity != 0) head.Opacity = 0;
+                continue;
+            }
+            var fraction = index == 0 ? traced / 2 : 1 - traced / 2;
+            frameFlat!.GetPointAtFractionLength(fraction, out var point, out _);
+            // The same focus scale as the line, round the frame's centre.
+            var x = frameScale.CenterX + (point.X - frameScale.CenterX) * focus;
+            var y = frameScale.CenterY + (point.Y - frameScale.CenterY) * focus;
+            head.Opacity = strength;
+            place(head, frameRect.X + x - HeadRadius, frameRect.Y + y - HeadRadius);
+        }
+    }
+
+    /// <summary>A circle of <paramref name="radius"/> in a 2r square, starting at its top and running clockwise.</summary>
+    private static Geometry Circle(double radius)
+    {
+        var geometry = new StreamGeometry();
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(new Point(radius, 0), isFilled: false, isClosed: true);
+            context.ArcTo(new Point(radius, 2 * radius), new Size(radius, radius), 0, false, SweepDirection.Clockwise, true, true);
+            context.ArcTo(new Point(radius, 0), new Size(radius, radius), 0, false, SweepDirection.Clockwise, true, true);
+        }
+        geometry.Freeze();
+        return geometry;
     }
 
     private void UpdateClick(double now, CursorChoreography choreography, Action<UIElement, double, double> place)

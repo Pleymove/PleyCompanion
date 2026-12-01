@@ -227,6 +227,14 @@ public sealed class OverlayWindow : Window
         navigationBubble.RenderTransform = navigationBubbleRise;
         // Room for the caption bubble's padding inside the 300 frame.
         captionBubble.MaxWidth = 300;
+        // The spoken answer reads as text (0.13.0-beta.4): a little larger, regular weight, airy lines, roomier padding;
+        // the short labels (here, not found, hello) stay 12 medium.
+        captionTextBlock.FontSize = 12.5;
+        captionTextBlock.FontWeight = FontWeights.Normal;
+        captionTextBlock.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        captionTextBlock.LineHeight = 18;
+        captionBubble.Padding = new Thickness(10, 7, 12, 7);
+        captionBubble.CornerRadius = new CornerRadius(10);
 
         clickRipple = new Ellipse
         {
@@ -845,7 +853,7 @@ public sealed class OverlayWindow : Window
                     ? bubblePosition.X + EclatBubbleOffset.X
                     : bubblePosition.X - 16 - size.Width;
                 // The first line centred where a one-line bubble would be.
-                Place(captionBubble, left, bubblePosition.Y + EclatBubbleOffset.Y - 13);
+                Place(captionBubble, left, bubblePosition.Y + EclatBubbleOffset.Y - 15);
             }
             else
             {
