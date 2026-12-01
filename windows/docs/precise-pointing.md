@@ -56,6 +56,24 @@ Ce banc est optimiste : l'OCR y est presque parfait. La mesure qui compte est la
 
 `--pley-smoke-pointing <dossier>` affiche sa propre fenêtre de test, prend les rectangles réels dans WPF, puis mesure avec la vraie capture GDI, le vrai OCR Windows et le vrai arbre UI Automation : OCR seul, UI Automation seule, les deux. Il mesure aussi les latences (p50, p95). Rapport dans l'artefact `windows-x64-pointing` et dans le résumé du run.
 
+Première mesure, run [46635459751](https://github.com/Pleymove/PleyCompanion/actions/runs/46635459751) (windows-2025, écran 1024×768, échelle 1, OCR en anglais du runner) :
+
+| Type | Avant (point brut) | OCR seul | UI Automation seule | OCR + UI Automation | Confiance haute hors de l'élément |
+|---|---|---|---|---|---|
+| Texte (10 éléments × 5) | 2 % | 50 % | 68 % | **100 %** | 0 % |
+| Libellé répété (« Modifier » × 4) | 0 % | 0 % | 100 % | **100 %** | 0 % |
+| Icône nommée | 0 % | 0 % | 100 % | **100 %** | 0 % |
+| Icône sans nom | 0 % | 0 % | 0 % | 0 % (zone, jamais confirmée) | 0 % |
+
+| Latence | p50 | p95 |
+|---|---|---|
+| Capture GDI | 32 ms | 48 ms |
+| OCR | 116 ms | 925 ms (premier passage à froid) |
+| UI Automation | 154 ms | 265 ms |
+| Recherche dans une lecture faite | 0,1 ms | 0,2 ms |
+
+Constats : l'OCR seul ne lit pas les légendes des boutons WPF gris de la barre d'outils et confond parfois les accents (« Arriére-plan », « Thémes »), ce que la comparaison sans accents absorbe ; « Obtenir de l'aide » est lu « Obtenir de raide ». UI Automation rattrape ces cas. Le premier OCR est lent (chargement du moteur) : la lecture démarre dès la capture, pendant que Claude écrit, ce qui le cache en pratique.
+
 ## Reste à faire (suite de la mission)
 
 - Capture Windows.Graphics.Capture avec repli GDI (L4).
