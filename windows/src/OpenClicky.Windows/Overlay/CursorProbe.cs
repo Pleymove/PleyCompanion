@@ -496,9 +496,16 @@ internal static class CursorProbe
             if (pointAtTarget is not null)
             {
                 // PointingConfidence does not exist in 0.12.10, which compiles this file too.
-                var confidenceType = Nullable.GetUnderlyingType(pointingTarget!.GetConstructors()[0].GetParameters()[4].ParameterType)!;
+                var confidenceType = Nullable.GetUnderlyingType(pointingTarget!.GetConstructors()[0].GetParameters().First(parameter => parameter.Name == "Confidence").ParameterType)!;
                 var confidence = Enum.Parse(confidenceType, "Low");
-                var target = Activator.CreateInstance(pointingTarget!, [attachment, frame, "La pièce jointe", null, confidence, ZoneDips * scale])!;
+                // By parameter name, so later optional parameters (Accompany, beta.4) keep their defaults.
+                var constructor = pointingTarget!.GetConstructors()[0];
+                var values = new Dictionary<string, object?>
+                {
+                    ["Location"] = attachment, ["DisplayFrame"] = frame, ["Label"] = "La pièce jointe", ["Confidence"] = confidence, ["ZoneRadius"] = ZoneDips * scale,
+                };
+                var target = constructor.Invoke(constructor.GetParameters()
+                    .Select(parameter => values.TryGetValue(parameter.Name!, out var value) ? value : parameter.DefaultValue).ToArray());
                 await Pointing("pointage-zone", () => pointAtTarget.Invoke(model, [target]));
             }
 
