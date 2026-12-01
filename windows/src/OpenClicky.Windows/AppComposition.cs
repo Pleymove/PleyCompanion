@@ -58,6 +58,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Launcher.LauncherWindow launcher;
     private readonly PleyNotesService notes;
     private readonly Notes.NoteWindowManager noteWindows;
+    private readonly Snippets.SnippetsModule snippets;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -175,6 +176,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
         providers.Register(Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences).Provider);
+        // Snippets: insertion only into the window that was in front, never a password field; expansion off by default.
+        snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
+        snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
+        providers.Register(snippets.LauncherProvider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -425,6 +430,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { snippets.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

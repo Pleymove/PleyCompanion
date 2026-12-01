@@ -30,6 +30,7 @@ public static class Program
         if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
+        if (args is ["--pley-smoke-snippets", var snippetsFolder]) return Snippets.SnippetProbe.Run(snippetsFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 
         // PleyCompanion has no account: the windows and demos below never call OpenClicky's hosted service (0.12.9).
