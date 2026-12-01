@@ -16,7 +16,7 @@ window.PleyAnnotate = (function () {
   // Pley.Cursor.Light / Pley.Accent → Pley.Cursor.Deep, over a graphite halo (Pley.Cursor.Outline); Pley.Bubble.*.
   const INK_FROM = '#C5ACFF', INK_TO = '#8E6BF2', HALO = '#17161E', HALO_OPACITY = 0.35;
   const SWEEP = '#C5ACFF', SWEEP_OPACITY = 0.28;
-  const BUBBLE = '#211F2B', BUBBLE_BORDER = '#454050', BUBBLE_TEXT = '#F5F2FC';
+  const BUBBLE = '#17161E', BUBBLE_OPACITY = 0.9, BUBBLE_BORDER = '#454050', BUBBLE_TEXT = '#F5F2FC'; // as the written answers' bubbles
   const HOLD_SECONDS = 1.0;       // how long a due mark waits for its anchor before it is left out
   const CURSOR_GAP_SECONDS = 1.2; // the pointer moves on its own at most this often
   const FADE_AFTER_SECONDS = 8;   // AnnotationIntent.FadeAfterSeconds
@@ -168,54 +168,64 @@ window.PleyAnnotate = (function () {
     return `url(#${id})`;
   }
 
-  // One pen stroke: a graphite halo under the violet line, both drawn from start to end.
-  function pen(group, d, ink, width, seconds, delay, dashed) {
+  // One pen stroke through pts: a graphite halo under the violet line, drawn by hand from start to end (stage.js
+  // inkStroke: thinner where the pen lands and lifts, slower in the bends), or faded in with « Réduire les animations ».
+  // A dashed stroke (an estimate) stays an even line, faded in.
+  function pen(group, pts, ink, width, seconds, delay, dashed, shape) {
+    if (!dashed) {
+      return kit.inkStroke(group, pts, Object.assign({ width, color: ink, halo: HALO, haloOpacity: HALO_OPACITY, haloWidth: px(3), seconds, delay,
+        penClass: 'a-ink', haloClass: 'a-ink-halo', fade: reducedMotion() }, shape || {}));
+    }
+    const d = kit.smoothPath(pts);
     const halo = kit.el('path', { d, class: 'a-halo', stroke: HALO, 'stroke-opacity': HALO_OPACITY, 'stroke-width': width + px(3) });
     const line = kit.el('path', { d, class: 'a-pen', stroke: ink, 'stroke-width': width });
-    if (dashed) for (const path of [halo, line]) path.setAttribute('stroke-dasharray', `${px(7)} ${px(6)}`);
+    for (const path of [halo, line]) path.setAttribute('stroke-dasharray', `${px(7)} ${px(6)}`);
     group.appendChild(halo);
     group.appendChild(line);
-    if (dashed || reducedMotion()) {
-      for (const path of [halo, line]) path.animate([{ opacity: 0 }, { opacity: dashed ? 0.6 : 1 }],
-        { duration: Math.max(120, seconds * 1000), delay: (delay || 0) * 1000, fill: 'both' });
-      return;
-    }
-    for (const path of [halo, line]) {
-      const total = path.getTotalLength() + 2;
-      path.style.strokeDasharray = `${total} ${total}`;
-      path.animate([{ strokeDashoffset: total }, { strokeDashoffset: 0 }],
-        { duration: seconds * 1000, delay: (delay || 0) * 1000, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'both' });
-    }
+    for (const path of [halo, line]) path.animate([{ opacity: 0 }, { opacity: 0.6 }],
+      { duration: Math.max(120, seconds * 1000), delay: (delay || 0) * 1000, fill: 'both' });
+    return null;
   }
 
   const penWidth = r => clamp(r ? r.h * 0.11 : px(3.4), px(2.6), px(4.6));
 
-  // A hand's underline: a little longer than the words, a slight slant and wobble, lifted at its end.
+  // A hand's underline: a little longer than the words (more past their end than before their start), a slight slant,
+  // a slow wave rather than a ruler's line, and a small lift where the pen leaves the screen.
   function underlinePoints(r, rnd) {
     const over = Math.min(px(8), r.w * 0.06), y = r.y + r.h + Math.max(px(3), r.h * 0.12);
-    const slant = (rnd() - 0.5) * Math.min(px(5), r.w * 0.02);
-    const x0 = r.x - over, x1 = r.x + r.w + over;
-    const pts = kit.handPoints([[x0, y - slant], [x1, y + slant]], rnd, false);
+    const x0 = r.x - over * (0.5 + rnd() * 0.5), x1 = r.x + r.w + over * (0.9 + rnd() * 0.5);
+    const slant = (rnd() - 0.5) * Math.min(px(5), r.w * 0.02), sag = (rnd() - 0.3) * Math.min(px(2.2), r.w * 0.01);
+    const amp = Math.min(px(1.3), r.h * 0.06), waves = Math.max(1, Math.round((x1 - x0) / px(150))) + rnd() * 0.5, phase = rnd() * 6.3;
+    const n = Math.max(4, Math.round((x1 - x0) / px(22))), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push([x0 + (x1 - x0) * t, y + slant * (2 * t - 1) + sag * Math.sin(Math.PI * t) + amp * Math.sin(6.283 * waves * t + phase) * Math.sin(Math.PI * t)]);
+    }
     const last = pts[pts.length - 1];
-    pts.push([last[0] + px(5), last[1] - px(3)]);
+    pts.push([last[0] + px(4), last[1] - px(2.5)]);
     return pts;
   }
 
-  // A loose loop round a box: started at its upper left as a hand would, going round a bit more than once and a little
-  // wider at the end, so the ends cross instead of closing neatly.
+  // A loose loop round a box: started at its upper left as a hand would, a little tilted and egg-shaped, going on past
+  // its start and wider on the way back, so its ends cross and overlap a little instead of closing neatly.
   function loopPoints(r, rnd, padding) {
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     const pad = padding != null ? padding : Math.max(px(7), r.h * 0.45);
     const rx = r.w / 2 + pad * 1.2, ry = r.h / 2 + pad;
-    const start = -2.3 + (rnd() - 0.5) * 0.4, overshoot = 0.1 + rnd() * 0.06, p1 = rnd() * 6, p2 = rnd() * 6;
-    const n = 48, out = [];
+    const start = -2.3 + (rnd() - 0.5) * 0.4, overshoot = 0.13 + rnd() * 0.07, p1 = rnd() * 6, p2 = rnd() * 6;
+    const tilt = (rnd() - 0.5) * Math.min(0.12, 18 / Math.max(rx, 1)), drift = 0.05 + rnd() * 0.04;
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    const n = 56, out = [];
     for (let i = 0; i <= n * (1 + overshoot); i++) {
       const f = i / n, a = start + f * Math.PI * 2;
-      const wobble = 1 + 0.035 * Math.sin(2 * a + p1) + 0.02 * Math.sin(3 * a + p2) + 0.05 * Math.max(0, f - 0.92);
-      out.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+      const wobble = 1 + 0.03 * Math.sin(2 * a + p1) + 0.018 * Math.sin(3 * a + p2);
+      const grow = 1 - drift * 0.4 + drift * smooth((f - 0.6) / 0.55);
+      const x = Math.cos(a) * rx * wobble * grow, y = Math.sin(a) * ry * wobble * grow;
+      out.push([cx + x * cos - y * sin, cy + x * sin + y * cos]);
     }
     return out;
   }
+  const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
   // The point on box r's edge (plus a gap) on the way from p to its centre.
   function edgeToward(r, p, gap) {
@@ -245,43 +255,56 @@ window.PleyAnnotate = (function () {
     return [cx - r.w / 2 - reach, cy - reach * 0.7];
   }
 
+  // A hand's arrow: one curved stroke, bent more near its start than its end (a wrist's arc), then the head in two
+  // gestures, a barb drawn into the tip and the other drawn out of it.
   function curvedArrow(group, from, to, ink, width, seconds, rnd) {
     const dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy) || 1;
     const bend = (rnd() < 0.5 ? -1 : 1) * Math.min(px(60), d * 0.22);
-    const c = [(from[0] + to[0]) / 2 - dy / d * bend, (from[1] + to[1]) / 2 + dx / d * bend];
+    const nx = -dy / d, ny = dx / d, b1 = bend * (1.05 + rnd() * 0.25), b2 = bend * (0.55 + rnd() * 0.25);
+    const c1 = [from[0] + dx / 3 + nx * b1, from[1] + dy / 3 + ny * b1], c2 = [from[0] + dx * 2 / 3 + nx * b2, from[1] + dy * 2 / 3 + ny * b2];
     const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24, u = 1 - t;
-      pts.push([u * u * from[0] + 2 * u * t * c[0] + t * t * to[0], u * u * from[1] + 2 * u * t * c[1] + t * t * to[1]]);
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+      pts.push([a * from[0] + b * c1[0] + c * c2[0] + e * to[0], a * from[1] + b * c1[1] + c * c2[1] + e * to[1]]);
     }
-    const shaft = Math.max(0.1, seconds - 0.16);
-    pen(group, kit.smoothPath(pts), ink, width, shaft, 0);
-    const angle = Math.atan2(to[1] - c[1], to[0] - c[0]), size = clamp(d * 0.18, px(10), px(18));
-    for (const side of [-1, 1]) {
-      const a = angle + Math.PI + side * 0.48;
-      pen(group, kit.smoothPath([to, [to[0] + Math.cos(a) * size, to[1] + Math.sin(a) * size]]), ink, width, 0.12, shaft);
-    }
+    const head = 0.085, shaft = Math.max(0.1, seconds - 2 * head - 0.03);
+    const drawn = pen(group, pts, ink, width, shaft, 0, false, kit.SHAFT);
+    const angle = drawn ? drawn.angle : Math.atan2(to[1] - c2[1], to[0] - c2[0]), size = clamp(d * 0.16, px(10), px(17));
+    kit.arrowHead(to, angle, size, rnd).forEach((barb, k) =>
+      pen(group, barb, ink, width * 0.92, head, shaft + 0.015 + k * (head + 0.015), false, Object.assign({ into: drawn }, k ? kit.HEAD_OUT : kit.HEAD_INTO)));
   }
 
-  // A soft marker sweep behind a phrase, wiped on from left to right.
+  // A soft marker sweep behind a phrase, wiped on from left to right: a band with slightly wavy edges and slanted,
+  // chisel-like ends, a touch higher at its end than at its start, as a felt pen pulled across.
   function sweep(group, r, seconds, rnd) {
     const top = r.y + r.h * 0.08, bottom = r.y + r.h * 1.02, l = r.x - px(4), rr = r.x + r.w + px(4);
-    const j = () => (rnd() - 0.5) * px(3);
-    const d = `M${l + j()} ${top + j()} L${rr + j()} ${top + j()} L${rr + j()} ${bottom + j()} L${l + j()} ${bottom + j()} Z`;
+    const rise = (rnd() - 0.35) * Math.min(px(3), r.w * 0.012), amp = Math.min(px(1), r.h * 0.05), phase = rnd() * 6.3;
+    const n = Math.max(3, Math.round((rr - l) / px(24))), upper = [], lower = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = l + (rr - l) * t, lift = -rise * t;
+      upper.push([x + (i === 0 ? px(3) : i === n ? -px(1) : 0), top + lift + amp * Math.sin(9 * t + phase)]);
+      lower.push([x + (i === 0 ? -px(1) : i === n ? px(3) : 0), bottom + lift + amp * Math.sin(7 * t + phase + 2)]);
+    }
+    const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const d = 'M' + upper.map(f).join('L') + 'L' + lower.reverse().map(f).join('L') + 'Z';
     const band = kit.el('path', { d, class: 'a-sweep', fill: SWEEP, 'fill-opacity': SWEEP_OPACITY, stroke: 'none' });
     group.appendChild(band);
+    if (reducedMotion()) {
+      band.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.max(120, seconds * 1000), fill: 'both' });
+      return;
+    }
     const id = 'sweep' + (++uid), clip = kit.el('clipPath', { id });
-    const wipe = kit.el('rect', { x: l - px(4), y: top - px(4), width: 0, height: bottom - top + px(8) });
+    const wipe = kit.el('rect', { x: l - px(4), y: top - px(6), width: 0, height: bottom - top + px(12) });
     clip.appendChild(wipe);
     group.appendChild(clip);
     band.setAttribute('clip-path', `url(#${id})`);
     wipe.animate([{ width: '0px' }, { width: `${rr - l + px(8)}px` }],
-      { duration: reducedMotion() ? 1 : seconds * 1000, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' });
+      { duration: seconds * 1000, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
   }
 
   // A short note in a graphite bubble beside the thing, a thin violet line to it.
   function note(group, r, words, side, ink, seconds, anchorId) {
-    const size = px(15), padX = px(10), padY = px(6), gap = Math.max(px(22), r.h * 0.55 + px(14)); // clear of a loop round it
+    const size = px(13), padX = px(10), padY = px(6), gap = Math.max(px(22), r.h * 0.55 + px(14)); // clear of a loop round it
     const probe = kit.el('text', { class: 'a-note-text', 'font-size': size, visibility: 'hidden' });
     probe.textContent = words;
     kit.svg.appendChild(probe);
@@ -305,12 +328,15 @@ window.PleyAnnotate = (function () {
 
     const leaderFrom = edgeToward(box, centreOf(r), px(2)), leaderTo = edgeToward(r, centreOf(box), px(4));
     const leaderSeconds = Math.min(0.3, seconds * 0.35);
-    pen(group, kit.smoothPath([leaderFrom, leaderTo]), ink, px(2), leaderSeconds, 0);
+    // The line to the thing: a short hand stroke with a slight sag, from the bubble to a dot.
+    const lx = leaderTo[0] - leaderFrom[0], ly = leaderTo[1] - leaderFrom[1], ld = Math.hypot(lx, ly) || 1, sag = Math.min(px(4), ld * 0.06);
+    const leaderMid = [(leaderFrom[0] + leaderTo[0]) / 2 + (-ly / ld) * sag * (lx >= 0 ? 1 : -1), (leaderFrom[1] + leaderTo[1]) / 2 + (lx / ld) * sag * (lx >= 0 ? 1 : -1)];
+    pen(group, [leaderFrom, leaderMid, leaderTo], ink, px(2.2), leaderSeconds, 0, false, { landing: 0.6, lifting: 0.7 });
     const dot = kit.el('circle', { cx: leaderTo[0], cy: leaderTo[1], r: px(3), class: 'a-dot', fill: INK_TO, stroke: HALO, 'stroke-opacity': HALO_OPACITY, 'stroke-width': px(1) });
     group.appendChild(dot);
 
     const bubble = kit.el('g', { class: 'a-note' });
-    bubble.appendChild(kit.el('rect', { x: box.x, y: box.y, width: w, height: h, rx: px(9), fill: BUBBLE, 'fill-opacity': 0.94, stroke: BUBBLE_BORDER, 'stroke-width': px(1) }));
+    bubble.appendChild(kit.el('rect', { x: box.x, y: box.y, width: w, height: h, rx: px(8), fill: BUBBLE, 'fill-opacity': BUBBLE_OPACITY, stroke: BUBBLE_BORDER, 'stroke-width': px(1) }));
     bubble.appendChild(kit.el('rect', { x: box.x + px(1), y: box.y + px(5), width: px(3), height: h - px(10), rx: px(1.5), fill: INK_FROM, class: 'a-note-accent' }));
     const text = kit.el('text', { class: 'a-note-text', x: box.x + padX, y: box.y + h / 2, 'font-size': size, 'dominant-baseline': 'central', fill: BUBBLE_TEXT });
     text.textContent = words;
@@ -389,13 +415,13 @@ window.PleyAnnotate = (function () {
           // Only a point or a guess: a small ring or a dashed loop "about here", once per anchor.
           if (anchor.outlined) return;
           anchor.outlined = true;
-          if (precision === 'zone') pen(group, kit.smoothPath(loopPoints(r, rnd, px(4))), ink, px(2.6), seconds, 0, true);
-          else pen(group, kit.smoothPath(loopPoints(r, rnd, px(6))), ink, width, seconds, 0);
+          if (precision === 'zone') pen(group, loopPoints(r, rnd, px(4)), ink, px(2.6), seconds, 0, true);
+          else pen(group, loopPoints(r, rnd, px(6)), ink, width, seconds, 0);
           remember(anchor, 'circle');
           return;
         }
-        if (m.do === 'a.underline') { pen(group, kit.smoothPath(underlinePoints(r, rnd)), ink, width, seconds, 0); remember(anchor, 'underline'); }
-        else if (m.do === 'a.circle') { pen(group, kit.smoothPath(loopPoints(r, rnd)), ink, width, seconds, 0); remember(anchor, 'circle'); }
+        if (m.do === 'a.underline') { pen(group, underlinePoints(r, rnd), ink, width, seconds, 0, false, { landing: 0.4, lifting: 0.25 }); remember(anchor, 'underline'); }
+        else if (m.do === 'a.circle') { pen(group, loopPoints(r, rnd), ink, width, seconds, 0, false, { landing: 0.5, lifting: 0.35 }); remember(anchor, 'circle'); }
         else { sweep(group, r, seconds, rnd); remember(anchor, 'highlight'); }
         return;
       }

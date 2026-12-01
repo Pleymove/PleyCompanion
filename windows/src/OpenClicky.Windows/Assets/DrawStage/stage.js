@@ -687,16 +687,18 @@
   }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  // A hand's line: the points with a slight wobble, through a smooth curve.
+  // A hand's line: the points with a slight wobble and, over a long side, a slight bow (a hand pulled along a ruler it
+  // doesn't have), through a smooth curve.
   function handPoints(pts, rnd, closed) {
     const out = [];
     const all = closed ? pts.concat([pts[0]]) : pts;
     for (let i = 0; i < all.length - 1; i++) {
       const [x0, y0] = all[i], [x1, y1] = all[i + 1];
       const d = Math.hypot(x1 - x0, y1 - y0), steps = Math.max(1, Math.round(d / 40));
-      const nx = -(y1 - y0) / (d || 1), ny = (x1 - x0) / (d || 1), wobble = Math.min(1.6, d * 0.006);
+      const nx = -(y1 - y0) / (d || 1), ny = (x1 - x0) / (d || 1), wobble = Math.min(1.4, d * 0.005);
+      const bow = (rnd() - 0.5) * 2 * Math.min(2.4, d * 0.007);
       for (let s = 0; s < steps; s++) {
-        const t = s / steps, j = s === 0 ? 0 : (rnd() - 0.5) * 2 * wobble;
+        const t = s / steps, j = s === 0 ? 0 : (rnd() - 0.5) * 2 * wobble + bow * Math.sin(Math.PI * t);
         out.push([x0 + (x1 - x0) * t + nx * j, y0 + (y1 - y0) * t + ny * j]);
       }
     }
@@ -716,30 +718,219 @@
     return d;
   }
 
+  // A hand's ellipse: round in slow, even swells (not a bump at every point), a little wider as it comes round, and on
+  // past its start, so its ends cross instead of meeting.
   function ellipsePoints(m, rnd) {
-    const out = [], n = 40, start = rnd() * Math.PI * 2, overshoot = 0.06 + rnd() * 0.05;
+    const out = [], n = 48, start = rnd() * Math.PI * 2, overshoot = 0.07 + rnd() * 0.05;
+    // The way back runs about two pen widths wider than the start, so the ends cross clearly instead of smudging.
+    const p1 = rnd() * 6.3, p2 = rnd() * 6.3, drift = clamp((5 + rnd() * 4) * (m.width > 0 ? m.width : 3.2) / 3.2 / Math.max(1, Math.min(m.rx, m.ry)), 0.02, 0.14);
     for (let i = 0; i <= n * (1 + overshoot); i++) {
-      const a = start + (i / n) * Math.PI * 2, r = 1 + (rnd() - 0.5) * 0.03;
+      const f = i / n, a = start + f * Math.PI * 2;
+      const r = (1 + 0.018 * Math.sin(2 * a + p1) + 0.01 * Math.sin(3 * a + p2)) * (1 - drift / 2 + drift * smoothStep((f - 0.55) / 0.5));
       out.push([m.at[0] + Math.cos(a) * m.rx * r, m.at[1] + Math.sin(a) * m.ry * r]);
     }
     return out;
   }
 
-  // One pen stroke: a white halo under the coloured line, both revealed from start to end.
-  function stroke(group, d, m, seconds, delay) {
-    const width = m.width > 0 ? m.width : 3.2;
-    const halo = el('path', { d, class: 'halo', 'stroke-width': width + 5 });
-    const pen = el('path', { d, class: 'pen', stroke: tone(m.color, TONES.blue), 'stroke-width': width });
-    if (m.dashed) pen.setAttribute('stroke-dasharray', `${width * 3} ${width * 2.5}`);
-    group.appendChild(halo);
-    group.appendChild(pen);
-    for (const path of m.dashed ? [halo] : [halo, pen]) {
-      const total = path.getTotalLength() + 2;
-      path.style.strokeDasharray = `${total} ${total}`;
-      path.animate([{ strokeDashoffset: total }, { strokeDashoffset: 0 }],
-        { duration: seconds * 1000, delay: (delay || 0) * 1000, easing: 'cubic-bezier(.35,.2,.55,.95)', fill: 'both' });
+  // ------------------------------------------------------------------ the pen (PleyCompanion)
+  // A stroke is drawn as a person draws it: the line is filled between two edges, so it can be thinner where the pen
+  // lands and lifts and swell a little with the pressure between, and it is revealed along its middle by a mask whose
+  // speed follows the hand: it starts slowly, runs along the straight, slows down in the bends and eases out at the end.
+  // The swell, like the wobble, comes from the stroke's own points: the same stroke looks the same every time.
+  // A stroke that comes back near itself (a loop that closes, crossing its start) is revealed in pieces, so its end
+  // never shows early where it passes its start. Each mask is dropped once its piece is drawn: nothing costly stays.
+  const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const smoothStep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+
+  // Points along the curve smoothPath draws through pts, about `step` apart (the same curve: a straight piece for two
+  // points, Catmull-Rom for more).
+  function curvePoints(pts, step) {
+    const out = [pts[0]];
+    const straight = pts.length < 3;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+      const c1 = straight ? p1 : [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = straight ? p2 : [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      const reach = Math.hypot(c1[0] - p1[0], c1[1] - p1[1]) + Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) + Math.hypot(p2[0] - c2[0], p2[1] - c2[1]);
+      const n = Math.max(1, Math.ceil(reach / step));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        const p = [a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0], a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1]];
+        const last = out[out.length - 1];
+        if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) > 0.05) out.push(p);
+      }
     }
-    if (m.dashed) pen.animate([{ opacity: 0 }, { opacity: 1 }], { duration: seconds * 1000, delay: (delay || 0) * 1000, fill: 'both' });
+    return out;
+  }
+
+  // A filled outline round a line of points P with a width at each (plus `extra`), with round ends.
+  function outline(P, widths, extra) {
+    const n = P.length, left = [], right = [];
+    for (let i = 0; i < n; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)];
+      const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, r = (widths[i] + extra) / 2;
+      left.push([P[i][0] - dy / d * r, P[i][1] + dx / d * r]);
+      right.push([P[i][0] + dy / d * r, P[i][1] - dx / d * r]);
+    }
+    const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const r0 = ((widths[0] + extra) / 2).toFixed(2), r1 = ((widths[n - 1] + extra) / 2).toFixed(2);
+    return 'M' + left.map(f).join('L') + `A${r1} ${r1} 0 0 0 ${f(right[n - 1])}L` + right.reverse().map(f).join('L') + `A${r0} ${r0} 0 0 0 ${f(left[0])}Z`;
+  }
+
+  // Draws one stroke through pts. o: {width, color (a paint), halo (a paint), haloWidth (added to the width), haloOpacity,
+  // seconds, delay, penClass, haloClass, landing and lifting (how thin it lands and lifts, 0..1), fade (no tracing: it
+  // fades in, for « Réduire les animations »), into (an earlier stroke this one goes with, such as an arrow's shaft: its
+  // halo goes under that one's line, not over it)}. Returns the end point, the direction the pen was going there, and
+  // the stroke's layers (for into).
+  function inkStroke(group, pts, o) {
+    const width = o.width, haloWidth = o.haloWidth || 0;
+    let rough = 0;
+    for (let i = 1; i < pts.length; i++) rough += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const P = curvePoints(pts, clamp(rough / 220, 1.2, 4));
+    if (P.length < 2) P.push([P[0][0] + 0.1, P[0][1]]);
+    const n = P.length, L = [0];
+    for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const total = L[n - 1] || 0.1;
+
+    // The pen's width along the stroke: lands thin, swells, lifts thinner still.
+    let seed = 0;
+    for (const p of pts) seed = (seed * 31 + Math.round(p[0] * 7) * 17 + Math.round(p[1] * 7)) >>> 0;
+    const rnd = random(seed + 1);
+    const landing = o.landing != null ? o.landing : 0.42, lifting = o.lifting != null ? o.lifting : 0.3;
+    const attack = Math.min(total * 0.2, Math.max(width * 3, 12)), lift = Math.min(total * 0.32, Math.max(width * 5, 20));
+    const wave = 90 + rnd() * 90, q1 = rnd() * 6.3, q2 = rnd() * 6.3;
+    const widths = L.map(s => width
+      * (landing + (1 - landing) * smoothStep(s / attack)) * (lifting + (1 - lifting) * smoothStep((total - s) / lift))
+      * (1 + 0.08 * Math.sin(s / wave * 6.283 + q1) + 0.04 * Math.sin(s / wave * 14.6 + q2)));
+
+    // When the pen gets to each point: slower where the line bends (its turn per unit of length, smoothed so that the
+    // speed never jumps), faster along the straight, and easing in and out.
+    const heading = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
+    const bend = heading.map((h, i) => {
+      if (!i) return 0;
+      let turn = Math.abs(h - heading[i - 1]);
+      if (turn > Math.PI) turn = 2 * Math.PI - turn;
+      return turn / Math.max(0.01, L[i] - L[i - 1]);
+    });
+    const reach = Math.max(2, Math.round(10 / Math.max(0.5, total / n)));
+    const T = [0];
+    const ease = Math.min(total * 0.25, 40), settle = Math.min(total * 0.25, 30);
+    for (let i = 1; i < n; i++) {
+      let sum = 0, count = 0;
+      for (let k = Math.max(1, i - reach); k <= Math.min(n - 1, i + reach); k++) { sum += bend[k]; count++; }
+      const s = (L[i] + L[i - 1]) / 2;
+      const speed = 1 / (1 + Math.min(1.6, 14 * sum / count))
+        * (0.3 + 0.7 * smoothStep(s / ease)) * (0.45 + 0.55 * smoothStep((total - s) / settle));
+      T.push(T[i - 1] + (L[i] - L[i - 1]) / speed);
+    }
+    const lastT = T[n - 1] || 1;
+    for (let i = 0; i < n; i++) T[i] /= lastT;
+
+    // Pieces that never come back near themselves (closer than the mask is wide).
+    const maskWidth = width * 1.25 + haloWidth + 2;
+    const pieces = [];
+    let first = 0;
+    for (let i = 1; i < n; i++) {
+      let near = false;
+      for (let j = first; j < i && L[i] - L[j] > maskWidth * 2.5; j += 2) {
+        if (Math.abs(P[i][0] - P[j][0]) < maskWidth && Math.abs(P[i][1] - P[j][1]) < maskWidth && Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) < maskWidth) { near = true; break; }
+      }
+      if (near && i - 1 > first) { pieces.push([first, i - 1]); first = i - 1; }
+    }
+    pieces.push([first, n - 1]);
+
+    const seconds = Math.max(0.05, o.seconds), delay = o.delay || 0;
+    let layers = o.into && o.into.layers;
+    if (!layers) {
+      const stroke = el('g', { class: 'ink-stroke' });
+      layers = { defs: el('defs'), halo: el('g', { class: o.haloClass || 'ink-halo' }), pen: el('g') };
+      if (o.haloOpacity != null) layers.halo.setAttribute('opacity', o.haloOpacity);
+      stroke.appendChild(layers.defs);
+      stroke.appendChild(layers.halo);
+      stroke.appendChild(layers.pen);
+      group.appendChild(stroke);
+    }
+    const { defs, halo: haloLayer, pen: penLayer } = layers;
+    for (const [a, b] of pieces) {
+      const piece = P.slice(a, b + 1), pieceWidths = widths.slice(a, b + 1);
+      const halo = el('path', { d: outline(piece, pieceWidths, haloWidth) });
+      if (o.halo) halo.setAttribute('fill', o.halo);
+      const pen = el('path', { d: outline(piece, pieceWidths, 0), class: o.penClass || 'ink', fill: o.color });
+      if (haloWidth > 0) haloLayer.appendChild(halo);
+      penLayer.appendChild(pen);
+      if (o.fade) {
+        for (const node of [halo, pen]) node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.max(120, seconds * 1000), delay: delay * 1000, fill: 'both' });
+        continue;
+      }
+      // The mask: the piece's middle line, white, uncovered from its start as the pen goes. It reaches half its width
+      // past both ends, so its square ends never cut the pen's round ones (nor leave a seam where two pieces meet).
+      const ext = maskWidth / 2 + 1, past = (p, q) => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; return [p[0] + (p[0] - q[0]) / d * ext, p[1] + (p[1] - q[1]) / d * ext]; };
+      const line = [past(piece[0], piece[Math.min(piece.length - 1, 2)])].concat(piece, [past(piece[piece.length - 1], piece[Math.max(0, piece.length - 3)])]);
+      const xs = line.map(p => p[0]), ys = line.map(p => p[1]), pad = maskWidth;
+      const x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad;
+      const id = 'pen' + (++uid);
+      const mask = el('mask', { id, maskUnits: 'userSpaceOnUse', x: x0, y: y0, width: Math.max(...xs) + pad - x0, height: Math.max(...ys) + pad - y0 });
+      const length = L[b] - L[a] + 2 * ext + 2;
+      const path = el('path', { d: 'M' + line.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'), fill: 'none', stroke: '#fff',
+        'stroke-width': maskWidth, 'stroke-linecap': 'butt', 'stroke-linejoin': 'round' });
+      path.style.strokeDasharray = `${length} ${length}`;
+      mask.appendChild(path);
+      defs.appendChild(mask);
+      for (const node of [halo, pen]) node.setAttribute('mask', `url(#${id})`);
+      // Even steps in time: the length reached at each, so the speed between two steps is the hand's. The bit behind
+      // the start (the pen's round tip) shows as the pen lands.
+      const span = Math.max(1e-6, T[b] - T[a]), steps = clamp(Math.round(seconds * span * 40), 6, 40), frames = [{ offset: 0, strokeDashoffset: length }];
+      let k = a;
+      for (let j = 0; j <= steps; j++) {
+        const at = T[a] + span * j / steps;
+        while (k < b && T[k + 1] < at) k++;
+        const f = k < b ? (at - T[k]) / Math.max(1e-9, T[k + 1] - T[k]) : 0;
+        const reached = j === steps ? length : ext + L[k] - L[a] + (k < b ? f * (L[k + 1] - L[k]) : 0);
+        frames.push({ offset: j ? j / steps : 0.001, strokeDashoffset: length - reached });
+      }
+      const animation = path.animate(frames, { duration: seconds * span * 1000, delay: (delay + seconds * T[a]) * 1000, easing: 'linear', fill: 'both' });
+      animation.finished.then(() => { halo.removeAttribute('mask'); pen.removeAttribute('mask'); mask.remove(); }, () => {});
+    }
+    const end = P[n - 1], before = P[Math.max(0, n - 1 - Math.max(1, Math.round(n * 0.08)))];
+    return { end, angle: Math.atan2(end[1] - before[1], end[0] - before[0]), length: total, layers };
+  }
+
+  // A hand's arrowhead, in two gestures after the shaft: one barb drawn into the tip, then out again along the other.
+  // Both are pressed at the tip (HEAD_INTO, HEAD_OUT), so the point stays solid.
+  function arrowHead(tip, angle, size, rnd) {
+    const a1 = angle + Math.PI - (0.42 + rnd() * 0.12), a2 = angle + Math.PI + (0.42 + rnd() * 0.12);
+    const s1 = size * (0.92 + rnd() * 0.16), s2 = size * (0.82 + rnd() * 0.16);
+    const barb = (a, s, sag) => {
+      const end = [tip[0] + Math.cos(a) * s, tip[1] + Math.sin(a) * s];
+      const mid = [(tip[0] + end[0]) / 2 + Math.cos(a + Math.PI / 2) * s * sag, (tip[1] + end[1]) / 2 + Math.sin(a + Math.PI / 2) * s * sag];
+      return [end, mid];
+    };
+    const [end1, mid1] = barb(a1, s1, 0.06), [end2, mid2] = barb(a2, s2, -0.06);
+    return [[end1, mid1, tip], [tip, mid2, end2]];
+  }
+  const HEAD_INTO = { landing: 0.45, lifting: 0.8 }, HEAD_OUT = { landing: 0.8, lifting: 0.3 }, SHAFT = { landing: 0.42, lifting: 0.75 };
+
+  // One pen stroke of the drawing: a white halo under the coloured line, drawn from start to end. Returns the stroke's
+  // smooth path (for a fill) and where the pen ended.
+  function stroke(group, pts, m, seconds, delay, extra) {
+    const width = m.width > 0 ? m.width : 3.2;
+    const d = smoothPath(pts);
+    if (m.dashed) {
+      const halo = el('path', { d, class: 'halo', 'stroke-width': width + 5 });
+      const pen = el('path', { d, class: 'pen', stroke: tone(m.color, TONES.blue), 'stroke-width': width });
+      pen.setAttribute('stroke-dasharray', `${width * 3} ${width * 2.5}`);
+      group.appendChild(halo);
+      group.appendChild(pen);
+      const total = halo.getTotalLength() + 2;
+      halo.style.strokeDasharray = `${total} ${total}`;
+      const timing = { duration: seconds * 1000, delay: (delay || 0) * 1000, fill: 'both' };
+      if (reducedMotion()) halo.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      else halo.animate([{ strokeDashoffset: total }, { strokeDashoffset: 0 }], Object.assign({ easing: 'cubic-bezier(.35,.2,.55,.95)' }, timing));
+      pen.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      return { d };
+    }
+    const drawn = inkStroke(group, pts, Object.assign({ width, color: tone(m.color, TONES.blue), haloWidth: 5, seconds, delay, fade: reducedMotion() }, extra || {}));
+    return Object.assign({ d }, drawn);
   }
 
   function fillShape(group, d, m, delay) {
@@ -796,37 +987,34 @@
     switch (m.do) {
       case 'line': {
         const pts = m.smooth ? m.pts : handPoints(m.pts, rnd, false);
-        stroke(group, smoothPath(pts), m, seconds);
+        stroke(group, pts, m, seconds);
         break;
       }
       case 'arrow': {
-        const shaft = Math.max(0.1, seconds - 0.15);
-        stroke(group, smoothPath(m.smooth ? m.pts : handPoints(m.pts, rnd, false)), m, shaft);
+        // The shaft, then the head in two quick gestures (a barb into the tip, then out along the other).
+        const shaft = Math.max(0.1, seconds - 0.17);
+        const drawn = stroke(group, m.smooth ? m.pts : handPoints(m.pts, rnd, false), m, shaft, 0, SHAFT);
         const tip = m.pts[m.pts.length - 1], back = m.pts[m.pts.length - 2];
-        const angle = Math.atan2(tip[1] - back[1], tip[0] - back[0]);
+        const angle = m.dashed ? Math.atan2(tip[1] - back[1], tip[0] - back[0]) : drawn.angle;
         const size = Math.min(22, Math.max(10, length(m.pts) * 0.25));
-        for (const side of [-1, 1]) {
-          const a = angle + Math.PI + side * 0.5;
-          stroke(group, smoothPath([tip, [tip[0] + Math.cos(a) * size, tip[1] + Math.sin(a) * size]]), m, 0.12, shaft);
-        }
+        const head = { dashed: false, width: (m.width > 0 ? m.width : 3.2) * 0.92 };
+        arrowHead(tip, angle, size, rnd).forEach((barb, k) =>
+          stroke(group, barb, Object.assign({}, m, head), 0.075, shaft + 0.01 + k * 0.085, Object.assign({ into: drawn.layers ? drawn : null }, k ? HEAD_OUT : HEAD_INTO)));
         break;
       }
       case 'poly': {
-        const d = smoothPath(handPoints(m.pts, rnd, true));
-        stroke(group, d, m, seconds);
+        const { d } = stroke(group, handPoints(m.pts, rnd, true), m, seconds, 0, { landing: 0.6, lifting: 0.55 });
         fillShape(group, d, m, seconds);
         break;
       }
       case 'rect': {
         const [x, y] = m.at;
-        const d = smoothPath(handPoints([[x, y], [x + m.w, y], [x + m.w, y + m.h], [x, y + m.h]], rnd, true));
-        stroke(group, d, m, seconds);
+        const { d } = stroke(group, handPoints([[x, y], [x + m.w, y], [x + m.w, y + m.h], [x, y + m.h]], rnd, true), m, seconds, 0, { landing: 0.6, lifting: 0.55 });
         fillShape(group, d, m, seconds);
         break;
       }
       case 'ellipse': {
-        const d = smoothPath(ellipsePoints(m, rnd));
-        stroke(group, d, m, seconds);
+        const { d } = stroke(group, ellipsePoints(m, rnd), m, seconds);
         fillShape(group, d, m, seconds);
         break;
       }
@@ -1314,7 +1502,7 @@
   // For a preview in an ordinary browser: window.drawStage.handle({type: 'beginStream', ...}).
   // bounds and fit: for an exported animation's player (player.js).
   window.drawStage = { handle, reportHits, place, bounds: () => contentBounds(), fit };
-  if (A) A.bind({ svg, el, smoothPath, handPoints, send, log, now, size: () => ({ W, H }) });
+  if (A) A.bind({ svg, el, smoothPath, handPoints, inkStroke, arrowHead, HEAD_INTO, HEAD_OUT, SHAFT, send, log, now, size: () => ({ W, H }) });
   useScriptFont(null);
   reset();
   send({ type: 'ready' });
