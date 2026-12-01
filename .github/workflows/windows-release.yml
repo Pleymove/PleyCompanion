@@ -304,6 +304,54 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
 
+      - name: Capture and measure the 0.12.10 and 0.13.1 islands
+        id: island-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 16
+        run: |
+          # The same island probe in both builds: the baseline gets this probe and its flag, and is
+          # published to a folder of its own so the launcher, pointer and settings steps keep theirs.
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          Copy-Item 'src/OpenClicky.Windows/Island/IslandProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Island/IslandProbe.cs')
+          $entry = Join-Path $baseline 'windows/src/OpenClicky.Windows/Program.cs'
+          $launcherFlag = '        if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);'
+          $source = Get-Content $entry -Raw
+          if (!$source.Contains($launcherFlag)) { throw 'The baseline entry point changed; cannot add the island probe flag.' }
+          $source.Replace($launcherFlag, $launcherFlag + "`n" + '        if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);') | Set-Content $entry -NoNewline
+          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
+          $islandPublish = Join-Path $baseline 'windows/island-probe-publish'
+          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $islandPublish
+          $folder = Join-Path $env:RUNNER_TEMP 'island-probe'
+          $revisions = @(
+            @{ Name = 'before'; Title = 'Avant · 0.12.10'; App = (Join-Path $islandPublish 'PleyCompanion.exe') },
+            @{ Name = 'after'; Title = 'Après · 0.13.1'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+          )
+          '### Encoche' >> $env:GITHUB_STEP_SUMMARY
+          $failed = @()
+          foreach ($revision in $revisions) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-island', ('"{0}"' -f $output))
+            if (!$process.WaitForExit(360000)) { Stop-Process -Id $process.Id -Force; $failed += "$($revision.Name): timed out"; continue }
+            "#### $($revision.Title) (exit $($process.ExitCode), $(@(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG)" >> $env:GITHUB_STEP_SUMMARY
+            Get-Content "$output/results.txt" -ErrorAction Continue
+            Get-Content "$output/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; $failed += "$($revision.Name): exit $($process.ExitCode)" }
+          }
+          # The baseline is a reference only; this build must pass every check.
+          if ($failed | Where-Object { $_ -like 'after*' }) { throw "Island probe failed: $($failed -join '; ')" }
+          if ($failed) { Write-Warning "Baseline island probe: $($failed -join '; ')" }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.island-probe.outcome == 'success' || steps.island-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-island
+          path: |
+            ${{ runner.temp }}/island-probe/**/*.png
+            ${{ runner.temp }}/island-probe/**/metrics.json
+            ${{ runner.temp }}/island-probe/**/results.txt
+            ${{ runner.temp }}/island-probe/**/error.txt
+          if-no-files-found: warn
+
       - name: Capture the 0.12.10 and 0.13.0 settings windows
         id: settings-shots
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
