@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 1er décembre 2026 (refonte du curseur pour la 0.13.0-beta.2, quatre missions parallèles : Draw & Explain, Pley Notes, Quicklinks, Snippets). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 1er décembre 2026, 10 h 40 (curseur validé fonctionnellement, 0.13.0-beta.2 autorisée, 0.13.0-beta.3 regroupant Pley Notes, Quicklinks, Snippets et Draw & Explain, nouvelle méthode de travail). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -57,14 +57,18 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Refonte du curseur Éclat : beta.1 refusée, beta.2 en préparation sur le canal Bêta | [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Curseur Éclat (beta.2), puis Pley Notes, Quicklinks, Snippets et Draw & Explain (beta.3), sur le canal Bêta | [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
 | 📋 0.13.4 | Optimisation | à étudier |
-| 🚧 En parallèle | Draw & Explain, Pley Notes, Quicklinks, Snippets | section « Missions parallèles » ci-dessous |
+| 🚧 En continu | Backlog design : voix, déplacements, pointage | section « Backlog design » ci-dessous |
 | 💤 Ensuite | Autres fonctions de productivité façon Raycast | à étudier |
 | 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
+
+**Méthode de travail (décision de Pierre du 1er décembre 2026).** Priorité aux fonctionnalités opérationnelles et aux itérations rapides, livrées en bêta pour que Pierre les teste directement dans PleyCompanion et fasse ses retours au fur et à mesure. Le design, les animations, la fluidité et la cohérence graphique s’améliorent progressivement, sans bloquer les livraisons fonctionnelles. Les développements indépendants restent parallélisés. Aucune version stable n’est publiée sans la validation de Pierre.
+
+Après l’intégration de la beta.3, l’ordre reprend : compréhension de l’écran et précision du guidage visuel (0.13.2), refonte de l’encoche (0.13.1). Les numéros de version de ces deux missions seront confirmés à leur démarrage.
 
 Les versions numérotées démarrent après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, encoche, workflow Windows). Depuis le 1er décembre 2026, quatre missions indépendantes avancent en parallèle de la 0.13.0, avec une propriété des fichiers fixée à l’avance (voir plus bas). À partir de la 0.12.9, chaque version validée est distribuée par les GitHub Releases du dépôt : brouillon préparé automatiquement, publication seulement avec l’accord de Pierre.
 
@@ -104,7 +108,15 @@ Demande de Pierre du 30 novembre 2026 : tester une version depuis l’applicatio
 
 Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), lancée officiellement par Pierre le 30 novembre 2026 après la validation de la 0.12.10. En cours dans la [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), guide `windows/docs/pley-cursor.md`. Captures et mesures dans l’artefact `windows-x64-cursor`, référence 0.12.10.
 
-**Retour de Pierre sur la 0.13.0-beta.1 (1er décembre 2026) : design non validé.** Le pointeur et ses animations ne sont pas assez élégants et ne correspondent pas à la maquette présentée dans le projet Claude PleyCompanion. Priorité absolue de livraison : la refonte, dans la même PR #17.
+**Curseur validé fonctionnellement par Pierre (1er décembre 2026, 10 h 40)**, après les démonstrations animées de la refonte. La mission ne bloque plus les autres développements. Ses retours esthétiques passent dans le backlog design (section « Backlog design » ci-dessous).
+
+**Livraison de la 0.13.0 en bêtas successives.**
+
+1. `0.13.0-beta.2` (refonte du curseur) : publication sur le canal Bêta autorisée par Pierre après les contrôles habituels.
+2. `0.13.0-beta.3` : intégration de Pley Notes, Quicklinks, Snippets et Draw & Explain dans une branche commune, avec les dernières corrections de chaque PR et sans doublons. CI Windows complète sur le code intégré et vérification de la mise à jour depuis la beta.2. Si tous les contrôles Windows sont concluants, publication sur le canal Bêta sans nouvelle autorisation (accord donné à l’avance par Pierre).
+3. Aucune publication stable de la 0.13.0 sans la validation de Pierre.
+
+**Retour de Pierre sur la 0.13.0-beta.1 (1er décembre 2026, 9 h) : design non validé.** Le pointeur et ses animations ne sont pas assez élégants et ne correspondent pas à la maquette présentée dans le projet Claude PleyCompanion. Priorité absolue de livraison : la refonte, dans la même PR #17.
 
 - Retrouver la maquette d’origine et en faire la référence graphique. Si elle est introuvable, le signaler et proposer captures ou démonstration animée avant de figer un nouveau design.
 - Revoir le pointeur (rendu, proportions), les mouvements, transitions, trajectoires et effets, ainsi que les états d’écoute, de réflexion, de recherche, de déplacement, de pointage et de cible introuvable.
@@ -165,17 +177,17 @@ Stabilité, latence de bout en bout (voix → réponse → voix), consommation a
 
 ### 🚧 Missions parallèles (1er décembre 2026)
 
-Les branches portent les noms imposés par l’outil de développement (`claude/project-thread-…`) plutôt que `feat/…`. État au 1er décembre 2026, 9 h 20 (heure de Paris).
+Les branches portent les noms imposés par l’outil de développement (`claude/project-thread-…`) plutôt que `feat/…`. État au 1er décembre 2026, 10 h 40 (heure de Paris), d’après la revue GitHub qui confirme les cinq CI Windows vertes. Pierre autorise leur intégration dans une branche commune pour la `0.13.0-beta.3`.
 
 Décision de Pierre : exploiter le quota Claude disponible pour mener plusieurs missions indépendantes en parallèle, sans consommation d’API payante supplémentaire. La refonte du curseur reste prioritaire. Aucune mission secondaire ne change un numéro de version ni ne publie de release ; chacune est intégrée puis distribuée par le canal Bêta, avec l’accord de Pierre.
 
 | Mission | Branche | Avancement | Dépendances | Résultat attendu |
 |---|---|---|---|---|
-| 1 · Refonte du curseur (priorité) | `claude/project-thread-6lhwdd` ([PR #17](https://github.com/Pleymove/PleyCompanion/pull/17)) | 🚧 beta.1 refusée, refonte en cours pour la beta.2 | Maquette d’origine `curseur-anime.html`, conservée dans les fichiers du projet Claude | `0.13.0-beta.2`, captures et démonstrations animées |
-| 2 · Draw & Explain | `claude/project-thread-tmvc8g` ([PR #20](https://github.com/Pleymove/PleyCompanion/pull/20), brouillon) | 🚧 en cours, CI Windows en cours | Interfaces partagées avec le curseur et les notes flottantes | Dessins explicatifs réactivés et confinés |
-| 3 · Pley Notes | `claude/project-thread-6zo4d3` ([PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), brouillon) | 🚧 en cours, CI Windows en cours | Coordonne les fichiers communs ; intègre le contrat commun du launcher et les Quicklinks | Notes rapides flottantes, réponses IA conservables |
-| 4 · Quicklinks | `claude/project-thread-28re71` ([PR #19](https://github.com/Pleymove/PleyCompanion/pull/19), brouillon) | 🚧 module isolé, CI Windows en cours | Intégration au launcher par Pley Notes | Liens rapides depuis Alt + Espace |
-| 5 · Snippets | pas encore de PR | 🚧 démarrage | Intégration au launcher par Pley Notes ; collage existant | Extraits de texte depuis le launcher |
+| 1 · Refonte du curseur | `claude/project-thread-6lhwdd` ([PR #17](https://github.com/Pleymove/PleyCompanion/pull/17)) | ✅ validé fonctionnellement, beta.2 autorisée ; esthétique dans le backlog design | Maquette d’origine `curseur-anime.html`, conservée dans les fichiers du projet Claude | `0.13.0-beta.2`, captures et démonstrations animées |
+| 2 · Draw & Explain | `claude/project-thread-tmvc8g` ([PR #20](https://github.com/Pleymove/PleyCompanion/pull/20), brouillon) | 🚧 CI Windows verte, à intégrer dans la beta.3 | Interfaces partagées avec le curseur et les notes flottantes | Dessins explicatifs réactivés et confinés |
+| 3 · Pley Notes | `claude/project-thread-6zo4d3` ([PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), brouillon) | 🚧 CI Windows verte, à intégrer dans la beta.3 | Coordonne les fichiers communs ; intègre le contrat commun du launcher et les Quicklinks | Notes rapides flottantes, réponses IA conservables |
+| 4 · Quicklinks | `claude/project-thread-28re71` ([PR #19](https://github.com/Pleymove/PleyCompanion/pull/19), brouillon) | 🚧 CI Windows verte, à intégrer dans la beta.3 | Intégration au launcher par Pley Notes | Liens rapides depuis Alt + Espace |
+| 5 · Snippets | `claude/project-thread-g5578l` ([PR #22](https://github.com/Pleymove/PleyCompanion/pull/22), brouillon) | 🚧 CI Windows verte, à intégrer dans la beta.3 | Intégration au launcher par Pley Notes ; collage existant | Extraits de texte depuis le launcher |
 
 **Propriété des fichiers.** La mission Pley Notes est la seule à modifier les fichiers communs : launcher, paramètres, `AppComposition.cs`, ressources graphiques `Pley.*` et workflows. Les autres missions livrent leurs composants séparément et lui confient leur branchement. Le curseur garde ses fichiers dans la PR #17. Le curseur, les dessins et les notes flottantes partagent des interfaces définies à l’avance.
 
@@ -221,6 +233,16 @@ L’expansion automatique des abréviations est facultative et désactivée par 
 - Aucun secret ni serveur personnel dans le dépôt ou les releases.
 - Ne pas casser la voix, le launcher ni les mises à jour validées, et ne supprimer aucune donnée utilisateur.
 - Aucune fusion ni publication sans l’accord de Pierre. Les validations passent par le canal Bêta.
+
+### 🔁 Backlog design (amélioration continue)
+
+Retours esthétiques de Pierre du 1er décembre 2026, non bloquants, à traiter au fil des versions :
+
+- **Animation vocale** : reprendre le principe des petites barres d’OpenClicky qui réagissent à la voix, adapté à l’identité violette de PleyCompanion.
+- **Déplacements du curseur** : plus naturels et plus fluides.
+- **Pointage et encadrement des éléments** : moins secs, plus élégants, avec des tracés progressifs et de belles transitions.
+
+Chaque amélioration respecte les budgets CPU et mémoire, le contraste élevé et « Réduire les animations », et passe par le canal Bêta.
 
 ### 💤 Ensuite
 
