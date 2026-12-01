@@ -28,9 +28,10 @@ $checks = @(
     @{ Name = 'Travail CPU du thread UI par image pendant les vols (p95) ≤ 4 ms'; Passed = ([double]$afterMetrics.renderWorkP95Ms -le 4); Value = ('{0:N2} ms' -f $afterMetrics.renderWorkP95Ms) },
     # Fixed ceilings, not the baseline plus a margin: 0.12.10's own growth ranged from +3 to +8 MB from one run to the next,
     # which failed pull requests that never touch the pointer. Retained objects show in the managed heap (+0.05 MB measured);
-    # a leak shows in the second half of the flights, after the first has paid the one-time native costs.
+    # a leak shows in the second half of the flights, after the first has paid the one-time native costs. Private memory
+    # still moves by about 6 MB on its own (0.12.10: -0.46 MB over the first 25 flights, +5.96 MB over the last 25), hence 10 MB.
     @{ Name = 'Tas managé après 50 vols ≤ +1 Mo'; Passed = ([double]$afterMetrics.managedMemoryGrowthBytes -le 1 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.managedMemoryGrowthBytes / $megabyte), ($beforeMetrics.managedMemoryGrowthBytes / $megabyte)) },
-    @{ Name = 'Mémoire privée sur les 25 derniers vols ≤ +5 Mo'; Passed = ([double]$afterMetrics.privateMemorySecondHalfGrowthBytes -le 5 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.privateMemorySecondHalfGrowthBytes / $megabyte), ($beforeMetrics.privateMemorySecondHalfGrowthBytes / $megabyte)) },
+    @{ Name = 'Mémoire privée sur les 25 derniers vols ≤ +10 Mo'; Passed = ([double]$afterMetrics.privateMemorySecondHalfGrowthBytes -le 10 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.privateMemorySecondHalfGrowthBytes / $megabyte), ($beforeMetrics.privateMemorySecondHalfGrowthBytes / $megabyte)) },
     @{ Name = 'Mémoire privée après 50 vols ≤ +20 Mo'; Passed = ([double]$afterMetrics.privateMemoryGrowthBytes -le 20 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.privateMemoryGrowthBytes / $megabyte), ($beforeMetrics.privateMemoryGrowthBytes / $megabyte)) },
     @{ Name = 'Départ du vol ≤ 1 image'; Passed = ([int]$afterMetrics.flightStartsWithinOneFrame -eq [int]$afterMetrics.flights); Value = ('{0}/{1}' -f $afterMetrics.flightStartsWithinOneFrame, $afterMetrics.flights) }
 )

@@ -61,13 +61,13 @@ La sonde `--pley-smoke-cursor <dossier>` crée seulement un `OverlayModel` et se
 | CPU, souris en mouvement continu (`SetCursorPos` ~60 Hz, p50) | ≤ 0.12.10 + 10 % (+ 0,5 point de bruit) |
 | Travail CPU du thread UI par image pendant 50 vols (p95, compteur de cycles du thread entre deux images) | ≤ 4 ms |
 | Tas managé après 50 vols (après 12 vols de chauffe non mesurés, qui remplissent les caches du premier usage) | ≤ +1 Mo |
-| Mémoire privée sur les 25 derniers vols (une fuite s’y voit, les coûts uniques tombent dans les 25 premiers) | ≤ +5 Mo |
+| Mémoire privée sur les 25 derniers vols (une fuite s’y voit, les coûts uniques tombent dans les 25 premiers) | ≤ +10 Mo |
 | Mémoire privée après 50 vols | ≤ +20 Mo |
 | Départ du vol après `PointAt` | ≤ 1 image (le vol est armé dans l’appel) |
 
 Le CPU est lu avec les compteurs de cycles de Windows (`QueryProcessCycleTime`, `QueryThreadCycleTime`), étalonnés au début de la sonde : `TotalProcessorTime` n’avance que par pas de 15,6 ms, trop gros pour mesurer 0,2 %. Le processus garde un fond d’activité qui n’est pas le curseur (environnement .NET, minuteries) : la sonde le mesure fenêtres du curseur fermées et le soustrait. Les deux valeurs brutes restent dans `metrics.json`. Le temps « mur » d’une image ne convient pas non plus : sur le runner, il vaut environ 16 ms (p50) pour les deux versions, car il comprend l’attente de la présentation de la fenêtre.
 
-Les budgets de mémoire sont des plafonds fixes, pas la croissance de la 0.12.10 plus une marge : sur le même runner, la 0.12.10 gagnait de +3 à +8 Mo selon les runs, ce qui faisait échouer des PR qui ne touchent pas au curseur. Les valeurs de la 0.12.10 restent dans le tableau, pour information.
+Les budgets de mémoire sont des plafonds fixes, pas la croissance de la 0.12.10 plus une marge : sur le même runner, la 0.12.10 gagnait de +3 à +8 Mo selon les runs, ce qui faisait échouer des PR qui ne touchent pas au curseur. La mémoire privée bouge encore d’environ 6 Mo d’elle-même (0.12.10 : −0,46 Mo sur les 25 premiers vols, +5,96 Mo sur les 25 derniers), d’où la marge de 10 Mo ; le tas managé, lui, est stable à 0,1 Mo près et garde le plafond serré. Les valeurs de la 0.12.10 restent dans le tableau, pour information.
 
 L’étude mesurait le repos « souris immobile depuis 2 s ». La 0.13.0 mesure après 6 s, une fois la respiration de l’Éclat terminée (environ 4,3 s après l’arrêt de la souris).
 
