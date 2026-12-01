@@ -239,7 +239,8 @@ public static class DrawStageFrench
     }
 
     /// <summary>What <paramref name="request"/> asks to save of the drawing up: a picture ("enregistre l'image"), a video
-    /// ("télécharge la vidéo") or both ("enregistre-le"); null when it isn't asking to save it.</summary>
+    /// ("télécharge la vidéo"), both ("enregistre-le") or its animation, a page that plays it in a browser ("exporte
+    /// l'animation", "enregistre-le en HTML"); null when it isn't asking to save it.</summary>
     public static DrawingSaveKind? SaveRequestKind(string request)
     {
         var text = Words(request);
@@ -248,10 +249,12 @@ public static class DrawStageFrench
         if (!ContainsAny(text, " enregistre ", " enregistrer ", " enregistrez ", " sauvegarde ", " sauvegarder ", " sauvegardez ", " garde ",
                 " gardez ", " telecharge ", " telecharger ", " exporte ", " exporter ", " exportez ")) return null;
         var picture = ContainsAny(text, " image ", " photo ", " capture ", " png ", " illustration ");
-        var video = ContainsAny(text, " video ", " mp4 ", " film ", " clip ", " animation ");
-        var aboutTheDrawing = count <= 3 || picture || video
+        var video = ContainsAny(text, " video ", " mp4 ", " film ", " clip ");
+        var animation = ContainsAny(text, " animation ", " html ", " page web ", " projet ", " navigateur ");
+        var aboutTheDrawing = count <= 3 || picture || video || animation
             || ContainsAny(text, " dessin ", " schema ", " modele ", " lecon ", " copie ", " le ", " la ", " ca ", " ce ", " cela ");
         if (!aboutTheDrawing) return null;
+        if (animation && !picture && !video) return DrawingSaveKind.Animation;
         return picture == video ? DrawingSaveKind.Both : picture ? DrawingSaveKind.Picture : DrawingSaveKind.Video;
     }
 

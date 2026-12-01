@@ -4,17 +4,27 @@
 // one reached (a request to /leak* would be a leak), `record` draws samples/fusee-fr-reply.md and saves screenshots and a
 // video of it into <outDir>, and `annotate` plays samples/annotation-ventes-fr.js over a fake screen (light, then dark)
 // with a stand-in for the app that finds each anchor in that screen, and saves screenshots and a video of it.
-// Fonts and icons are Linux's, not Windows'.
-// Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record|annotate]
-/* global window, document, drawStage, NodeFilter -- code passed to page.evaluate runs in the browser page. */
+// `frames` draws samples/fusee-fr-reply.md on the page's virtual clock, one frame every 1/30 s (frameAt, as the app's
+// video recorder does), saves each frame and an MP4 made of them at a fixed 30 fps, then plays the drawing back from its
+// recording (exportRecording, playRecording: no program, no worker) and saves its last frame to compare. `realtime`
+// records the same drawing the way the app did before (captures on the real clock 55 ms apart, a 15 fps video that
+// repeats the latest capture), for a before/after.
+// frames and realtime take another sample as a fourth argument (a reply .md or a program .js in samples/), and frames
+// saves the drawing's recording (recording.json). `export` opens an exported animation (an HTML file built by
+// DrawingAnimationExport, the fourth argument) straight from the disk, checks that nothing reaches the network and that
+// the page logs no error, plays it with its own controls (pause, jump, restart) and saves screenshots of it.
+// Fonts and icons are Linux's, not Windows'. frames and realtime need ffmpeg.
+// Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record|annotate|frames|realtime|export] [sample | file.html]
+/* global window, document, drawStage, NodeFilter, requestAnimationFrame -- code passed to page.evaluate runs in the browser page. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-const [assets, out, mode = 'probe'] = process.argv.slice(2);
+const [assets, out, mode = 'probe', extra] = process.argv.slice(2);
 const WORKER_POLICY = "default-src 'none'; script-src 'unsafe-eval'; worker-src 'none'; connect-src 'none'";
 let hits = [];
 const server = http.createServer((req, res) => {
@@ -38,8 +48,9 @@ const context = await browser.newContext({
   viewport: { width: 1280, height: 720 }, deviceScaleFactor: mode === 'annotate' ? 2 : 1,
   ...(mode === 'record' || mode === 'annotate' ? { recordVideo: { dir: out, size: { width: 1280, height: 720 } } } : {}),
 });
-// For `annotate`: a stand-in for WebView2's host bridge, so the page talks to the fake app below as it does to the real one.
-if (mode === 'annotate') await context.addInitScript(() => {
+// For `annotate`, `frames` and `realtime`: a stand-in for WebView2's host bridge, so the page talks to the fake app below
+// (or to this script) as it does to the real one.
+if (['annotate', 'frames', 'realtime'].includes(mode)) await context.addInitScript(() => {
   window.__sent = [];
   window.chrome = { webview: {
     postMessage: m => { window.__sent.push(m); if (window.__app) window.__app(m); },
@@ -135,6 +146,10 @@ if (mode === 'probe') {
     }
   }
   console.log(JSON.stringify(report, null, 2));
+} else if (mode === 'frames' || mode === 'realtime') {
+  await recordVideo(mode);
+} else if (mode === 'export') {
+  await playExport(extra);
 } else {
   // A desktop behind the transparent page, as on a real screen.
   await page.evaluate(() => { document.documentElement.style.background = 'linear-gradient(135deg, #2b2f3a 0%, #3b4252 45%, #4c566a 100%)'; });
@@ -219,4 +234,168 @@ function fakeScreen(theme) {
       window.__host({ data: { type: 'clear' } });
     }
   };
+}
+
+
+// The sample's lines on the timeline the app uses (DrawingTimeline): a lead, then each line said in turn, a pause before
+// each, and a tail. A line lasts as long as its words take at 2.6 a second (the voice's audio length in the app).
+function timelineOf(lines) {
+  const LEAD = 0.6, TAIL = 1.5, PAUSE = 0.25;
+  const cues = [];
+  let at = LEAD;
+  lines.forEach((text, k) => {
+    at += k === 0 ? 0 : PAUSE;
+    cues.push({ at, k, starts: true });
+    at += Math.max(0.8, text.trim().split(/\s+/).length / 2.6) + 0.3;
+    cues.push({ at, k, starts: false });
+  });
+  return { cues, end: at + TAIL };
+}
+
+async function sent(type, count = 1) {
+  await page.waitForFunction(([t, n]) => window.__sent.filter(m => m.type === t).length >= n, [type, count], { timeout: 20000 });
+  return page.evaluate(t => window.__sent.filter(m => m.type === t), type);
+}
+
+async function recordVideo(how) {
+  const sample = extra || 'fusee-fr-reply.md';
+  const reply = fs.readFileSync(path.join(assets, 'samples', sample), 'utf8');
+  const code = sample.endsWith('.md') ? reply.slice(reply.indexOf('```js') + 5, reply.lastIndexOf('```')) : reply;
+  const name = path.basename(sample).replace(/\.(md|js)$/, '');
+  const dir = path.join(out, how);
+  fs.mkdirSync(dir, { recursive: true });
+  await page.evaluate(() => { document.documentElement.style.background = '#3b4252'; });
+  const frames = how === 'frames';
+  await page.evaluate(([c, f]) => {
+    drawStage.handle({ type: 'beginStream', w: 1280, h: 720, pace: 'speech', frames: f });
+    drawStage.handle({ type: 'feed', code: c, done: true });
+  }, [code, frames]);
+  const ran = (await sent('programRan'))[0];
+  const lines = (await sent('line', ran.lines)).map(m => m.text);
+  const { cues, end } = timelineOf(lines);
+  const report = { lines: lines.length, seconds: +end.toFixed(2) };
+  const cueMessage = (cue, at) => ({ type: cue.starts ? 'lineStarted' : 'lineEnded', k: cue.k, ...(at === undefined ? {} : { at }) });
+  if (frames) {
+    // Each frame: the cues due by its time, the clock set to it, then a capture once the page says it is on screen.
+    const FPS = 30, count = Math.ceil(end * FPS);
+    let next = 0;
+    const spent = [];
+    for (let n = 0; n <= count; n++) {
+      const t = n / FPS;
+      const due = [];
+      for (; next < cues.length && cues[next].at <= t; next++) due.push(cueMessage(cues[next], cues[next].at));
+      const started = Date.now();
+      await page.evaluate(([messages, at, seq]) => new Promise(resolve => {
+        for (const m of messages) drawStage.handle(m);
+        window.__app = m => { if (m.type === 'frameReady' && m.seq === seq) resolve(); };
+        drawStage.handle({ type: 'frameAt', t: at, seq });
+      }), [due, t, n]);
+      await page.screenshot({ path: path.join(dir, `f${String(n).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 90 });
+      spent.push(Date.now() - started);
+    }
+    report.frames = count + 1;
+    report.msPerFrame = { average: Math.round(spent.reduce((a, b) => a + b, 0) / spent.length), slowest: Math.max(...spent) };
+    report.finished = (await page.evaluate(() => window.__sent.some(m => m.type === 'finished')));
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'),
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', path.join(out, `${name}-30ips-image-par-image.mp4`)]);
+    fs.copyFileSync(path.join(dir, `f${String(count).padStart(5, '0')}.jpg`), path.join(out, 'fin-dessin-direct.jpg'));
+    // The same drawing played back from its recording, with no program: it must end the same.
+    await page.evaluate(() => drawStage.handle({ type: 'exportRecording' }));
+    const recording = (await sent('recordingData'))[0].data;
+    fs.writeFileSync(path.join(out, 'recording.json'), JSON.stringify(recording));
+    report.recording = { results: recording.results.length, bytes: JSON.stringify(recording).length, hasProgram: JSON.stringify(recording).includes('step(') };
+    await page.evaluate(() => { window.__sent.length = 0; });
+    hits = [];
+    await page.evaluate(data => drawStage.handle({ type: 'playRecording', data, frames: true }), recording);
+    const replayLines = (await sent('programRan'))[0].lines;
+    next = 0;
+    for (let n = 0; n <= count; n++) {
+      const t = n / FPS;
+      const due = [];
+      for (; next < cues.length && cues[next].at <= t; next++) due.push(cueMessage(cues[next], cues[next].at));
+      await page.evaluate(([messages, at]) => { for (const m of messages) drawStage.handle(m); drawStage.handle({ type: 'frameAt', t: at }); }, [due, t]);
+    }
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.screenshot({ path: path.join(out, 'fin-dessin-rejoue.jpg'), type: 'jpeg', quality: 90 });
+    report.replay = { lines: replayLines, finished: await page.evaluate(() => window.__sent.some(m => m.type === 'finished')),
+      workerStarted: hits.includes('/stage-worker.js') };
+  } else {
+    // As before: the cues on the real clock, a capture, 55 ms, the next capture; then 15 fps from the latest capture.
+    const started = Date.now();
+    const shots = [];
+    let next = 0;
+    for (;;) {
+      const t = (Date.now() - started) / 1000;
+      const due = [];
+      for (; next < cues.length && cues[next].at <= t; next++) due.push(cueMessage(cues[next]));
+      if (due.length) await page.evaluate(messages => { for (const m of messages) drawStage.handle(m); }, due);
+      const file = path.join(dir, `c${String(shots.length).padStart(5, '0')}.jpg`);
+      await page.screenshot({ path: file, type: 'jpeg', quality: 90 });
+      shots.push({ at: (Date.now() - started) / 1000, file });
+      if (t >= end) break;
+      await new Promise(r => setTimeout(r, 55));
+    }
+    const gaps = shots.slice(1).map((s, i) => s.at - shots[i].at);
+    report.captures = shots.length;
+    report.capturesPerSecond = +(shots.length / shots[shots.length - 1].at).toFixed(1);
+    report.gapMs = { average: Math.round(1000 * gaps.reduce((a, b) => a + b, 0) / gaps.length), longest: Math.round(1000 * Math.max(...gaps)) };
+    const FPS = 15, list = [];
+    let shown = 0, repeated = 0;
+    for (let n = 0; n * (1 / FPS) <= shots[shots.length - 1].at; n++) {
+      while (shown + 1 < shots.length && shots[shown + 1].at <= n / FPS) shown++;
+      if (list.length && list[list.length - 1] === shots[shown].file) repeated++;
+      list.push(shots[shown].file);
+    }
+    report.videoFrames = list.length;
+    report.repeatedFrames = repeated;
+    fs.writeFileSync(path.join(dir, 'list.txt'), list.map(f => `file '${f}'\nduration ${1 / FPS}`).join('\n'));
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'),
+      '-r', String(FPS), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', path.join(out, `${name}-avant-temps-reel-15ips.mp4`)]);
+  }
+  console.log(JSON.stringify(report, null, 2));
+}
+
+
+// An exported animation in a browser, from the disk: what it asks of the network (nothing may leave), what it logs, and
+// how it plays with its own controls.
+async function playExport(file) {
+  const exported = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  // The voice: Chromium headless plays it without a speaker once a click has started it.
+  const tab = await exported.newPage();
+  const requests = [], problems = [];
+  tab.on('request', request => { if (!/^(data|file):/.test(request.url())) requests.push(request.url()); });
+  tab.on('console', msg => { if (msg.type() === 'error' || msg.type() === 'warning') problems.push(msg.text().slice(0, 200)); });
+  tab.on('pageerror', error => problems.push('page error: ' + error.message));
+  await tab.goto('file://' + path.resolve(file));
+  await tab.waitForFunction(() => window.pleyPlayer, null, { timeout: 20000 });
+  const shot = name => tab.screenshot({ path: path.join(out, `export-${name}.png`) });
+  await shot('0-affiche');
+  const report = { end: await tab.evaluate(() => window.pleyPlayer.end) };
+  await tab.click('#player .play');
+  await tab.waitForTimeout(2500);
+  await shot('1-lecture-2s');
+  report.voiceWithTheFirstLine = await tab.evaluate(() => window.pleyPlayer.speaking);
+  await tab.keyboard.press('Space');
+  const pausedAt = await tab.evaluate(() => window.pleyPlayer.time);
+  await tab.waitForTimeout(800);
+  report.pauseHolds = Math.abs(await tab.evaluate(() => window.pleyPlayer.time) - pausedAt) < 0.001;
+  report.voiceStopsOnPause = !(await tab.evaluate(() => window.pleyPlayer.speaking));
+  await tab.evaluate(() => window.pleyPlayer.jumpTo(window.pleyPlayer.end * 0.6));
+  await tab.waitForTimeout(300);
+  await shot('2-saut-60pc');
+  report.jumped = +(await tab.evaluate(() => window.pleyPlayer.time)).toFixed(2);
+  await tab.click('#player .restart');
+  report.restarted = await tab.evaluate(() => window.pleyPlayer.time);
+  await tab.click('#player .play');
+  await tab.waitForTimeout((report.end + 0.8) * 1000);
+  await shot('3-fin');
+  report.finishedAtEnd = await tab.evaluate(() => window.pleyPlayer.time >= window.pleyPlayer.end - 0.01);
+  report.playLabel = await tab.textContent('#player .play .label');
+  await tab.setViewportSize({ width: 820, height: 900 });
+  await tab.waitForTimeout(400);
+  await shot('4-fenetre-etroite');
+  report.requests = requests;
+  report.problems = problems;
+  console.log(JSON.stringify(report, null, 2));
+  await exported.close();
 }

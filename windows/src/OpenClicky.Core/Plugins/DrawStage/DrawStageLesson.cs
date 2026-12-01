@@ -245,7 +245,7 @@ public static partial class DrawStageLesson
     public static bool IsSaveRequest(string question) => SaveRequestKind(question) is not null;
 
     /// <summary>What <paramref name="question"/> asks to save of the drawing on the stage: a picture ("save the picture"), a
-    /// video ("download that video") or both ("save it"); null when it isn't asking to save it.</summary>
+    /// video ("download that video"), both ("save it") or its animation ("export it as HTML"); null when it isn't asking to save it.</summary>
     public static DrawingSaveKind? SaveRequestKind(string question)
     {
         if (DrawStageFrench.SaveRequestKind(question) is { } inFrench) return inFrench;
@@ -254,10 +254,12 @@ public static partial class DrawStageLesson
         if (words.Length is 0 or > 9 || StartsAny(text, " how ", " why ", " what ", " where ", " when ", " which ")) return null;
         var picture = ContainsAny(text, " picture ", " image ", " photo ", " screenshot ", " snapshot ", " png ", " still ");
         var video = ContainsAny(text, " video ", " mp4 ", " movie ", " recording ", " clip ");
+        var animation = ContainsAny(text, " animation ", " html ", " web page ", " webpage ", " project ");
         var asks = words.Any(word => word is "save" or "download" or "export")
-            && (words.Length <= 2 || picture || video
+            && (words.Length <= 2 || picture || video || animation
                 || ContainsAny(text, " it ", " this ", " that ", " drawing ", " diagram ", " model ", " lesson ", " copy "));
         if (!asks) return null;
+        if (animation && !picture && !video) return DrawingSaveKind.Animation;
         return picture == video ? DrawingSaveKind.Both : picture ? DrawingSaveKind.Picture : DrawingSaveKind.Video;
     }
 
