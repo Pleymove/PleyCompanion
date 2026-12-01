@@ -411,14 +411,12 @@ public sealed class SettingsCatalog
         return
         [
             Item("island.openOnRest", "S’ouvre quand le pointeur s’y pose",
-                "Une jauge violette se remplit dans la poignée, puis l’encoche s’ouvre. Passer, cliquer ou glisser le long du bord n’ouvre rien : les onglets du navigateur restent accessibles. Désactivé : le survol l’entrouvre et un clic l’ouvre.",
+                "Une jauge violette se remplit dans la poignée, puis l’encoche s’ouvre. Passer, cliquer ou glisser le long du bord n’ouvre rien : les onglets du navigateur restent accessibles. Désactivé : seul un clic l’ouvre.",
                 ["hover", "survol", "pointeur", "délai", "onglets", "navigateur", "tabs", "rest", "encoche", "island", "notch", "ouvrir"]),
             Item("island.restDelay", "Délai d’ouverture", "Le temps que le pointeur reste posé sur la poignée avant que l’encoche s’ouvre.",
                 ["délai", "delay", "court", "long", "rapide", "lent", "survol", "encoche", "island", "notch"]),
-            Item("appearance.peekDirection", "When you hover it", "Sideways keeps a thin strip along the top edge; downwards drops it open a little.",
-                ["hover", "peek", "sideways", "downwards", "grow", "direction", "island"]),
-            Item("appearance.style", "Style", "Liquid glass, blend or black.",
-                ["style", "glass", "liquid", "blend", "black", "look", "island", "transparent"]),
+            Item("appearance.style", "Style", "Graphite, verre, fondu ou noir.",
+                ["style", "graphite", "verre", "fondu", "noir", "glass", "liquid", "blend", "black", "look", "island", "encoche", "transparent"]),
             Item("calendar.enabled", "Calendar", "Today and the week on the island's home.",
                 ["calendar", "events", "meetings", "agenda", "outlook", "week", "today"]),
             Item("weather.enabled", "Weather", "Now and the next hours, from Open-Meteo.",

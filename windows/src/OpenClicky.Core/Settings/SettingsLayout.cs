@@ -65,7 +65,7 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> IslandGroups =
     [
-        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "appearance.peekDirection", "plugins.islandDefault"]),
+        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "plugins.islandDefault"]),
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
         new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
         new(DictationSettingsPage.Island, "More",
