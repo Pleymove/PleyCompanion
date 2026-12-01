@@ -4,7 +4,7 @@
  Title="Extraits · PleyCompanion" Width="960" Height="640" MinWidth="760" MinHeight="480"
  WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
  Background="{DynamicResource Pley.Surface}" FontFamily="{DynamicResource Pley.Font}" Foreground="{DynamicResource Pley.Text}"
- FontSize="{StaticResource Pley.Type.Body}" UseLayoutRounding="True" SnapsToDevicePixels="True">
+ FontSize="{DynamicResource Pley.Type.Body}" UseLayoutRounding="True" SnapsToDevicePixels="True">
  <Window.Resources>
   <ResourceDictionary>
    <ResourceDictionary.MergedDictionaries>
