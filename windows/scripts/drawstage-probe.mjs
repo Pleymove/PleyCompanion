@@ -129,6 +129,22 @@ if (mode === 'probe') {
   const sent = await page.evaluate(() => window.__sent);
   report.moves = await page.evaluate(() => window.__moves || 0);
   report.errors = sent.filter(m => m.type === 'error').map(m => m.text);
+  // A shown mark keeps the place it had on its element at the start, within 3 px, at every step.
+  report.mismatches = [];
+  const start = new Map(report.steps[0].anchors.map(a => [a.id, a]));
+  for (const step of report.steps.slice(1)) {
+    for (const anchor of step.anchors) {
+      const first = start.get(anchor.id);
+      if (!first) continue;
+      anchor.marks.forEach((mark, index) => {
+        const was = first.marks[index];
+        if (!was || mark.opacity !== '1' || was.opacity !== '1') return;
+        const dx = (mark.centre[0] - anchor.element[0]) - (was.centre[0] - first.element[0]);
+        const dy = (mark.centre[1] - anchor.element[1]) - (was.centre[1] - first.element[1]);
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) report.mismatches.push(`${step.name} ${anchor.id} ${mark.kind}: off by ${dx}, ${dy}`);
+      });
+    }
+  }
   console.log(JSON.stringify(report, null, 2));
 } else if (mode === 'annotate') {
   const program = fs.readFileSync(path.join(assets, 'samples', 'annotation-ventes-fr.js'), 'utf8');

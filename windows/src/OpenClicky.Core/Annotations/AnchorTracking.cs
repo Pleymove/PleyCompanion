@@ -34,8 +34,10 @@ public readonly record struct ScrollMark(double Horizontal, double Vertical)
 /// <summary>Une lecture de l'élément qui porte une ancre : son rectangle en pixels écran globaux.</summary>
 public sealed record ElementSighting(SightingState State, ScreenRect? Bounds, ScrollMark? Scroll = null);
 
-/// <summary>Ce que le suivi a trouvé sous une ancre au moment de l'attacher : l'élément et son rectangle de départ.</summary>
-public sealed record AnchorHold(int Handle, ScreenRect ElementBounds, ScrollMark? Scroll);
+/// <summary>Ce que le suivi a trouvé sous une ancre au moment de l'attacher : l'élément et son rectangle de départ.
+/// <paramref name="ContentScrolls"/> : l'élément est lui-même la zone qui défile (ou la contient) ; son contenu bouge sans
+/// que son rectangle bouge, et un défilement doit masquer l'ancre au lieu de la laisser en place.</summary>
+public sealed record AnchorHold(int Handle, ScreenRect ElementBounds, ScrollMark? Scroll, bool ContentScrolls = false);
 
 /// <summary>La lecture de la géométrie des éléments, côté Windows (UI Automation et Win32, aucune capture).</summary>
 public interface IAnchorTracker
@@ -69,7 +71,7 @@ public sealed record FollowedAnchor(string Id, ScreenRect AnchorAtStart, AnchorH
 {
     /// <summary>L'élément est un grand conteneur (un document, un volet) et pas la chose elle-même : son rectangle ne bouge pas
     /// quand son contenu défile, donc l'ancre ne le suit que tant que ni sa taille ni son défilement ne changent.</summary>
-    public bool Coarse => AnchorFollow.IsCoarse(AnchorAtStart, Hold.ElementBounds);
+    public bool Coarse => Hold.ContentScrolls || AnchorFollow.IsCoarse(AnchorAtStart, Hold.ElementBounds);
 }
 
 public static class AnchorFollow

@@ -32,6 +32,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private readonly ConcurrentDictionary<int, Entry> entries = new();
     private readonly bool allowOwnProcess;
     private readonly CacheRequest geometry = new();
+    private readonly CacheRequest navigation = new();
     private int nextHandle;
     private Task<IReadOnlyDictionary<int, ElementSighting>>? reading;
 
@@ -42,6 +43,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         geometry.Add(AutomationElement.BoundingRectangleProperty);
         geometry.Add(AutomationElement.IsOffscreenProperty);
         geometry.AutomationElementMode = AutomationElementMode.None;
+        navigation.Add(AutomationElement.BoundingRectangleProperty);
         thread = new Thread(() =>
         {
             foreach (var action in work.GetConsumingEnumerable())
@@ -81,10 +83,14 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     {
         var centre = new System.Windows.Point(anchor.X + anchor.Width / 2, anchor.Y + anchor.Height / 2);
         var hit = AutomationElement.FromPoint(centre);
+        // La scène de dessin de PleyCompanion peut être au-dessus de l'élément (et la page qu'elle affiche vit dans un
+        // processus WebView2) : on juge par la fenêtre racine, et l'on cherche alors l'élément dans la fenêtre au-dessous.
+        if (hit is null || IsSeeThrough(RootOf(hit, centre))) hit = Beneath(centre);
         if (hit is null) return null;
-        var processId = hit.Current.ProcessId;
-        if (!allowOwnProcess && processId == Environment.ProcessId) return null;
-        if (IsExcluded(processId, excludedApps)) return null;
+        var root = RootOf(hit, centre);
+        if (root == IntPtr.Zero || IsSeeThrough(root)) return null;
+        GetWindowThreadProcessId(root, out var rootProcess);
+        if (IsExcluded(hit.Current.ProcessId, excludedApps) || IsExcluded((int)rootProcess, excludedApps)) return null;
 
         // Le plus petit élément, en remontant, qui couvre l'ancre : le mot, la cellule, le bouton.
         var walker = TreeWalker.ControlViewWalker;
@@ -96,20 +102,29 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
             if (rect is { } bounds && CoveredPart(bounds, anchor) >= Covering) { chosen = climbing; break; }
             climbing = walker.GetParent(climbing);
         }
-        var root = RootOf(hit, centre);
-        if (chosen is null && root != IntPtr.Zero) chosen = AutomationElement.FromHandle(root);
+        chosen ??= AutomationElement.FromHandle(root);
         if (chosen is null || ToScreen(chosen.Current.BoundingRectangle) is not { } elementBounds) return null;
 
+        // La zone qui défile, cherchée depuis l'élément le plus profond : au-dessus de l'élément gardé, elle le fait bouger
+        // (le suivi le voit) ; à son niveau ou en dessous, c'est son contenu qui bouge et son rectangle ne dit rien.
         AutomationElement? scroller = null;
-        climbing = chosen;
-        for (var level = 0; climbing is not null && level <= LongestScrollClimb; level++)
+        var contentScrolls = false;
+        var passedChosen = false;
+        climbing = hit;
+        for (var level = 0; climbing is not null && level <= LongestClimb + LongestScrollClimb; level++)
         {
-            if (climbing.GetCurrentPropertyValue(AutomationElement.IsScrollPatternAvailableProperty) is true) { scroller = climbing; break; }
+            if (climbing.GetCurrentPropertyValue(AutomationElement.IsScrollPatternAvailableProperty) is true)
+            {
+                scroller = climbing;
+                contentScrolls = !passedChosen;
+                break;
+            }
+            if (Automation.Compare(climbing, chosen)) passedChosen = true;
             climbing = walker.GetParent(climbing);
         }
         var handle = Interlocked.Increment(ref nextHandle);
         entries[handle] = new Entry(chosen, scroller, root);
-        return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller));
+        return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller), contentScrolls);
     }
 
     public Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken)
@@ -164,8 +179,8 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         {
             if (!IsWindowVisible(above) || IsIconic(above) || IsCloaked(above)) continue;
             GetWindowThreadProcessId(above, out var processId);
-            if (processId == own) continue;
-            if ((GetWindowLongPtr(above, GWL_EXSTYLE).ToInt64() & WS_EX_TRANSPARENT) != 0) continue; // superpositions traversables
+            if (processId == own && !allowOwnProcess) continue; // la scène, le curseur, l'encoche : jamais un obstacle
+            if (IsClickThrough(above)) continue; // superpositions traversables
             if (!GetWindowRect(above, out var r)) continue;
             var w = Math.Min(bounds.X + bounds.Width, r.Right) - Math.Max(bounds.X, r.Left);
             var h = Math.Min(bounds.Y + bounds.Height, r.Bottom) - Math.Max(bounds.Y, r.Top);
@@ -183,6 +198,54 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>Une fenêtre à travers laquelle on regarde : une de PleyCompanion (la scène, le curseur) ou, pour la sonde
+    /// qui suit ses propres fenêtres, une de ses superpositions traversables.</summary>
+    private bool IsSeeThrough(IntPtr root)
+    {
+        if (root == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(root, out var processId);
+        if (processId != (uint)Environment.ProcessId) return false;
+        return !allowOwnProcess || IsClickThrough(root);
+    }
+
+    private static bool IsClickThrough(IntPtr window) => (GetWindowLongPtr(window, GWL_EXSTYLE).ToInt64() & WS_EX_TRANSPARENT) != 0;
+
+    /// <summary>L'élément au point, dans la plus haute fenêtre visible qui n'est pas une superposition traversable.</summary>
+    private AutomationElement? Beneath(System.Windows.Point centre)
+    {
+        var point = new POINT { X = (int)Math.Round(centre.X), Y = (int)Math.Round(centre.Y) };
+        for (var window = GetTopWindow(IntPtr.Zero); window != IntPtr.Zero; window = GetWindow(window, GW_HWNDNEXT))
+        {
+            if (!IsWindowVisible(window) || IsIconic(window) || IsCloaked(window) || IsSeeThrough(window) || IsClickThrough(window)) continue;
+            if (!GetWindowRect(window, out var r) || point.X < r.Left || point.X >= r.Right || point.Y < r.Top || point.Y >= r.Bottom) continue;
+            return Descend(AutomationElement.FromHandle(window), centre);
+        }
+        return null;
+    }
+
+    /// <summary>Du haut de la fenêtre vers le plus petit élément qui contient le point (borné : une page web peut être grande).</summary>
+    private AutomationElement Descend(AutomationElement top, System.Windows.Point centre)
+    {
+        var walker = TreeWalker.ControlViewWalker;
+        var current = top;
+        var budget = 400;
+        for (var depth = 0; depth < 40 && budget > 0; depth++)
+        {
+            AutomationElement? inside = null;
+            for (var child = walker.GetFirstChild(current, navigation); child is not null && budget > 0; child = walker.GetNextSibling(child, navigation), budget--)
+            {
+                if (ToScreen(child.Cached.BoundingRectangle) is { } r && centre.X >= r.X && centre.X < r.X + r.Width && centre.Y >= r.Y && centre.Y < r.Y + r.Height)
+                {
+                    inside = child;
+                    break;
+                }
+            }
+            if (inside is null) break;
+            current = inside;
+        }
+        return current;
+    }
 
     private static ScreenRect? ToScreen(System.Windows.Rect rect) =>
         rect.IsEmpty || double.IsInfinity(rect.Width) || rect.Width <= 0 || rect.Height <= 0 ? null : new ScreenRect(rect.X, rect.Y, rect.Width, rect.Height);
@@ -235,7 +298,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private static bool IsCloaked(IntPtr window) =>
         DwmGetWindowAttribute(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
 
-    private const uint GA_ROOT = 2, GW_HWNDPREV = 3;
+    private const uint GA_ROOT = 2, GW_HWNDNEXT = 2, GW_HWNDPREV = 3;
     private const int GWL_EXSTYLE = -20, DWMWA_CLOAKED = 14;
     private const long WS_EX_TRANSPARENT = 0x20;
 
@@ -244,6 +307,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
 
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr parent);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr window);

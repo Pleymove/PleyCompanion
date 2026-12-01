@@ -184,6 +184,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         OpenClickyConfiguration.SettingsChanged += refreshMarkerKeys;
         Companion = new CompanionManager(services,
             new CompanionModels(companionUi.Overlay, companionUi.Island, companionUi.Orb, companionUi.AgentCard), this);
+        // Annotations stay on their element when it scrolls or moves (lot A2): rectangles read through UI Automation, no capture.
+        Companion.AnnotationTracker = new OpenClicky.Windows.Annotations.UiaAnchorTracker();
 
         // Updates come from PleyCompanion's GitHub releases (Velopack); Install and restart quits the app the usual way.
         updater = new UpdateController(new VelopackUpdateEngine(QuitForUpdate), preferences, platform.MainThread.Post);

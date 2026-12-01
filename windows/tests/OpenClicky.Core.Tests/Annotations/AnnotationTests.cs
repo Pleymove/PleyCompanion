@@ -359,6 +359,19 @@ public sealed class AnchorFollowTests
     }
 
     [Fact]
+    public void AZoneOnAListThatScrollsItselfHidesWhenTheListScrolls()
+    {
+        // Three rows of a list picked as a zone: the list is the element, and it is also what scrolls.
+        var list = new ScreenRect(200, 150, 620, 440);
+        var anchor = new FollowedAnchor("z", new ScreenRect(220, 170, 380, 120), new AnchorHold(1, list, new ScrollMark(-1, 0), ContentScrolls: true));
+        Assert.False(AnchorFollow.IsCoarse(anchor.AnchorAtStart, list));
+        Assert.True(anchor.Coarse);
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list, new ScrollMark(-1, 12)), Display).State);
+        var back = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list with { X = 350 }, new ScrollMark(-1, 0)), Display);
+        Assert.Equal((FollowState.Visible, new ScreenRect(370, 170, 380, 120)), (back.State, back.Rect));
+    }
+
+    [Fact]
     public void TheMessageIsWhatThePageReads()
     {
         var json = JsonNode.Parse(AnchorFollow.Message([("a1", FollowState.Visible, new ScreenRect(1.26, 2, 3, 4)), ("a2", FollowState.Hidden, null)]))!.AsObject();
