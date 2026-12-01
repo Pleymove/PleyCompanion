@@ -185,6 +185,8 @@ public sealed partial class CompanionManager
         if (allScreenCaptures.Count == 0) throw new AskScreenCaptureException(new InvalidOperationException("no screen was captured"));
         var screenCaptures = ScreensForAsk(allScreenCaptures, AccountCapabilities.Current());
         cancellationToken.ThrowIfCancellationRequested();
+        // The screen understanding reads the screens (OCR, UI Automation) while Claude writes (0.13.2).
+        BeginAskScreenReading(screenCaptures, transcript);
         // A part of the screen marked before asking: a close-up of it rides along and the question says where it is.
         markInQuestion = ScreenMarker.Shared.ForQuestion(DateTimeOffset.Now);
         (byte[] Data, string Label)? markCloseUp = null;
@@ -646,7 +648,7 @@ public sealed partial class CompanionManager
             onStepDone: clickLocation => services.MainThread.Post(() =>
             {
                 if (guidedStepWatcher != watcher) return;
-                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, clickLocation, guidedStepPointedScale);
+                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, guidedStepPointedBounds, clickLocation, guidedStepPointedScale);
                 AppLog.Write($"guide: step {guidedStepsGivenSoFar} done ({GuidedStepClickCheck.Describe(clickCheck)}), asking for the next");
                 guidedStepWatcher = null;
                 if (clickCheck is GuidedStepClickCheck.Verdict.OffTarget) ShowAskCaption(GuidedStepClickCheck.OffTargetCaption, 4);
