@@ -186,6 +186,11 @@ jobs:
           Get-Content "$folder/results.txt"
           '### Pley Notes' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/results.txt" | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          # A few captures also go to the log as base64 (between markers), for a review without downloading the artifact.
+          foreach ($name in @('readability-busy-auto', 'readability-light-auto', 'menu-background-96dpi')) {
+            $png = Join-Path $folder "$name.png"
+            if (Test-Path $png) { "PLEY-PNG-BEGIN $name"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)); "PLEY-PNG-END $name" }
+          }
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.notes-probe.outcome == 'success' || steps.notes-probe.outcome == 'failure') }}
@@ -440,7 +445,7 @@ jobs:
     # Assets/DrawStage as DrawStageWindow does and runs, in headless Chromium, programs that try to reach the
     # network, the page or the system (windows/scripts/drawstage-probe.mjs). Any request that gets out fails it.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: windows
@@ -471,11 +476,20 @@ jobs:
             console.log(lines.join("\n"));
             if (names.length === 0 || leaks.length > 0) process.exit(1);
           ' "$RUNNER_TEMP/drawstage/probe.json"
+      - name: Annotate a sample screen in time with the voice
+        timeout-minutes: 4
+        run: |
+          mkdir -p "$RUNNER_TEMP/drawstage/annotate"
+          node scripts/drawstage-probe.mjs src/OpenClicky.Windows/Assets/DrawStage "$RUNNER_TEMP/drawstage/annotate" annotate > "$RUNNER_TEMP/drawstage/annotate.json"
+          node scripts/check-annotate.mjs "$RUNNER_TEMP/drawstage/annotate.json"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: drawstage-sandbox
-          path: ${{ runner.temp }}/drawstage/probe.json
+          path: |
+            ${{ runner.temp }}/drawstage/probe.json
+            ${{ runner.temp }}/drawstage/annotate.json
+            ${{ runner.temp }}/drawstage/annotate
           if-no-files-found: warn
 
   pocket-french-probe:
@@ -503,9 +517,9 @@ jobs:
 
   # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
   windows-upgrade-from-beta:
-    # 0.13.0-beta.3: the published 0.13.0-beta.2 installer, then this build's installer over it, with the
+    # next beta: the published 0.13.0-beta.3 installer, then this build's installer over it, with the
     # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
-    # The real in-app update from beta.2 is checked on GitHub after publication (windows-verify-release.yml).
+    # The real in-app update from beta.3 is checked on GitHub after publication (windows-verify-release.yml).
     needs: windows-client
     runs-on: windows-2025
     timeout-minutes: 20
@@ -523,16 +537,16 @@ jobs:
         with:
           name: PleyCompanion-windows-x64
           path: windows/this-build
-      - name: Upgrade from the published 0.13.0-beta.2
+      - name: Upgrade from the published 0.13.0-beta.3
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'beta2'
-          gh release download v0.13.0-beta.2 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
+          $download = Join-Path $env:RUNNER_TEMP 'beta3'
+          gh release download v0.13.0-beta.3 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
           $expected = (Get-Content (Join-Path $download 'SHA256SUMS.txt') | Where-Object { $_ -match 'PleyCompanion-Setup\.exe' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
-          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.2 installer does not match its SHA256SUMS.txt.' }
+          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.3 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
               -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Upgrade from the published 0.13.0-beta.2' >> $env:GITHUB_STEP_SUMMARY
+          '### Upgrade from the published 0.13.0-beta.3' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
   windows-update:

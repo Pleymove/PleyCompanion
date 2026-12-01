@@ -218,7 +218,8 @@ public sealed partial class CompanionManager
         {
             // Screen privacy (0.13.2): nothing is captured when it is withheld; excluded and private windows are masked.
             var (captures, withheld) = await CaptureScreensPrivatelyAsync("realtime", cursorScreenOnly: true, CancellationToken.None);
-            if (withheld is not null) return null;
+            // Told to the fast voice so the last turn's screenshot is dropped and the model knows why it sees nothing.
+            if (withheld is { } reason) return RealtimeScreenContext.Withheld(RealtimeNoScreenNotice(reason));
             var capture = captures.FirstOrDefault();
             if (capture is null) return null;
             var (pointerX, pointerY) = capture.ScreenshotPoint(services.Screens.CursorPosition());

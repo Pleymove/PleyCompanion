@@ -6,7 +6,11 @@ Pley Notes remplace le bloc-notes unique de l’encoche par de vraies notes rapi
 
 - **Plusieurs notes**, chacune avec un titre (facultatif : la première ligne sert de titre) et un texte.
 - **Alt + Espace** : « Nouvelle note », capture rapide en tapant `note acheter du pain` (ou `n …`), recherche instantanée dans les titres et les textes, sans tenir compte des accents. Entrée ouvre la note, Ctrl + Entrée copie son texte. `notes` liste toutes les notes, `corbeille` liste les notes supprimées pour les restaurer.
-- **Fenêtres flottantes** : déplacement par l’en-tête, redimensionnement par les bords, épinglage au-dessus des autres applications, fond opaque, semi-transparent ou transparent, cinq polices et une taille réglable (Ctrl + plus, Ctrl + moins, Ctrl + 0). Le texte se sélectionne, se modifie et se copie normalement.
+- **Fenêtres flottantes** : déplacement par l’en-tête, redimensionnement par les bords, fond opaque, semi-transparent ou sans fond, contour affiché ou masqué indépendamment du fond, cinq polices, huit couleurs de texte et une taille réglable (Ctrl + plus, Ctrl + moins, Ctrl + 0). Le texte se sélectionne, se modifie et se copie normalement, y compris sans fond.
+- **Toujours au premier plan** par défaut pour toute nouvelle note (depuis la bêta 4). Le bouton épingle, Ctrl + P ou « Toujours au premier plan » dans le menu « … » le désactivent pour cette note seulement, et ce choix est gardé.
+- **Sans fond, le texte reste lisible** : chaque lettre reçoit un halo de la luminosité opposée (sombre pour un texte clair, clair pour un texte sombre), en deux épaisseurs, pour se détacher d’un fond clair, sombre ou chargé. L’en-tête et un voile léger n’apparaissent qu’au survol.
+- **Aperçu immédiat** : dans les menus Fond et Texte, survoler un choix (ou le sélectionner au clavier) l’affiche sur la note sans l’enregistrer. Fermer le menu sans choisir revient à l’apparence enregistrée.
+- **Apparence des nouvelles notes** : « Utiliser cette apparence pour les nouvelles notes » dans le menu « … » enregistre le fond, le contour, la police, la taille, la couleur et le premier plan pour les prochaines notes. Les notes existantes gardent la leur.
 - **Sauvegarde automatique** sur ce PC, un instant après la dernière modification, et à la fermeture.
 - **Réouverture** au démarrage des notes ouvertes quand PleyCompanion a été quitté, à leur place.
 - **Fermer n’est pas supprimer** : la croix ferme la fenêtre et garde la note. « Supprimer la note… » demande confirmation et place la note dans la corbeille pendant 30 jours.
@@ -47,6 +51,7 @@ OpenClicky.Core.Notes.AnswerNotes.Current?.ShowAnswer(question, texte); // note 
 - À la première ouverture, `Notes\notes.txt` (bloc-notes de l’encoche jusqu’à la 0.12.10) est importé dans la note « Bloc-notes ». **Ce fichier n’est ni modifié ni supprimé** : revenir à une version antérieure le retrouve tel quel.
 - Un `notes.json` illisible est d’abord copié en `notes.json.illisible-<date>`, puis un message s’affiche dans les notes.
 - Un `notes.json` écrit par une version plus récente est lu mais jamais réécrit.
+- Bêta 4 : chaque fenêtre gagne `showBorder` et `textColor`, et le fichier gagne `newNoteLook` seulement si la personne a enregistré une apparence. Les notes de la bêta 3 se lisent sans changement : contour affiché, couleur du thème, premier plan tel qu’il était.
 - La corbeille garde les notes supprimées 30 jours.
 - Rien ne quitte le PC.
 
@@ -66,4 +71,6 @@ Fichier : `windows/src/OpenClicky.Core/Launcher/LauncherProviders.cs`. Un module
 ## Vérifications
 
 - Tests Core : `windows/tests/OpenClicky.Core.Tests/Notes` et `Launcher/LauncherProvidersTests.cs` (import, corbeille, fichier illisible ou plus récent, assistant qui ne remplace jamais une note personnelle, commandes vocales, fournisseur et ordre des lignes).
+- Sonde Windows, boutons et menus utilisés par de vrais clics souris (SetCursorPos et mouse_event) : chaque menu doit s’ouvrir avec le fond Pley, le survol prévisualise sans enregistrer, le clic enregistre, puis premier plan, contour, apparence des nouvelles notes, suppression annulée, « Garder » et fermeture d’une réponse. La note sans fond est capturée depuis l’écran sur des fonds clair, sombre et chargé (`readability-*.png`).
+- Cause du défaut de la bêta 3 (« les boutons en haut à droite ne répondent pas ») : les menus ouverts par le code n’avaient pas accès aux ressources `Pley.*` de la fenêtre. Leur fond et leur texte restaient vides, si bien que le menu était invisible et laissait passer les clics. De plus, les traits de séparation recevaient le style des lignes de menu, et WPF refusait alors d’ouvrir les menus Texte et « … ». Chaque menu reçoit maintenant le thème, et chaque séparateur son propre style.
 - Sonde Windows `PleyCompanion.exe --pley-smoke-notes <dossier>` dans le workflow `windows-release.yml` : profil jetable, import, fenêtres (fonds, épinglage, police), fermeture et réouverture, capture rapide dans le launcher, captures PNG à 100, 125, 150 et 200 %. Artefact `windows-x64-pley-notes`.

@@ -13,7 +13,7 @@ $report = @(
     "| Mesure | $Before | $After | Écart |"
     '| --- | ---: | ---: | ---: |'
 )
-foreach ($metric in @('idleOverlayCpuP50Percent', 'idleCpuP50Percent', 'idleCpuP95Percent', 'floorCpuP50Percent', 'floorCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frameIntervalP50Ms', 'frameIntervalP95Ms', 'longFramesPercent', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'managedMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
+foreach ($metric in @('idleOverlayCpuP50Percent', 'idleCpuP50Percent', 'idleCpuP95Percent', 'floorCpuP50Percent', 'floorCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frameIntervalP50Ms', 'frameIntervalP95Ms', 'longFramesPercent', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'privateMemorySecondHalfGrowthBytes', 'managedMemoryGrowthBytes', 'managedMemorySecondHalfGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
     $old = [double]$beforeMetrics.$metric
     $new = [double]$afterMetrics.$metric
     $difference = if ($old -eq 0) { 'n/a' } else { '{0:+0.0;-0.0;0}%' -f (100 * ($new - $old) / $old) }
@@ -26,7 +26,13 @@ $checks = @(
     # +10 % of the baseline, with half a percentage point of runner noise for small values.
     @{ Name = 'CPU en mouvement (p50) ≤ avant + 10 %'; Passed = ([double]$afterMetrics.movingCpuP50Percent -le [double]$beforeMetrics.movingCpuP50Percent * 1.10 + 0.5); Value = ('{0:N2} % contre {1:N2} %' -f $afterMetrics.movingCpuP50Percent, $beforeMetrics.movingCpuP50Percent) },
     @{ Name = 'Travail CPU du thread UI par image pendant les vols (p95) ≤ 4 ms'; Passed = ([double]$afterMetrics.renderWorkP95Ms -le 4); Value = ('{0:N2} ms' -f $afterMetrics.renderWorkP95Ms) },
-    @{ Name = 'Mémoire après 50 vols ≤ avant + 5 Mo'; Passed = ([double]$afterMetrics.privateMemoryGrowthBytes -le [double]$beforeMetrics.privateMemoryGrowthBytes + 5 * $megabyte); Value = ('{0:+0.00;-0.00} Mo contre {1:+0.00;-0.00} Mo' -f ($afterMetrics.privateMemoryGrowthBytes / $megabyte), ($beforeMetrics.privateMemoryGrowthBytes / $megabyte)) },
+    # Fixed ceilings, not the baseline plus a margin: 0.12.10's own growth ranged from +3 to +8 MB from one run to the next,
+    # which failed pull requests that never touch the pointer. Retained objects show in the managed heap (+0.05 MB measured);
+    # a leak shows in the second half of the flights, after the first has paid the one-time native costs. Private memory
+    # still moves by about 6 MB on its own (0.12.10: -0.46 MB over the first 25 flights, +5.96 MB over the last 25), hence 10 MB.
+    @{ Name = 'Tas managé après 50 vols ≤ +1 Mo'; Passed = ([double]$afterMetrics.managedMemoryGrowthBytes -le 1 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.managedMemoryGrowthBytes / $megabyte), ($beforeMetrics.managedMemoryGrowthBytes / $megabyte)) },
+    @{ Name = 'Mémoire privée sur les 25 derniers vols ≤ +10 Mo'; Passed = ([double]$afterMetrics.privateMemorySecondHalfGrowthBytes -le 10 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.privateMemorySecondHalfGrowthBytes / $megabyte), ($beforeMetrics.privateMemorySecondHalfGrowthBytes / $megabyte)) },
+    @{ Name = 'Mémoire privée après 50 vols ≤ +20 Mo'; Passed = ([double]$afterMetrics.privateMemoryGrowthBytes -le 20 * $megabyte); Value = ('{0:+0.00;-0.00} Mo (avant : {1:+0.00;-0.00} Mo)' -f ($afterMetrics.privateMemoryGrowthBytes / $megabyte), ($beforeMetrics.privateMemoryGrowthBytes / $megabyte)) },
     @{ Name = 'Départ du vol ≤ 1 image'; Passed = ([int]$afterMetrics.flightStartsWithinOneFrame -eq [int]$afterMetrics.flights); Value = ('{0}/{1}' -f $afterMetrics.flightStartsWithinOneFrame, $afterMetrics.flights) }
 )
 $report += @('', '## Budgets de la 0.13.0', '', '| Budget | Résultat | Mesure |', '| --- | --- | --- |')

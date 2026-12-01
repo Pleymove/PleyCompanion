@@ -1,5 +1,7 @@
-// One Pley note as a floating window: moved by its header, resized from its edges, pinned above other applications,
-// opaque, semi-transparent or transparent, with its own font and text size. The text is a normal text box: select,
+// One Pley note as a floating window: moved by its header, resized from its edges, pinned above other applications
+// (new notes are, by default), opaque, semi-transparent or transparent, with or without its outline, with its own font,
+// text size and text colour. Without a background the text gets a contrasting halo to stay readable on any wallpaper.
+// The menus preview a choice while it is hovered or selected with the keyboard. The text is a normal text box: select,
 // edit and copy as anywhere else. Every change is saved a moment later (PleyNotesStore); closing keeps the note,
 // deleting asks first and sends it to the bin for 30 days.
 
@@ -9,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shell;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
@@ -33,6 +36,9 @@ internal sealed class NoteWindow : Window
     private readonly Border confirmBar;
     private readonly Border notice;
     private readonly TextBlock noticeText;
+    private readonly Grid contentGrid;
+    private readonly ResourceDictionary theme;
+    private readonly bool reduceMotion;
     private NoteWindowState state;
     /// <summary>True while the window writes the store's text into its boxes, so that is not taken for typing.</summary>
     private bool applying;
@@ -40,6 +46,25 @@ internal sealed class NoteWindow : Window
     private string? appliedFont;
 
     public string NoteId { get; }
+
+    /// <summary>The menu opened last by a header button (the Windows probe clicks its items).</summary>
+    internal ContextMenu? LastMenu { get; private set; }
+
+    /// <summary>The header's buttons by role, for the Windows probe's real clicks.</summary>
+    internal IReadOnlyDictionary<string, Button> HeaderButtons { get; private set; } = new Dictionary<string, Button>();
+
+    /// <summary>« Annuler » in the delete confirmation, and whether that confirmation shows (Windows probe).</summary>
+    internal Button? CancelDeleteButton { get; private set; }
+    internal bool IsConfirmingDelete => confirmBar.Visibility == Visibility.Visible;
+
+    /// <summary>The outline's thickness on screen (Windows probe).</summary>
+    internal double BorderShown => frame.BorderThickness.Left;
+
+    /// <summary>The look on screen: the saved one, or the one a menu previews.</summary>
+    internal NoteLook ShownLook { get; private set; } = NoteLook.Default;
+
+    /// <summary>The text's halo (null when the note has a background).</summary>
+    internal DropShadowEffect? TextHalo => contentBox.Effect as DropShadowEffect;
 
     public NoteWindow(PleyNotesStore store, NoteWindowManager manager, PleyNote note, Preferences preferences)
     {
@@ -49,8 +74,10 @@ internal sealed class NoteWindow : Window
         state = note.Window;
 
         var assembly = typeof(NoteWindow).Assembly.GetName().Name;
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/{assembly};component/Theme/PleyPremium.xaml") });
-        PleyAppearance.Apply(this, preferences.GetBool(DictationSettings.Keys.ReduceAnimation));
+        theme = new ResourceDictionary { Source = new Uri($"pack://application:,,,/{assembly};component/Theme/PleyPremium.xaml") };
+        Resources.MergedDictionaries.Add(theme);
+        reduceMotion = preferences.GetBool(DictationSettings.Keys.ReduceAnimation);
+        PleyAppearance.Apply(this, reduceMotion);
 
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -95,6 +122,11 @@ internal sealed class NoteWindow : Window
         var closeButton = IconButton("", "Fermer (la note est gardée)", (_, _) => CloseNote());
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         foreach (var button in new[] { keepButton, pinButton, backgroundButton, fontButton, moreButton, closeButton }) buttons.Children.Add(button);
+        HeaderButtons = new Dictionary<string, Button>
+        {
+            ["keep"] = keepButton, ["pin"] = pinButton, ["background"] = backgroundButton,
+            ["font"] = fontButton, ["more"] = moreButton, ["close"] = closeButton,
+        };
         var headerDock = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Right);
         headerDock.Children.Add(buttons);
@@ -121,7 +153,7 @@ internal sealed class NoteWindow : Window
         contentPlaceholder = Placeholder("Écrivez ici…", NoteWindowState.DefaultFontSize);
         contentPlaceholder.VerticalAlignment = VerticalAlignment.Top;
         contentPlaceholder.Margin = new Thickness(16, 5, 16, 0);
-        var contentGrid = new Grid();
+        contentGrid = new Grid();
         contentGrid.Children.Add(contentBox);
         contentGrid.Children.Add(contentPlaceholder);
 
@@ -139,6 +171,7 @@ internal sealed class NoteWindow : Window
         };
         confirmText.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Text");
         var cancelDelete = TextButton("Annuler", (_, _) => confirmBar!.Visibility = Visibility.Collapsed);
+        CancelDeleteButton = cancelDelete;
         var confirmDelete = TextButton("Supprimer", (_, _) => DeleteNote());
         confirmDelete.Margin = new Thickness(6, 0, 0, 0);
         var confirmButtons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -211,17 +244,24 @@ internal sealed class NoteWindow : Window
         finally { applying = false; }
         Title = note.DisplayTitle;
         state = note.Window;
-        Topmost = state.IsPinned;
-        var font = NoteFonts.Find(state.Font);
+        UpdatePlaceholders();
+        ShowLook(state.Look);
+    }
+
+    /// <summary>Puts a look on screen: the saved one, or the one a menu previews (not saved).</summary>
+    private void ShowLook(NoteLook look)
+    {
+        ShownLook = look;
+        Topmost = look.IsPinned;
+        var font = NoteFonts.Find(look.Font);
         if (appliedFont != font.Id)
         {
             appliedFont = font.Id;
             contentBox.FontFamily = new FontFamily(font.Families);
             contentPlaceholder.FontFamily = contentBox.FontFamily;
         }
-        contentBox.FontSize = state.FontSize;
-        contentPlaceholder.FontSize = state.FontSize;
-        UpdatePlaceholders();
+        contentBox.FontSize = look.FontSize;
+        contentPlaceholder.FontSize = look.FontSize;
         UpdateChrome();
     }
 
@@ -258,6 +298,14 @@ internal sealed class NoteWindow : Window
     // MARK: - Actions
 
     private void TogglePin() => SaveState(state with { IsPinned = !state.IsPinned });
+
+    private void ToggleBorder() => SaveState(state with { ShowBorder = !state.ShowBorder });
+
+    private void UseLookForNewNotes()
+    {
+        store.SetNewNoteLook(state.Look);
+        ShowNotice("Les prochaines notes auront cette apparence.", TimeSpan.FromSeconds(4));
+    }
 
     private void CloseNote()
     {
@@ -298,30 +346,36 @@ internal sealed class NoteWindow : Window
         {
             (NoteBackground.Opaque, "Fond opaque"),
             (NoteBackground.Translucent, "Fond semi-transparent"),
-            (NoteBackground.Transparent, "Fond transparent"),
+            (NoteBackground.Transparent, "Sans fond (texte détouré)"),
         })
         {
-            var item = MenuItem(label, () => SaveState(state with { Background = mode }));
-            item.IsCheckable = true;
-            item.IsChecked = state.Background == mode;
-            menu.Items.Add(item);
+            var choice = mode;
+            menu.Items.Add(LookItem(menu, label, state.Background == mode, look => look with { Background = choice }));
         }
+        menu.Items.Add(Divider());
+        menu.Items.Add(LookItem(menu, "Afficher le contour", state.ShowBorder, look => look with { ShowBorder = !state.ShowBorder }));
         Open(menu, anchor);
     }
 
     private void ShowFontMenu(Button anchor)
     {
         var menu = Menu();
+        menu.Items.Add(Heading("Police"));
         foreach (var font in NoteFonts.Choices)
         {
             var choice = font;
-            var item = MenuItem(font.Label, () => SaveState(state with { Font = choice.Id }));
-            item.IsCheckable = true;
-            item.IsChecked = state.Font == font.Id;
+            var item = LookItem(menu, font.Label, state.Font == font.Id, look => look with { Font = choice.Id });
             item.FontFamily = new FontFamily(font.Families);
             menu.Items.Add(item);
         }
-        menu.Items.Add(new Separator { Margin = new Thickness(6, 3, 6, 3) });
+        menu.Items.Add(Divider());
+        menu.Items.Add(Heading("Couleur du texte"));
+        foreach (var color in NoteColors.Choices)
+        {
+            var choice = color;
+            menu.Items.Add(LookItem(menu, color.Label, state.TextColor == color.Id, look => look with { TextColor = choice.Id }, Swatch(color)));
+        }
+        menu.Items.Add(Divider());
         menu.Items.Add(MenuItem("Agrandir le texte", () => ChangeFontSize(1), "Ctrl + +"));
         menu.Items.Add(MenuItem("Réduire le texte", () => ChangeFontSize(-1), "Ctrl + −"));
         menu.Items.Add(MenuItem($"Taille par défaut ({NoteWindowState.DefaultFontSize:0})", () => ChangeFontSize(0), "Ctrl + 0"));
@@ -337,10 +391,65 @@ internal sealed class NoteWindow : Window
             try { Clipboard.SetText(contentBox.Text.Length == 0 ? titleBox.Text : contentBox.Text); }
             catch (System.Runtime.InteropServices.ExternalException error) { AppLog.Write($"notes: copy failed: {error.Message}"); }
         }));
-        menu.Items.Add(MenuItem(state.IsPinned ? "Ne plus épingler" : "Épingler au premier plan", TogglePin, "Ctrl + P"));
-        menu.Items.Add(new Separator { Margin = new Thickness(6, 3, 6, 3) });
+        menu.Items.Add(Divider());
+        menu.Items.Add(MenuItem("Toujours au premier plan", TogglePin, "Ctrl + P", isChecked: state.IsPinned));
+        menu.Items.Add(MenuItem("Afficher le contour", ToggleBorder, isChecked: state.ShowBorder));
+        menu.Items.Add(MenuItem("Utiliser cette apparence pour les nouvelles notes", UseLookForNewNotes));
+        menu.Items.Add(Divider());
         menu.Items.Add(MenuItem("Supprimer la note…", () => confirmBar.Visibility = Visibility.Visible));
         Open(menu, anchor);
+    }
+
+    /// <summary>A checkable look choice: previewed while hovered or selected with the keyboard, saved when chosen.</summary>
+    private MenuItem LookItem(ContextMenu menu, string label, bool isCurrent, Func<NoteLook, NoteLook> change, UIElement? icon = null)
+    {
+        var item = new MenuItem { Header = ItemHeader(label, isCurrent, icon, null), IsCheckable = true, IsChecked = isCurrent };
+        AutomationProperties.SetName(item, label);
+        item.Click += (_, _) => SaveState(state.WithLook(change(state.Look)));
+        void Preview() { if (menu.IsOpen) ShowLook(change(state.Look)); }
+        item.MouseEnter += (_, _) => Preview();
+        item.GotKeyboardFocus += (_, _) => Preview();
+        return item;
+    }
+
+    private static UIElement Swatch(NoteColors.Choice color)
+    {
+        var dot = new System.Windows.Shapes.Ellipse { Width = 12, Height = 12, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+        dot.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Pley.Border");
+        if (color.Hex is { } hex) dot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        else dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Pley.Text");
+        return dot;
+    }
+
+    private static MenuItem Heading(string text)
+    {
+        var item = new MenuItem { Header = text, IsEnabled = false, FontSize = 11, Padding = new Thickness(12, 6, 12, 2) };
+        item.SetResourceReference(ForegroundProperty, "Pley.Text.Secondary");
+        return item;
+    }
+
+    /// <summary>
+    /// A line between groups. It carries a style of its own: WPF would otherwise give it the menu's ItemContainerStyle
+    /// (Pley.MenuItem), meant for MenuItem, and throw when the menu opens. That exception is what kept the Texte and «
+    /// … » menus of 0.13.0-beta.3 from opening.
+    /// </summary>
+    private static Separator Divider()
+    {
+        var style = new Style(typeof(Separator));
+        style.Setters.Add(new Setter(MarginProperty, new Thickness(6, 3, 6, 3)));
+        style.Setters.Add(new Setter(Separator.BackgroundProperty, new DynamicResourceExtension("Pley.Border")));
+        return new Separator { Style = style };
+    }
+
+    private System.Windows.Threading.DispatcherTimer? noticeTimer;
+
+    private void ShowNotice(string text, TimeSpan duration)
+    {
+        ShowNotice(text);
+        noticeTimer?.Stop();
+        noticeTimer = new System.Windows.Threading.DispatcherTimer { Interval = duration };
+        noticeTimer.Tick += (_, _) => { noticeTimer?.Stop(); notice.Visibility = Visibility.Collapsed; };
+        noticeTimer.Start();
     }
 
     private void ShowNotice(string text)
@@ -359,29 +468,79 @@ internal sealed class NoteWindow : Window
 
     private void UpdateChrome()
     {
+        var look = ShownLook;
         var note = store.Find(NoteId);
         keepButton.Visibility = note is { IsKept: false } ? Visibility.Visible : Visibility.Collapsed;
-        pinGlyph.Text = state.IsPinned ? "" : "";
-        pinGlyph.SetResourceReference(TextBlock.ForegroundProperty, state.IsPinned ? "Pley.Accent" : "Pley.Text.Secondary");
-        ToolTipService.SetToolTip(pinButton, state.IsPinned ? "Ne plus épingler" : "Épingler au-dessus des autres applications");
-        AutomationProperties.SetName(pinButton, state.IsPinned ? "Ne plus épingler" : "Épingler");
+        pinGlyph.Text = look.IsPinned ? "\uE77A" : "\uE718";
+        pinGlyph.SetResourceReference(TextBlock.ForegroundProperty, look.IsPinned ? "Pley.Accent" : "Pley.Text.Secondary");
+        var pinLabel = look.IsPinned ? "Ne plus garder au premier plan" : "Toujours au premier plan";
+        ToolTipService.SetToolTip(pinButton, pinLabel);
+        AutomationProperties.SetName(pinButton, pinLabel);
 
-        // High contrast always gets an opaque system background, whatever the note's choice.
-        var surface = SystemParameters.HighContrast ? SystemColors.WindowColor
+        var highContrast = SystemParameters.HighContrast;
+        // High contrast always gets an opaque system background and system text, whatever the note's choice.
+        var surface = highContrast ? SystemColors.WindowColor
             : (FindResource("Pley.Surface") as SolidColorBrush)?.Color ?? Color.FromRgb(0x17, 0x16, 0x1E);
-        var opacity = SystemParameters.HighContrast ? 1.0 : state.Background switch
+        var transparent = look.Background == NoteBackground.Transparent && !highContrast;
+        // A header menu counts as hovering: the header stays visible while its menu is open.
+        var hovered = IsMouseOver || LastMenu is { IsOpen: true };
+        var opacity = highContrast ? 1.0 : look.Background switch
         {
             NoteBackground.Translucent => 0.78,
             // Not quite 0: a fully transparent pixel would let clicks through to the window below.
-            NoteBackground.Transparent => IsMouseOver ? 0.35 : 0.01,
+            NoteBackground.Transparent => hovered ? 0.35 : 0.01,
             _ => 1.0,
         };
         var brush = new SolidColorBrush(Color.FromArgb((byte)Math.Round(opacity * 255), surface.R, surface.G, surface.B));
         brush.Freeze();
         frame.Background = brush;
-        var transparent = state.Background == NoteBackground.Transparent && !SystemParameters.HighContrast;
-        frame.BorderThickness = new Thickness(transparent && !IsMouseOver ? 0 : 1);
-        header.Opacity = transparent && !IsMouseOver ? 0.0 : 1.0;
+        frame.BorderThickness = new Thickness(look.ShowBorder || highContrast ? 1 : 0);
+        header.Opacity = transparent && !hovered ? 0.0 : 1.0;
+
+        // The text colour, and without a background a halo of the opposite lightness around every letter.
+        var color = NoteColors.Find(look.TextColor);
+        Color textColor;
+        if (highContrast || color.Hex is null)
+        {
+            contentBox.SetResourceReference(ForegroundProperty, "Pley.Text");
+            titleBox.SetResourceReference(ForegroundProperty, "Pley.Text");
+            textColor = (FindResource("Pley.Text") as SolidColorBrush)?.Color ?? Colors.White;
+        }
+        else
+        {
+            textColor = (Color)ColorConverter.ConvertFromString(color.Hex);
+            var textBrush = new SolidColorBrush(textColor);
+            textBrush.Freeze();
+            contentBox.Foreground = textBrush;
+            titleBox.Foreground = textBrush;
+        }
+        if (transparent)
+        {
+            var hex = $"#{textColor.R:X2}{textColor.G:X2}{textColor.B:X2}";
+            var halo = NoteColors.Luminance(hex) > 0.35 ? Color.FromRgb(0x0B, 0x0A, 0x10) : Colors.White;
+            // Two halos: a tight one that outlines each letter, and a wider one that calms a busy background.
+            if (contentBox.Effect is not DropShadowEffect inner || inner.Color != halo)
+            {
+                contentBox.Effect = Halo(halo, 2.5, 1.0);
+                titleBox.Effect = Halo(halo, 2.5, 1.0);
+                contentGrid.Effect = Halo(halo, 9, 0.85);
+                titleBox.Parent.SetValue(EffectProperty, Halo(halo, 9, 0.85));
+            }
+        }
+        else if (contentBox.Effect is not null)
+        {
+            contentBox.Effect = null;
+            titleBox.Effect = null;
+            contentGrid.Effect = null;
+            titleBox.Parent.SetValue(EffectProperty, null);
+        }
+    }
+
+    private static DropShadowEffect Halo(Color color, double blur, double opacity)
+    {
+        var effect = new DropShadowEffect { Color = color, BlurRadius = blur, ShadowDepth = 0, Opacity = opacity, RenderingBias = RenderingBias.Quality };
+        effect.Freeze();
+        return effect;
     }
 
     // MARK: - Pieces
@@ -442,17 +601,68 @@ internal sealed class NoteWindow : Window
         return iconButtonTemplate = template;
     }
 
-    private ContextMenu Menu() => new()
+    /// <summary>
+    /// A header menu. A menu opened by code has no parent to find the window's Pley.* resources through: without the
+    /// theme of its own, its background and text stayed unresolved, so it showed nothing and let clicks through
+    /// (0.13.0-beta.3, « les boutons en haut à droite ne répondent pas »).
+    /// </summary>
+    private ContextMenu Menu()
     {
-        Style = (Style)FindResource("Pley.Menu"),
-        ItemContainerStyle = (Style)FindResource("Pley.MenuItem"),
-    };
+        var menu = new ContextMenu();
+        menu.Resources.MergedDictionaries.Add(theme);
+        PleyAppearance.Apply(menu, reduceMotion);
+        menu.Style = (Style)FindResource("Pley.Menu");
+        menu.ItemContainerStyle = (Style)FindResource("Pley.MenuItem");
+        // A previewed look goes back to the saved one when the menu closes without a choice.
+        menu.Closed += (_, _) => ShowLook(state.Look);
+        LastMenu = menu;
+        return menu;
+    }
 
-    private static MenuItem MenuItem(string header, Action run, string? gesture = null)
+    private static MenuItem MenuItem(string header, Action run, string? gesture = null, bool? isChecked = null)
     {
-        var item = new MenuItem { Header = header, InputGestureText = gesture ?? "" };
+        var item = new MenuItem { Header = ItemHeader(header, isChecked, null, gesture), InputGestureText = gesture ?? "" };
+        AutomationProperties.SetName(item, header);
+        if (isChecked is { } on) { item.IsCheckable = true; item.IsChecked = on; }
         item.Click += (_, _) => run();
         return item;
+    }
+
+    /// <summary>
+    /// A menu line: a check mark column (Pley.MenuItem draws only the header), an optional icon, the label and the
+    /// keyboard shortcut on the right.
+    /// </summary>
+    private static Grid ItemHeader(string label, bool? isChecked, UIElement? icon, string? gesture)
+    {
+        var grid = new Grid { MinWidth = 180 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (isChecked == true)
+        {
+            var check = new TextBlock { Text = "\uE73E", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            check.SetResourceReference(TextBlock.FontFamilyProperty, "Pley.Icons");
+            check.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Accent");
+            grid.Children.Add(check);
+        }
+        if (icon is not null)
+        {
+            icon.SetValue(MarginProperty, new Thickness(0, 0, 8, 0));
+            Grid.SetColumn(icon, 1);
+            grid.Children.Add(icon);
+        }
+        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(text, 2);
+        grid.Children.Add(text);
+        if (!string.IsNullOrEmpty(gesture))
+        {
+            var keys = new TextBlock { Text = gesture, FontSize = 11, Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            keys.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Text.Secondary");
+            Grid.SetColumn(keys, 3);
+            grid.Children.Add(keys);
+        }
+        return grid;
     }
 
     private static void Open(ContextMenu menu, UIElement anchor)
