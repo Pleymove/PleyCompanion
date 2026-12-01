@@ -1026,12 +1026,21 @@
       const box = node.getBoundingClientRect();
       rects.push({ x: box.left, y: box.top, w: box.width, h: box.height });
     }
+    // A save's Annuler, even while recording: the pill is outside the drawing's box, so never in the video.
+    const cancel = saving.querySelector('.cancel');
+    if (cancel && !saving.hidden && savingBusy) {
+      const box = cancel.getBoundingClientRect();
+      rects.push({ x: box.left, y: box.top, w: box.width, h: box.height });
+    }
     const rounded = rects.map(r => ({ x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }));
     const key = JSON.stringify(rounded);
     if (key === lastHits) return;
     lastHits = key;
     send({ type: 'figures', rects: rounded });
   }
+
+  const cancelSave = saving.querySelector('.cancel');
+  if (cancelSave) cancelSave.addEventListener('click', () => { if (savingBusy) send({ type: 'cancelSave' }); });
 
   for (const button of tools.querySelectorAll('button')) {
     button.addEventListener('click', () => {
@@ -1203,6 +1212,8 @@
     saving.querySelector('.bar span').style.width = (known ? Math.round(clamp(message.fraction, 0, 1) * 100) : 0) + '%';
     saving.hidden = false;
     placeSaving();
+    // Its Annuler button takes the mouse where the pill now is.
+    if (!gesture) reportHits();
     if (!busy) savingTimer = setTimeout(hideSaving, message.state === 'failed' ? 6000 : 4000);
   }
 

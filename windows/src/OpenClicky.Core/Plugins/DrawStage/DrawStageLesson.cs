@@ -266,6 +266,9 @@ public static partial class DrawStageLesson
     /// <summary>Whether <paramref name="request"/> asks to take the drawing away ("ferme le dessin", "close the drawing").</summary>
     public static bool IsCloseRequest(string request) => DrawStageFrench.IsCloseRequest(request);
 
+    /// <summary>Whether <paramref name="request"/> asks for the library of saved drawings ("open my drawings").</summary>
+    public static bool IsLibraryRequest(string request) => DrawStageFrench.IsLibraryRequest(request);
+
     /// <summary>The question's words, lowercase, between single spaces with a space at each end (" hey how ").</summary>
     private static string Words(string question)
     {

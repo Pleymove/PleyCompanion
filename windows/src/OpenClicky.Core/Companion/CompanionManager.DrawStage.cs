@@ -317,6 +317,12 @@ public sealed partial class CompanionManager
     private bool TrySaveDrawing(string request)
     {
         var stage = DrawStageController.Shared;
+        if (ShowDrawingLibrary is { } showLibrary && DrawStageLesson.IsLibraryRequest(request))
+        {
+            AppLog.Write("draw: asked for the drawings library");
+            showLibrary();
+            return true;
+        }
         if (stage.IsShowing && DrawStageLesson.IsCloseRequest(request))
         {
             AppLog.Write("draw: asked to close the drawing");
@@ -401,11 +407,132 @@ public sealed partial class CompanionManager
         }
     }
 
-    /// <summary>A new question or esc stops a save in progress (its replay is on the stage the next answer needs).</summary>
+    /// <summary>A new question or esc stops a save in progress (its replay is on the stage the next answer needs), and a
+    /// saved drawing being drawn again (it is finished at once, so the question can be about it).</summary>
     private void StopSavingTheDrawing()
     {
+        StopDrawingReplay();
         if (drawingSave is null) return;
         drawingSave.Cancel();
         drawingSave = null;
+    }
+
+    // MARK: - Opening a saved drawing
+
+    /// <summary>Shows the library of saved drawings (set by the Windows half; null without it).</summary>
+    public Action? ShowDrawingLibrary { get; set; }
+
+    /// <summary>A saved drawing being drawn again on the stage with its voice, while it is.</summary>
+    private (CancellationTokenSource Cancellation, DrawnAnswer Drawing)? drawingReplay;
+
+    /// <summary>
+    /// Opens the drawing project at <paramref name="path"/> (a .pleydessin, untrusted: DrawingLibrary.ReadProject checks it)
+    /// on the screen under the cursor: it is drawn again from its recording, line by line with its own voice, then stays
+    /// up like any finished drawing, so a follow-up question adds to it and it can be saved again. With
+    /// <paramref name="thenSave"/> it is drawn at once, silently, and saved that way (the library's Exporter).
+    /// </summary>
+    public void OpenDrawingProject(string path, DrawingSaveKind? thenSave = null) =>
+        services.MainThread.Post(() => _ = OpenDrawingProjectAsync(path, thenSave));
+
+    private async Task OpenDrawingProjectAsync(string path, DrawingSaveKind? thenSave)
+    {
+        var stage = DrawStageController.Shared;
+        if (stage.Surface is null || stage.Saver is null)
+        {
+            ShowAskCaption("La scène de dessin n’est pas disponible.", 4);
+            return;
+        }
+        var (project, problem) = await Task.Run(() => (DrawingLibrary.ReadProject(path, out var why), why));
+        if (project?.Recording is null)
+        {
+            AppLog.Write($"draw: a saved drawing couldn't be opened ({problem})");
+            ShowAskCaption($"Impossible d’ouvrir ce dessin : {problem ?? "il est illisible"}.", 5);
+            return;
+        }
+        if ((services.Screens.CursorScreen() ?? services.Screens.Primary()) is not { } screen) return;
+
+        // Whatever the stage or the ask lane was doing stops, as for a new question.
+        StopSavingTheDrawing();
+        StopRealtimeDrawing("a saved drawing was opened");
+        if (AskLaneCanBeStopped) StopAskLane("a saved drawing was opened");
+        stage.ClearIfShowing("a saved drawing was opened");
+        annotationUp = null;
+
+        var drawing = project.ToDrawnAnswer(screen.Bounds, screen.Scale);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Finished() => finished.TrySetResult();
+        var cancellation = new CancellationTokenSource();
+        stage.Finished += Finished;
+        try
+        {
+            stage.Prepare();
+            if (!stage.PlayRecording(drawing.Frame, drawing.Scale, project.Recording.ToJsonString(), drawing.Program))
+            {
+                ShowAskCaption("Impossible d’ouvrir ce dessin : son enregistrement est illisible.", 5);
+                return;
+            }
+            drawingReplay = (cancellation, drawing);
+            AppLog.Write($"draw: a saved drawing was opened ({drawing.Lines.Count} lines{(thenSave is { } kind ? $", to save as {kind}" : "")})");
+            if (thenSave is null) await SayTheLinesAgainAsync(stage, drawing, cancellation.Token);
+            else stage.FinishNow();
+            // The last strokes end a moment after the last line; a page that never says so is taken as finished.
+            await Task.WhenAny(finished.Task, Task.Delay(TimeSpan.FromSeconds(thenSave is null ? 15 : 8), cancellation.Token));
+            if (!finished.Task.IsCompleted) stage.FinishNow();
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            // Stopped (esc, a new question, the close button): StopDrawingReplay already finished it or the stage went.
+            return;
+        }
+        finally
+        {
+            stage.Finished -= Finished;
+            if (drawingReplay is { } replay && ReferenceEquals(replay.Cancellation, cancellation)) drawingReplay = null;
+            cancellation.Dispose();
+        }
+        if (!stage.IsShowing) return;
+        stage.Remember(drawing);
+        if (thenSave is { } what) SaveDrawing(what);
+    }
+
+    /// <summary>The drawing's lines said again in their order, each with the pause it had before it and its own audio (a
+    /// line without audio takes as long as it took), its strokes drawn with it.</summary>
+    private async Task SayTheLinesAgainAsync(DrawStageController stage, DrawnAnswer drawing, CancellationToken cancellationToken)
+    {
+        var timeline = DrawingTimeline.Of(drawing.Lines);
+        for (var k = 0; k < drawing.Lines.Count; k++)
+        {
+            var pause = k == 0 ? timeline.Lines[0].Start : timeline.Lines[k].Start - timeline.Lines[k - 1].End;
+            if (pause > 0) await Task.Delay(TimeSpan.FromSeconds(pause), cancellationToken);
+            stage.LineStarted(k);
+            if (drawing.Lines[k].Audio is { Length: > 0 } audio)
+            {
+                try
+                {
+                    await answerVoicePlayer.PlayToCompletionAsync(audio, cancellationToken);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    AppLog.Write($"draw: a line of the saved drawing couldn't be played ({error.GetType().Name})");
+                    await Task.Delay(TimeSpan.FromSeconds(timeline.Lines[k].End - timeline.Lines[k].Start), cancellationToken);
+                }
+            }
+            else await Task.Delay(TimeSpan.FromSeconds(timeline.Lines[k].End - timeline.Lines[k].Start), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            stage.LineEnded(k);
+        }
+    }
+
+    /// <summary>Stops a saved drawing being drawn again: its voice stops and it is finished at once, kept for a follow-up.</summary>
+    private void StopDrawingReplay()
+    {
+        if (drawingReplay is not { } replay) return;
+        drawingReplay = null;
+        try { replay.Cancellation.Cancel(); }
+        catch (ObjectDisposedException) { }
+        var stage = DrawStageController.Shared;
+        if (!stage.IsShowing || stage.Current is not null) return;
+        stage.FinishNow();
+        stage.Remember(replay.Drawing);
     }
 }

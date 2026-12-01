@@ -108,6 +108,9 @@ public sealed class DrawStageController
     /// <summary>The drawing's close button was clicked: it goes, as with esc.</summary>
     public event Action? CloseRequested;
 
+    /// <summary>The Annuler button of a save in progress was clicked: the save stops.</summary>
+    public event Action? SaveCancelRequested;
+
     /// <summary>Saves a drawing to disk; set by the composition root. Without one, drawings can't be saved.</summary>
     public IDrawingSaver? Saver { get; set; }
 
@@ -408,6 +411,9 @@ public sealed class DrawStageController
                 break;
             case "close":
                 CloseRequested?.Invoke();
+                break;
+            case "cancelSave":
+                SaveCancelRequested?.Invoke();
                 break;
             case "bounds" when message.Bounds is { } bounds:
                 measuring?.TrySetResult(bounds);

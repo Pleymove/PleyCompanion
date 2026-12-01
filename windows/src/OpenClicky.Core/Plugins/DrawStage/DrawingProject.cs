@@ -6,7 +6,8 @@
 //  drawing again, play it, and go on with it (a follow-up adds to it as it would on the screen).
 //  JSON, version 1 (windows/docs/draw-explain.md, « Format de projet »):
 //
-//    format "pleycompanion.drawing", version, app, title, saved (UTC), canvas {w, h},
+//    format "pleycompanion.drawing", version, app, title, saved (UTC), thumbnail? (a small JPEG or PNG
+//    data URL, for the library), canvas {w, h},
 //    lines [{text, seconds, pauseBefore, audio? {type, base64}}],
 //    program (the model's drawing program: run again only in the stage's sandboxed worker),
 //    recording (DrawingRecording: what the worker drew, played without running anything).
@@ -21,7 +22,7 @@ using OpenClicky.Core.Platform;
 
 namespace OpenClicky.Core.Plugins.DrawStage;
 
-public sealed record DrawingProject(
+public sealed partial record DrawingProject(
     string Title,
     int CanvasWidth,
     int CanvasHeight,
@@ -34,7 +35,14 @@ public sealed record DrawingProject(
     public const string Extension = ".pleydessin";
 
     /// <summary>Limits on what is read back (a project can come from anyone).</summary>
-    public const int MostLines = 400, LongestLine = 4000, LongestProgram = 512 * 1024, LargestAudio = 24 * 1024 * 1024;
+    public const int MostLines = 400, LongestLine = 4000, LongestProgram = 512 * 1024, LargestAudio = 24 * 1024 * 1024,
+        LargestThumbnail = 256 * 1024;
+
+    /// <summary>A small picture of the finished drawing ("data:image/jpeg;base64,…"), shown in the library; null without one.</summary>
+    public string? Thumbnail { get; init; }
+
+    /// <summary>When it was saved, as its file says (null when it doesn't, or not readably).</summary>
+    public DateTimeOffset? Saved { get; init; }
 
     /// <summary>The project of a finished drawing, with the page's recording of it (null when the page gave none).</summary>
     public static DrawingProject Of(DrawnAnswer drawing, string? recordingJson) => new(
@@ -51,6 +59,7 @@ public sealed record DrawingProject(
             ["app"] = app,
             ["title"] = Title,
             ["saved"] = saved.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture),
+            ["thumbnail"] = CleanThumbnail(Thumbnail),
             ["canvas"] = new JsonObject { ["w"] = CanvasWidth, ["h"] = CanvasHeight },
             ["lines"] = new JsonArray([.. Lines.Select(line =>
             {
@@ -128,9 +137,33 @@ public sealed record DrawingProject(
             return null;
         }
         return new DrawingProject(
-            Text(project["title"]) is { Length: > 0 } title ? title.Trim()[..Math.Min(title.Trim().Length, 200)] : "Dessin",
-            Dimension(canvas?["w"], 1280), Dimension(canvas?["h"], 720), lines, program, recording);
+            CleanTitle(Text(project["title"])), Dimension(canvas?["w"], 1280), Dimension(canvas?["h"], 720), lines, program, recording)
+        {
+            Thumbnail = CleanThumbnail(Text(project["thumbnail"])),
+            Saved = SavedAt(Text(project["saved"])),
+        };
     }
+
+    /// <summary>A title as read from a file: trimmed, at most 200 characters, without control characters; "Dessin" for none.</summary>
+    public static string CleanTitle(string? title)
+    {
+        var clean = new string((title ?? "").Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+        if (clean.Length > 200) clean = clean[..200].TrimEnd();
+        return clean.Length == 0 ? "Dessin" : clean;
+    }
+
+    /// <summary>The thumbnail when it is a JPEG or PNG data URL no larger than <see cref="LargestThumbnail"/>; null otherwise.</summary>
+    public static string? CleanThumbnail(string? thumbnail) =>
+        thumbnail is { Length: > 0 and <= LargestThumbnail } && ThumbnailUrl().IsMatch(thumbnail) ? thumbnail : null;
+
+    /// <summary>The "saved" time of a project ("2026-12-01T21:30:00Z"); null when it isn't one.</summary>
+    public static DateTimeOffset? SavedAt(string? saved) =>
+        DateTimeOffset.TryParse(saved, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var when)
+            ? when : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\Adata:image/(?:jpeg|png);base64,[A-Za-z0-9+/]+={0,2}\z")]
+    private static partial System.Text.RegularExpressions.Regex ThumbnailUrl();
 
     /// <summary>The drawing again, to be put on the stage over <paramref name="frame"/> (the screen it opens on).</summary>
     public DrawnAnswer ToDrawnAnswer(PixelRect frame, double scale) => new([Title], Program, frame, scale, CanvasWidth, CanvasHeight, Lines);

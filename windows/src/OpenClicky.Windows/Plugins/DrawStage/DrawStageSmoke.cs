@@ -296,12 +296,61 @@ internal static class DrawStageSmoke
             Console.WriteLine($"smoke: saved in {(DateTime.UtcNow - savingStarted).TotalSeconds:0.0} s: picture {saved.PicturePath ?? "none"}, video {saved.VideoPath ?? "none"}"
                 + (saved.Failure is { } failure ? $", failed: {failure}" : ""));
             if (saved.VideoPath is null) errors++;
+            if (!await ReopenAsync(stage, recorder, saved, drawing.Frame, drawing.Scale, timeout.Token)) errors++;
         }
         if (shotPath is not null && drew) await SaveShotAsync(shotPath, capture.DisplayFrame, screenCapture);
         await Task.Delay(TimeSpan.FromSeconds(1.5));
         stage.Clear("smoke done");
         stage.Surface = null;
         return drew && errors == 0 ? 0 : 1;
+    }
+
+    /// <summary>The library's part (--save): the project just saved is listed with its thumbnail, read back as an opened file
+    /// is (DrawingLibrary.ReadProject), drawn again from its recording at once, kept, and exported again as an animation,
+    /// as the library's Exporter does. False when any step fails.</summary>
+    private static async Task<bool> ReopenAsync(DrawStageController stage, DrawingRecorder recorder, DrawingSaved saved, PixelRect frame, double scale,
+        CancellationToken cancellationToken)
+    {
+        if (saved.ProjectPath is not { } projectPath)
+        {
+            Console.WriteLine("smoke: reopen: no project was saved");
+            return false;
+        }
+        var entry = DrawingLibrary.List(DrawingRecorder.Folder).FirstOrDefault(each => string.Equals(each.ProjectPath, projectPath, StringComparison.OrdinalIgnoreCase));
+        Console.WriteLine($"smoke: library: {(entry is null ? "the drawing isn't listed" : $"\"{entry.Title}\" listed ({entry.Kinds}, thumbnail {(entry.Thumbnail?.StartsWith("data:image/jpeg", StringComparison.Ordinal) == true ? "yes" : "no")})")}");
+        var project = DrawingLibrary.ReadProject(projectPath, out var problem);
+        if (entry is null || project?.Recording is null)
+        {
+            Console.WriteLine($"smoke: reopen: the project can't be opened ({problem ?? "not listed"})");
+            return false;
+        }
+        var drawing = project.ToDrawnAnswer(frame, scale);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Finished() => finished.TrySetResult();
+        stage.Finished += Finished;
+        try
+        {
+            stage.Clear("smoke: reopening the saved drawing");
+            var started = DateTime.UtcNow;
+            if (!stage.PlayRecording(drawing.Frame, drawing.Scale, project.Recording.ToJsonString(), drawing.Program))
+            {
+                Console.WriteLine("smoke: reopen: the recording was refused");
+                return false;
+            }
+            stage.FinishNow();
+            await Task.WhenAny(finished.Task, Task.Delay(TimeSpan.FromSeconds(15), cancellationToken));
+            Console.WriteLine($"smoke: reopen: drawn again from its recording in {(DateTime.UtcNow - started).TotalSeconds:0.0} s ({drawing.Lines.Count} lines, finished {finished.Task.IsCompleted})");
+            if (!finished.Task.IsCompleted) return false;
+        }
+        finally
+        {
+            stage.Finished -= Finished;
+        }
+        stage.Remember(drawing);
+        var again = await recorder.SaveAsync(drawing, DrawingSaveKind.Animation, _ => { }, cancellationToken);
+        Console.WriteLine($"smoke: reopen: exported again: animation {again.AnimationPath ?? "none"}, project {again.ProjectPath ?? "none"}"
+            + (again.Failure is { } failure ? $", failed: {failure}" : ""));
+        return again.AnimationPath is not null && again.ProjectPath is not null;
     }
 
     /// <summary>The voice's part for one line: it starts now and lasts as long as reading it at 2.6 words a second.</summary>
