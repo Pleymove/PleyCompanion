@@ -12,6 +12,14 @@
  <SolidColorBrush x:Key="Pley.Accent" Color="#C5ACFF"/>
  <SolidColorBrush x:Key="Pley.Selection" Color="#39304F"/>
  <SolidColorBrush x:Key="Pley.Focus" Color="#D6C4FF"/>
+ <!-- 0.13.0, the Éclat cursor and the graphite bubbles (same values as Theme/PleyCursorPalette.cs). -->
+ <SolidColorBrush x:Key="Pley.Cursor.Light" Color="#D6C4FF"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Deep" Color="#8E6BF2"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Outline" Color="#17161E"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Glow" Color="#C5ACFF"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Warn" Color="#F2B35B"/>
+ <SolidColorBrush x:Key="Pley.Bubble.Surface" Color="#211F2B"/>
+ <SolidColorBrush x:Key="Pley.Bubble.Border" Color="#454050"/>
  <FontFamily x:Key="Pley.Font">Segoe UI Variable Text, Segoe UI</FontFamily>
  <FontFamily x:Key="Pley.Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
  <sys:Double x:Key="Pley.Type.Search">20</sys:Double>

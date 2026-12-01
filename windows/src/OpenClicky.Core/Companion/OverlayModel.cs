@@ -41,6 +41,15 @@ public sealed partial class OverlayModel : ObservableObject
     [ObservableProperty] private string? detectedElementBubbleText;
     /// <summary>Bumped on every point so the overlay re-flies even to the same coordinates.</summary>
     [ObservableProperty] private int detectedElementPointToken;
+    /// <summary>The target's rectangle (physical pixels, like the location) when the pointing knows it; null = only a point.
+    /// Added in 0.13.0 for the frame round the target; filled by the screen understanding of 0.13.2.</summary>
+    [ObservableProperty] private ScreenRect? targetBounds;
+    /// <summary>How sure the pointing is; null = unknown (drawn as pointing always was).</summary>
+    [ObservableProperty] private PointingConfidence? targetConfidence;
+    /// <summary>An estimate's reach round the point, in physical pixels (0: none given). See PointingTarget.</summary>
+    [ObservableProperty] private double targetZoneRadius;
+    /// <summary>Bumped when the pointing found nothing: the cursor shakes and says so where it is.</summary>
+    [ObservableProperty] private int targetNotFoundToken;
 
     // MARK: - Caption (typewriter text beside the buddy)
 
@@ -73,6 +82,13 @@ public sealed partial class OverlayModel : ObservableObject
     [ObservableProperty] private bool isOverlayVisible;
     /// <summary>"Show OpenClicky": off means transient mode (shown for an interaction, then faded out).</summary>
     [ObservableProperty] private bool isClickyCursorEnabled = true;
+
+    // MARK: - Appearance (set by the Windows side)
+
+    /// <summary>"Reduce motion" (the app's setting, or Windows' animation preference off): nothing travels, trails or breathes.</summary>
+    [ObservableProperty] private bool reduceMotion;
+    /// <summary>Windows' high contrast: system colours, no glow, no trail.</summary>
+    [ObservableProperty] private bool highContrast;
 
     /// <summary>False until the first overlay was shown: only that one types the welcome bubble.</summary>
     public bool HasShownOverlayBefore { get; set; }
@@ -196,11 +212,25 @@ public sealed partial class OverlayModel : ObservableObject
     /// <summary>Fly the buddy to <paramref name="location"/> on <paramref name="displayFrame"/> and show
     /// <paramref name="label"/> in its bubble. A second call while pointing retargets (CompanionManager.pointAt after
     /// the screenshot point was mapped to the screen and the system-prompt guard passed).</summary>
-    public void PointAt(ScreenPoint location, ScreenRect displayFrame, string? label)
+    public void PointAt(ScreenPoint location, ScreenRect displayFrame, string? label) => PointAt(location, displayFrame, label, null, null);
+
+    /// <summary>Points with what is known about the target: its rectangle and how sure the pointing is (0.13.0). Without
+    /// them it is the plain point above.</summary>
+    public void PointAt(ScreenPoint location, ScreenRect displayFrame, string? label, ScreenRect? bounds, PointingConfidence? confidence) =>
+        PointAt(new PointingTarget(location, displayFrame, label, bounds, confidence));
+
+    /// <summary>Points at <paramref name="target"/> (0.13.0-beta.2): the contract every finder uses (the answer's point,
+    /// the screen understanding, Draw &amp; Explain, the tours). The cursor frames an element whose rectangle is given,
+    /// touches a bare point with its tip and shows an estimate as a zone, never as a precise target (TargetPresentation).</summary>
+    public void PointAt(PointingTarget target)
     {
+        var (location, displayFrame, label, bounds, confidence) = (target.Location, target.DisplayFrame, target.Label, target.Bounds, target.Confidence);
+        TargetZoneRadius = Math.Max(0, target.ZoneRadius);
         // The spinner (processing) hides the triangle, so the flight would be invisible.
         if (VoiceState == CompanionVoiceState.Processing) VoiceState = CompanionVoiceState.Idle;
         var trimmedLabel = label?.Trim();
+        TargetBounds = bounds;
+        TargetConfidence = confidence;
         DetectedElementBubbleText = string.IsNullOrEmpty(trimmedLabel) ? null : trimmedLabel;
         DetectedElementDisplayFrame = displayFrame;
         DetectedElementScreenLocation = location;
@@ -213,7 +243,13 @@ public sealed partial class OverlayModel : ObservableObject
         DetectedElementScreenLocation = null;
         DetectedElementDisplayFrame = null;
         DetectedElementBubbleText = null;
+        TargetBounds = null;
+        TargetConfidence = null;
+        TargetZoneRadius = 0;
     }
+
+    /// <summary>The pointing found nothing: the cursor shakes where it is and says so (0.13.0).</summary>
+    public void ShowTargetNotFound() => TargetNotFoundToken = unchecked(TargetNotFoundToken + 1);
 
     public void BeginSettingsTourPointing()
     {
@@ -232,6 +268,9 @@ public sealed partial class OverlayModel : ObservableObject
     public void PointForSettingsTour(ScreenPoint screenLocation, string bubble)
     {
         var displayFrame = ScreenFrameAt(screenLocation);
+        TargetBounds = null;
+        TargetConfidence = null;
+        TargetZoneRadius = 0;
         if (!IsOverlayVisible) ShowOverlayOnAllScreens();
         DetectedElementBubbleText = string.IsNullOrEmpty(bubble) ? null : bubble;
         DetectedElementDisplayFrame = displayFrame;

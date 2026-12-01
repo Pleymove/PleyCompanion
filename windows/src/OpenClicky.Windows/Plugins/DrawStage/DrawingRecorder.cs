@@ -70,19 +70,19 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 return new DrawingSaved(picturePath, null);
             }
 
-            progress(new DrawingSaveProgress("Recording the video…", 0));
+            progress(new DrawingSaveProgress("Enregistrement de la vidéo…", 0));
             replayed = true;
             var (frames, voice, length) = await ReplayAsync(drawing,
-                done => progress(new DrawingSaveProgress("Recording the video…", done * ReplayShare)), cancellationToken);
+                done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done * ReplayShare)), cancellationToken);
             AppLog.Write($"draw: replayed in {length:0.0} s ({frames.Count} frames, {voice.Count} lines of voice)");
-            progress(new DrawingSaveProgress("Saving the video…", ReplayShare));
+            progress(new DrawingSaveProgress("Création du fichier vidéo…", ReplayShare));
             var lastShown = ReplayShare;
             await Task.Run(() => DrawingVideo.Write(videoPath, frames, crop, voice, length, cancellationToken, written =>
             {
                 var fraction = ReplayShare + (1 - ReplayShare) * written;
                 if (fraction - lastShown < 0.01) return;
                 lastShown = fraction;
-                progress(new DrawingSaveProgress("Saving the video…", fraction));
+                progress(new DrawingSaveProgress("Création du fichier vidéo…", fraction));
             }), cancellationToken);
             AppLog.Write($"draw: video saved ({new FileInfo(videoPath).Length / 1024} KB)");
             if (RevealWhenSaved) Reveal(videoPath);
@@ -190,7 +190,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         var clean = new string(title.Select(c => invalid.Contains(c) || char.IsControl(c) ? ' ' : c).ToArray());
         clean = string.Join(' ', clean.Split(' ', StringSplitOptions.RemoveEmptyEntries)).Trim('.', ' ');
         if (clean.Length > 60) clean = clean[..60].TrimEnd('.', ' ');
-        if (clean.Length == 0) clean = "Drawing";
+        if (clean.Length == 0) clean = "Dessin";
         return $"{clean} {when:yyyy-MM-dd HH.mm.ss}";
     }
 

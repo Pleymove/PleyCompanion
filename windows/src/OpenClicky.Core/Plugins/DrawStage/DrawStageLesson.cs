@@ -116,6 +116,9 @@ public static partial class DrawStageLesson
     /// <summary>Whether <paramref name="question"/> is best answered with a drawing.</summary>
     public static bool WantsADrawing(string question)
     {
+        // French first (PleyCompanion is used in French): doing something on the screen is pointing's, never a drawing.
+        if (DrawStageFrench.WantsADrawing(question)) return true;
+        if (DrawStageFrench.AsksToDoSomethingOnScreen(question)) return false;
         if (TeacherQuestion.IsTeachingQuestion(question)) return true;
         // Words between single spaces, with a space at each end, so " word " finds whole words ("hey, how" → " hey how ").
         var text = Words(question);
@@ -224,7 +227,8 @@ public static partial class DrawStageLesson
     /// that asks for more of the drawing, another view of it or about a part of it. The model has the last word (NONE).</summary>
     public static bool MayBeAFollowUp(string question)
     {
-        if (WantsADrawing(question)) return true;
+        if (WantsADrawing(question) || DrawStageFrench.MayBeAFollowUp(question)) return true;
+        if (DrawStageFrench.IsCloseRequest(question) || DrawStageFrench.AsksToDoSomethingOnScreen(question)) return false;
         var text = Words(question);
         if (text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2 || IsSaveRequest(question)) return false;
         if (ContainsAny(text, " how do i ", " how can i ", " where is ", " where do i ", " click ", " open ", " close ", " minimize ", " press ", " type ")
@@ -244,6 +248,7 @@ public static partial class DrawStageLesson
     /// video ("download that video") or both ("save it"); null when it isn't asking to save it.</summary>
     public static DrawingSaveKind? SaveRequestKind(string question)
     {
+        if (DrawStageFrench.SaveRequestKind(question) is { } inFrench) return inFrench;
         var text = Words(question);
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length is 0 or > 9 || StartsAny(text, " how ", " why ", " what ", " where ", " when ", " which ")) return null;
@@ -255,6 +260,9 @@ public static partial class DrawStageLesson
         if (!asks) return null;
         return picture == video ? DrawingSaveKind.Both : picture ? DrawingSaveKind.Picture : DrawingSaveKind.Video;
     }
+
+    /// <summary>Whether <paramref name="request"/> asks to take the drawing away ("ferme le dessin", "close the drawing").</summary>
+    public static bool IsCloseRequest(string request) => DrawStageFrench.IsCloseRequest(request);
 
     /// <summary>The question's words, lowercase, between single spaces with a space at each end (" hey how ").</summary>
     private static string Words(string question)

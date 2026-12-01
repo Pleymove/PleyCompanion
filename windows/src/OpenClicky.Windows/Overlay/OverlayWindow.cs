@@ -14,6 +14,19 @@
 //
 //  Positions inside the window are this monitor's DIPs; the model's global positions are pixels.
 //
+//  0.13.0, the Éclat (PleyCursorView), redrawn in beta.2 after the 30 November mock-up: its tip is
+//  the buddy's position (22, 18 off the mouse, and exactly on what it points at); it stays visible
+//  in every state, with two rings while listening, an orbit while thinking and a glow that swells
+//  while speaking; in flight it turns along the arc, swells 6 % and leaves a soft streak
+//  (CursorTrail); it lands slightly larger and settles without a bounce, breathes once when the
+//  mouse rests, and marks its target (TargetHighlight) as TargetPresentation decides: a frame round
+//  a known element, a dashed zone round an estimate, a small ring under a bare point. Every shape
+//  gets the graphite bubbles (fading in as they rise 4 DIPs, a soft shadow, no glow), the French
+//  texts (OverlayTexts), the "not found" state, reduced motion (CursorChoreography.Reduced: no
+//  flight, a 120 ms fade instead), high contrast and Narrator announcements. The frame loop stops
+//  once nothing moves and the mouse has been still for half a second; a 100 ms timer or a model
+//  change starts it again.
+//
 //  The window is the monitor's overlay, but its HWND is a viewport around the buddy (680 × 320 DIPs,
 //  kept inside the monitor) that moves with it: a WPF transparent window is a layered window
 //  rendered in software and copied whole every frame, which for a 3024 × 1964 full-screen window
@@ -23,11 +36,15 @@
 
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using OpenClicky.Core.Companion;
+using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
 using OpenClicky.Windows.Theme;
@@ -47,9 +64,11 @@ internal enum BuddyNavigationMode
 
 public sealed class OverlayWindow : Window
 {
-    private const string FullWelcomeMessage = "Hi, I'm OpenClicky.";
-    private static readonly string[] NavigationPointerPhrases = { "right here!", "this one!", "over here!", "click this!", "here it is!", "found it!" };
     private static readonly Random PhraseRandom = new();
+    /// <summary>How long "not found" stays (the shake, the amber dot and its bubble).</summary>
+    private const double NoticeHoldSeconds = 2.5;
+    /// <summary>With the mouse still this long and nothing moving, the frame loop stops.</summary>
+    private const double RestLoopAfterSeconds = 0.5;
 
     /// <summary>How far the viewport reaches around the buddy: the caption wraps at 300 and may flip to the left, the
     /// ripple and the glow reach above it, a caption hangs below it.</summary>
@@ -58,9 +77,15 @@ public sealed class OverlayWindow : Window
     private const double ViewportTopReach = 60;
     private const double ViewportBottomReach = 260;
 
-    /// <summary>The cursor-follow offset: the buddy sits this far right of and below the mouse.</summary>
-    private const double FollowOffsetX = 35;
-    private const double FollowOffsetY = 25;
+    /// <summary>The cursor-follow offset: the buddy sits this far right of and below the mouse (the inherited shapes'
+    /// centre 35, 25 off it; the Éclat's tip 22, 18 off it, as in the mock-up).</summary>
+    private Vector FollowOffset => IsEclat ? new Vector(22, 18) : new Vector(35, 25);
+    /// <summary>The turn at rest, in the inherited shapes' terms (their tip up at 0°): -35° for them, -45° for the
+    /// Éclat, whose own drawing already leans like a pointer (PleyCursorView turns by this + 45°).</summary>
+    private double RestRotation => IsEclat ? -45 : -35;
+    private const double EclatTurnFromTriangle = 45;
+    /// <summary>Where the bubbles sit from the Éclat's tip (the mock-up's 30, 24, centred on the first line).</summary>
+    private static readonly Vector EclatBubbleOffset = new(30, 24);
 
     private readonly ScreenInfo screen;
     private readonly ScreenRect screenFrame;
@@ -82,13 +107,19 @@ public sealed class OverlayWindow : Window
     private readonly TextBlock captionTextBlock;
     private readonly Border navigationBubble;
     private readonly TextBlock navigationTextBlock;
-    private readonly ScaleTransform navigationBubbleScaleTransform = new(1, 1);
-    private readonly DropShadowEffect navigationBubbleGlow;
+    /// <summary>The pointing bubble rises 4 DIPs into place as it fades in (beta.2: no bounce, no glow).</summary>
+    private readonly TranslateTransform navigationBubbleRise = new(0, 0);
     private readonly PointerTriangleView triangle = new();
     private readonly Ellipse clickRipple;
     private readonly ScaleTransform clickRippleScaleTransform = new(0.3, 0.3);
     private readonly WaveformView waveform = new();
     private readonly SpinnerView spinner = new();
+    private readonly PleyCursorView eclat = new();
+    private readonly CursorTrail trail = new();
+    private readonly TargetHighlight highlight = new();
+    private readonly Border noticeBubble;
+    private readonly TextBlock noticeTextBlock;
+    private readonly List<(Border Bubble, TextBlock Text, Ellipse Dot, Color DotColor)> bubbles = [];
 
     // State (BlueCursorView's @State).
     private Point cursorPosition;
@@ -107,7 +138,7 @@ public sealed class OverlayWindow : Window
     private readonly Tween cursorOpacity = new(0);
     private readonly Tween welcomeBubbleOpacity = new(1);
     private readonly Tween navigationBubbleOpacity = new(0);
-    private readonly Spring navigationBubbleScale = new(0.4, 0.6, 1.0);
+    private readonly Tween navigationBubbleEntrance = new(1);
     private readonly Tween captionOpacity = new(0);
     private readonly Tween triangleGate = new(0);
     private readonly Tween waveformGate = new(0);
@@ -115,7 +146,38 @@ public sealed class OverlayWindow : Window
     private readonly Tween clickRippleScale = new(0.3);
     private readonly Tween clickRippleOpacity = new(0);
     private readonly Tween dockScale = new(1);
+    private readonly Tween eclatGate = new(0);
+    private readonly Tween haloGate = new(0);
+    private readonly Tween orbitGate = new(0);
+    /// <summary>The microphone level as the halo shows it, smoothed (CursorChoreography.SmoothLevel).</summary>
+    private double haloLevelValue;
+    /// <summary>When the answer started being spoken: the speaking glow starts from rest.</summary>
+    private double respondingSince;
+    private CompanionVoiceState lastRenderedVoiceState;
+    private readonly Tween noticeOpacity = new(0);
     private bool? lastPresenceAllowsPointer;
+
+    // 0.13.0: the Éclat's choreography and what the loop needs to know to rest.
+    private CursorChoreography choreography = CursorChoreography.Default;
+    private TargetPresentation? presentation;
+    private Point targetLocalPoint;
+    /// <summary>sin(progress · π) during a flight: 0 at either end, 1 halfway.</summary>
+    private double flightPulse;
+    /// <summary>1 except while a reduced-motion "flight" fades out and in.</summary>
+    private double flightFade = 1;
+    private double landedAt = double.NegativeInfinity;
+    private double shakeStartedAt = double.NegativeInfinity;
+    private double warnUntil = double.NegativeInfinity;
+    private double lastMouseMoveAt;
+    private PixelPoint lastMousePixel;
+    private double lastSparkleAt = double.NegativeInfinity;
+    private double sparkleRestStartedAt = double.NaN;
+    private bool sparkleAllowed;
+    private string noticeText = "";
+    private int noticeGeneration;
+    private bool isLoopRunning;
+    private readonly DispatcherTimer idleTimer;
+    private PixelPoint idleMousePixel;
 
     /// <summary>The triangle follows on the spring only while following the mouse; the bubbles always do.</summary>
     private readonly Spring2D triangleSpring = new(0.2, 0.6);
@@ -125,7 +187,8 @@ public sealed class OverlayWindow : Window
     private double lastFrameTime;
     private bool isClosed;
 
-    private sealed record BezierFlight(Point Start, Point Control, Point End, double DurationSeconds, double StartTime, Action OnComplete);
+    /// <summary>A flight; <paramref name="Teleport"/> is reduced motion's: fade out where it is, fade in at the end.</summary>
+    private sealed record BezierFlight(Point Start, Point Control, Point End, double DurationSeconds, double StartTime, Action OnComplete, bool Teleport = false);
 
     public ScreenRect ScreenFrame => screenFrame;
 
@@ -137,7 +200,7 @@ public sealed class OverlayWindow : Window
         screenFrame = screen.FrameInPixels();
         screenWidth = screen.BoundsInDips.Width;
         screenHeight = screen.BoundsInDips.Height;
-        Title = "OpenClicky pointer";
+        Title = OverlayTexts.WindowTitle;
         FloatingWindowSupport.Configure(this, clickThrough: true);
         viewportWidth = Math.Min(ViewportLeftReach + ViewportRightReach, screenWidth);
         viewportHeight = Math.Min(ViewportTopReach + ViewportBottomReach, screenHeight);
@@ -153,12 +216,11 @@ public sealed class OverlayWindow : Window
         canvas.ClipToBounds = true;
         Content = canvas;
 
-        (welcomeBubble, welcomeTextBlock) = MakeBubble(wraps: false, verticalPadding: 4);
-        (captionBubble, captionTextBlock) = MakeBubble(wraps: true, verticalPadding: 5);
-        (navigationBubble, navigationTextBlock) = MakeBubble(wraps: false, verticalPadding: 4);
-        navigationBubbleGlow = (DropShadowEffect)navigationBubble.Effect;
-        navigationBubble.RenderTransformOrigin = new Point(0.5, 0.5);
-        navigationBubble.RenderTransform = navigationBubbleScaleTransform;
+        (welcomeBubble, welcomeTextBlock) = MakeBubble(wraps: false, verticalPadding: 4, PleyCursorPalette.Glow);
+        (captionBubble, captionTextBlock) = MakeBubble(wraps: true, verticalPadding: 5, PleyCursorPalette.Glow);
+        (navigationBubble, navigationTextBlock) = MakeBubble(wraps: false, verticalPadding: 4, PleyCursorPalette.Glow);
+        (noticeBubble, noticeTextBlock) = MakeBubble(wraps: false, verticalPadding: 4, PleyCursorPalette.Warn);
+        navigationBubble.RenderTransform = navigationBubbleRise;
         // Room for the caption bubble's padding inside the 300 frame.
         captionBubble.MaxWidth = 300;
 
@@ -173,16 +235,25 @@ public sealed class OverlayWindow : Window
             Opacity = 0,
         };
 
-        // Z order as in the SwiftUI ZStack.
-        foreach (var element in new UIElement[] { welcomeBubble, captionBubble, navigationBubble, triangle, clickRipple, waveform, spinner })
+        // Z order as in the SwiftUI ZStack; the target's frame and ring under everything, the trail under the pointer.
+        var elements = new List<UIElement>();
+        elements.AddRange(highlight.UnderElements);
+        elements.AddRange(trail.Elements);
+        elements.AddRange(new UIElement[] { triangle, eclat, clickRipple });
+        elements.AddRange(highlight.OverElements);
+        elements.AddRange(new UIElement[] { welcomeBubble, captionBubble, navigationBubble, noticeBubble });
+        elements.AddRange(new UIElement[] { waveform, spinner });
+        foreach (var element in elements)
         {
             element.Opacity = 0;
             canvas.Children.Add(element);
         }
+        choreography = CursorChoreography.For(model.ReduceMotion);
+        ApplyAppearance();
 
         // Seed the position from the mouse so the buddy doesn't flash at the corner before the first frame.
         var mouse = MouseInLocalDips();
-        cursorPosition = new Point(mouse.X + FollowOffsetX, mouse.Y + FollowOffsetY);
+        cursorPosition = mouse + FollowOffset;
         isCursorOnThisScreen = IsMouseOnThisScreen();
         triangleSpring.Snap(cursorPosition.X, cursorPosition.Y);
         bubbleSpring.Snap(cursorPosition.X, cursorPosition.Y);
@@ -193,31 +264,158 @@ public sealed class OverlayWindow : Window
         Loaded += (_, _) => OnAppear();
         Closed += (_, _) => TearDown();
         model.PropertyChanged += OnModelPropertyChanged;
-        System.Windows.Media.CompositionTarget.Rendering += OnRendering;
-        lastFrameTime = MotionClock.Now;
+        PointerTriangleView.LookChanged += OnLookChanged;
+        lastMouseMoveAt = MotionClock.Now;
+        lastMousePixel = FloatingWindowSupport.CursorPixel();
+        idleTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+        idleTimer.Tick += OnIdleTick;
+        EnsureLoop();
     }
 
-    private static (Border Bubble, TextBlock Text) MakeBubble(bool wraps, double verticalPadding)
+    /// <summary>A graphite bubble (Pley.Bubble.*): 1 px border, radius 9, a 6 px dot, Segoe UI Variable 12.</summary>
+    private (Border Bubble, TextBlock Text) MakeBubble(bool wraps, double verticalPadding, Color dotColor)
     {
         var text = new TextBlock
         {
             FontFamily = DS.Fonts.Ui,
-            FontSize = 11,
+            FontSize = 12,
             FontWeight = DS.Fonts.Medium,
-            Foreground = Brushes.White,
             TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextAlignment = TextAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        var dot = new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Margin = new Thickness(0, wraps ? 6 : 0, 7, 0),
+            VerticalAlignment = wraps ? VerticalAlignment.Top : VerticalAlignment.Center,
+        };
+        var content = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(dot, Dock.Left);
+        content.Children.Add(dot);
+        content.Children.Add(text);
         var bubble = new Border
         {
-            Background = DS.Colors.OverlayCursorBrush,
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(8, verticalPadding, 8, verticalPadding),
-            Child = text,
-            Effect = new DropShadowEffect { Color = DS.Colors.OverlayCursor, ShadowDepth = 0, BlurRadius = 12, Opacity = 0.5, RenderingBias = RenderingBias.Performance },
+            CornerRadius = new CornerRadius(9),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(9, verticalPadding + 1, 11, verticalPadding + 1),
+            Child = content,
             IsHitTestVisible = false,
         };
+        bubbles.Add((bubble, text, dot, dotColor));
         return (bubble, text);
+    }
+
+    // MARK: - Appearance (0.13.0)
+
+    private void OnLookChanged()
+    {
+        if (isClosed) return;
+        ApplyAppearance();
+        EnsureLoop();
+    }
+
+    /// <summary>Colours for the picked look and high contrast: the Éclat, its trail, the target marks and the bubbles.</summary>
+    private void ApplyAppearance()
+    {
+        var highContrast = model.HighContrast;
+        var picked = PointerTriangleView.CurrentColor;
+        eclat.ApplyColors(picked, highContrast);
+        highlight.ApplyColors(PointerTriangleView.CurrentStyle == PointerStyle.Eclat ? picked : PleyCursorPalette.Glow, highContrast);
+        trail.SetColor(PleyCursorPalette.GradientFor(picked).Glow);
+        // The rest turn depends on the shape; follow it when the shape changes while following the mouse.
+        if (buddyNavigationMode == BuddyNavigationMode.FollowingCursor)
+        {
+            triangleRotationDegrees = RestRotation;
+            triangleRotation.Snap(RestRotation);
+        }
+        foreach (var (bubble, text, dot, dotColor) in bubbles)
+        {
+            var (background, border, foreground, dotBrush) = PleyCursorPalette.Bubble(highContrast, dotColor);
+            bubble.Background = background;
+            bubble.BorderBrush = border;
+            text.Foreground = foreground;
+            dot.Fill = dotBrush;
+        }
+        // A soft shadow under the graphite bubbles, as in the mock-up; none in high contrast.
+        foreach (var (bubble, _, _, _) in bubbles) bubble.Effect = highContrast ? null : BubbleShadow;
+    }
+
+    private bool IsEclat => PointerTriangleView.CurrentStyle == PointerStyle.Eclat;
+
+    private static readonly DropShadowEffect BubbleShadow = MakeBubbleShadow();
+
+    private static DropShadowEffect MakeBubbleShadow()
+    {
+        var shadow = new DropShadowEffect { Color = Colors.Black, ShadowDepth = 2, Direction = 270, BlurRadius = 10, Opacity = 0.35, RenderingBias = RenderingBias.Performance };
+        shadow.Freeze();
+        return shadow;
+    }
+
+    /// <summary>Tells Narrator (and other screen readers) what the bubble says.</summary>
+    private void Announce(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            var peer = UIElementAutomationPeer.FromElement(this) ?? UIElementAutomationPeer.CreatePeerForElement(this);
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent, text, "PleyCompanion.Pointer");
+        }
+        catch (Exception error)
+        {
+            AppLog.Write($"pointer: announcement failed: {error.Message}");
+        }
+    }
+
+    // MARK: - The frame loop (0.13.0: it rests when nothing moves)
+
+    /// <summary>Starts drawing every frame (again).</summary>
+    private void EnsureLoop()
+    {
+        if (isLoopRunning || isClosed) return;
+        isLoopRunning = true;
+        idleTimer.Stop();
+        lastFrameTime = MotionClock.Now;
+        System.Windows.Media.CompositionTarget.Rendering += OnRendering;
+    }
+
+    /// <summary>Stops drawing; a 100 ms check of the mouse (or a model change) starts it again.</summary>
+    private void RestLoop()
+    {
+        if (!isLoopRunning) return;
+        isLoopRunning = false;
+        System.Windows.Media.CompositionTarget.Rendering -= OnRendering;
+        idleMousePixel = FloatingWindowSupport.CursorPixel();
+        if (!isClosed) idleTimer.Start();
+    }
+
+    private void OnIdleTick(object? sender, EventArgs eventArgs)
+    {
+        if (isClosed) { idleTimer.Stop(); return; }
+        if (FloatingWindowSupport.CursorPixel() != idleMousePixel) EnsureLoop();
+    }
+
+    /// <summary>Whether the frame loop is running (for the probe).</summary>
+    internal bool IsDrawingFrames => isLoopRunning;
+
+    /// <summary>Nothing left to draw: following a still mouse, no voice state, every animation finished.</summary>
+    private bool CanRest(double now)
+    {
+        if (buddyNavigationMode != BuddyNavigationMode.FollowingCursor || currentFlight is not null) return false;
+        if (model.VoiceState != CompanionVoiceState.Idle || showWelcome || noticeText.Length > 0) return false;
+        if (now - lastMouseMoveAt < RestLoopAfterSeconds) return false;
+        // The Éclat breathes once when the mouse rests.
+        if (IsEclat && choreography.BreathAmplitude > 0 && now - lastMouseMoveAt < choreography.RestAfterSeconds + choreography.BreathPeriodSeconds) return false;
+        if (now - landedAt < choreography.LandingSeconds || now < warnUntil || trail.IsVisible) return false;
+        if (highlight.IsActive(now, choreography)) return false;
+        if (!triangleSpring.IsSettled || !bubbleSpring.IsSettled) return false;
+        foreach (var tween in new[] { cursorOpacity, welcomeBubbleOpacity, navigationBubbleOpacity, captionOpacity, triangleGate, waveformGate, spinnerGate,
+                     clickRippleScale, clickRippleOpacity, dockScale, eclatGate, haloGate, orbitGate, noticeOpacity, triangleRotation, navigationBubbleEntrance })
+        {
+            if (tween.IsAnimating) return false;
+        }
+        return true;
     }
 
     // MARK: - Coordinates
@@ -236,7 +434,7 @@ public sealed class OverlayWindow : Window
     {
         isCursorOnThisScreen = IsMouseOnThisScreen();
         var mouse = MouseInLocalDips();
-        cursorPosition = new Point(mouse.X + FollowOffsetX, mouse.Y + FollowOffsetY);
+        cursorPosition = mouse + FollowOffset;
         triangleSpring.Snap(cursorPosition.X, cursorPosition.Y);
         bubbleSpring.Snap(cursorPosition.X, cursorPosition.Y);
         UpdateCaptionOpacityTarget();
@@ -280,13 +478,15 @@ public sealed class OverlayWindow : Window
     private async void StartWelcomeAnimation()
     {
         welcomeBubbleOpacity.AnimateTo(1.0, 0.4, Easing.EaseIn);
-        await Typewriter.TypeAsync(FullWelcomeMessage, typed =>
+        var welcomeMessage = OverlayTexts.Welcome(AssistantName.Current);
+        await Typewriter.TypeAsync(welcomeMessage, typed =>
         {
             if (isClosed) return;
             welcomeText = typed;
             welcomeTextBlock.Text = typed;
         }, Task.Delay, CancellationToken.None);
         if (isClosed) return;
+        Announce(welcomeMessage);
         // Hold the text for 2 seconds, then fade it out.
         await Task.Delay(2000);
         if (isClosed) return;
@@ -302,16 +502,35 @@ public sealed class OverlayWindow : Window
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs eventArgs)
     {
         if (isClosed) return;
+        // The microphone level alone only matters while listening, when the loop runs anyway.
+        if (eventArgs.PropertyName != nameof(OverlayModel.CurrentAudioPowerLevel)) EnsureLoop();
         switch (eventArgs.PropertyName)
         {
             case nameof(OverlayModel.DetectedElementPointToken):
                 OnDetectedElementPointTokenChanged();
                 break;
             case nameof(OverlayModel.PointerClickToken):
-                clickRippleScale.Snap(0.3);
+                // A guess is never "clicked" (no demonstration click in low confidence).
+                if (model.TargetConfidence == PointingConfidence.Low) break;
+                if (IsEclat)
+                {
+                    // From the Éclat's tip, which is exactly on the target.
+                    highlight.StartClick(new Point(triangleSpring.X, triangleSpring.Y), MotionClock.Now);
+                    break;
+                }
+                clickRippleScale.Snap(choreography.RippleGrows ? 0.3 : 1.0);
                 clickRippleOpacity.Snap(0.9);
-                clickRippleScale.AnimateTo(1.4, 0.45, Easing.EaseOut);
+                clickRippleScale.AnimateTo(choreography.RippleGrows ? 1.4 : 1.0, 0.45, Easing.EaseOut);
                 clickRippleOpacity.AnimateTo(0, 0.45, Easing.EaseOut);
+                break;
+            case nameof(OverlayModel.TargetNotFoundToken):
+                ShowNotFound();
+                break;
+            case nameof(OverlayModel.ReduceMotion):
+                choreography = CursorChoreography.For(model.ReduceMotion);
+                break;
+            case nameof(OverlayModel.HighContrast):
+                ApplyAppearance();
                 break;
             case nameof(OverlayModel.CursorFlightLeg):
                 if (model.CursorFlightLeg is { } flightLeg && flightLeg.ScreenFrame == screenFrame) PerformFlightLeg(flightLeg);
@@ -372,7 +591,7 @@ public sealed class OverlayWindow : Window
         var deltaSeconds = Math.Clamp(now - lastFrameTime, 0, 0.1);
         lastFrameTime = now;
 
-        TrackCursor();
+        TrackCursor(now);
         AdvanceFlight(now);
 
         // During following: the fast spring. During navigation the arc drives the position directly.
@@ -387,14 +606,20 @@ public sealed class OverlayWindow : Window
         }
         bubbleSpring.SetTarget(cursorPosition.X, cursorPosition.Y);
         bubbleSpring.Step(deltaSeconds);
-        navigationBubbleScale.Step(deltaSeconds);
 
-        Render();
+        Render(now, deltaSeconds);
+        if (CanRest(now)) RestLoop();
     }
 
     /// <summary>The Mac's 16 ms tracking timer.</summary>
-    private void TrackCursor()
+    private void TrackCursor(double now)
     {
+        var mousePixel = FloatingWindowSupport.CursorPixel();
+        if (mousePixel != lastMousePixel)
+        {
+            lastMousePixel = mousePixel;
+            lastMouseMoveAt = now;
+        }
         var mouseOnThisScreen = IsMouseOnThisScreen();
         isCursorOnThisScreen = mouseOnThisScreen;
 
@@ -409,7 +634,7 @@ public sealed class OverlayWindow : Window
         }
         if (buddyNavigationMode != BuddyNavigationMode.FollowingCursor) return;
         var mouseInDips = MouseInLocalDips();
-        cursorPosition = new Point(mouseInDips.X + FollowOffsetX, mouseInDips.Y + FollowOffsetY);
+        cursorPosition = mouseInDips + FollowOffset;
     }
 
     /// <summary>Keeps the viewport around <paramref name="anchor"/> (the buddy), inside the monitor, on whole pixels. While
@@ -437,38 +662,107 @@ public sealed class OverlayWindow : Window
         }
     }
 
-    private void Render()
+    private void Render(double now, double deltaSeconds)
     {
         MoveViewport(new Point(triangleSpring.X, triangleSpring.Y));
         var buddyVisible = BuddyIsVisibleOnThisScreen;
         var voiceState = model.VoiceState;
+        if (voiceState == CompanionVoiceState.Responding && lastRenderedVoiceState != CompanionVoiceState.Responding) respondingSince = now;
+        lastRenderedVoiceState = voiceState;
+        var eclatStyle = IsEclat;
 
         // Gates fade like the SwiftUI view's implicit animations: the voice state eases in over 0.25 s (0.15 s for the
-        // waveform and spinner); the presence setting over 0.2 s waking, 0.6 s resting.
+        // waveform and spinner); the presence setting over 0.2 s waking, 0.6 s resting. The Éclat stays visible in every
+        // voice state; its halo and orbit take the waveform's and the spinner's place.
         var presenceAllowsPointer = PresenceAllowsPointer;
-        var triangleShows = buddyVisible && presenceAllowsPointer && voiceState is CompanionVoiceState.Idle or CompanionVoiceState.Responding;
+        var triangleShows = !eclatStyle && buddyVisible && presenceAllowsPointer && voiceState is CompanionVoiceState.Idle or CompanionVoiceState.Responding;
+        var eclatShows = eclatStyle && buddyVisible && presenceAllowsPointer;
         if (lastPresenceAllowsPointer is { } previousPresence && previousPresence != presenceAllowsPointer)
+        {
             triangleGate.AnimateTo(triangleShows ? 1 : 0, model.IsPointerAwake ? 0.2 : 0.6, Easing.EaseInOut);
+            eclatGate.AnimateTo(eclatShows ? 1 : 0, model.IsPointerAwake ? 0.2 : 0.6, Easing.EaseInOut);
+        }
         else
+        {
             triangleGate.AnimateTo(triangleShows ? 1 : 0, 0.25, Easing.EaseIn);
+            eclatGate.AnimateTo(eclatShows ? 1 : 0, 0.25, Easing.EaseIn);
+        }
         lastPresenceAllowsPointer = presenceAllowsPointer;
-        waveformGate.AnimateTo(buddyVisible && voiceState == CompanionVoiceState.Listening ? 1 : 0, 0.15, Easing.EaseIn);
-        spinnerGate.AnimateTo(buddyVisible && voiceState == CompanionVoiceState.Processing ? 1 : 0, 0.15, Easing.EaseIn);
+        waveformGate.AnimateTo(!eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Listening ? 1 : 0, 0.15, Easing.EaseIn);
+        spinnerGate.AnimateTo(!eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Processing ? 1 : 0, 0.15, Easing.EaseIn);
+        haloGate.AnimateTo(eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Listening ? 1 : 0, 0.15, Easing.EaseIn);
+        orbitGate.AnimateTo(eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Processing ? 1 : 0, 0.15, Easing.EaseIn);
 
-        var cursorOpacityValue = cursorOpacity.Value;
+        var cursorOpacityValue = cursorOpacity.Value * flightFade;
         var trianglePosition = new Point(triangleSpring.X, triangleSpring.Y);
         var bubblePosition = new Point(bubbleSpring.X, bubbleSpring.Y);
+        var rotationDegrees = buddyNavigationMode == BuddyNavigationMode.NavigatingToTarget ? triangleRotationDegrees : RotationTweened();
+        var shake = choreography.ShakeOffset(now - shakeStartedAt);
 
         // The triangle.
         triangle.Opacity = triangleGate.Value * cursorOpacityValue;
         if (triangle.Opacity > 0.001)
         {
-            triangle.RotationDegrees = buddyNavigationMode == BuddyNavigationMode.NavigatingToTarget ? triangleRotationDegrees : RotationTweened();
+            triangle.RotationDegrees = rotationDegrees;
             triangle.FlightScale = buddyFlightScale * dockScale.Value;
-            Place(triangle, trianglePosition.X - 8, trianglePosition.Y - 8);
+            Place(triangle, trianglePosition.X - 8 + shake, trianglePosition.Y - 8);
         }
 
-        // The click ripple: 8 left of and 12 above the pointer, where its tip touches the target.
+        // The Éclat: its tip is the buddy's position, exactly on what it points at.
+        eclat.Opacity = eclatGate.Value * cursorOpacityValue;
+        var eclatRotation = rotationDegrees + EclatTurnFromTriangle;
+        var eclatScale = 1.0;
+        if (eclat.Opacity > 0.001)
+        {
+            var (breath, sparkle) = RestMotion(now);
+            eclatScale = dockScale.Value * choreography.LandingSettle(now - landedAt) * breath * (1 + choreography.FlightStretch * flightPulse);
+            eclat.RotationDegrees = eclatRotation;
+            eclat.FlightScale = eclatScale;
+            eclat.ArrowOpacity = voiceState == CompanionVoiceState.Processing ? 0.8 : 1;
+            eclat.GlowLevel = voiceState != CompanionVoiceState.Responding ? 0
+                : choreography.SpeakingPulseHertz > 0 ? 0.5 - 0.5 * Math.Cos(2 * Math.PI * choreography.SpeakingPulseHertz * (now - respondingSince)) : 0.6;
+            if (haloGate.Value > 0.001)
+            {
+                haloLevelValue = choreography.SmoothLevel(haloLevelValue, EasedLevel(model.CurrentAudioPowerLevel), deltaSeconds);
+                eclat.SetHalo(choreography.HaloRadius(haloLevelValue), haloGate.Value * CursorChoreography.HaloOpacity(haloLevelValue));
+            }
+            else
+            {
+                haloLevelValue = 0;
+                eclat.SetHalo(0, 0);
+            }
+            if (orbitGate.Value > 0.001)
+            {
+                var angle = 2 * Math.PI * (now % choreography.OrbitPeriodSeconds) / choreography.OrbitPeriodSeconds;
+                eclat.SetOrbit(orbitGate.Value, angle, choreography.OrbitRadius, choreography.OrbitMoves ? -1 : (int)(now / 0.4) % 3);
+            }
+            else
+            {
+                eclat.SetOrbit(0, 0, 0);
+            }
+            eclat.SparkleLevel = sparkle;
+            eclat.ShowsWarning = now < warnUntil;
+            Place(eclat, trianglePosition.X - PleyCursorView.Tip + shake, trianglePosition.Y - PleyCursorView.Tip);
+        }
+
+        // The streak behind a flight, out of the notch; after landing it shrinks into the arrow.
+        var streakOn = eclatStyle && choreography.StreakSeconds > 0 && !model.HighContrast && eclat.Opacity > 0.001;
+        if (streakOn && (currentFlight is { Teleport: false } || trail.IsVisible))
+        {
+            var notch = trianglePosition + PleyCursorView.Turned(PleyCursorView.Notch, eclatRotation, eclatScale);
+            if (currentFlight is { Teleport: false }) trail.Record(now, notch);
+            trail.Update(now, notch, choreography, eclat.Opacity, Place);
+        }
+        else
+        {
+            // Forget the samples too, so the next flight does not start from where this one ended.
+            trail.Clear();
+        }
+
+        // The target's frame, zone or point ring, and the click rings.
+        if (highlight.IsActive(now, choreography)) highlight.Update(now, choreography, Place);
+
+        // The click ripple of the inherited shapes: 8 left of and 12 above the pointer, where its tip touches the target.
         clickRipple.Opacity = buddyVisible ? clickRippleOpacity.Value : 0;
         if (clickRipple.Opacity > 0.001)
         {
@@ -495,10 +789,15 @@ public sealed class OverlayWindow : Window
         // The welcome bubble (first launch only).
         var welcomeShows = isCursorOnThisScreen && showWelcome && welcomeText.Length > 0;
         welcomeBubble.Opacity = welcomeShows ? welcomeBubbleOpacity.Value : 0;
-        if (welcomeShows)
+        if (welcomeShows) PlaceBesideBuddy(welcomeBubble, bubblePosition, eclatStyle);
+
+        // "Not found".
+        var noticeShows = isCursorOnThisScreen && noticeText.Length > 0;
+        noticeBubble.Opacity = noticeShows ? noticeOpacity.Value : 0;
+        if (noticeShows)
         {
-            var size = Measure(welcomeBubble);
-            Place(welcomeBubble, bubblePosition.X + 10, bubblePosition.Y + 18 - size.Height / 2);
+            if (noticeTextBlock.Text != noticeText) noticeTextBlock.Text = noticeText;
+            PlaceBesideBuddy(noticeBubble, bubblePosition, eclatStyle);
         }
 
         // The caption: wraps at 300 and flips to the buddy's left when it would run off the screen.
@@ -509,28 +808,72 @@ public sealed class OverlayWindow : Window
         {
             if (captionTextBlock.Text != captionText) captionTextBlock.Text = captionText;
             var size = Measure(captionBubble);
-            var fitsToTheRight = bubblePosition.X + 10 + size.Width <= screenWidth - 12;
-            var left = fitsToTheRight ? bubblePosition.X + 10 : bubblePosition.X - 10 - size.Width;
-            Place(captionBubble, left, bubblePosition.Y + 12);
+            if (eclatStyle)
+            {
+                var left = bubblePosition.X + EclatBubbleOffset.X + size.Width <= screenWidth - 12
+                    ? bubblePosition.X + EclatBubbleOffset.X
+                    : bubblePosition.X - 16 - size.Width;
+                // The first line centred where a one-line bubble would be.
+                Place(captionBubble, left, bubblePosition.Y + EclatBubbleOffset.Y - 13);
+            }
+            else
+            {
+                var fitsToTheRight = bubblePosition.X + 10 + size.Width <= screenWidth - 12;
+                var left = fitsToTheRight ? bubblePosition.X + 10 : bubblePosition.X - 10 - size.Width;
+                Place(captionBubble, left, bubblePosition.Y + 12);
+            }
         }
 
-        // The pointing bubble: pops in 0.5 → 1 with a glow that settles.
+        // The pointing bubble: fades in while rising 4 DIPs into place.
         var navigationShows = buddyNavigationMode == BuddyNavigationMode.PointingAtTarget && navigationBubbleText.Length > 0;
-        navigationBubble.Opacity = navigationShows ? navigationBubbleOpacity.Value : 0;
+        navigationBubble.Opacity = navigationShows ? navigationBubbleOpacity.Value * navigationBubbleEntrance.Value : 0;
         if (navigationShows)
         {
             if (navigationTextBlock.Text != navigationBubbleText) navigationTextBlock.Text = navigationBubbleText;
-            var scale = navigationBubbleScale.Value;
-            navigationBubbleScaleTransform.ScaleX = scale;
-            navigationBubbleScaleTransform.ScaleY = scale;
-            navigationBubbleGlow.Opacity = Math.Clamp(0.5 + (1.0 - scale) * 1.0, 0, 1);
-            navigationBubbleGlow.BlurRadius = (6 + (1.0 - scale) * 16) * 2;
-            var size = Measure(navigationBubble);
-            Place(navigationBubble, bubblePosition.X + 10, bubblePosition.Y + 18 - size.Height / 2);
+            navigationBubbleRise.Y = 4 * (1 - navigationBubbleEntrance.Value);
+            PlaceBesideBuddy(navigationBubble, bubblePosition, eclatStyle);
         }
     }
 
-    /// <summary>Outside the arc the rotation eases over 0.3 s (back to -35° on landing).</summary>
+    /// <summary>A one-line bubble beside the buddy: for the Éclat 30 right of and 24 below its tip (16 left of it when
+    /// there is no room), centred on that line; for the inherited shapes where they always were.</summary>
+    private void PlaceBesideBuddy(FrameworkElement bubble, Point buddy, bool eclatStyle)
+    {
+        var size = Measure(bubble);
+        if (eclatStyle)
+        {
+            var right = buddy.X + EclatBubbleOffset.X;
+            var left = right + size.Width <= screenWidth - 12 ? right : buddy.X - 16 - size.Width;
+            Place(bubble, left, buddy.Y + EclatBubbleOffset.Y - size.Height / 2);
+            return;
+        }
+        var fitsToTheRight = buddy.X + 14 + size.Width <= screenWidth - 12;
+        Place(bubble, fitsToTheRight ? buddy.X + 10 : buddy.X - 14 - size.Width, buddy.Y + 18 - size.Height / 2);
+    }
+
+    /// <summary>The microphone level as the waveform eases it, 0…1.</summary>
+    private static double EasedLevel(double level) => Math.Pow(Math.Min(Math.Max(level - 0.008, 0) * 2.85, 1), 0.76);
+
+    /// <summary>The Éclat's one breath when the mouse rests (after RestAfterSeconds), with a twinkle of the sparkle at
+    /// its height, at most every SparkleIntervalSeconds. Then it is still, so the loop can stop.</summary>
+    private (double Scale, double Sparkle) RestMotion(double now)
+    {
+        if (buddyNavigationMode != BuddyNavigationMode.FollowingCursor || model.VoiceState != CompanionVoiceState.Idle) return (1, 0);
+        var restStartedAt = lastMouseMoveAt + choreography.RestAfterSeconds;
+        var restFor = now - restStartedAt;
+        if (restFor < 0 || restFor >= choreography.BreathPeriodSeconds) return (1, 0);
+        if (restStartedAt != sparkleRestStartedAt)
+        {
+            sparkleRestStartedAt = restStartedAt;
+            sparkleAllowed = choreography.SparkleIntervalSeconds > 0 && restStartedAt - lastSparkleAt >= choreography.SparkleIntervalSeconds;
+            if (sparkleAllowed) lastSparkleAt = restStartedAt;
+        }
+        var twinkle = restFor - (choreography.BreathPeriodSeconds / 2 - 0.3);
+        var sparkle = sparkleAllowed && twinkle is >= 0 and < 0.6 ? Math.Sin(Math.PI * twinkle / 0.6) : 0;
+        return (choreography.BreathScale(restFor), sparkle);
+    }
+
+    /// <summary>Outside the arc the rotation eases over 0.3 s (back to the rest turn on landing).</summary>
     private double RotationTweened()
     {
         if (triangleRotation.Target != triangleRotationDegrees) triangleRotation.AnimateTo(triangleRotationDegrees, 0.3, Easing.EaseInOut);
@@ -560,8 +903,10 @@ public sealed class OverlayWindow : Window
         if (showWelcome && welcomeText.Length > 0) return;
 
         var targetLocal = ToLocal(screenLocation);
-        // Beside the element rather than on top of it: 8 right, 12 below.
-        var offsetTarget = new Point(targetLocal.X + 8, targetLocal.Y + 12);
+        targetLocalPoint = targetLocal;
+        highlight.Hide(MotionClock.Now);
+        // The Éclat's tip lands exactly on the target; the inherited shapes land beside it, 8 right and 12 below.
+        var offsetTarget = IsEclat ? targetLocal : new Point(targetLocal.X + 8, targetLocal.Y + 12);
         var clampedTarget = new Point(
             Math.Max(20, Math.Min(offsetTarget.X, screenWidth - 20)),
             Math.Max(20, Math.Min(offsetTarget.Y, screenHeight - 20)));
@@ -575,7 +920,7 @@ public sealed class OverlayWindow : Window
             pointingGeneration++;
             navigationBubbleText = "";
             navigationBubbleOpacity.Snap(0);
-            navigationBubbleScale.Snap(1.0);
+            navigationBubbleEntrance.Snap(1.0);
         }
 
         cursorOpacity.Snap(Math.Max(cursorOpacity.Value, 1.0));
@@ -593,6 +938,12 @@ public sealed class OverlayWindow : Window
     private void AnimateBezierFlightArc(Point destination, Action onComplete)
     {
         var startPosition = cursorPosition;
+        if (!choreography.AnimatesFlights)
+        {
+            // Reduced motion: no travel; fade out here, fade in there.
+            currentFlight = new BezierFlight(startPosition, startPosition, destination, Math.Max(2 * choreography.ReducedFlightFadeSeconds, 1.0 / 60.0), MotionClock.Now, onComplete, Teleport: true);
+            return;
+        }
         var deltaX = destination.X - startPosition.X;
         var deltaY = destination.Y - startPosition.Y;
         var distance = Math.Sqrt(deltaX * deltaX + deltaY * deltaY);
@@ -616,10 +967,22 @@ public sealed class OverlayWindow : Window
             currentFlight = null;
             cursorPosition = flight.End;
             buddyFlightScale = 1.0;
+            flightPulse = 0;
+            flightFade = 1;
             flight.OnComplete();
             return;
         }
         linearProgress = Math.Max(linearProgress, 0);
+        if (flight.Teleport)
+        {
+            cursorPosition = linearProgress < 0.5 ? flight.Start : flight.End;
+            flightFade = linearProgress < 0.5 ? 1 - 2 * linearProgress : 2 * linearProgress - 1;
+            triangleRotationDegrees = RestRotation;
+            triangleRotation.Snap(triangleRotationDegrees);
+            buddyFlightScale = 1.0;
+            flightPulse = 0;
+            return;
+        }
         // Smoothstep easeInOut: 3t² − 2t³.
         var t = linearProgress * linearProgress * (3.0 - 2.0 * linearProgress);
         // B(t) = (1−t)²·P0 + 2(1−t)t·P1 + t²·P2
@@ -634,6 +997,8 @@ public sealed class OverlayWindow : Window
         // The swoop: sin peaks at the midpoint, 1.0 → 1.3 → 1.0.
         var scalePulse = Math.Sin(linearProgress * Math.PI);
         buddyFlightScale = 1.0 + scalePulse * 0.3;
+        // The Éclat stretches along its path instead of swelling.
+        flightPulse = scalePulse;
         // During the arc there is no implicit rotation animation.
         triangleRotation.Snap(triangleRotationDegrees);
     }
@@ -645,12 +1010,34 @@ public sealed class OverlayWindow : Window
         buddyNavigationMode = BuddyNavigationMode.PointingAtTarget;
         pointingGeneration++;
         var generation = pointingGeneration;
-        triangleRotationDegrees = -35.0;
+        triangleRotationDegrees = RestRotation;
         navigationBubbleText = "";
         navigationBubbleOpacity.Snap(1.0);
-        navigationBubbleScale.Snap(0.5);
+        navigationBubbleEntrance.Snap(0);
+        var now = MotionClock.Now;
+        if (IsEclat) landedAt = now;
 
-        var pointerPhrase = model.DetectedElementBubbleText ?? NavigationPointerPhrases[PhraseRandom.Next(NavigationPointerPhrases.Length)];
+        // What to show on the target (TargetPresentation), never more precise than the finder said: a frame round a
+        // known rectangle, a dashed zone round an estimate, a small ring under the tip for a bare point.
+        var current = TargetPresentation.Decide(model.DetectedElementBubbleText, model.TargetBounds, model.TargetConfidence, screenFrame,
+            screen.Scale, PhraseRandom.Next(OverlayTexts.PointPhraseKeys.Count), zoneRadius: model.TargetZoneRadius);
+        presentation = current;
+        switch (current.Mark)
+        {
+            case TargetMark.Frame when current.FrameRect is { } frameRect:
+                var topLeft = ToLocal(new ScreenPoint(frameRect.X, frameRect.Y));
+                highlight.ShowFrame(new Rect(topLeft.X, topLeft.Y, frameRect.Width / screen.Scale, frameRect.Height / screen.Scale), targetLocalPoint, current.Emphasis, now);
+                break;
+            case TargetMark.Zone:
+                highlight.ShowZone(targetLocalPoint, current.ZoneRadius, now);
+                break;
+            case TargetMark.Point when IsEclat:
+                // The inherited shapes land as they always did.
+                highlight.ShowPoint(targetLocalPoint, current.Emphasis, now);
+                break;
+        }
+
+        var pointerPhrase = current.BubbleText;
         var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(pointerPhrase);
         var isFirstCharacter = true;
         while (enumerator.MoveNext())
@@ -659,12 +1046,13 @@ public sealed class OverlayWindow : Window
             navigationBubbleText += enumerator.GetTextElement();
             if (isFirstCharacter)
             {
-                // The scale-bounce entrance.
-                navigationBubbleScale.Target = 1.0;
+                // Fades in while rising into place (beta.2: no bounce).
+                navigationBubbleEntrance.AnimateTo(1.0, choreography.AnimatesFlights ? 0.2 : 0, Easing.EaseOut);
                 isFirstCharacter = false;
             }
             await Task.Delay(TimeSpan.FromSeconds(0.03 + PhraseRandom.NextDouble() * 0.03));
         }
+        Announce(pointerPhrase);
 
         // Hold 3 s, then fly back (unless retargeted since).
         await Task.Delay(3000);
@@ -672,6 +1060,8 @@ public sealed class OverlayWindow : Window
         // The Settings tour keeps the pointer on each row while its line is said.
         if (model.PointerStaysOnTarget) return;
         navigationBubbleOpacity.AnimateTo(0.0, 0.5, Easing.EaseOut);
+        highlight.Hide(MotionClock.Now);
+        EnsureLoop();
         await Task.Delay(500);
         if (isClosed || buddyNavigationMode != BuddyNavigationMode.PointingAtTarget || pointingGeneration != generation) return;
         StartFlyingBackToCursor();
@@ -680,6 +1070,7 @@ public sealed class OverlayWindow : Window
     /// <summary>Back to the mouse after pointing.</summary>
     private void StartFlyingBackToCursor()
     {
+        highlight.Hide(MotionClock.Now);
         if (!IsMouseOnThisScreen())
         {
             // The mouse is on another display: fly to this display's edge, then across that one.
@@ -689,7 +1080,7 @@ public sealed class OverlayWindow : Window
             return;
         }
         var mouse = MouseInLocalDips();
-        var cursorWithTrackingOffset = new Point(mouse.X + FollowOffsetX, mouse.Y + FollowOffsetY);
+        var cursorWithTrackingOffset = mouse + FollowOffset;
         cursorPositionWhenNavigationStarted = mouse;
         buddyNavigationMode = BuddyNavigationMode.NavigatingToTarget;
         isReturningToCursor = true;
@@ -704,10 +1095,12 @@ public sealed class OverlayWindow : Window
     {
         if (showWelcome && welcomeText.Length > 0) return;
         currentFlight = null;
+        highlight.Hide(MotionClock.Now);
+        flightFade = 1;
         pointingGeneration++;
         navigationBubbleText = "";
         navigationBubbleOpacity.Snap(0.0);
-        navigationBubbleScale.Snap(1.0);
+        navigationBubbleEntrance.Snap(1.0);
         showWelcome = false;
 
         if (flightLeg.StartScreenLocation is { } startScreenLocation)
@@ -723,7 +1116,7 @@ public sealed class OverlayWindow : Window
         if (flightLeg.IsFinalLeg)
         {
             // Land where cursor following would put the buddy; a big mouse move cancels it.
-            destination = new Point(destination.X + FollowOffsetX, destination.Y + FollowOffsetY);
+            destination += FollowOffset;
             cursorPositionWhenNavigationStarted = MouseInLocalDips();
         }
         buddyNavigationMode = BuddyNavigationMode.NavigatingToTarget;
@@ -737,7 +1130,7 @@ public sealed class OverlayWindow : Window
                 // Slip off this display's edge; the destination display's overlay continues.
                 buddyNavigationMode = BuddyNavigationMode.FollowingCursor;
                 isReturningToCursor = false;
-                triangleRotationDegrees = -35.0;
+                triangleRotationDegrees = RestRotation;
                 model.ContinueCursorFlight(flightLeg);
                 return;
             }
@@ -748,9 +1141,11 @@ public sealed class OverlayWindow : Window
     private void CancelNavigationAndResumeFollowing()
     {
         currentFlight = null;
+        flightFade = 1;
+        flightPulse = 0;
         navigationBubbleText = "";
         navigationBubbleOpacity.Snap(0.0);
-        navigationBubbleScale.Snap(1.0);
+        navigationBubbleEntrance.Snap(1.0);
         buddyFlightScale = 1.0;
         FinishNavigationAndResumeFollowing();
     }
@@ -760,15 +1155,44 @@ public sealed class OverlayWindow : Window
         currentFlight = null;
         buddyNavigationMode = BuddyNavigationMode.FollowingCursor;
         isReturningToCursor = false;
-        triangleRotationDegrees = -35.0;
+        triangleRotationDegrees = RestRotation;
         buddyFlightScale = 1.0;
         navigationBubbleText = "";
         navigationBubbleOpacity.Snap(0.0);
-        navigationBubbleScale.Snap(1.0);
+        navigationBubbleEntrance.Snap(1.0);
+        flightPulse = 0;
+        flightFade = 1;
+        highlight.Hide(MotionClock.Now);
+        if (IsEclat) landedAt = MotionClock.Now;
         model.ClearDetectedElementLocation();
         model.FinishCursorFlight(screenFrame);
         // Back at the mouse: stay a moment so the landing is seen, then rest away as usual.
         model.WakePointer();
+    }
+
+    // MARK: - Not found (0.13.0)
+
+    /// <summary>"I can't find it": a short shake, the amber dot and a bubble, on the screen with the mouse.</summary>
+    private async void ShowNotFound()
+    {
+        if (!IsMouseOnThisScreen() || (showWelcome && welcomeText.Length > 0)) return;
+        var now = MotionClock.Now;
+        var generation = ++noticeGeneration;
+        shakeStartedAt = now;
+        warnUntil = now + NoticeHoldSeconds;
+        noticeText = OverlayTexts.NotFound;
+        noticeOpacity.Snap(0);
+        noticeOpacity.AnimateTo(1, choreography.AnimatesFlights ? 0.15 : 0, Easing.EaseOut);
+        model.WakePointer();
+        EnsureLoop();
+        Announce(noticeText);
+        await Task.Delay(TimeSpan.FromSeconds(NoticeHoldSeconds));
+        if (isClosed || generation != noticeGeneration) return;
+        noticeOpacity.AnimateTo(0, 0.4, Easing.EaseOut);
+        EnsureLoop();
+        await Task.Delay(400);
+        if (isClosed || generation != noticeGeneration) return;
+        noticeText = "";
     }
 
     // MARK: - Teardown
@@ -788,7 +1212,9 @@ public sealed class OverlayWindow : Window
     private void TearDown()
     {
         isClosed = true;
-        System.Windows.Media.CompositionTarget.Rendering -= OnRendering;
+        RestLoop();
+        idleTimer.Stop();
+        PointerTriangleView.LookChanged -= OnLookChanged;
         model.PropertyChanged -= OnModelPropertyChanged;
     }
 }

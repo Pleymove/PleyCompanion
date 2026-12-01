@@ -467,7 +467,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         "Talking" => WpfUi.SymbolRegular.Mic24,
         "Hands-free" => WpfUi.SymbolRegular.Headphones24,
         "Pointer" => WpfUi.SymbolRegular.CursorClick24,
-        "Drawings" => WpfUi.SymbolRegular.PaintBrush24,
+        "Dessins" => WpfUi.SymbolRegular.PaintBrush24,
         "Your models" => WpfUi.SymbolRegular.Server24,
         "More" => WpfUi.SymbolRegular.MoreHorizontal24,
         _ => WpfUi.SymbolRegular.Circle24,

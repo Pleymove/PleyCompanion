@@ -28,9 +28,15 @@ public sealed partial class CompanionManager
     private void AskAboutFigurePart(string part)
     {
         var earlier = lastAskQuestion?.Transcript ?? LastTranscript;
-        var question = earlier is { Length: > 0 }
-            ? $"How does the {part} work? It is a part of the 3D drawing you made for \"{earlier}\"."
-            : $"How does the {part} work?";
+        // Asked in the language of the drawing's question (the model answers in the language it is asked in).
+        var inFrench = ReplyLanguage.CurrentCode == "fr" || (earlier is { Length: > 0 } && DrawStageFrench.LooksFrench(earlier));
+        var question = (inFrench, earlier is { Length: > 0 }) switch
+        {
+            (true, true) => $"Comment fonctionne la partie « {part} » ? C’est une partie du dessin 3D que tu as fait pour « {earlier} ».",
+            (true, false) => $"Comment fonctionne la partie « {part} » ?",
+            (false, true) => $"How does the {part} work? It is a part of the 3D drawing you made for \"{earlier}\".",
+            _ => $"How does the {part} work?",
+        };
         AppLog.Write($"draw: a part of the figure was clicked; asking about it");
         SendTranscriptToClaudeWithScreenshot(question);
     }
@@ -190,7 +196,7 @@ public sealed partial class CompanionManager
                 line => AppLog.Write($"draw: {line}"),
                 answerCancellation.Token,
                 // A question that may not be about the drawing at all says nothing until it is drawn.
-                holdLine: wantsADrawing ? DrawingAnswer.HoldLine : null,
+                holdLine: wantsADrawing ? DrawingAnswer.HoldLineFor(transcript, ReplyLanguage.CurrentCode) : null,
                 followUp: drawingUp);
             if (!result.Drew)
             {
@@ -243,11 +249,19 @@ public sealed partial class CompanionManager
     /// <summary>The drawing being saved, while it is.</summary>
     private CancellationTokenSource? drawingSave;
 
-    /// <summary>"Save it" while a drawing is up: it is saved (the picture, the video or both, as asked), and true; otherwise
-    /// false (the request is answered as usual).</summary>
+    /// <summary>A spoken command about the drawing up, answered without asking the model: "save it" / "enregistre-le" saves it
+    /// (the picture, the video or both, as asked), "ferme le dessin" / "close the drawing" takes it away, as its close button
+    /// does. True when it was one; otherwise false (the request is answered as usual).</summary>
     private bool TrySaveDrawing(string request)
     {
-        if (DrawStageLesson.SaveRequestKind(request) is not { } what || DrawStageController.Shared.Current is null) return false;
+        var stage = DrawStageController.Shared;
+        if (stage.IsShowing && DrawStageLesson.IsCloseRequest(request))
+        {
+            AppLog.Write("draw: asked to close the drawing");
+            CloseDrawing();
+            return true;
+        }
+        if (DrawStageLesson.SaveRequestKind(request) is not { } what || stage.Current is null) return false;
         AppLog.Write($"draw: asked to save the drawing ({what})");
         SaveDrawing(what);
         return true;
@@ -261,7 +275,7 @@ public sealed partial class CompanionManager
         if (drawingSave is not null) return;
         if (stage.Current is not { } drawing || stage.Saver is not { } saver)
         {
-            ShowAskCaption("There's no finished drawing to save.", 4);
+            ShowAskCaption("Aucun dessin terminé à enregistrer.", 4);
             return;
         }
         var cancellation = new CancellationTokenSource();
@@ -275,7 +289,7 @@ public sealed partial class CompanionManager
         var startedAt = DateTimeOffset.UtcNow;
         try
         {
-            stage.ShowSaving(new DrawingSaveProgress(what == DrawingSaveKind.Picture ? "Saving the picture…" : "Getting ready…"));
+            stage.ShowSaving(new DrawingSaveProgress(what == DrawingSaveKind.Picture ? "Enregistrement de l’image…" : "Préparation…"));
             var saved = await saver.SaveAsync(drawing, what, progress => services.MainThread.Post(() =>
             {
                 if (!cancellation.IsCancellationRequested) stage.ShowSaving(progress);
@@ -283,25 +297,25 @@ public sealed partial class CompanionManager
             if (saved.Failure is { } failure)
             {
                 AppLog.Write($"draw: saving failed ({failure})");
-                stage.ShowSaved($"Couldn't save it: {failure}", failed: true);
+                stage.ShowSaved($"Enregistrement impossible : {failure}", failed: true);
                 return;
             }
             AppLog.Write($"draw: saved in {(DateTimeOffset.UtcNow - startedAt).TotalSeconds:0.0} s (picture {saved.PicturePath is not null}, video {saved.VideoPath is not null})");
             var where = saved.VideoPath ?? saved.PicturePath;
             var lostTheVideo = what != DrawingSaveKind.Picture && saved.VideoPath is null;
-            stage.ShowSaved(where is null ? "Saved."
-                : lostTheVideo ? $"The video couldn't be made; the picture is in {Path.GetFileName(Path.GetDirectoryName(where))}"
-                : $"Saved to {Path.GetFileName(Path.GetDirectoryName(where))}: {Path.GetFileName(where)}", failed: lostTheVideo);
+            stage.ShowSaved(where is null ? "Enregistré."
+                : lostTheVideo ? $"La vidéo n’a pas pu être créée. L’image est dans {Path.GetFileName(Path.GetDirectoryName(where))}."
+                : $"Enregistré dans {Path.GetFileName(Path.GetDirectoryName(where))} : {Path.GetFileName(where)}", failed: lostTheVideo);
         }
         catch (Exception error) when (error is OperationCanceledException || cancellation.IsCancellationRequested)
         {
             AppLog.Write("draw: saving stopped");
-            stage.ShowSaved("Saving stopped.", failed: true);
+            stage.ShowSaved("Enregistrement interrompu.", failed: true);
         }
         catch (Exception error)
         {
             AppLog.Write($"draw: saving failed ({error.GetType().Name}: {error.Message})");
-            stage.ShowSaved("Couldn't save the drawing.", failed: true);
+            stage.ShowSaved("Impossible d’enregistrer le dessin.", failed: true);
         }
         finally
         {

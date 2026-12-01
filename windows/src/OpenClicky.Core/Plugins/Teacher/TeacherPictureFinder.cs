@@ -24,7 +24,32 @@ public static class TeacherPictureFinder
 {
     /// <summary>Wikimedia asks every client to name itself, with a way to reach its makers.</summary>
     public static string UserAgent =>
-        $"OpenClicky-Windows/{AppBundleConfiguration.ShortVersionString.Replace(' ', '-')} (https://openclicky.org)";
+        $"PleyCompanion-Windows/{AppBundleConfiguration.ShortVersionString.Replace(' ', '-')} (https://github.com/Pleymove/PleyCompanion)";
+
+    /// <summary>The longest search a picture may be found by: a few words naming a thing ("human heart anatomy").</summary>
+    public const int LongestQuery = 60;
+
+    /// <summary>
+    /// The search words that may leave the PC, from the model's <paramref name="query"/>: letters, spaces, hyphens and short
+    /// numbers only, at most 6 words and <see cref="LongestQuery"/> characters. A model that read something private on the
+    /// screen (an address, a code, a long number) can't send it out as a "search": long numbers, addresses and anything
+    /// with @, / or : are dropped. Empty when nothing is left (no search is made).
+    /// </summary>
+    public static string CleanQuery(string query)
+    {
+        var words = new List<string>();
+        foreach (var raw in query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (raw.IndexOfAny(['@', '/', '\\', ':', '=', '?', '&', '#']) >= 0) continue;
+            var word = new string(raw.Where(character => char.IsLetterOrDigit(character) || character is '-' or '\'').ToArray()).Trim('-', '\'');
+            if (word.Length == 0 || word.Length > 24) continue;
+            if (word.Count(char.IsDigit) > 4) continue;
+            words.Add(word);
+            if (words.Count == 6) break;
+        }
+        var cleaned = string.Join(' ', words);
+        return cleaned.Length <= LongestQuery ? cleaned : cleaned[..LongestQuery].TrimEnd();
+    }
 
     public const int ThumbnailWidth = 900;
 
@@ -33,7 +58,7 @@ public static class TeacherPictureFinder
     public static async Task<TeacherPicture?> FindAsync(string query, string caption, Func<byte[], (int Width, int Height)?> imageSize,
                                                         CancellationToken cancellationToken = default)
     {
-        var trimmedQuery = query.Trim();
+        var trimmedQuery = CleanQuery(query);
         if (trimmedQuery.Length == 0) return null;
         foreach (var (searchUrl, parse, credit) in new (Uri, Func<byte[], IReadOnlyList<Uri>>, string)[]
                  {

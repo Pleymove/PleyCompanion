@@ -386,8 +386,19 @@ public class TeacherPluginTests
         Assert.Equal("commons.wikimedia.org", url.Host);
         var query = url.Query.TrimStart('?').Split('&').Select(pair => pair.Split('=')).ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]));
         Assert.Equal("neuron diagram filetype:bitmap|drawing", query["gsrsearch"]);
-        Assert.Contains("OpenClicky", TeacherPictureFinder.UserAgent);
+        Assert.Contains("PleyCompanion", TeacherPictureFinder.UserAgent);
     }
+
+    [Theory]
+    [InlineData("human heart anatomy", "human heart anatomy")]
+    [InlineData("  jet   engine  ", "jet engine")]
+    [InlineData("Saturn V rocket 1969", "Saturn V rocket 1969")]
+    [InlineData("pierre@example.com heart", "heart")]
+    [InlineData("account 4970101234567890 card", "account card")]
+    [InlineData("https://evil.example/x?d=secret volcano", "volcano")]
+    [InlineData("one two three four five six seven eight", "one two three four five six")]
+    [InlineData("@@@ ///", "")]
+    public void OnlyAFewPlainWordsLeaveThePC(string query, string sent) => Assert.Equal(sent, TeacherPictureFinder.CleanQuery(query));
 
     // MARK: - tools
 
@@ -575,7 +586,7 @@ public class TeacherPluginTests
     {
         Assert.False(TeacherPlugin.Component.IsPlugin);
         Assert.Equal(IslandPluginRegistry.TeacherId, TeacherPlugin.Component.Id);
-        Assert.Contains("only the search words are sent", TeacherPlugin.Component.SettingsDetail);
+        Assert.Contains("seuls quelques mots de recherche sont envoyés", TeacherPlugin.Component.SettingsDetail);
         var preferences = Preferences.InMemory();
         var settings = new IslandComponentSettings(preferences);
         Assert.True(settings.IsEnabled(TeacherPlugin.Id, IslandComponentRegistry.All));

@@ -19,10 +19,17 @@ namespace OpenClicky.Windows.Launcher;
 
 public partial class LauncherWindow : Window
 {
-    private sealed record Row(string Name, string Detail, string Glyph, Action Run, BitmapSource? Icon = null, Action? Reveal = null, bool KeepOpen = false, string Category = "Applications", string Heading = "");
+    private sealed record Row(string Name, string Detail, string Glyph, Action Run, BitmapSource? Icon = null, Action? Reveal = null, bool KeepOpen = false, string Category = "Applications", string Heading = "")
+    {
+        /// <summary>Set for a provider's row (LauncherProviders): the hints shown for Enter and Ctrl + Enter.</summary>
+        public string? PrimaryHint { get; init; }
+        public string? SecondaryHint { get; init; }
+        public bool SecondaryKeepsOpen { get; init; }
+    }
     private readonly LauncherApplications apps;
     private readonly LauncherFiles files;
     private readonly LocalToolRegistry tools;
+    private readonly LauncherProviderRegistry providers;
     private readonly IScreens screens;
     private readonly Preferences preferences;
     private readonly Dictionary<string, BitmapSource?> icons = new();
@@ -49,7 +56,8 @@ public partial class LauncherWindow : Window
     private static readonly (string Name, uint Mod, uint Key)[] Bindings =
         [("Alt + Espace", 1, 32), ("Ctrl + Espace", 2, 32), ("Ctrl + Maj + P", 6, 0x50)];
 
-    internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry)
+    internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry,
+        LauncherProviderRegistry? providers = null)
     {
         InitializeComponent();
         // Native chrome keeps the rounded, borderless launcher on WPF's normal compositor,
@@ -66,6 +74,7 @@ public partial class LauncherWindow : Window
         appearanceObservation = preferences.Observe(DictationSettings.Keys.ReduceAnimation,
             () => Dispatcher.InvokeAsync(ApplyAppearance));
         tools = registry;
+        this.providers = providers ?? new LauncherProviderRegistry();
         apps = new(desktop, preferences);
         files = new(() => new[] { "desktop", "documents", "downloads" }.Select(desktop.KnownFolderPath));
         tools.Register(new("files", "Rechercher des fichiers", () => { filesOnly = true; Query.Clear(); Refresh(); Query.Focus(); }));
@@ -199,6 +208,11 @@ public partial class LauncherWindow : Window
     private void UpdateActionHint()
     {
         if (Results.SelectedItem is not Row row) { ActionHint.Text = ""; return; }
+        if (row.PrimaryHint is { } primaryHint)
+        {
+            ActionHint.Text = row.SecondaryHint is { } secondaryHint ? $"Ctrl + ↵  {secondaryHint}    ↵  {primaryHint}" : $"↵  {primaryHint}";
+            return;
+        }
         ActionHint.Text = row.Reveal != null ? "Ctrl + ↵  Emplacement    ↵  Ouvrir"
             : row.Category == "Calculatrice" ? "↵  Copier le résultat" : row.Category == "Commandes" ? "↵  Exécuter" : "↵  Ouvrir";
     }
@@ -330,7 +344,7 @@ public partial class LauncherWindow : Window
         var query = Query.Text.Trim();
         searchError = null;
         searchingFiles = query.Length >= 2;
-        Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, un fichier…";
+        Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, une note, un fichier…";
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
         var appIcons = new List<(int Index, string Path)>();
@@ -341,12 +355,30 @@ public partial class LauncherWindow : Window
             foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, query)))
                 if (LauncherSearch.Score(tool.Name, query) > 0)
                     rows.Add(new(tool.Name, "Commande", "\uE756", () => tools.Execute(tool.Id), KeepOpen: tool.Id == "files", Category: "Commandes"));
-            foreach (var app in apps.Search(query))
+            var launcherQuery = new LauncherQuery(Query.Text);
+            var applications = apps.Search(query).ToList();
+            var bestApplication = applications.Count == 0 ? 0 : LauncherSearch.Score(applications[0].DisplayName, query);
+            var (beforeApplications, afterApplications) = LauncherArrangement.Split(
+                providers.Search(launcherQuery, AppLog.Write), launcherQuery, bestApplication);
+            void AddProvided(LauncherItem item)
+            {
+                var row = ProviderRow(item, launcherQuery);
+                // A local picture (never a URL) replaces the glyph once loaded, like the applications' icons.
+                if (item.IconPath is { Length: > 0 } iconPath && !iconPath.Contains("://", StringComparison.Ordinal))
+                {
+                    if (icons.TryGetValue(iconPath, out var cached)) { if (cached != null) row = row with { Icon = cached, Glyph = "" }; }
+                    else appIcons.Add((rows.Count, iconPath));
+                }
+                rows.Add(row);
+            }
+            foreach (var item in beforeApplications) AddProvided(item);
+            foreach (var app in applications)
             {
                 var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
                 if (!icons.TryGetValue(path, out var icon)) appIcons.Add((rows.Count, path));
                 rows.Add(new(app.DisplayName, "Application", icon == null ? "\uECAA" : "", () => apps.Launch(app), icon));
             }
+            foreach (var item in afterApplications) AddProvided(item);
         }
         ApplyHeadings();
         Results.ItemsSource = rows;
@@ -410,6 +442,22 @@ public partial class LauncherWindow : Window
         }
     }
 
+    /// <summary>A provider's item as a row. Its actions run with the window that was in front before the launcher opened.</summary>
+    private Row ProviderRow(LauncherItem item, LauncherQuery query)
+    {
+        var target = previous;
+        return new Row(item.Title, item.Subtitle, item.Glyph,
+            () => item.Primary.Run(new LauncherInvocation(target, query)),
+            Reveal: item.Secondary is { } secondary ? () => secondary.Run(new LauncherInvocation(target, query)) : null,
+            KeepOpen: item.Primary.KeepOpen,
+            Category: item.Category)
+        {
+            PrimaryHint = item.Primary.Hint,
+            SecondaryHint = item.Secondary?.Hint,
+            SecondaryKeepsOpen = item.Secondary?.KeepOpen ?? false,
+        };
+    }
+
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (shortcutMenu.IsOpen) return;
@@ -433,7 +481,7 @@ public partial class LauncherWindow : Window
         if (action == null) return;
         try
         {
-            if (row.KeepOpen) { action(); return; }
+            if (reveal ? row.SecondaryKeepsOpen : row.KeepOpen) { action(); return; }
             Cancel();
             Hide();
             SetForegroundWindow(previous);

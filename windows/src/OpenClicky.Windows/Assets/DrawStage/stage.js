@@ -50,7 +50,7 @@
 
   // ------------------------------------------------------------------ state of one program
   let W = 1280, H = 800, pace = 'estimate';
-  let worker = null, seq = 0, running = null, runTimer = 0;
+  let worker = null, seq = 0, running = null, runTimer = 0, pingTimer = 0, pingSeq = 0;
   let source = '', scanned = 0, feedDone = false, stopped = false;
   let pending = [];              // complete statements not run yet
   let lines = [], items = [], released = 0, penFreeAt = 0, finishing = false, finishedSent = false, ranSent = false;
@@ -60,6 +60,7 @@
   const now = () => performance.now() / 1000;
 
   function reset() {
+    clearTimeout(pingTimer);
     if (worker) worker.terminate();
     worker = null;
     restartStream();
@@ -107,10 +108,38 @@
     H = message.h > 0 ? message.h : H;
     pace = message.pace === 'speech' ? 'speech' : 'estimate';
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    startWorker();
+  }
+
+  function startWorker() {
     worker = new Worker('stage-worker.js');
-    worker.onmessage = event => ran(event.data);
+    worker.onmessage = event => fromWorker(event.data);
     worker.onerror = event => { event.preventDefault(); stop('the program worker failed: ' + (event.message || 'unknown error')); };
     worker.postMessage({ type: 'begin', w: W, h: H });
+  }
+
+  function fromWorker(data) {
+    if (data && data.type === 'pong') {
+      if (data.seq === pingSeq) clearTimeout(pingTimer);
+      return;
+    }
+    ran(data);
+  }
+
+  // Once every statement so far has run, the worker should be idle. One that doesn't answer within a statement's time is
+  // running code the program left behind (a loop in a promise): it is ended, so it can't keep a CPU core busy. A follow-up
+  // then runs without the earlier names, as after any stopped worker.
+  function checkIdle() {
+    if (!worker) return;
+    clearTimeout(pingTimer);
+    const asked = worker, k = ++pingSeq;
+    asked.postMessage({ type: 'ping', seq: k });
+    pingTimer = setTimeout(() => {
+      if (worker !== asked || k !== pingSeq) return;
+      worker.terminate();
+      worker = null;
+      log('the program worker kept running after its statements and was stopped');
+    }, STATEMENT_SECONDS * 1000);
   }
 
   // A follow-up that keeps the drawing: its statements run after the ones drawn, in the same worker, so the names the
@@ -121,10 +150,7 @@
     pace = message.pace === 'speech' ? 'speech' : 'estimate';
     if (!worker) {
       log('continue: the program worker had stopped; the follow-up runs without the earlier names');
-      worker = new Worker('stage-worker.js');
-      worker.onmessage = event => ran(event.data);
-      worker.onerror = event => { event.preventDefault(); stop('the program worker failed: ' + (event.message || 'unknown error')); };
-      worker.postMessage({ type: 'begin', w: W, h: H });
+      startWorker();
     }
   }
 
@@ -196,7 +222,9 @@
       ranSent = true;
       send({ type: 'programRan', lines: lines.length });
     }
+    if (!running && !pending.length && worker && !stopped) checkIdle();
     if (running || stopped || !worker || !pending.length) return;
+    clearTimeout(pingTimer);
     running = { seq: ++seq, code: pending.shift() };
     worker.postMessage({ type: 'run', seq: running.seq, code: running.code });
     runTimer = setTimeout(() => stop('a statement ran longer than ' + STATEMENT_SECONDS + ' s: ' + running.code.slice(0, 80)), STATEMENT_SECONDS * 1000);
@@ -757,7 +785,7 @@
     const { box, group } = photo;
     if (message.failed || !message.data) {
       const note = el('text', { x: box.x + box.w / 2, y: box.y + box.h / 2, 'font-size': 18, 'text-anchor': 'middle', fill: TONES.grey, stroke: 'none' });
-      note.textContent = 'no photo found';
+      note.textContent = 'aucune photo trouvée';
       group.appendChild(note);
       return;
     }
@@ -814,10 +842,10 @@
     for (const button of tools.querySelectorAll('[data-save]')) {
       button.dataset.title = button.dataset.title || button.title;
       button.disabled = !finished || savingBusy;
-      button.title = finished ? button.dataset.title : 'Ready when the drawing has finished';
+      button.title = finished ? button.dataset.title : 'Disponible quand le dessin est terminé';
     }
     pipButton.hidden = !canMove;
-    pipButton.title = pip ? 'Bring it back' : 'Shrink it into the corner of the screen';
+    pipButton.title = pip ? 'Ramener le dessin' : 'Réduire le dessin dans le coin de l’écran';
     pipButton.querySelector('.icon').textContent = pip ? '\uE740' : '\uE73F';
     tools.hidden = !box;
     grip.hidden = gripLeft.hidden = !(box && canMove);

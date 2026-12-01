@@ -95,6 +95,13 @@ public sealed partial class CompanionManager
             VoiceState = CompanionVoiceState.Idle;
             return;
         }
+        // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
+        if (!isGuidedStepContinuation && TryNoteCommand(transcript))
+        {
+            IsAskInFlight = false;
+            VoiceState = CompanionVoiceState.Idle;
+            return;
+        }
         InterruptCurrentAnswer(includingAgentWork: false);
         // Anything the person asks starts afresh; only OpenClicky's own "what's next?" continues a guide.
         if (!isGuidedStepContinuation)
@@ -393,6 +400,7 @@ public sealed partial class CompanionManager
         {
             RememberExchange(transcript, spokenText);
             TeacherPlugin.WriteAnswerIfTheyCannotHear(spokenText, lastQuestionWasTyped, cursorCapture);
+            ShowLongAnswerInNote(transcript, spokenText);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
         }
 

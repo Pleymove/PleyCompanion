@@ -30,8 +30,8 @@ public static class TeacherPlugin
 
     /// <summary>The Teacher's row on the island: what is on the board and "clear", or what to ask.</summary>
     public static IslandComponent Component { get; } = new(
-        Id, "Teacher", "", 64,
-        SettingsDetail: "Ask \"teach me how a jet engine works\" and Clicky draws it on your screen, as a diagram or a turning 3D model, while it explains. What a drawing can't show comes up as a picture from Wikimedia Commons (only the search words are sent). The same switch is on the island's Teacher row.");
+        Id, "Dessins explicatifs", "", 64,
+        SettingsDetail: "Demandez « comment fonctionne un moteur à réaction ? » ou « dessine-moi le cycle de l’eau » : PleyCompanion dessine l’explication sur votre écran, en schéma ou en modèle 3D, pendant qu’il parle. Ce qu’un dessin ne montre pas bien s’affiche en photo de Wikimedia Commons (seuls quelques mots de recherche sont envoyés). Pour être guidé vers un bouton, demandez plutôt « où est… ».");
 
     /// <summary>The preferences the switch is read from (tests swap in their own).</summary>
     public static Func<Preferences> Preferences { get; set; } = () => Configuration.Preferences.Shared;

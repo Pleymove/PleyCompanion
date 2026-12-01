@@ -1,0 +1,128 @@
+// Pley Notes (mission 3, after 0.13.0): several quick notes, each with a title, a text and its own floating window.
+// The data lives in %LOCALAPPDATA%\PleyCompanion\Notes\notes.json; the island's old single notepad (notes.txt) is
+// imported once into the "Bloc-notes" note and never modified or deleted (PleyNotesStore).
+
+using System.Text.Json.Serialization;
+
+namespace OpenClicky.Core.Notes;
+
+/// <summary>Who wrote a note first. The assistant may add to a personal note when asked, never replace it.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NoteOrigin>))]
+public enum NoteOrigin
+{
+    Personal,
+    Assistant,
+}
+
+/// <summary>The floating window's background.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<NoteBackground>))]
+public enum NoteBackground
+{
+    Opaque,
+    Translucent,
+    Transparent,
+}
+
+/// <summary>Where and how a note's floating window shows. Sizes and positions are WPF device-independent pixels.</summary>
+public sealed record NoteWindowState
+{
+    public const double DefaultWidth = 380;
+    public const double DefaultHeight = 320;
+    public const double MinimumWidth = 240;
+    public const double MinimumHeight = 160;
+    public const double MinimumFontSize = 10;
+    public const double MaximumFontSize = 32;
+    public const double DefaultFontSize = 14;
+
+    public double? Left { get; init; }
+    public double? Top { get; init; }
+    public double Width { get; init; } = DefaultWidth;
+    public double Height { get; init; } = DefaultHeight;
+
+    /// <summary>Open when the app last ran: reopened at the next start.</summary>
+    public bool IsOpen { get; init; }
+
+    /// <summary>Kept above other applications.</summary>
+    public bool IsPinned { get; init; }
+
+    public NoteBackground Background { get; init; } = NoteBackground.Opaque;
+
+    /// <summary>One of <see cref="NoteFonts.Choices"/>' ids; an unknown id falls back to the first.</summary>
+    public string Font { get; init; } = NoteFonts.DefaultId;
+
+    public double FontSize { get; init; } = DefaultFontSize;
+
+    /// <summary>The same state with sizes clamped to what the window accepts.</summary>
+    public NoteWindowState Sanitized() => this with
+    {
+        Width = double.IsFinite(Width) ? Math.Max(MinimumWidth, Width) : DefaultWidth,
+        Height = double.IsFinite(Height) ? Math.Max(MinimumHeight, Height) : DefaultHeight,
+        Left = Left is { } left && double.IsFinite(left) ? left : null,
+        Top = Top is { } top && double.IsFinite(top) ? top : null,
+        FontSize = double.IsFinite(FontSize) ? Math.Clamp(FontSize, MinimumFontSize, MaximumFontSize) : DefaultFontSize,
+        Font = NoteFonts.Find(Font).Id,
+    };
+}
+
+/// <summary>One note.</summary>
+public sealed record PleyNote
+{
+    public required string Id { get; init; }
+
+    /// <summary>What the person named it; may be empty, see <see cref="DisplayTitle"/>.</summary>
+    public string Title { get; init; } = "";
+
+    public string Content { get; init; } = "";
+
+    public DateTimeOffset CreatedAt { get; init; }
+    public DateTimeOffset UpdatedAt { get; init; }
+
+    public NoteOrigin Origin { get; init; } = NoteOrigin.Personal;
+
+    /// <summary>
+    /// False for an assistant's long answer shown in a note until the person keeps it (a button, an edit, pinning):
+    /// a temporary answer note is replaced by the next long answer and goes to the bin when closed.
+    /// </summary>
+    public bool IsKept { get; init; } = true;
+
+    /// <summary>Set when the note was moved to the bin; it is erased for good 30 days later.</summary>
+    public DateTimeOffset? DeletedAt { get; init; }
+
+    public NoteWindowState Window { get; init; } = new();
+
+    [JsonIgnore]
+    public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>The title, else the text's first line, else « Note sans titre ».</summary>
+    [JsonIgnore]
+    public string DisplayTitle => TitleFor(Title, Content);
+
+    public static string TitleFor(string title, string content)
+    {
+        if (!string.IsNullOrWhiteSpace(title)) return title.Trim();
+        var firstLine = content.Split('\n', 2)[0].Trim();
+        if (firstLine.Length == 0) return EmptyTitle;
+        return firstLine.Length <= 60 ? firstLine : firstLine[..59].TrimEnd() + "…";
+    }
+
+    public const string EmptyTitle = "Note sans titre";
+}
+
+/// <summary>The fonts a note can use: modern Windows faces with safe fallbacks.</summary>
+public static class NoteFonts
+{
+    public sealed record Choice(string Id, string Label, string Families);
+
+    public const string DefaultId = "moderne";
+
+    public static IReadOnlyList<Choice> Choices { get; } =
+    [
+        new(DefaultId, "Moderne", "Segoe UI Variable Text, Segoe UI"),
+        new("titres", "Affichage", "Segoe UI Variable Display, Segoe UI"),
+        new("classique", "Classique", "Georgia, Cambria, Times New Roman"),
+        new("code", "Chasse fixe", "Cascadia Mono, Consolas, Courier New"),
+        new("manuscrite", "Manuscrite", "Segoe Print, Ink Free, Segoe UI"),
+    ];
+
+    public static Choice Find(string? id) => Choices.FirstOrDefault(choice => choice.Id == id) ?? Choices[0];
+}
