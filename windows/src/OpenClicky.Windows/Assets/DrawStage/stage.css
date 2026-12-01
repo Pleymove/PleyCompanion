@@ -305,6 +305,13 @@ body.pip #tools button { padding: 5px 7px; }
   font-weight: 700;
 }
 
+/* Marks follow their things on the screen (lot A2): a short glide between two readings, a fade while hidden. */
+#stage .a-mark {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.09s linear, opacity 0.18s ease;
+}
+
 /* The annotations fade out a few seconds after the explication, unless they are kept. */
 #stage {
   transition: opacity 0.6s ease;
@@ -315,7 +322,7 @@ body.pip #tools button { padding: 5px 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #stage { transition: none; }
+  #stage, #stage .a-mark { transition: none; }
 }
 
 /* Windows high contrast: the system's highlight colour for the ink, its own colours for the notes. */

@@ -30,6 +30,7 @@ window.PleyAnnotate = (function () {
   let lastCursorAt = -Infinity;
   let notes = [];                 // the note bubbles' boxes, kept apart
   let annotated = [];             // {text, kind} for Pley Notes
+  let placed = [];                // drawn marks that follow their anchors: {group, kind, anchor, from, origin, fromOrigin, to}
   let asked = 0, uid = 0;
   let kept = false, fadeTimer = 0, closeTimer = 0;
 
@@ -53,6 +54,7 @@ window.PleyAnnotate = (function () {
     lastCursorAt = -Infinity;
     notes = [];
     annotated = [];
+    placed = [];
     asked = 0;
     kept = false;
     clearTimeout(fadeTimer);
@@ -128,11 +130,11 @@ window.PleyAnnotate = (function () {
     }
     const target = anchors.get(mark.anchor);
     if (!waiting) return target.reply.precision === 'lost' ? 'skip' : 'paint';
-    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
     if (mark.heldSince == null) mark.heldSince = t;
     if (t - mark.heldSince < HOLD_SECONDS) return 'wait';
     kit.log(`annotation: a ${mark.do.slice(2)} mark waited ${HOLD_SECONDS} s for its anchor and was left out`);
-    return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
   }
 
   // ------------------------------------------------------------------ timing
@@ -338,7 +340,7 @@ window.PleyAnnotate = (function () {
   const cursorPoint = r => [r.x + r.w + px(4), r.y + r.h * 0.7];
 
   function moveCursor(anchor, t) {
-    const r = boxOf(anchor.reply);
+    const r = anchor.now || boxOf(anchor.reply);
     const label = anchor.text ? (anchor.text.length > 32 ? anchor.text.slice(0, 31) + '…' : anchor.text) : '';
     const at = anchor.reply.precision === 'element' ? cursorPoint(r) : centreOf(r);
     kit.send({ type: 'cursorTo', at: [Math.round(at[0]), Math.round(at[1])], label });
@@ -358,7 +360,8 @@ window.PleyAnnotate = (function () {
     const anchor = anchors.get(m.anchor);
     if (!anchor || !anchor.reply || anchor.reply.precision === 'lost') return;
     const t = kit.now();
-    const reply = anchor.reply, r = boxOf(reply), precision = reply.precision;
+    // Where the thing is now: it may have moved (the page scrolled) since the app found it.
+    const reply = anchor.reply, r = anchor.now || boxOf(reply), precision = reply.precision;
     group.setAttribute('data-kind', 'annotation');
     group.setAttribute('class', 'a-mark');
 
@@ -370,9 +373,14 @@ window.PleyAnnotate = (function () {
 
     if (m.do === 'a.cursor') {
       cursorDoneLines.add(line);
-      moveCursor(anchor, t);
+      if (anchor.sight !== 'hidden') moveCursor(anchor, t);
       return;
     }
+    const follow = { group, kind: m.do, anchor: anchor.id, origin: r };
+    group.dataset.anchor = anchor.id;
+    group.dataset.mark = m.do;
+    placed.push(follow);
+    if (anchor.sight === 'hidden') group.style.opacity = '0';
     const ink = inkFor(group, { x: r.x - px(20), y: r.y - px(20), w: r.w + px(40), h: r.h + px(40) });
     const width = penWidth(precision === 'element' ? r : null);
     switch (m.do) {
@@ -394,10 +402,15 @@ window.PleyAnnotate = (function () {
       case 'a.arrow': {
         const fromAnchor = typeof m.from === 'string' ? anchors.get(m.from) : null;
         let from = null;
-        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(boxOf(fromAnchor.reply), centreOf(r), px(6));
+        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(fromAnchor.now || boxOf(fromAnchor.reply), centreOf(r), px(6));
         else if (Array.isArray(m.fromAt) && finite(m.fromAt[0]) && finite(m.fromAt[1])) from = m.fromAt;
         if (!from) from = freeStart(r, anchor.id);
         const to = edgeToward(r, from, px(precision === 'element' ? 6 : 2));
+        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') {
+          follow.from = fromAnchor.id;
+          follow.fromOrigin = fromAnchor.now || boxOf(fromAnchor.reply);
+        }
+        follow.ends = [from, to];
         curvedArrow(group, from, to, ink, width, seconds, rnd);
         remember(anchor, 'arrow');
         return;
@@ -418,6 +431,57 @@ window.PleyAnnotate = (function () {
       default:
         kit.log('annotation: unknown mark ' + m.do);
     }
+  }
+
+  // ------------------------------------------------------------------ following the things on the screen (lot A2)
+  // The app follows each anchor's element (UI Automation, no capture) and says where it went: {id, state: visible |
+  // hidden | lost, x, y, w, h}. Every mark on it moves with it (a short glide between two readings), fades out while the
+  // thing is scrolled away, covered or unsure, and comes back with it; a thing gone for good takes its marks with it.
+  function moved(message) {
+    if (!kit || !Array.isArray(message.anchors)) return;
+    for (const entry of message.anchors) {
+      const anchor = anchors.get(entry && entry.id);
+      if (!anchor || !anchor.reply || anchor.reply.precision === 'lost') continue;
+      // Kept apart from anchor.state (its search: waiting, asked, done), which gates the marks still to draw.
+      const state = ['visible', 'hidden', 'lost'].includes(entry.state) ? entry.state : 'hidden';
+      anchor.sight = state;
+      if (state === 'visible' && [entry.x, entry.y, entry.w, entry.h].every(finite) && entry.w > 0 && entry.h > 0)
+        anchor.now = { x: entry.x, y: entry.y, w: entry.w, h: entry.h };
+    }
+    for (const follow of placed) place(follow);
+  }
+
+  // The transform that takes a mark from where it was drawn to where its anchor is now.
+  function place(follow) {
+    const target = anchors.get(follow.anchor), source = follow.from ? anchors.get(follow.from) : null;
+    const states = [target, source].filter(Boolean).map(a => a.sight || 'visible');
+    if (states.includes('lost')) { follow.group.remove(); follow.gone = true; return; }
+    const shown = !states.includes('hidden');
+    follow.group.style.opacity = shown ? '' : '0';
+    if (!shown || follow.gone) return;
+    const o = follow.origin, n = target.now || o;
+    let matrix;
+    if (follow.kind === 'a.arrow' && follow.ends) {
+      // Each end goes with its own anchor; the arrow turns and stretches between them.
+      const [f0, t0] = follow.ends;
+      const shift = (p, from, to) => [p[0] + (to.x + to.w / 2) - (from.x + from.w / 2), p[1] + (to.y + to.h / 2) - (from.y + from.h / 2)];
+      const t1 = shift(t0, o, n);
+      const f1 = source && follow.fromOrigin ? shift(f0, follow.fromOrigin, source.now || follow.fromOrigin) : shift(f0, o, n);
+      const ax = t0[0] - f0[0], ay = t0[1] - f0[1], bx = t1[0] - f1[0], by = t1[1] - f1[1];
+      const d = ax * ax + ay * ay || 1;
+      const a = (ax * bx + ay * by) / d, b = (ax * by - ay * bx) / d; // rotation and scale
+      matrix = [a, b, -b, a, f1[0] - (a * f0[0] - b * f0[1]), f1[1] - (b * f0[0] + a * f0[1])];
+    } else if (follow.kind === 'a.note' || follow.kind === 'a.badge') {
+      // A note or a numbered dot keeps its size: it moves with the thing's centre (a badge with its corner).
+      const dx = follow.kind === 'a.badge' ? n.x - o.x : (n.x + n.w / 2) - (o.x + o.w / 2);
+      const dy = follow.kind === 'a.badge' ? n.y - o.y : (n.y + n.h / 2) - (o.y + o.h / 2);
+      matrix = [1, 0, 0, 1, dx, dy];
+    } else {
+      const sx = o.w > 0 ? n.w / o.w : 1, sy = o.h > 0 ? n.h / o.h : 1;
+      matrix = [sx, 0, 0, sy, n.x - o.x * sx, n.y - o.y * sy];
+    }
+    const still = Math.abs(matrix[0] - 1) < 1e-3 && Math.abs(matrix[3] - 1) < 1e-3 && Math.abs(matrix[1]) < 1e-3 && Math.abs(matrix[4]) < 0.05 && Math.abs(matrix[5]) < 0.05;
+    follow.group.style.transform = still ? '' : `matrix(${matrix.map(v => +v.toFixed(4)).join(',')})`;
   }
 
   // ------------------------------------------------------------------ after the explanation: fade, keep, note
@@ -445,5 +509,5 @@ window.PleyAnnotate = (function () {
     kit.send({ type: 'saveNote', items: annotated.slice() });
   }
 
-  return { bind, reset, active, owns, addAnchor, received, gate, seconds, added, paint, finished, keep, saveNote, isKept: () => kept };
+  return { bind, reset, active, owns, addAnchor, received, moved, gate, seconds, added, paint, finished, keep, saveNote, isKept: () => kept };
 })();
