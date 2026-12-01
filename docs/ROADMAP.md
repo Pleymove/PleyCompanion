@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 1er décembre 2026, 16 h 30 (0.13.0-beta.2, beta.3 et beta.4 publiées sur le canal Bêta, intégration dans la PR #21, nouvelle méthode de travail, gouvernance GitHub). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 1er décembre 2026, 23 h 40 (0.13.0-beta.2 à beta.5 publiées sur le canal Bêta, mission de nuit en cours, intégration dans la PR #21, nouvelle méthode de travail, gouvernance GitHub). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -57,8 +57,8 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
-| 🚧 0.13.1 | Encoche premium et interactions, intégrée dans la branche commune pour la beta.5 | [dossier](../windows/docs/premium-island.md), [PR #25](https://github.com/Pleymove/PleyCompanion/pull/25) |
+| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
+| ✅ 0.13.1 | Encoche premium et interactions, publiée dans la beta.5 | [dossier](../windows/docs/premium-island.md), [PR #25](https://github.com/Pleymove/PleyCompanion/pull/25) |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
 | 📋 0.13.4 | Optimisation | à étudier |
@@ -111,13 +111,14 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), l
 
 **Curseur validé fonctionnellement par Pierre (1er décembre 2026, 10 h 40)**, après les démonstrations animées de la refonte. La mission ne bloque plus les autres développements. Ses retours esthétiques passent dans le backlog design (section « Backlog design » ci-dessous).
 
-**Livraison de la 0.13.0 en bêtas successives.** État au 1er décembre 2026, 16 h 30 : trois bêtas publiées sur le canal Bêta (préversions GitHub, jamais « Latest »).
+**Livraison de la 0.13.0 en bêtas successives.** État au 1er décembre 2026, 23 h 40 : quatre bêtas publiées sur le canal Bêta (préversions GitHub, jamais « Latest »).
 
 - [`v0.13.0-beta.2`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.2) (10 h 40) : refonte du curseur.
 - [`v0.13.0-beta.3`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.3) (12 h 02) : Pley Notes, liens rapides, extraits et dessins explicatifs.
 - [`v0.13.0-beta.4`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.4) (16 h 11) : corrections de Pley Notes, guidage plus précis (PR #24), annotations au rythme de la voix (PR #23), confidentialité de l’écran (PR #26 et #27), curseur affiné (PR #17 et #28).
+- [`v0.13.0-beta.5`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.5) (23 h 35) : encoche premium (PR #25), menu d’actions Ctrl + K (PR #29), vidéos de dessins image par image avec réglage 30/60 i/s et export HTML autonome (PR #20), couleur automatique des notes sans fond.
 
-Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`. L’encoche premium (PR #25) y est aussi intégrée, après la beta.4. Restent ouvertes vers cette branche : Draw & Explain (PR #20) et le menu d’actions du launcher (PR #29).
+Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`. En préparation pour la beta.6 : annotations qui suivent les éléments (PR #32), réponses écrites en Markdown (PR #33) et découpage de la CI Windows (PR #34), déjà intégrés. Missions de la nuit du 1er au 2 décembre, en parallèle : historique du presse-papiers, calculatrice, recherche de fichiers, gestion du launcher (contrat v2), bibliothèque des dessins et réouverture des `.pleydessin`, Pley Notes v2, latence vocale.
 
 Plan d’origine :
 
