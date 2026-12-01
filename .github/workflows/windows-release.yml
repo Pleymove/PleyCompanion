@@ -507,7 +507,7 @@ jobs:
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
           if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.2 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Upgrade from the published 0.13.0-beta.2' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
