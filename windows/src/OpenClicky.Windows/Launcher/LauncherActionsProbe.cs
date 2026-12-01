@@ -2,6 +2,9 @@
 // sent through SendInput to a launcher that holds the foreground, over real Notes, Quicklinks and Snippets stores
 // kept in a throwaway folder. Nothing is opened in a browser, nothing is pasted into another application.
 //
+// D. (gestion du launcher) favourites at home, an alias, a personal global shortcut pressed for real, the preview pane
+// and a slow provider (contract v2).
+//
 // Run with "--pley-smoke-launcher-actions <folder>". Writes <folder>\results.txt (one line per check), PNG captures of
 // the menu and of the confirmation at 100, 125, 150 and 200 %, or error.txt with the failing check.
 
@@ -30,7 +33,43 @@ internal static class LauncherActionsProbe
     internal const string Argument = "--pley-smoke-launcher-actions";
 
     private const int Control = 0x11, Shift = 0x10, Alt = 0x12, Space = 0x20, Enter = 0x0D, Escape = 0x1B, Back = 0x08,
-        Delete = 0x2E, Down = 0x28, End = 0x23, A = 0x41, D = 0x44, E = 0x45, K = 0x4B;
+        Delete = 0x2E, Down = 0x28, End = 0x23, A = 0x41, D = 0x44, E = 0x45, J = 0x4A, K = 0x4B, M = 0x4D, Y = 0x59, Two = 0x32;
+
+    /// <summary>A slow source (contract v2) whose row brings a preview read on demand and a full preview on Ctrl + Y.</summary>
+    private sealed class ProbeSlowProvider : IAsyncLauncherProvider
+    {
+        public int Searches;
+        public int PreviewsRead;
+        public int FullPreviews;
+        public string Id => "probe-slow";
+        public int Order => 0;
+        public int MinimumQueryLength => 3;
+        public TimeSpan Debounce => TimeSpan.FromMilliseconds(120);
+
+        public async Task<IReadOnlyList<LauncherItem>> SearchAsync(LauncherQuery query, CancellationToken cancellation)
+        {
+            Interlocked.Increment(ref Searches);
+            await Task.Delay(250, cancellation);
+            if (!"rapport annuel".Contains(query.Trimmed.ToLowerInvariant(), StringComparison.Ordinal)) return [];
+            return
+            [
+                new LauncherItem("probe-slow:rapport", "Rapport annuel.pdf", "Document · source lente de la sonde", "\uE8A5", "Documents lents", 80,
+                    new LauncherAction("Ouvrir", _ => { }))
+                {
+                    LoadPreview = async token =>
+                    {
+                        Interlocked.Increment(ref PreviewsRead);
+                        await Task.Delay(150, token);
+                        return new LauncherPreview("Chiffre d’affaires en hausse.\nDeuxième ligne de l’aperçu.")
+                        {
+                            Facts = [new("Taille", "2,1 Mo"), new("Modifié", "hier à 14:05")],
+                        };
+                    },
+                    Actions = [new LauncherAction("Aperçu complet", _ => FullPreviews++, KeepOpen: true) { Shortcut = LauncherShortcut.Preview, Done = "Aperçu ouvert." }],
+                },
+            ];
+        }
+    }
     private const uint RightDown = 0x0008, RightUp = 0x0010;
 
     internal static int Run(string folder)
@@ -72,6 +111,8 @@ internal static class LauncherActionsProbe
                 providers.Register(new NotesLauncherProvider(notes, copiedNotes.Add));
                 providers.Register(quicklinks.Provider);
                 providers.Register(snippets.LauncherProvider);
+                var slowProvider = new ProbeSlowProvider();
+                providers.Register(slowProvider);
                 using var screens = new Screens();
                 window = new LauncherWindow(screens, new DesktopActionExecutor(), preferences, new LocalToolRegistry(), providers);
                 await window.Load();
@@ -84,9 +125,11 @@ internal static class LauncherActionsProbe
                 Check(window.ActionMenuOpen, "Ctrl + K ouvre le menu d’actions de la note");
                 var startsPinned = notesStore.Find(courses.Id)!.Window.IsPinned;
                 var pinTitle = startsPinned ? "Ne plus épingler" : "Épingler au premier plan";
-                Check(Titles().SequenceEqual(["Ouvrir", "Copier le texte", "Modifier", pinTitle, "Mettre à la corbeille"]),
+                // The module's actions first, the launcher's own (favourites, alias, shortcut) next, the deletion last.
+                Check(Titles().Take(4).SequenceEqual(["Ouvrir", "Copier le texte", "Modifier", pinTitle]) && Titles().Last() == "Mettre à la corbeille"
+                    && Titles().Contains("Définir un alias…") && Titles().Contains("Attribuer un raccourci global…"),
                     $"Le menu de la note propose : {string.Join(", ", Titles())}");
-                Check(Labels().SequenceEqual(["↵", "Ctrl + ↵", "Ctrl + E", "Ctrl + P", "Ctrl + Maj + Suppr"]),
+                Check(Labels().Take(4).SequenceEqual(["↵", "Ctrl + ↵", "Ctrl + E", "Ctrl + P"]) && Labels().Last() == "Ctrl + Maj + Suppr",
                     "Les raccourcis sont affichés dans le menu");
                 Capture("menu-note");
                 await Keys(Escape);
@@ -198,6 +241,85 @@ internal static class LauncherActionsProbe
                 await WaitUntil(() => app.Windows.OfType<QuicklinksWindow>().Any(w => w.IsVisible));
                 Check(!window.IsVisible && app.Windows.OfType<QuicklinksWindow>().Any(w => w.IsVisible), "Ctrl + E ouvre le lien rapide dans sa fenêtre de modification");
                 foreach (var editor in app.Windows.OfType<QuicklinksWindow>().ToList()) editor.Close();
+
+                // D. Gestion du launcher: alias, favourites at home, a personal global shortcut, preview and a slow source.
+                var memory = window.Personalization;
+                await OpenAsync();
+                await Type("signature");
+                await Select("Signature du bureau");
+                await Keys(Control, K);
+                Check(Titles().Contains("Ajouter aux favoris du lanceur") && Titles().Contains("Ajouter aux favoris"),
+                    "Un extrait garde son favori (Ctrl + D) et reçoit en plus celui du lanceur");
+                await Type("alias");
+                await Keys(Enter);
+                Check(window.PromptOpen && window.ActionFilter.IsFocused, "« Définir un alias… » ouvre la saisie de l’alias");
+                await Type("sg");
+                Capture("alias-dialog");
+                await Keys(Enter);
+                Check(!window.PromptOpen && window.Status.Text.Contains("Alias « sg »", StringComparison.Ordinal), $"L’alias est enregistré : « {window.Status.Text} »");
+                await Keys(Control, A);
+                await Keys(Back);
+                await Type("SG");
+                Check(window.Results.Items.Count > 0 && Property(window.Results.Items[0], "Name") == "Signature du bureau"
+                    && Property(window.Results.Items[0], "Section") == "Alias « sg »", "Taper l’alias « SG » met l’extrait en premier");
+                await Keys(Control, K);
+                await Type("lanceur");
+                await Keys(Enter);
+                Check(memory.Favorites.Count == 1 && memory.Favorites[0].Title == "Signature du bureau", "« Ajouter aux favoris du lanceur » l’ajoute aux favoris");
+                await Keys(Escape);
+                await WaitUntil(() => !window.IsVisible);
+                await OpenAsync();
+                Check(window.Query.Text.Length == 0 && Property(window.Results.Items[0], "Name") == "Signature du bureau"
+                    && Property(window.Results.Items[0], "Section") == "Favoris", "À l’ouverture, l’accueil montre d’abord les favoris");
+                Check(window.Results.Items.Cast<object>().Any(row => Property(row, "Section") == "Fréquents"), "L’accueil montre les résultats fréquents");
+                Capture("home-favorites");
+
+                await Type("courses");
+                await Select("Courses du samedi");
+                await Keys(Control, K);
+                await Type("raccourci");
+                await Keys(Enter);
+                Check(window.PromptOpen, "« Attribuer un raccourci global… » ouvre la saisie du raccourci");
+                await Keys(Control, A);
+                Check(window.ActionMessage.Text.Contains("Ajoutez Alt", StringComparison.Ordinal), $"Ctrl + A est refusé : « {window.ActionMessage.Text} »");
+                await Keys(Control, Alt, Two);
+                Check(window.ActionMessage.Text.Contains("AltGr", StringComparison.Ordinal), "Ctrl + Alt + 2 est refusé (AltGr sur un clavier français)");
+                await Keys(Control, Alt, M);
+                Check(window.ActionMessage.Text.Contains("marqueur", StringComparison.Ordinal), "Ctrl + Alt + M est refusé : le marqueur d’écran l’utilise");
+                await Keys(Control, Alt, J);
+                Check(window.ActionFilter.Text == "Ctrl + Alt + J" && window.ActionMessage.Text.Contains("libre", StringComparison.Ordinal), "Ctrl + Alt + J est libre");
+                Capture("hotkey-dialog");
+                await Keys(Enter);
+                var noteKey = $"notes:{courses.Id}";
+                Check(window.RegisteredItemHotkeys.Contains(noteKey) && memory.Find(noteKey)?.Hotkey?.Label == "Ctrl + Alt + J",
+                    "Le raccourci est enregistré auprès de Windows et mémorisé");
+                await Keys(Escape);
+                await WaitUntil(() => !window.IsVisible);
+                var openedBefore = noteWindows.Opened.Count;
+                await Keys(Control, Alt, J);
+                await WaitUntil(() => noteWindows.Opened.Count > openedBefore);
+                Check(noteWindows.Opened.Skip(openedBefore).Contains(courses.Id) && !window.IsVisible,
+                    "Ctrl + Alt + J, lanceur fermé, ouvre la note partout dans Windows");
+                Check(memory.Find(noteKey)!.Uses >= 1, "L’usage est compté pour le classement");
+
+                await OpenAsync();
+                await Type("rapport");
+                await WaitUntil(() => window.Results.Items.Cast<object>().Any(row => Property(row, "Name") == "Rapport annuel.pdf"));
+                Check(slowProvider.Searches >= 1, "La source lente est interrogée après la pause");
+                await Select("Rapport annuel.pdf");
+                await WaitUntil(() => window.PreviewText.Text.Contains("Chiffre d’affaires", StringComparison.Ordinal));
+                Check(window.PreviewShown && window.PreviewFacts.Items.Count == 2, "Le volet d’aperçu lit l’aperçu de la ligne sélectionnée");
+                Capture("preview");
+                await Keys(Control, Y);
+                Check(slowProvider.FullPreviews == 1 && window.IsVisible, "Ctrl + Y ouvre l’aperçu complet");
+                await Keys(Control, A);
+                await Keys(Back);
+                await Type("courses");
+                await Select("Courses du samedi");
+                await Keys(Control, Y);
+                Check(!window.Status.Text.Contains("Aucune action", StringComparison.Ordinal), "Sans aperçu complet, Ctrl + Y reste au champ de recherche");
+                await Keys(Escape);
+                await WaitUntil(() => !window.IsVisible);
 
                 File.WriteAllLines(Path.Combine(folder, "results.txt"), results);
                 window.Close();

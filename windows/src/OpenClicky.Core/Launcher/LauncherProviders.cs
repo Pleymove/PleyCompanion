@@ -169,6 +169,12 @@ public sealed record LauncherItem(
     /// pause and cancelled when the selection moves. Used when <see cref="Preview"/> is null.
     /// </summary>
     public Func<CancellationToken, Task<LauncherPreview?>>? LoadPreview { get; init; }
+
+    /// <summary>
+    /// Never remembered by the launcher (frequents, favourites, aliases, shortcuts): clipboard contents, anything
+    /// sensitive. Its title then never reaches launcher.json.
+    /// </summary>
+    public bool IsPrivate { get; init; }
 }
 
 /// <summary>A source of launcher rows, registered once in AppComposition.</summary>
