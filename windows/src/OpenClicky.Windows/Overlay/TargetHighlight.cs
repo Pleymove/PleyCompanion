@@ -316,7 +316,16 @@ internal sealed class TargetHighlight
         }
         var drawn = Math.Max(share, 0.0001) * perimeter / thickness;
         var gap = perimeter / thickness - drawn;
-        line.StrokeDashArray = new DoubleCollection { drawn, gap };
+        // One dash collection per line, updated in place, rather than a new one every frame.
+        if (line.StrokeDashArray is { Count: 2, IsFrozen: false } dashes)
+        {
+            dashes[0] = drawn;
+            dashes[1] = gap;
+        }
+        else
+        {
+            line.StrokeDashArray = new DoubleCollection { drawn, gap };
+        }
         line.StrokeDashOffset = drawn / 2;
     }
 

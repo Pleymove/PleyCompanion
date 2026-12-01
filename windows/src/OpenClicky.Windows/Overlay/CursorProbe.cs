@@ -185,6 +185,7 @@ internal static class CursorProbe
                 // 50 flights between two targets, retargeted on arrival; the render operations' duration on the UI thread.
                 ForceCollection();
                 var memoryBefore = Process.GetCurrentProcess().PrivateMemorySize64;
+                var managedBefore = GC.GetTotalMemory(forceFullCollection: true);
                 // The UI thread's own CPU work per frame (its cycle count between two frames), not the wall time a frame
                 // spends waiting for presentation.
                 var renderWork = new List<double>();
@@ -217,6 +218,7 @@ internal static class CursorProbe
                 await WaitForMode(window, "FollowingCursor", 10000);
                 ForceCollection();
                 var memoryAfter = Process.GetCurrentProcess().PrivateMemorySize64;
+                var managedAfter = GC.GetTotalMemory(forceFullCollection: true);
                 Check(startsAtOnce == Flights, $"Every flight starts on the next frame ({startsAtOnce}/{Flights})");
 
                 var metrics = new
@@ -249,6 +251,7 @@ internal static class CursorProbe
                     privateMemoryBeforeFlightsBytes = memoryBefore,
                     privateMemoryAfterFlightsBytes = memoryAfter,
                     privateMemoryGrowthBytes = memoryAfter - memoryBefore,
+                    managedMemoryGrowthBytes = managedAfter - managedBefore,
                 };
                 File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
                 notes.AddRange([
@@ -258,7 +261,7 @@ internal static class CursorProbe
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
                     $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
                     $"frame pacing in flight p50/p95: {metrics.frameIntervalP50Ms:F1}/{metrics.frameIntervalP95Ms:F1} ms, {metrics.longFramesPercent:F1} % of frames after a gap over 25 ms",
-                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
+                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB (managed heap {(managedAfter - managedBefore) / 1048576.0:+0.00;-0.00} MB)",
                     "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
                 ]);
                 File.WriteAllLines(Path.Combine(folder, "timings.txt"), notes);
