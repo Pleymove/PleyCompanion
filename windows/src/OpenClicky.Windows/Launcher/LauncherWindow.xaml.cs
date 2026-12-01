@@ -26,6 +26,17 @@ public partial class LauncherWindow : Window
     {
         /// <summary>A provider's item id: the row stays selected after an action that keeps the launcher open.</summary>
         public string? Id { get; init; }
+
+        /// <summary>The provider's preview, shown beside the row while it is selected.</summary>
+        public LauncherPreview? Preview { get; init; }
+
+        /// <summary>A preview read only once the row is selected (LauncherItem.LoadPreview).</summary>
+        public Func<CancellationToken, Task<LauncherPreview?>>? LoadPreview { get; init; }
+
+        /// <summary>The provider's local picture (LauncherItem.IconPath), loaded after the row is shown.</summary>
+        public string? IconPath { get; init; }
+
+        public bool HasPreview => Preview != null || LoadPreview != null;
     }
     private readonly LauncherApplications apps;
     private readonly LauncherFiles files;
@@ -61,6 +72,8 @@ public partial class LauncherWindow : Window
     private string? reselectId;
     private int reselectIndex;
     private string shortcutLabel = "";
+    private CancellationTokenSource? previewLoad;
+    private const double PreviewWidth = 272;
     private static readonly (string Name, uint Mod, uint Key)[] Bindings =
         [("Alt + Espace", 1, 32), ("Ctrl + Espace", 2, 32), ("Ctrl + Maj + P", 6, 0x50)];
 
@@ -255,6 +268,7 @@ public partial class LauncherWindow : Window
         animatedSelection?.BeginAnimation(OpacityProperty, null);
         animatedSelection = null;
         UpdateActionHint();
+        UpdatePreview();
         // The initial highlight is already in place before Show. Animate navigation on an
         // existing row, without starting a second visual animation on every warm opening.
         if (!IsVisible || closing || !PleyAppearance.GetMotionEnabled(this) || Results.SelectedItem == null) return;
@@ -382,36 +396,42 @@ public partial class LauncherWindow : Window
         if ((!IsVisible && !opening) || closing) return;
         var query = Query.Text.Trim();
         searchError = null;
-        searchingFiles = query.Length >= 2;
         Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, une note, un fichier…";
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
         var appIcons = new List<(int Index, string Path)>();
-        if (!filesOnly)
+        var launcherQuery = new LauncherQuery(Query.Text);
+        // A provider's own keyword (« pp … ») gives it the whole launcher; the files mode belongs to the file search.
+        var claimant = filesOnly ? null : providers.Claimant(launcherQuery, AppLog.Write);
+        var slow = filesOnly
+            ? providers.AsyncProviders.Where(p => p.Id == LauncherProviderIds.Files).ToList()
+            : claimant != null ? new List<IAsyncLauncherProvider>() : providers.AsyncProviders.ToList();
+        bool builtInFiles = claimant == null && !providers.Has(LauncherProviderIds.Files);
+        searchingFiles = builtInFiles && query.Length >= 2 || slow.Any(p => query.Length >= p.MinimumQueryLength);
+        void AddProvided(LauncherItem item)
         {
-            if (query.Length > 0 && Calculator.Evaluate(query) is { } value)
+            var row = WithCachedIcon(ProviderRow(item));
+            if (row.IconPath is { } iconPath && row.Icon == null && !icons.ContainsKey(iconPath)) appIcons.Add((rows.Count, iconPath));
+            rows.Add(row);
+        }
+        if (claimant != null)
+        {
+            foreach (var item in LauncherProviderRegistry.SearchScoped(claimant, launcherQuery, AppLog.Write)) AddProvided(item);
+        }
+        else if (!filesOnly)
+        {
+            // A registered "calculator" provider replaces the built-in row (LauncherProviderIds).
+            if (query.Length > 0 && !providers.Has(LauncherProviderIds.Calculator) && Calculator.Evaluate(query) is { } value)
                 rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF",
                     Actions(value, new LauncherAction("Copier le résultat", invocation => invocation.CopyText(value))), Category: "Calculatrice"));
             foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, query)))
                 if (LauncherSearch.Score(tool.Name, query) > 0)
                     rows.Add(new(tool.Name, "Commande", "\uE756",
                         Actions(tool.Name, new LauncherAction("Exécuter", _ => tools.Execute(tool.Id), KeepOpen: tool.Id == "files")), Category: "Commandes"));
-            var launcherQuery = new LauncherQuery(Query.Text);
             var applications = apps.Search(query).ToList();
             var bestApplication = applications.Count == 0 ? 0 : LauncherSearch.Score(applications[0].DisplayName, query);
             var (beforeApplications, afterApplications) = LauncherArrangement.Split(
                 providers.Search(launcherQuery, AppLog.Write), launcherQuery, bestApplication);
-            void AddProvided(LauncherItem item)
-            {
-                var row = ProviderRow(item);
-                // A local picture (never a URL) replaces the glyph once loaded, like the applications' icons.
-                if (item.IconPath is { Length: > 0 } iconPath && !iconPath.Contains("://", StringComparison.Ordinal))
-                {
-                    if (icons.TryGetValue(iconPath, out var cached)) { if (cached != null) row = row with { Icon = cached, Glyph = "" }; }
-                    else appIcons.Add((rows.Count, iconPath));
-                }
-                rows.Add(row);
-            }
             foreach (var item in beforeApplications) AddProvided(item);
             foreach (var app in applications)
             {
@@ -421,6 +441,17 @@ public partial class LauncherWindow : Window
                     Actions(app.DisplayName, new LauncherAction("Ouvrir", _ => apps.Launch(app))), icon));
             }
             foreach (var item in afterApplications) AddProvided(item);
+        }
+        // Slow rows (files, then the slow providers in order) always come last, whatever order they arrive in.
+        var slowStart = rows.Count;
+        var fileRows = new List<Row>();
+        var slowRows = new Dictionary<IAsyncLauncherProvider, List<Row>>();
+        void RebuildSlowRows()
+        {
+            rows.RemoveRange(slowStart, rows.Count - slowStart);
+            rows.AddRange(fileRows);
+            foreach (var provider in slow)
+                if (slowRows.TryGetValue(provider, out var provided)) rows.AddRange(provided.Select(WithCachedIcon));
         }
         ApplyHeadings();
         Results.ItemsSource = rows;
@@ -434,13 +465,14 @@ public partial class LauncherWindow : Window
         reselectId = null;
         Results.SelectedIndex = rows.Count > 0 ? Math.Max(0, selection) : -1;
         if (Results.SelectedItem != null) Results.ScrollIntoView(Results.SelectedItem);
+        UpdatePreviewColumn();
         UpdateState();
         using var source = new CancellationTokenSource();
         pending = source;
         var token = source.Token;
         try
         {
-            await Task.WhenAll(LoadIcons(), FindFiles());
+            await Task.WhenAll(slow.Select(AskSlow).Prepend(FindFiles()).Prepend(LoadIcons()));
         }
         catch (OperationCanceledException) { }
         catch (Exception e) { if (!token.IsCancellationRequested) searchError = e.Message; }
@@ -466,6 +498,7 @@ public partial class LauncherWindow : Window
             ApplyHeadings();
             Results.Items.Refresh();
             if (rows.Count > 0) Results.SelectedIndex = Math.Clamp(selection, 0, rows.Count - 1);
+            UpdatePreviewColumn();
             UpdateState();
         }
 
@@ -483,24 +516,155 @@ public partial class LauncherWindow : Window
 
         async Task FindFiles()
         {
-            if (query.Length < 2) return;
+            if (!builtInFiles || query.Length < 2) return;
             await Task.Delay(140, token);
             var matches = await files.Search(query, token);
             token.ThrowIfCancellationRequested();
-            rows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
+            fileRows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
                 Actions(f.Name,
                     new LauncherAction("Ouvrir", _ => f.Open()),
                     new LauncherAction("Afficher l’emplacement", _ => f.Reveal()) { Glyph = "\uE838" },
                     new LauncherAction("Copier le chemin", invocation => invocation.CopyText(f.Path)) { Shortcut = LauncherShortcut.CopyMore }),
                 Category: "Fichiers et dossiers")));
-            searchingFiles = false;
+            RebuildSlowRows();
             UpdateResults();
         }
+
+        async Task AskSlow(IAsyncLauncherProvider provider)
+        {
+            var limit = filesOnly ? LauncherProviderRegistry.MaxPerScope : LauncherProviderRegistry.MaxPerProvider;
+            var items = await AsyncLauncherSearch.RunAsync(provider, launcherQuery, token, limit, AppLog.Write);
+            token.ThrowIfCancellationRequested();
+            if (items is not { Count: > 0 }) return;
+            var provided = items.Select(ProviderRow).ToList();
+            slowRows[provider] = provided;
+            RebuildSlowRows();
+            UpdateResults();
+            // Their pictures load afterwards, like the applications' icons.
+            var missing = provided.Select(row => row.IconPath).OfType<string>().Where(path => !icons.ContainsKey(path)).Distinct().ToList();
+            foreach (var path in missing)
+            {
+                var image = await Task.Run(() => ShellIcon.Load(path), token);
+                token.ThrowIfCancellationRequested();
+                icons[path] = image;
+            }
+            if (missing.Count > 0) { RebuildSlowRows(); UpdateResults(); }
+        }
+    }
+
+    /// <summary>The row with its provider picture when it is already loaded (a local file, never a URL).</summary>
+    private Row WithCachedIcon(Row row) =>
+        row.IconPath is { } path && icons.TryGetValue(path, out var cached) && cached != null ? row with { Icon = cached, Glyph = "" } : row;
+
+    // MARK: - Preview
+
+    private const int PreviewTextLimit = 4000;
+    private static readonly string[] PreviewImageTypes = [".png", ".jpg", ".jpeg", ".bmp", ".gif"];
+    private Row? previewRow;
+
+    internal bool PreviewShown => PreviewPane.Visibility == Visibility.Visible;
+
+    /// <summary>The pane opens while at least one result brings a preview, so the list does not jump as the selection moves.</summary>
+    private void UpdatePreviewColumn()
+    {
+        var wanted = Results.ItemsSource is IEnumerable<Row> all && all.Any(row => row.HasPreview);
+        var width = new GridLength(wanted ? PreviewWidth : 0);
+        if (PreviewColumn.Width != width) PreviewColumn.Width = width;
+        UpdatePreview();
+    }
+
+    private void UpdatePreview()
+    {
+        var row = PreviewColumn.Width.Value > 0 ? Results.SelectedItem as Row : null;
+        // The same row again (an icon arrived, a refresh kept it): keep what is shown or loading.
+        if (row != null && previewRow != null && ReferenceEquals(row.Preview, previewRow.Preview) &&
+            ReferenceEquals(row.LoadPreview, previewRow.LoadPreview) && row.Name == previewRow.Name && row.Detail == previewRow.Detail)
+        {
+            previewRow = row;
+            return;
+        }
+        previewLoad?.Cancel();
+        var source = previewLoad = new CancellationTokenSource();
+        previewRow = row;
+        if (row == null)
+        {
+            PreviewPane.Visibility = Visibility.Collapsed;
+            PreviewImage.Source = null;
+            return;
+        }
+        PreviewPane.Visibility = Visibility.Visible;
+        ShowPreview(row, row.Preview, source.Token);
+        if (row.Preview == null && row.LoadPreview is { } load) _ = LoadPreviewAsync(row, load, source.Token);
+    }
+
+    private async Task LoadPreviewAsync(Row row, Func<CancellationToken, Task<LauncherPreview?>> load, CancellationToken token)
+    {
+        try
+        {
+            // Moving quickly through the results reads nothing: only the row the selection stops on.
+            await Task.Delay(90, token);
+            var preview = await Task.Run(() => load(token), token);
+            if (token.IsCancellationRequested || !ReferenceEquals(previewRow?.LoadPreview, row.LoadPreview)) return;
+            if (preview != null) ShowPreview(previewRow ?? row, preview, token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) { AppLog.Write($"launcher preview failed: {error.GetType().Name}: {error.Message}"); }
+    }
+
+    /// <summary>Read-only text, facts and a local picture; without a preview yet, the row's own title and detail.</summary>
+    private void ShowPreview(Row row, LauncherPreview? preview, CancellationToken token)
+    {
+        PreviewTitle.Text = preview?.Title ?? row.Name;
+        var text = preview == null ? row.Detail : preview.Text ?? "";
+        PreviewText.Text = text.Length > PreviewTextLimit ? text[..PreviewTextLimit] + "…" : text;
+        PreviewText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PreviewFacts.ItemsSource = preview?.Facts ?? [];
+        PreviewScroll.ScrollToTop();
+        PreviewImage.Source = null;
+        PreviewImageFrame.Visibility = Visibility.Collapsed;
+        if (preview?.ImagePath is { Length: > 0 } path) _ = LoadPreviewImage(path, token);
+    }
+
+    private async Task LoadPreviewImage(string path, CancellationToken token)
+    {
+        try
+        {
+            var image = await Task.Run(() => DecodePreviewImage(path), token);
+            if (token.IsCancellationRequested || image == null) return;
+            PreviewImage.Source = image;
+            PreviewImageFrame.Visibility = Visibility.Visible;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) { AppLog.Write($"launcher preview picture failed: {error.GetType().Name}: {error.Message}"); }
+    }
+
+    /// <summary>A picture on a local disk only, decoded small; a URL, a network share, a huge or missing file shows none.</summary>
+    private static BitmapSource? DecodePreviewImage(string path)
+    {
+        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+        if (!PreviewImageTypes.Contains(Path.GetExtension(path).ToLowerInvariant())) return null;
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length > 32L * 1024 * 1024) return null;
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        image.DecodePixelWidth = 560;
+        image.UriSource = new Uri(path);
+        image.EndInit();
+        image.Freeze();
+        return image;
     }
 
     /// <summary>A provider's item as a row. Its actions run with the window that was in front before the launcher opened.</summary>
     private static Row ProviderRow(LauncherItem item) =>
-        new(item.Title, item.Subtitle, item.Glyph, LauncherActions.Menu(item), Category: item.Category) { Id = item.Id };
+        new(item.Title, item.Subtitle, item.Glyph, LauncherActions.Menu(item), Category: item.Category)
+        {
+            Id = item.Id,
+            Preview = item.Preview,
+            LoadPreview = item.LoadPreview,
+            IconPath = item.IconPath is { Length: > 0 } path && !path.Contains("://", StringComparison.Ordinal) ? path : null,
+        };
 
     /// <summary>The menu of a built-in row (application, file, calculation, command), through the same contract as the modules.</summary>
     private static IReadOnlyList<LauncherMenuEntry> Actions(string title, LauncherAction primary, LauncherAction? secondary = null, params LauncherAction[] more) =>
@@ -568,6 +732,8 @@ public partial class LauncherWindow : Window
         if (command != LauncherKeyCommand.Shortcut) return;
         // Enter on the shortcut button opens its own menu.
         if (shortcut is LauncherShortcut.Primary or LauncherShortcut.Secondary && Shortcut.IsKeyboardFocused) return;
+        // Ctrl + Y stays the search field's redo on rows without a full preview.
+        if (shortcut == LauncherShortcut.Preview && (Results.SelectedItem is not Row previewed || LauncherActions.Find(previewed.Menu, shortcut) == null)) return;
         e.Handled = true;
         if (Results.SelectedItem is not Row row || closing) return;
         if (LauncherActions.Find(row.Menu, shortcut) is { } entry) Run(row, entry);

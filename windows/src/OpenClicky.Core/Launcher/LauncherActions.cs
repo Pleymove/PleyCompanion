@@ -49,6 +49,7 @@ public static class LauncherActions
     public const int KeyE = 0x45;
     public const int KeyK = 0x4B;
     public const int KeyP = 0x50;
+    public const int KeyY = 0x59;
 
     /// <summary>The menu for a row: Primary, Secondary, the other actions, then the destructive ones last.</summary>
     public static IReadOnlyList<LauncherMenuEntry> Menu(LauncherItem item)
@@ -87,6 +88,7 @@ public static class LauncherActions
             (KeyC, true, true) => LauncherShortcut.CopyMore,
             (KeyD, true, false) => LauncherShortcut.Favorite,
             (KeyP, true, false) => LauncherShortcut.Pin,
+            (KeyY, true, false) => LauncherShortcut.Preview,
             (KeyDelete, true, true) when !textSelected => LauncherShortcut.Delete,
             _ => null,
         };
@@ -103,6 +105,7 @@ public static class LauncherActions
         LauncherShortcut.Favorite => "Ctrl + D",
         LauncherShortcut.Pin => "Ctrl + P",
         LauncherShortcut.Delete => "Ctrl + Maj + Suppr",
+        LauncherShortcut.Preview => "Ctrl + Y",
         _ => "",
     };
 
@@ -129,6 +132,7 @@ public static class LauncherActions
         LauncherShortcut.Edit => "",
         LauncherShortcut.Favorite => "",
         LauncherShortcut.Pin => "",
+        LauncherShortcut.Preview => "",
         _ => "",
     };
 

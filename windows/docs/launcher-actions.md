@@ -14,6 +14,7 @@ Tout ce qu’on peut faire avec un résultat d’Alt + Espace, au clavier comme 
 | `Ctrl + P` | Épingler une note au premier plan, ou ne plus l’épingler (comme `Ctrl + P` dans la note) |
 | `Ctrl + Maj + C` | Seconde copie quand `Ctrl + ↵` fait déjà autre chose (chemin d’un fichier) |
 | `Ctrl + Maj + Suppr` | Supprimer, toujours après confirmation |
+| `Ctrl + Y` | Aperçu complet, pour les modules qui en proposent un |
 | `Échap` | Fermer la confirmation, puis le menu, puis le mode fichiers, puis le lanceur |
 
 Dans le menu : flèches pour choisir, Entrée pour lancer, et le champ « Rechercher une action… » filtre la liste (accents et majuscules ignorés). Chaque ligne affiche son raccourci.
@@ -40,6 +41,16 @@ Dans le menu : flèches pour choisir, Entrée pour lancer, et le champ « Recher
 Le contrat est dans `Core/Launcher/LauncherProviders.cs` : un `LauncherItem` garde `Primary` (Entrée) et `Secondary` (Ctrl + Entrée), et ajoute ses autres actions dans `Actions`. Chaque `LauncherAction` peut porter `Shortcut` (une valeur de `LauncherShortcut`, liste fixée par le lanceur), `Glyph`, `IsDestructive`, `Confirm` et `Done` (phrase affichée après une action qui garde le lanceur ouvert). `LauncherInvocation.CopyText` copie dans le presse-papiers sans dépendance supplémentaire.
 
 `Core/Launcher/LauncherActions.cs` construit le menu (ordre, raccourcis, doublons écartés, destructives en dernier et toujours confirmées), traduit les touches et filtre. Un module ne dessine jamais son propre menu et ne lie jamais ses propres touches.
+
+### Contrat v2 (nuit du 1er décembre 2026)
+
+Pour les modules presse-papiers, calculatrice et recherche de fichiers, sans toucher à `LauncherWindow` :
+
+- **Aperçu** : `LauncherItem.Preview` (`LauncherPreview` : `Text`, `ImagePath` local, `Facts` en paires `LauncherFact(Label, Value)`, `Title`) s’affiche dans un volet à droite du résultat sélectionné. `LauncherItem.LoadPreview` lit l’aperçu seulement quand la ligne est sélectionnée, hors du thread d’interface, et il est annulé quand la sélection bouge. Le volet reste ouvert tant qu’un des résultats a un aperçu. Le texte n’est jamais exécuté ni interprété, une image n’est lue que sur un disque local (PNG, JPG, BMP, GIF, 32 Mo au plus).
+- **Portée** : `ILauncherProvider.ClaimsQuery(query)` (faux par défaut). Un module qui reconnaît son mot-clé (« pp … ») prend tout le lanceur : seules ses lignes s’affichent, jusqu’à `LauncherProviderRegistry.MaxPerScope` (50).
+- **Fournisseurs lents** : `IAsyncLauncherProvider` (`Core/Launcher/AsyncLauncherProviders.cs`), enregistré dans le même `LauncherProviderRegistry`. Le lanceur l’interroge après sa pause (`Debounce`) et à partir de `MinimumQueryLength` caractères, hors du thread d’interface, et ajoute ses lignes à la fin dès qu’elles arrivent. Une nouvelle frappe annule la recherche.
+- **Remplacement des sources intégrées** : un fournisseur enregistré sous `LauncherProviderIds.Files` (`"files"`) remplace la recherche de fichiers intégrée et devient la seule source du mode « Rechercher des fichiers » (50 lignes). Sous `LauncherProviderIds.Calculator` (`"calculator"`), il remplace la ligne de calculatrice intégrée.
+- **Aperçu complet** : `LauncherShortcut.Preview` (`Ctrl + Y`). Sur une ligne sans cette action, `Ctrl + Y` reste le « Rétablir » du champ de recherche.
 
 ## Vérifications
 

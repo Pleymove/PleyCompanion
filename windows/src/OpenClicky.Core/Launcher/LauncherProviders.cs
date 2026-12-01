@@ -18,6 +18,13 @@
 // else the person can do with a row (edit, copy, favourite, pin, delete) goes in LauncherItem.Actions, each with one
 // of the launcher's fixed shortcuts (LauncherShortcut). The launcher builds the Ctrl + K menu, shows the shortcuts and
 // asks before every destructive action: a module never draws its own menu or binds its own keys.
+//
+// Contract v2 (night of 1 December 2026):
+// - LauncherItem.Preview: text, a local picture and a few facts, shown in a pane beside the selected row.
+// - ClaimsQuery: a provider may take the whole launcher for a keyword of its own (« pp … »): only its rows show, up to
+//   MaxPerScope, without applications, commands or calculator.
+// - IAsyncLauncherProvider (AsyncLauncherProviders.cs): slow sources (Windows Search) answer after a pause, off the UI thread.
+// - LauncherProviderIds: a provider registered under "files" or "calculator" replaces the launcher's built-in one.
 
 namespace OpenClicky.Core.Launcher;
 
@@ -72,6 +79,38 @@ public enum LauncherShortcut
 
     /// <summary>Ctrl + Maj + Suppr: delete. Always asked first, never while text is selected in the search field.</summary>
     Delete,
+
+    /// <summary>Ctrl + Y: a full preview (like Quick Look). Left to the search field (redo) on rows that have none.</summary>
+    Preview,
+}
+
+/// <summary>Ids that replace one of the launcher's built-in sources when a provider registers under them.</summary>
+public static class LauncherProviderIds
+{
+    /// <summary>Replaces the built-in file search, and is the only source of the « Rechercher des fichiers » mode.</summary>
+    public const string Files = "files";
+
+    /// <summary>Replaces the built-in calculator row (Core/Launcher/Calculator.cs).</summary>
+    public const string Calculator = "calculator";
+
+    public const string Clipboard = "clipboard";
+}
+
+/// <summary>One line of a preview's facts (« Taille » · « 2,4 Mo »).</summary>
+public sealed record LauncherFact(string Label, string Value);
+
+/// <summary>
+/// What the pane beside the selected row shows. Everything is optional; give at least one of them.
+/// The launcher draws it read-only: text is never run or rendered as markup, and a picture is a local file only.
+/// </summary>
+/// <param name="Text">Plain text, several lines allowed; the launcher shows the first few thousand characters.</param>
+/// <param name="ImagePath">A local PNG, JPG, BMP or GIF file, decoded small; never a URL.</param>
+public sealed record LauncherPreview(string? Text = null, string? ImagePath = null)
+{
+    public IReadOnlyList<LauncherFact> Facts { get; init; } = [];
+
+    /// <summary>The heading of the pane; the row's title when null.</summary>
+    public string? Title { get; init; }
 }
 
 /// <summary>The question the launcher asks before a destructive action.</summary>
@@ -121,6 +160,15 @@ public sealed record LauncherItem(
 
     /// <summary>Everything else the person can do with this row, in the Ctrl + K menu after Primary and Secondary.</summary>
     public IReadOnlyList<LauncherAction> Actions { get; init; } = [];
+
+    /// <summary>Shown in a pane beside the row while it is selected. Build it cheaply, or lazily from data already in memory.</summary>
+    public LauncherPreview? Preview { get; init; }
+
+    /// <summary>
+    /// A preview read only when the row is selected (the start of a file): called on a worker thread after a short
+    /// pause and cancelled when the selection moves. Used when <see cref="Preview"/> is null.
+    /// </summary>
+    public Func<CancellationToken, Task<LauncherPreview?>>? LoadPreview { get; init; }
 }
 
 /// <summary>A source of launcher rows, registered once in AppComposition.</summary>
@@ -134,6 +182,12 @@ public interface ILauncherProvider
 
     /// <summary>Synchronous and in memory; see the rules at the top of this file.</summary>
     IEnumerable<LauncherItem> Search(LauncherQuery query);
+
+    /// <summary>
+    /// True when the query is this provider's own keyword (« pp », « clip »): the launcher then shows only this
+    /// provider's rows, up to <see cref="LauncherProviderRegistry.MaxPerScope"/>. Search still gets the whole query.
+    /// </summary>
+    bool ClaimsQuery(LauncherQuery query) => false;
 }
 
 /// <summary>The launcher's providers, asked in order. A failing provider is logged and skipped.</summary>
@@ -143,16 +197,62 @@ public sealed class LauncherProviderRegistry
     public const int MaxPerProviderEmpty = 4;
     public const int MaxPerProvider = 8;
 
+    /// <summary>Rows kept when a provider has the launcher to itself (its keyword, or the files mode).</summary>
+    public const int MaxPerScope = 50;
+
     private readonly List<ILauncherProvider> providers = [];
+    private readonly List<IAsyncLauncherProvider> asyncProviders = [];
 
     public IReadOnlyList<ILauncherProvider> Providers => providers;
 
+    /// <summary>The slow providers, in order; the launcher asks them after the others (AsyncLauncherProviders.cs).</summary>
+    public IReadOnlyList<IAsyncLauncherProvider> AsyncProviders => asyncProviders;
+
     public void Register(ILauncherProvider provider)
     {
-        if (providers.Any(p => p.Id == provider.Id))
-            throw new InvalidOperationException($"A launcher provider named {provider.Id} is already registered.");
+        EnsureNew(provider.Id);
         providers.Add(provider);
         providers.Sort((a, b) => a.Order.CompareTo(b.Order));
+    }
+
+    public void Register(IAsyncLauncherProvider provider)
+    {
+        EnsureNew(provider.Id);
+        asyncProviders.Add(provider);
+        asyncProviders.Sort((a, b) => a.Order.CompareTo(b.Order));
+    }
+
+    /// <summary>True when a provider, quick or slow, is registered under this id (see <see cref="LauncherProviderIds"/>).</summary>
+    public bool Has(string id) => providers.Any(p => p.Id == id) || asyncProviders.Any(p => p.Id == id);
+
+    /// <summary>The first quick provider that claims this query as its own keyword, or null.</summary>
+    public ILauncherProvider? Claimant(LauncherQuery query, Action<string>? log = null)
+    {
+        foreach (var provider in providers)
+        {
+            try { if (provider.ClaimsQuery(query)) return provider; }
+            catch (Exception error) { log?.Invoke($"launcher provider {provider.Id} failed to claim: {error.GetType().Name}: {error.Message}"); }
+        }
+        return null;
+    }
+
+    /// <summary>One provider's rows when it has the launcher to itself, best first, up to <see cref="MaxPerScope"/>.</summary>
+    public static IReadOnlyList<LauncherItem> SearchScoped(ILauncherProvider provider, LauncherQuery query, Action<string>? log = null)
+    {
+        try
+        {
+            return provider.Search(query).Where(item => item.Score > 0).OrderByDescending(item => item.Score).Take(MaxPerScope).ToList();
+        }
+        catch (Exception error)
+        {
+            log?.Invoke($"launcher provider {provider.Id} failed: {error.GetType().Name}: {error.Message}");
+            return [];
+        }
+    }
+
+    private void EnsureNew(string id)
+    {
+        if (Has(id)) throw new InvalidOperationException($"A launcher provider named {id} is already registered.");
     }
 
     /// <summary>Every provider's best rows, grouped by provider order, best score first within a provider.</summary>
