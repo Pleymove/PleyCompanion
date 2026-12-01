@@ -2,8 +2,6 @@
 // puts the best names first (exact name, then start of the name, then start of a word, then anywhere), with a small
 // bonus for recent files and folders, on the launcher's 0 to 100 scale (LauncherSearch.Score).
 
-using OpenClicky.Core.Launcher;
-
 namespace OpenClicky.Core.FileSearch;
 
 public static class FileSearchRanking
@@ -41,7 +39,7 @@ public static class FileSearchRanking
             // "rapport annuel" typed as one phrase that is the whole name, or its start.
             if (stem == whole || name == whole) score = 96;
             else if (stem.StartsWith(whole, StringComparison.Ordinal)) score = 86;
-            else score = query.Terms.Min(term => TermScore(stem, name, FileSearchText.Fold(term)));
+            else score = query.FoldedTerms.Min(term => TermScore(stem, name, term));
         }
         score += Recency(hit.Modified, now);
         if (hit.IsFolder) score += 2;

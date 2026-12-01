@@ -45,9 +45,17 @@ public sealed record FileSearchQuery(IReadOnlyList<string> Terms, IReadOnlyList<
     public bool Matches(string fileName)
     {
         if (Extensions.Count > 0 && !Extensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase)) return false;
+        if (Terms.Count == 0) return true;
         var name = FileSearchText.Fold(fileName);
-        return Terms.All(term => name.Contains(FileSearchText.Fold(term), StringComparison.Ordinal));
+        foreach (var term in FoldedTerms)
+            if (!name.Contains(term, StringComparison.Ordinal)) return false;
+        return true;
     }
+
+    private string[]? foldedTerms;
+
+    /// <summary>The words without accents, in capitals, computed once per query (a fallback search checks thousands of names).</summary>
+    internal IReadOnlyList<string> FoldedTerms => foldedTerms ??= Terms.Select(FileSearchText.Fold).ToArray();
 
     /// <summary>".pdf" for ".pdf", "*.pdf", "ext:pdf" or "ext:.PDF"; null for anything else.</summary>
     private static string? Extension(string token)
