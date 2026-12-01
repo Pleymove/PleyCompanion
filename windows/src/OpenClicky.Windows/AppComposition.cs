@@ -10,6 +10,8 @@ using Microsoft.Win32;
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Launcher;
+using OpenClicky.Core.Notes;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Plugins.DrawStage;
 using OpenClicky.Core.Plugins.Teacher;
@@ -54,6 +56,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly UpdateController updater;
     private readonly TrayIcon trayIcon;
     private readonly Launcher.LauncherWindow launcher;
+    private readonly PleyNotesService notes;
+    private readonly Notes.NoteWindowManager noteWindows;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -104,6 +108,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         pointerColorObservation = preferences.Observe(PointerLook.ColorPreferenceKey, () => platform.MainThread.Post(ApplyPointerLook));
         pointerStyleObservation = preferences.Observe(PointerLook.StylePreferenceKey, () => platform.MainThread.Post(ApplyPointerLook));
         guidedStepInput = new GuidedStepInputSource(platform.KeyboardMonitor);
+        // Pley Notes: several notes in floating windows, reachable from Alt + Espace, by voice and from long answers.
+        notes = new PleyNotesService(PleyNotesStore.Shared);
+        noteWindows = new Notes.NoteWindowManager(notes, preferences);
+        notes.Windows = noteWindows;
+        AnswerNotes.Current = notes;
         var services = new CompanionServices
         {
             MainThread = platform.MainThread,
@@ -131,6 +140,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             CreateAudioPlayer = () => new AudioPlayer(),
             CreateStreamingPlayer = () => platform.CreateStreamingPlayer(),
             CreateDictationTakeController = orb => WindowsDictationHost.CreateTakeController(platform, dictationSettings, spaceStore, takeStore, orb),
+            Notes = notes,
         };
         // The Teacher plugin's board windows (its state is Core's TeacherBoard).
         TeacherBoard.Shared.Surface = new TeacherBoardWindows(platform.Screens);
@@ -161,7 +171,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         tools.Register(new("settings", "Ouvrir les paramètres", () => Companion.ShowSettings()));
         tools.Register(new("assistant", "Ouvrir l’assistant IA écrit", () => Companion.Island.OpenTextComposer()));
         tools.Register(new("dictation", "Lancer la dictée", () => Companion.DictationTakeController?.OrbClicked()));
-        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools);
+        // The launcher's result providers (LauncherProviders.cs): one line per module.
+        var providers = new LauncherProviderRegistry();
+        providers.Register(new NotesLauncherProvider(notes, CopyText));
+        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
         {
@@ -196,6 +209,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         Companion.Start();
         _ = launcher.Load();
         companionUi.Show();
+        noteWindows.RestoreOpenNotes();
         trayIcon.IsVisible = TrayShouldShow();
         // The launcher retries its shortcut on its own (an update restart can find it still held for a moment):
         // the person is told only if it is still missing after half a minute (0.12.9).
@@ -365,6 +379,13 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         application.Shutdown();
     }
 
+    /// <summary>Puts text on the clipboard; another app holding it is logged, not thrown.</summary>
+    private static void CopyText(string text)
+    {
+        try { Clipboard.SetText(text); }
+        catch (System.Runtime.InteropServices.ExternalException error) { AppLog.Write($"clipboard: copy failed: {error.Message}"); }
+    }
+
     // MARK: - Power and memory
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs eventArgs)
@@ -399,6 +420,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         memoryWatch.Stop();
         if (lowMemoryNotification != 0) CloseHandle(lowMemoryNotification);
+        // First, while the app still runs: the open notes stay marked open for the next start.
+        try { noteWindows.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
+        AnswerNotes.Current = null;
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
