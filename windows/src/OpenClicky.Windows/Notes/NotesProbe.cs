@@ -338,7 +338,10 @@ internal static class NotesProbe
         };
     }
 
-    /// <summary>What is really on screen where the note is (its pixels over whatever is behind), as PNG.</summary>
+    /// <summary>
+    /// What is really on screen where the note is (its pixels over whatever is behind), as PNG. The desktop
+    /// compositor already includes layered windows in a screen copy (CopyFromScreen refuses CaptureBlt as an argument).
+    /// </summary>
     private static void ScreenCaptureTo(string folder, Window window, string name)
     {
         var root = (FrameworkElement)window.Content;
@@ -349,7 +352,7 @@ internal static class NotesProbe
         using var bitmap = new System.Drawing.Bitmap(width, height);
         using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
             graphics.CopyFromScreen((int)Math.Round(topLeft.X), (int)Math.Round(topLeft.Y), 0, 0, new System.Drawing.Size(width, height),
-                System.Drawing.CopyPixelOperation.SourceCopy | System.Drawing.CopyPixelOperation.CaptureBlt);
+                System.Drawing.CopyPixelOperation.SourceCopy);
         bitmap.Save(Path.Combine(folder, $"{name}.png"), System.Drawing.Imaging.ImageFormat.Png);
     }
 
