@@ -33,6 +33,7 @@ using System.Windows.Media;
 using OpenClicky.Core.Annotations;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
+using OpenClicky.Core.ScreenUnderstanding;
 using OpenClicky.Windows.Platform;
 using Drawing = System.Drawing;
 using Shapes = System.Windows.Shapes;
@@ -136,7 +137,7 @@ internal static class AnnotationFollowProbe
                 return false;
             }
 
-            AnnotationTracking NewTracking() => new(capture, tracker, page.Receive, logs.Enqueue, () => true, () => []);
+            AnnotationTracking NewTracking() => new(capture, tracker, page.Receive, logs.Enqueue, () => true, () => ScreenPrivacySettings.Default);
 
             try
             {
@@ -266,9 +267,10 @@ internal static class AnnotationFollowProbe
                 metrics["latencyMsP50"] = Percentile(latencies, 0.5);
                 metrics["latencyMsMax"] = latencies.Count == 0 ? 0 : latencies.Max();
                 metrics["frames"] = recorder.Saved;
+                if (recorder.Error is { } frameError) results.Add($"frames: {recorder.Saved} saved, first error {frameError}");
                 metrics["failures"] = new JsonArray([.. failures.Select(f => (JsonNode?)f)]);
                 metrics["otherApps"] = new JsonArray([.. soft.Select(f => (JsonNode?)f)]);
-                results.Add($"time from the change to the page's update: p50 {Percentile(latencies, 0.5):0} ms, max {(latencies.Count == 0 ? 0 : latencies.Max())} ms (polling at 66 ms while moving, 300 ms at rest)");
+                results.Add($"time from the end of each change to the page's update: p50 {Percentile(latencies, 0.5):0} ms, max {(latencies.Count == 0 ? 0 : latencies.Max())} ms (polling at 66 ms while moving, 300 ms at rest)");
                 results.Add(failures.Count == 0 ? "PleyCompanion window checks: all passed" : $"PleyCompanion window checks: {failures.Count} failed");
                 results.Add(soft.Count == 0 ? "other applications: no difference" : $"other applications: {soft.Count} not as expected (not blocking)");
                 foreach (var line in logs.Where(line => !line.Contains("stopped", StringComparison.Ordinal)).Take(20)) results.Add($"log    {line}");
@@ -380,8 +382,19 @@ internal static class AnnotationFollowProbe
             var moved = anchor with { X = anchor.X + 140, Y = anchor.Y + 70 };
             await expect("Notepad moved: the mark follows the text", "texte", (s, r) => s == "visible" && Near(r, moved, 4), soft, 2500);
             await Task.Delay(400);
+            var className = new StringBuilder(256);
+            GetClassName(window, className, className.Capacity);
+            var scroller = await Task.Run(() => UiaSupport.Safe(() => AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true))));
+            double? Percent() => scroller is null ? null : UiaSupport.Safe(() => scroller.GetCurrentPropertyValue(ScrollPattern.VerticalScrollPercentProperty) as double?);
+            var percentBefore = await Task.Run(Percent);
+            SetForegroundWindow(window);
             SetCursorPos(origin.X + 140 + 380, origin.Y + 70 + 300);
             for (var step = 0; step < 6; step++) { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, -120, UIntPtr.Zero); await Task.Delay(60); }
+            await Task.Delay(300);
+            var percentAfter = await Task.Run(Percent);
+            results.Add($"Notepad: window class {className}, scrolling area {(scroller is null ? "none" : UiaSupport.Safe(() => scroller.Current.ControlType.ProgrammaticName) ?? "?")}, "
+                + $"vertical scroll {percentBefore?.ToString("0.#") ?? "?"} % → {percentAfter?.ToString("0.#") ?? "?"} % after the wheel");
             await expect("Notepad scrolled: the mark hides or moves up with its line", "texte",
                 (s, r) => s == "hidden" || (s == "visible" && r is { } now && now.Y < moved.Y - 20), soft, 2500);
             for (var step = 0; step < 6; step++) { mouse_event(MOUSEEVENTF_WHEEL, 0, 0, 120, UIntPtr.Zero); await Task.Delay(60); }
@@ -572,7 +585,7 @@ internal static class AnnotationFollowProbe
 
     private static async Task<(double P50, double P95)> TimeReadings(UiaAnchorTracker tracker, ScreenRect global)
     {
-        var hold = await tracker.AttachAsync(global, [], CancellationToken.None);
+        var hold = await tracker.AttachAsync(global, ScreenPrivacySettings.Default, CancellationToken.None);
         if (hold is null) return (0, 0);
         var times = new List<long>();
         for (var index = 0; index < 60; index++)
@@ -617,6 +630,7 @@ internal static class AnnotationFollowProbe
         private volatile bool paused;
         private Task? loop;
         public int Saved;
+        public string? Error;
 
         public void Start()
         {
@@ -637,12 +651,25 @@ internal static class AnnotationFollowProbe
                         {
                             using var bitmap = new Drawing.Bitmap(width, height);
                             using (var graphics = Drawing.Graphics.FromImage(bitmap))
-                                graphics.CopyFromScreen(screen.Left, screen.Top, 0, 0, new Drawing.Size(width, height),
-                                    Drawing.CopyPixelOperation.SourceCopy | Drawing.CopyPixelOperation.CaptureBlt);
+                            {
+                                // BitBlt with CAPTUREBLT, so the see-through stand-in (a layered window) is in the frame;
+                                // Graphics.CopyFromScreen refuses that flag combined with SRCCOPY.
+                                var target = graphics.GetHdc();
+                                var source = GetDC(IntPtr.Zero);
+                                try { BitBlt(target, 0, 0, width, height, source, screen.Left, screen.Top, SRCCOPY | CAPTUREBLT); }
+                                finally
+                                {
+                                    ReleaseDC(IntPtr.Zero, source);
+                                    graphics.ReleaseHdc(target);
+                                }
+                            }
                             bitmap.Save(Path.Combine(folder, $"frame-{Saved + 1:D4}.jpg"), codec, parameters);
                             Saved++;
                         }
-                        catch (Exception error) when (error is System.ComponentModel.Win32Exception or ExternalException or ArgumentException) { }
+                        catch (Exception error) when (error is not OutOfMemoryException)
+                        {
+                            Error ??= $"{error.GetType().Name}: {error.Message}";
+                        }
                     }
                     var wait = 100 - (int)clock.ElapsedMilliseconds;
                     try { await Task.Delay(Math.Max(wait, 10), stop.Token); }
@@ -682,4 +709,11 @@ internal static class AnnotationFollowProbe
     [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr parent);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr window, StringBuilder text, int length);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr window);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr window, IntPtr dc);
+    [DllImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool BitBlt(IntPtr target, int x, int y, int width, int height, IntPtr source, int sourceX, int sourceY, uint operation);
+
+    private const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
 }

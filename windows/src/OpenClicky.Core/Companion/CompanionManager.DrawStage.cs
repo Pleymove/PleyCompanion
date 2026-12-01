@@ -69,9 +69,9 @@ public sealed partial class CompanionManager
         tracking = new AnnotationTracking(capture, tracker,
             message => services.MainThread.Post(() => { if (ReferenceEquals(annotationTracking, tracking)) stage.Surface?.Post(message); }),
             AppLog.Write,
-            () => ReferenceEquals(annotationTracking, tracking) && stage.IsShowing && (annotationUp is null || AnnotationOnStage is not null)
-                && !OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.Load(preferences).Paused,
-            () => OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.Load(preferences).ExcludedApps);
+            () => ReferenceEquals(annotationTracking, tracking) && stage.IsShowing && (annotationUp is null || AnnotationOnStage is not null),
+            // Les mêmes réglages que la capture : pause, applications exclues, navigation privée (ScreenPrivacyPolicy).
+            () => OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.Load(preferences));
         return tracking;
     }
 

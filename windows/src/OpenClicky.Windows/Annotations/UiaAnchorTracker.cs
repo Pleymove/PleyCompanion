@@ -6,14 +6,19 @@
 // de la fenêtre (Win32). Tout UI Automation passe par un seul fil MTA dédié : une application figée ne bloque que lui, et
 // la boucle de Core (AnnotationTracking) abandonne une lecture trop longue.
 //
-// Confidentialité : rien n'est suivi dans une application exclue (« Applications jamais regardées ») ni dans
-// PleyCompanion lui-même ; aucun texte n'est lu, seulement des rectangles.
+// Confidentialité : les règles de la capture (ScreenPrivacyPolicy) : rien n'est suivi dans une application exclue
+// (« Applications jamais regardées »), une fenêtre de navigation privée ni PleyCompanion lui-même, et les tracés se masquent
+// tant qu'une telle fenêtre est au premier plan. Aucun texte d'élément n'est lu, seulement des rectangles (et le titre des
+// fenêtres, comme la capture, pour reconnaître la navigation privée).
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Automation;
 using OpenClicky.Core.Annotations;
+using OpenClicky.Core.Platform;
+using OpenClicky.Core.ScreenUnderstanding;
 using OpenClicky.Core.Pointing;
 using OpenClicky.Windows.Platform;
 
@@ -30,6 +35,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private readonly BlockingCollection<Action> work = new();
     private readonly Thread thread;
     private readonly ConcurrentDictionary<int, Entry> entries = new();
+    private readonly ConcurrentDictionary<int, string?> imageNames = new();
     private readonly bool allowOwnProcess;
     private readonly CacheRequest geometry = new();
     private readonly CacheRequest navigation = new();
@@ -76,10 +82,10 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         return completion.Task;
     }
 
-    public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, IReadOnlyCollection<string> excludedApps, CancellationToken cancellationToken) =>
-        Run<AnchorHold?>(() => Attach(globalBounds, excludedApps), null).WaitAsync(cancellationToken);
+    public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, ScreenPrivacySettings privacy, CancellationToken cancellationToken) =>
+        Run<AnchorHold?>(() => Attach(globalBounds, privacy), null).WaitAsync(cancellationToken);
 
-    private AnchorHold? Attach(ScreenRect anchor, IReadOnlyCollection<string> excludedApps)
+    private AnchorHold? Attach(ScreenRect anchor, ScreenPrivacySettings privacy)
     {
         var centre = new System.Windows.Point(anchor.X + anchor.Width / 2, anchor.Y + anchor.Height / 2);
         var hit = AutomationElement.FromPoint(centre);
@@ -89,8 +95,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         if (hit is null) return null;
         var root = RootOf(hit, centre);
         if (root == IntPtr.Zero || IsSeeThrough(root)) return null;
-        GetWindowThreadProcessId(root, out var rootProcess);
-        if (IsExcluded(hit.Current.ProcessId, excludedApps) || IsExcluded((int)rootProcess, excludedApps)) return null;
+        if (IsProtected(root, privacy) || IsExcludedProcess(hit.Current.ProcessId, privacy)) return null;
 
         // Le plus petit élément, en remontant, qui couvre l'ancre : le mot, la cellule, le bouton.
         var walker = TreeWalker.ControlViewWalker;
@@ -282,17 +287,30 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         return below == IntPtr.Zero ? IntPtr.Zero : GetAncestor(below, GA_ROOT);
     }
 
-    private static bool IsExcluded(int processId, IReadOnlyCollection<string> excludedApps)
+    /// <summary>A window the capture would refuse: an excluded app, or private browsing (the rules of ScreenPrivacyPolicy).</summary>
+    private bool IsProtected(IntPtr window, ScreenPrivacySettings privacy)
     {
-        if (excludedApps.Count == 0) return false;
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            var name = process.ProcessName + ".exe";
-            return excludedApps.Any(app => string.Equals(app, name, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(app, process.ProcessName, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+        if (window == IntPtr.Zero) return false;
+        GetWindowThreadProcessId(window, out var processId);
+        var title = new StringBuilder(256);
+        GetWindowText(window, title, title.Capacity);
+        var info = new OnScreenWindowInfo(window, (int)processId, ImageName((int)processId), title.ToString(), "", default, false, false, false, false, 0);
+        return ScreenPrivacyPolicy.IsExcluded(info, privacy) || (privacy.HidePrivateBrowsing && ScreenPrivacyPolicy.IsPrivateBrowsing(info));
+    }
+
+    private bool IsExcludedProcess(int processId, ScreenPrivacySettings privacy) =>
+        ScreenPrivacyPolicy.IsExcluded(new OnScreenWindowInfo(0, processId, ImageName(processId), "", "", default, false, false, false, false, 0), privacy);
+
+    /// <summary>The image name of a process (« msedge.exe »), kept per process: the foreground is checked at every reading.</summary>
+    private string? ImageName(int processId) => imageNames.GetOrAdd(processId, id => ProcessDescriber.ImageName(id));
+
+    public bool IsWithheld(ScreenPrivacySettings privacy)
+    {
+        var front = GetForegroundWindow();
+        if (front == IntPtr.Zero) return false;
+        var root = GetAncestor(front, GA_ROOT);
+        GetWindowThreadProcessId(root, out var processId);
+        return processId != (uint)Environment.ProcessId && IsProtected(root, privacy);
     }
 
     private static bool IsCloaked(IntPtr window) =>
@@ -308,6 +326,8 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr parent);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindow(IntPtr window);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr window);

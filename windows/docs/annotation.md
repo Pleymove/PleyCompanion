@@ -61,7 +61,9 @@ les tracés suivent l’élément ; s’il disparaît, ils se masquent, et ils r
 - **Rythme.** `AnnotationTracking` lit environ 15 fois par seconde pendant un mouvement (puis 1,5 s encore), 3 fois par
   seconde au repos, et n’envoie à la page que ce qui a changé (`anchorsMoved`). Une application figée ne bloque qu’un fil
   dédié (lecture abandonnée après 800 ms). Le suivi s’arrête avec l’explication, après 15 minutes, ou dès que
-  le regard sur l’écran est mis en pause (`screen.paused`). Rien n’est suivi dans les « Applications jamais regardées ».
+  le regard sur l’écran est mis en pause (`screen.paused`). Les règles sont celles de la capture
+  (`ScreenPrivacyPolicy`) : rien n’est suivi dans les « Applications jamais regardées » ni dans une fenêtre de navigation
+  privée, et les tracés se masquent tant qu’une telle fenêtre est au premier plan.
 - **Page.** `annotate.js` applique à chaque groupe de tracés une transformation (translation et échelle ; rotation et
   étirement pour une flèche entre deux ancres), avec une transition de 90 ms. Les légendes et numéros se déplacent sans
   changer de taille.

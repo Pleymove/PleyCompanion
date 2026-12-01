@@ -3,6 +3,7 @@ using OpenClicky.Core.Annotations;
 using OpenClicky.Core.Plugins.DrawStage;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
+using ScreenPrivacySettings = OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings;
 using Xunit;
 
 namespace OpenClicky.Core.Tests.Annotations;
@@ -396,11 +397,12 @@ public sealed class AnnotationTrackingTests
         public SightingState State = SightingState.Shown;
         public bool Covered;
         public readonly List<int> Released = [];
-        public IReadOnlyCollection<string>? Excluded;
+        public bool Withheld;
+        public ScreenPrivacySettings? Privacy;
 
-        public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, IReadOnlyCollection<string> excludedApps, CancellationToken cancellationToken)
+        public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, ScreenPrivacySettings privacy, CancellationToken cancellationToken)
         {
-            Excluded = excludedApps;
+            Privacy = privacy;
             return Task.FromResult<AnchorHold?>(new AnchorHold(7, Element, null));
         }
 
@@ -408,6 +410,8 @@ public sealed class AnnotationTrackingTests
             Task.FromResult<IReadOnlyDictionary<int, ElementSighting>>(handles.ToDictionary(h => h, _ => new ElementSighting(State, State == SightingState.Shown ? Element : null)));
 
         public bool IsCovered(int handle, ScreenRect globalBounds) => Covered;
+
+        public bool IsWithheld(ScreenPrivacySettings privacy) => Withheld;
 
         public void Release(int handle) => Released.Add(handle);
     }
@@ -417,10 +421,10 @@ public sealed class AnnotationTrackingTests
     {
         var tracker = new FakeTracker();
         var posted = new List<string>();
-        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ["KeePass.exe"]);
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
         await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
         Assert.Equal(1, tracking.Count);
-        Assert.Contains("KeePass.exe", tracker.Excluded!);
+        Assert.Contains("KeePass.exe", tracker.Privacy!.ExcludedApps);
 
         await tracking.PollAsync();
         Assert.Empty(posted); // nothing moved
@@ -442,5 +446,24 @@ public sealed class AnnotationTrackingTests
         Assert.Contains("\"state\":\"lost\"", posted[^1]);
         Assert.Equal(0, tracking.Count);
         Assert.Equal([7], tracker.Released);
+    }
+
+    [Fact]
+    public async Task APrivateOrExcludedWindowInFrontHidesTheMarksUntilItLeaves()
+    {
+        var tracker = new FakeTracker();
+        var posted = new List<string>();
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
+        await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
+
+        tracker.Withheld = true;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"hidden\"", Assert.Single(posted));
+        await tracking.PollAsync();
+        Assert.Single(posted); // said once
+
+        tracker.Withheld = false;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"visible\"", posted[^1]);
     }
 }

@@ -9,6 +9,7 @@
 using System.Text.Json.Nodes;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
+using OpenClicky.Core.ScreenUnderstanding;
 
 namespace OpenClicky.Core.Annotations;
 
@@ -42,9 +43,13 @@ public sealed record AnchorHold(int Handle, ScreenRect ElementBounds, ScrollMark
 /// <summary>La lecture de la géométrie des éléments, côté Windows (UI Automation et Win32, aucune capture).</summary>
 public interface IAnchorTracker
 {
-    /// <summary>L'élément sous <paramref name="globalBounds"/> à suivre, ou null (rien à suivre, application exclue de la
-    /// confidentialité, fenêtre de PleyCompanion lui-même).</summary>
-    Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, IReadOnlyCollection<string> excludedApps, CancellationToken cancellationToken);
+    /// <summary>L'élément sous <paramref name="globalBounds"/> à suivre, ou null (rien à suivre, application exclue ou
+    /// navigation privée selon <paramref name="privacy"/>, fenêtre de PleyCompanion lui-même).</summary>
+    Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, ScreenPrivacySettings privacy, CancellationToken cancellationToken);
+
+    /// <summary>Vrai quand la fenêtre au premier plan est de celles que la capture refuse (application exclue, navigation
+    /// privée) : la même règle que <see cref="ScreenPrivacyPolicy.Decide"/>, lue en Win32 seulement.</summary>
+    bool IsWithheld(ScreenPrivacySettings privacy);
 
     /// <summary>La lecture actuelle de chaque élément suivi (un appel UI Automation groupé par élément).</summary>
     Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken);
@@ -163,7 +168,7 @@ public sealed class AnnotationTracking : IDisposable
     private readonly Action<string> post;
     private readonly Action<string> log;
     private readonly Func<bool> stillWanted;
-    private readonly Func<IReadOnlyCollection<string>> excludedApps;
+    private readonly Func<ScreenPrivacySettings> privacy;
     private readonly CancellationTokenSource cancellation = new();
     private readonly object gate = new();
     private readonly Dictionary<string, Followed> anchors = new();
@@ -181,14 +186,14 @@ public sealed class AnnotationTracking : IDisposable
     /// <param name="post">Envoie un message à la page (appelé hors du thread de l'interface : à l'appelant de s'y ramener).</param>
     /// <param name="stillWanted">Faux quand l'explication n'est plus à l'écran ou que l'écran ne doit plus être regardé.</param>
     public AnnotationTracking(CompanionScreenCapture capture, IAnchorTracker tracker, Action<string> post, Action<string> log,
-                              Func<bool> stillWanted, Func<IReadOnlyCollection<string>> excludedApps)
+                              Func<bool> stillWanted, Func<ScreenPrivacySettings> privacy)
     {
         this.capture = capture;
         this.tracker = tracker;
         this.post = post;
         this.log = log;
         this.stillWanted = stillWanted;
-        this.excludedApps = excludedApps;
+        this.privacy = privacy;
     }
 
     public int Count { get { lock (gate) return anchors.Count; } }
@@ -201,7 +206,7 @@ public sealed class AnnotationTracking : IDisposable
         if (cancellation.IsCancellationRequested) return;
         var global = AnchorGeometry.ToGlobal(capture, rectInScreenshot);
         AnchorHold? hold;
-        try { hold = await tracker.AttachAsync(global, excludedApps(), cancellation.Token).WaitAsync(ReadTimeout, cancellation.Token).ConfigureAwait(false); }
+        try { hold = await tracker.AttachAsync(global, privacy(), cancellation.Token).WaitAsync(ReadTimeout, cancellation.Token).ConfigureAwait(false); }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException) { hold = null; }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -229,7 +234,7 @@ public sealed class AnnotationTracking : IDisposable
             {
                 var fast = DateTimeOffset.UtcNow - lastMovement < FastFor;
                 await Task.Delay(fast ? FastPeriod : IdlePeriod, cancellation.Token).ConfigureAwait(false);
-                if (!stillWanted() || DateTimeOffset.UtcNow - startedAt > LongestFollow)
+                if (!stillWanted() || privacy().Paused || DateTimeOffset.UtcNow - startedAt > LongestFollow)
                 {
                     log("annotation: following stopped (the explanation is gone, or looking at the screen is paused)");
                     break;
@@ -254,6 +259,14 @@ public sealed class AnnotationTracking : IDisposable
         Followed[] list;
         lock (gate) list = [.. anchors.Values];
         if (list.Length == 0) return;
+        if (tracker.IsWithheld(privacy()))
+        {
+            // Une application exclue ou une fenêtre privée au premier plan : rien n'est lu, les tracés se masquent.
+            var hidden = list.Where(item => item.Sent == FollowState.Visible).ToList();
+            foreach (var item in hidden) (item.Sent, item.SentRect) = (FollowState.Hidden, null);
+            if (hidden.Count > 0) post(AnchorFollow.Message(hidden.Select(item => (item.Anchor.Id, FollowState.Hidden, (ScreenRect?)null))));
+            return;
+        }
         IReadOnlyDictionary<int, ElementSighting> sightings;
         try
         {
