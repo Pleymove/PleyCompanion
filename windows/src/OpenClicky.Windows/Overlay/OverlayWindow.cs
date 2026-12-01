@@ -362,6 +362,7 @@ public sealed class OverlayWindow : Window
 
     private bool IsEclat => PointerTriangleView.CurrentStyle == PointerStyle.Eclat;
     private const double EclatFollowResponse = 0.18;
+    private const int AccompanyHoldMilliseconds = 1600;
     private const double EclatFollowDamping = 0.88;
 
     private static readonly DropShadowEffect BubbleShadow = MakeBubbleShadow();
@@ -1073,7 +1074,9 @@ public sealed class OverlayWindow : Window
         var current = TargetPresentation.Decide(model.DetectedElementBubbleText, model.TargetBounds, model.TargetConfidence, screenFrame,
             screen.Scale, PhraseRandom.Next(OverlayTexts.PointPhraseKeys.Count), zoneRadius: model.TargetZoneRadius);
         presentation = current;
-        switch (current.Mark)
+        // Following speech (PointingTarget.Accompany): no mark, no bubble, a short pause, then back unless sent on.
+        var accompanies = model.TargetAccompanies;
+        switch (accompanies ? (TargetMark?)null : current.Mark)
         {
             case TargetMark.Frame when current.FrameRect is { } frameRect:
                 var topLeft = ToLocal(new ScreenPoint(frameRect.X, frameRect.Y));
@@ -1088,7 +1091,7 @@ public sealed class OverlayWindow : Window
                 break;
         }
 
-        var pointerPhrase = current.BubbleText;
+        var pointerPhrase = accompanies ? "" : current.BubbleText;
         var enumerator = System.Globalization.StringInfo.GetTextElementEnumerator(pointerPhrase);
         var isFirstCharacter = true;
         while (enumerator.MoveNext())
@@ -1103,10 +1106,10 @@ public sealed class OverlayWindow : Window
             }
             await Task.Delay(TimeSpan.FromSeconds(0.03 + PhraseRandom.NextDouble() * 0.03));
         }
-        Announce(pointerPhrase);
+        if (pointerPhrase.Length > 0) Announce(pointerPhrase);
 
-        // Hold 3 s, then fly back (unless retargeted since).
-        await Task.Delay(3000);
+        // Hold 3 s (1.6 s when following speech), then fly back (unless retargeted since).
+        await Task.Delay(accompanies ? AccompanyHoldMilliseconds : 3000);
         if (isClosed || buddyNavigationMode != BuddyNavigationMode.PointingAtTarget || pointingGeneration != generation) return;
         // The Settings tour keeps the pointer on each row while its line is said.
         if (model.PointerStaysOnTarget) return;
