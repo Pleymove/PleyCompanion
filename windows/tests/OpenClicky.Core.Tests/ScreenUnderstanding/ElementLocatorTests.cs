@@ -40,6 +40,18 @@ public class ElementLocatorTests
     }
 
     [Fact]
+    public async Task TextInsideAControlIsFramedWithTheWholeControl()
+    {
+        var controls = new[] { Control("Button", "Nouveau", 390, 72, 80, 30), Control("Pane", "Barre de commandes", 0, 60, 1280, 50) };
+        var found = await Locate(new ElementQuery("Nouveau", Near: new ScreenPoint(380, 120)), [Line("Nouveau", 400, 80, 60)], controls);
+
+        Assert.Equal(ElementSource.Ocr, found!.Source);
+        Assert.Equal(new ScreenRect(390, 72, 80, 30), found.BoundsInScreenshot);
+        // The point stays on the text that was read.
+        Assert.Equal(new ScreenPoint(430, 87), found.PointInScreenshot);
+    }
+
+    [Fact]
     public async Task AMatchOnOneWordOfTheHintIsOnlyMedium()
     {
         var found = await Locate(new ElementQuery("Joindre un fichier", Near: new ScreenPoint(600, 100)), [Line("Joindre", 590, 90, 50)]);

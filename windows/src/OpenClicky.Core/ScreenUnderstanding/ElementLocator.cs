@@ -126,6 +126,10 @@ public static class ElementLocator
             {
                 var point = match.Center;
                 var bounds = match.Box.IsEmpty ? (ScreenRect?)null : match.Box;
+                // The text sits in a control UI Automation already read: frame the control (the whole button), not
+                // only its caption. Only a reading that is done is used; the OCR never waits for UI Automation.
+                if (snapshot.Controls.IsCompletedSuccessfully
+                    && ControlAround(point, elementText, snapshot.Controls.Result) is { } control) bounds = control;
                 var confidence = match.MatchesWholeHint ? PointingConfidence.High : PointingConfidence.Medium;
                 var resolution = query.Near is { } && query.Nth <= 0
                     ? $"snapped to \"{match.Text}\" ({Formatted(point.X)}, {Formatted(point.Y)}, {Formatted(match.Distance)} px away)"
@@ -205,6 +209,21 @@ public static class ElementLocator
         if (wholeLines.Count == 1) return Measured(wholeLines[0], null);
         if (wholeLines.Count == 0 && all.Count == 1) return Measured(all[0], null);
         return null;
+    }
+
+    /// <summary>The smallest control whose rectangle holds <paramref name="point"/> and whose caption is
+    /// <paramref name="text"/> (or carries it as a word), no larger than a quarter of the screen.</summary>
+    internal static ScreenRect? ControlAround(ScreenPoint point, string text, IReadOnlyList<AccessibleElementCandidate> controls)
+    {
+        var needle = AccessibleElementLocator.Normalize(text);
+        if (needle.Length == 0) return null;
+        return controls
+            .Where(control => control.Bounds is { IsEmpty: false } rect && rect.Contains(point)
+                              && AccessibleElementLocator.CandidateCarriesCaption(control, needle))
+            .Select(control => control.Bounds!.Value)
+            .OrderBy(rect => rect.Width * rect.Height)
+            .Cast<ScreenRect?>()
+            .FirstOrDefault();
     }
 
     private static ScreenTextMatch Measured(ScreenTextMatch match, ScreenPoint? near) =>
