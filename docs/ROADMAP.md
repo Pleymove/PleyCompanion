@@ -165,15 +165,17 @@ Stabilité, latence de bout en bout (voix → réponse → voix), consommation a
 
 ### 🚧 Missions parallèles (1er décembre 2026)
 
+Les branches portent les noms imposés par l’outil de développement (`claude/project-thread-…`) plutôt que `feat/…`. État au 1er décembre 2026, 9 h 20 (heure de Paris).
+
 Décision de Pierre : exploiter le quota Claude disponible pour mener plusieurs missions indépendantes en parallèle, sans consommation d’API payante supplémentaire. La refonte du curseur reste prioritaire. Aucune mission secondaire ne change un numéro de version ni ne publie de release ; chacune est intégrée puis distribuée par le canal Bêta, avec l’accord de Pierre.
 
 | Mission | Branche | Avancement | Dépendances | Résultat attendu |
 |---|---|---|---|---|
-| 1 · Refonte du curseur (priorité) | `claude/project-thread-6lhwdd` ([PR #17](https://github.com/Pleymove/PleyCompanion/pull/17)) | 🚧 beta.1 refusée, beta.2 en préparation | Maquette d’origine | `0.13.0-beta.2`, captures et démonstrations animées |
-| 2 · Draw & Explain | `feat/draw-explain` | 🚧 démarrage, audit | Interfaces partagées avec le curseur et les notes flottantes | Dessins explicatifs réactivés et confinés |
-| 3 · Pley Notes | `feat/pley-notes` | 🚧 démarrage | Coordonne les fichiers communs | Notes rapides flottantes, réponses IA conservables |
-| 4 · Quicklinks | `feat/quicklinks` | 🚧 démarrage | Intégration au launcher par Pley Notes | Liens rapides depuis Alt + Espace |
-| 5 · Snippets | `feat/snippets` | 🚧 démarrage | Intégration au launcher par Pley Notes ; collage existant | Extraits de texte depuis le launcher |
+| 1 · Refonte du curseur (priorité) | `claude/project-thread-6lhwdd` ([PR #17](https://github.com/Pleymove/PleyCompanion/pull/17)) | 🚧 beta.1 refusée, refonte en cours pour la beta.2 | Maquette d’origine `curseur-anime.html`, conservée dans les fichiers du projet Claude | `0.13.0-beta.2`, captures et démonstrations animées |
+| 2 · Draw & Explain | `claude/project-thread-tmvc8g` ([PR #20](https://github.com/Pleymove/PleyCompanion/pull/20), brouillon) | 🚧 en cours, CI Windows en cours | Interfaces partagées avec le curseur et les notes flottantes | Dessins explicatifs réactivés et confinés |
+| 3 · Pley Notes | `claude/project-thread-6zo4d3` ([PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), brouillon) | 🚧 en cours, CI Windows en cours | Coordonne les fichiers communs ; intègre le contrat commun du launcher et les Quicklinks | Notes rapides flottantes, réponses IA conservables |
+| 4 · Quicklinks | `claude/project-thread-28re71` ([PR #19](https://github.com/Pleymove/PleyCompanion/pull/19), brouillon) | 🚧 module isolé, CI Windows en cours | Intégration au launcher par Pley Notes | Liens rapides depuis Alt + Espace |
+| 5 · Snippets | pas encore de PR | 🚧 démarrage | Intégration au launcher par Pley Notes ; collage existant | Extraits de texte depuis le launcher |
 
 **Propriété des fichiers.** La mission Pley Notes est la seule à modifier les fichiers communs : launcher, paramètres, `AppComposition.cs`, ressources graphiques `Pley.*` et workflows. Les autres missions livrent leurs composants séparément et lui confient leur branchement. Le curseur garde ses fichiers dans la PR #17. Le curseur, les dessins et les notes flottantes partagent des interfaces définies à l’avance.
 
