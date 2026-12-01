@@ -49,6 +49,7 @@ Aucune PR n’est fusionnée sans l’autorisation explicite de Pierre.
 | `windows/tests/OpenClicky.Core.Tests` | Tests xUnit de Core | Actif |
 | `windows/installer`, `windows/scripts` | Packaging Velopack, tests de mise à niveau, sondes | Actif |
 | `.github/workflows/windows-release.yml` | Build, tests, installateur, mise à niveau, captures et mesures sur `windows-2025` | Actif |
+| `.github/workflows/windows-required.yml` | Vérification `windows-required` sur chaque PR, qui reprend le résultat de `windows-release.yml` | Actif |
 | `.github/workflows/test.yml`, `.github/workflows/macos.yml` | Contrôles TypeScript et Linux sur chaque PR ; app macOS héritée à la main ou si `macos/` change ([gouvernance GitHub](docs/gouvernance-github.md)) | Actif |
 | `docs/ROADMAP.md`, `docs/etudes/` | Feuille de route et études préparatoires | Actif |
 | `macos/`, `linux/`, `agent/`, `backend/` | Code hérité d’OpenClicky | Hérité, ne pas modifier sans besoin explicite |
@@ -99,7 +100,7 @@ Documentation technique Windows :
 4. **Conventions C#** de [windows/PORTING.md](windows/PORTING.md). Noms de champs JSON compatibles. Pas de nouveau paquet NuGet sans justification dans la PR. SDK .NET et CLI Velopack épinglés, CLI et référence NuGet Velopack mis à jour ensemble. Restauration en mode verrouillé (`packages.lock.json`).
 5. **Identité distincte d’OpenClicky** : package `PleyCompanion.Windows`, données `%LOCALAPPDATA%\PleyCompanion`, canal `pleycompanion-win-x64`.
 6. **Préserver** la licence MIT, les crédits d’OpenClicky et des contributeurs amont, ainsi que les instructions locales comme [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md).
-7. **Revue indépendante par Codex, non bloquante.** Codex relit chaque PR selon la section « Code Review Rules » ci-dessous. L’agent auteur lit et traite chacune de ses remarques (corrigée, refusée avec une raison, ou reportée) avant de demander la fusion, et le résume dans la PR. Un test n’est jamais désactivé pour satisfaire une remarque. Détails : [docs/gouvernance-github.md](docs/gouvernance-github.md).
+7. **Revue indépendante par Codex, non bloquante.** Codex relit chaque PR selon la section « Code Review Rules » ci-dessous, sur une seule demande par PR prête à intégrer (règle d’économie dans [CLAUDE.md](CLAUDE.md)). L’agent auteur lit et traite chacune de ses remarques (corrigée, refusée avec une raison, ou reportée) avant de demander la fusion, et le résume dans la PR. Un test n’est jamais désactivé pour satisfaire une remarque. Détails : [docs/gouvernance-github.md](docs/gouvernance-github.md).
 
 ## Livrer une version Windows
 

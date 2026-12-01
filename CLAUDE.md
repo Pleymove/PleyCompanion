@@ -36,7 +36,11 @@ Claude assure la direction technique de PleyCompanion depuis le 30 novembre 2026
 
 Codex relit les PR en lecteur indépendant, selon la section « Code Review Rules » d’[AGENTS.md](AGENTS.md). Sa revue est consultative : elle ne bloque jamais la fusion, mais aucune fusion n’est demandée à Pierre avant que ses remarques soient traitées.
 
-1. **Demander et attendre la revue.** La revue automatique de Codex part quand une PR est ouverte pour revue ou passe de brouillon à prête, pas sur un brouillon. Pour une PR en brouillon, et après chaque lot de corrections important, commenter `@codex review`, une seule fois par lot, jamais à chaque commit. Codex réagit avec 👀, tient à jour un commentaire « Codex Review Summary », puis publie ses remarques ou un commentaire « Didn't find any major issues » (réaction 👍).
+1. **Demander la revue avec économie.** Le quota de Codex est limité et s’applique à toutes les missions :
+   - **une seule** demande `@codex review` par PR, quand elle est prête à intégrer (code complet, CI verte), pas pendant le développement ;
+   - **une seule** nouvelle demande après des changements majeurs à la suite de cette revue (nouvelle logique, nouveau fichier de code, changement de workflow ou de données), jamais pour des corrections mineures, de la documentation ou à chaque commit ;
+   - la revue automatique part aussi quand une PR passe de brouillon à prête : dans ce cas, ne pas la redemander ;
+   - Codex réagit avec 👀, tient à jour un commentaire « Codex Review Summary », puis publie ses remarques ou « Didn't find any major issues » (réaction 👍). Attendre ce résultat avant de demander la fusion à Pierre.
 2. **Lire toutes ses remarques** par l’API REST, en filtrant sur le compte `chatgpt-codex-connector[bot]` (filtre ci-dessous sur `codex`) :
    - revues : `gh api "repos/Pleymove/PleyCompanion/pulls/<n>/reviews?per_page=100"` ;
    - commentaires de ligne : `gh api "repos/Pleymove/PleyCompanion/pulls/<n>/comments?per_page=100"` ;
