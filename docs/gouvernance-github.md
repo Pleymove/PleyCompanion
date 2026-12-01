@@ -48,7 +48,7 @@ Quand le support macOS redeviendra une priorité : rendre `DictationTakeControll
 
 Codex (OpenAI Codex Code Review) relit les PR en lecteur indépendant. Il lit la section `## Code Review Rules` de [AGENTS.md](../AGENTS.md), qui liste ce qu’il doit vérifier en priorité : régressions, sécurité, confidentialité, fuites de mémoire, performances, threading WPF, conservation des données et qualité des mises à jour. Les fichiers `AGENTS.md` plus proches du code (comme `macos/OpenClicky/AGENTS.md`) s’ajoutent pour leur dossier.
 
-- **Déclenchement** : revue automatique activée par Pierre dans les réglages de Codex, ou commentaire `@codex review` sur la PR. Codex réagit avec 👀 puis publie une revue GitHub. Sur GitHub, il ne signale que les problèmes P0 et P1.
+- **Déclenchement** : revue automatique à l’ouverture d’une PR prête pour revue ou au passage de brouillon à prête, ou commentaire `@codex review` (indispensable pour une PR en brouillon). Codex, compte `chatgpt-codex-connector[bot]`, réagit avec 👀, tient à jour un commentaire « Codex Review Summary », puis publie ses remarques ou « Didn't find any major issues » (👍). Sur GitHub, il ne signale que les problèmes P0 et P1. Première revue dans ce dépôt : PR #30, aucune remarque majeure.
 - **Non bloquant** : Codex n’est pas une vérification requise. Ses remarques sont lues et traitées avant de demander la fusion, mais la décision reste à Pierre.
 - **Traitement** : procédure dans [CLAUDE.md](../CLAUDE.md), section « Revue Codex ». Chaque remarque est corrigée, refusée avec une raison écrite dans le fil, ou reportée et notée dans la PR. Le compte rendu de la PR contient une section « Revue Codex ».
 
