@@ -239,6 +239,15 @@ public static class TeacherPlugin
         }
     }
 
+    /// <summary>Whether the reply should also be written because they cannot hear it (TeacherListening): a typed question,
+    /// muted or low sound. The written answer window shows it (CompanionManager.Notes); the handwritten note below is
+    /// only for when that window is not available.</summary>
+    public static bool TheyCannotHear(bool questionWasTyped) =>
+        IsEnabled && TeacherListening.AnswersShouldBeWritten(questionWasTyped, TeacherBoard.Shared.CurrentOutput());
+
+    /// <summary>A lesson or a drawing already shows this question's answer.</summary>
+    public static bool QuestionHasLesson => TeacherBoard.Shared.QuestionHasLesson;
+
     /// <summary>When they cannot hear (TeacherListening), a reply that brought no lesson is written on the screen as a
     /// handwritten note, so a muted or noisy room still gets the answer.</summary>
     public static void WriteAnswerIfTheyCannotHear(string answer, bool questionWasTyped, CompanionScreenCapture? capture)

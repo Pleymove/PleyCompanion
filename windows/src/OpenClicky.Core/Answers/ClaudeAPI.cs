@@ -528,7 +528,13 @@ public sealed class ClaudeAPI
                 case "content_block_stop":
                     if (!open.Remove(index, out var tool)) continue;
                     var raw = tool.Json.Length == 0 ? "{}" : tool.Json.ToString();
-                    if (JsonHelpers.TryParse(raw) is not JsonObject argumentsObject) continue;
+                    if (JsonHelpers.TryParse(raw) is not JsonObject argumentsObject)
+                    {
+                        // Cut off by max_tokens: a written answer still shows the part already written.
+                        if (tool.Name == WrittenAnswer.ToolName && WrittenAnswer.SalvageArguments(raw) is { } salvaged)
+                            calls.Add(new ClaudeToolCall(tool.Id, tool.Name, salvaged));
+                        continue;
+                    }
                     calls.Add(new ClaudeToolCall(tool.Id, tool.Name, AnswerProviderHttpSupport.ToolArguments(argumentsObject)));
                     break;
             }

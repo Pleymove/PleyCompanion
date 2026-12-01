@@ -489,9 +489,16 @@ public sealed class OpenAIChatStreamAccumulator
         {
             if (partialToolCall.FunctionName.Length == 0) continue;
             var argumentsJsonText = partialToolCall.ArgumentsJsonText.Length == 0 ? "{}" : partialToolCall.ArgumentsJsonText.ToString();
-            if (JsonHelpers.TryParse(argumentsJsonText) is not JsonObject argumentsObject) continue;
+            var callId = partialToolCall.Id.Length == 0 ? $"call-{toolCallIndex}" : partialToolCall.Id;
+            if (JsonHelpers.TryParse(argumentsJsonText) is not JsonObject argumentsObject)
+            {
+                // Cut off by the token limit: a written answer still shows the part already written.
+                if (partialToolCall.FunctionName == WrittenAnswer.ToolName && WrittenAnswer.SalvageArguments(argumentsJsonText) is { } salvaged)
+                    toolCalls.Add(new ClaudeToolCall(callId, partialToolCall.FunctionName, salvaged));
+                continue;
+            }
             toolCalls.Add(new ClaudeToolCall(
-                partialToolCall.Id.Length == 0 ? $"call-{toolCallIndex}" : partialToolCall.Id,
+                callId,
                 partialToolCall.FunctionName,
                 AnswerProviderHttpSupport.ToolArguments(argumentsObject)));
         }

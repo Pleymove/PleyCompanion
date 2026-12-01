@@ -49,6 +49,32 @@ public sealed partial class CompanionManager
     /// compréhension de l'écran (ScreenElements : fenêtres, UI Automation, OCR), sans appel à Claude.</summary>
     public IScreenElementFinder? AnnotationElementFinder { get; set; }
 
+    /// <summary>Annotation contextuelle, lot A2 : lit la géométrie des éléments annotés (UI Automation, Win32) pour que les
+    /// tracés les suivent. Null : les tracés restent où ils ont été dessinés.</summary>
+    public IAnchorTracker? AnnotationTracker { get; set; }
+
+    /// <summary>Le suivi des ancres de l'explication annotée affichée (une à la fois).</summary>
+    private AnnotationTracking? annotationTracking;
+
+    /// <summary>Les tracés suivent leurs éléments (préférence, activée par défaut).</summary>
+    private bool AnnotationsFollow => AnnotationTracker is not null && preferences.GetBool(AnnotationIntent.FollowPreferenceKey, defaultValue: true);
+
+    /// <summary>Le suivi pour une nouvelle explication annotée : il s'arrête quand elle quitte la scène, ou quand l'écran ne doit
+    /// plus être regardé (« Ne pas regarder l'écran »).</summary>
+    private AnnotationTracking? StartAnnotationTracking(CompanionScreenCapture capture)
+    {
+        if (!AnnotationsFollow || AnnotationTracker is not { } tracker) return null;
+        var stage = DrawStageController.Shared;
+        AnnotationTracking? tracking = null;
+        tracking = new AnnotationTracking(capture, tracker,
+            message => services.MainThread.Post(() => { if (ReferenceEquals(annotationTracking, tracking)) stage.Surface?.Post(message); }),
+            AppLog.Write,
+            () => ReferenceEquals(annotationTracking, tracking) && stage.IsShowing && (annotationUp is null || AnnotationOnStage is not null),
+            // Les mêmes réglages que la capture : pause, applications exclues, navigation privée (ScreenPrivacyPolicy).
+            () => OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.Load(preferences));
+        return tracking;
+    }
+
     /// <summary>L'explication annotée affichée sur la scène (sa question et ses phrases), tant qu'elle y est.</summary>
     private (DrawnAnswer Drawing, string Question, IReadOnlyList<string> Lines)? annotationUp;
 
@@ -189,6 +215,9 @@ public sealed partial class CompanionManager
         var drawingUp = annotating || AnnotationOnStage is not null ? null : DrawingUpOn(capture);
         if (drawingUp is null) stage.ClearIfShowing("a new answer on the stage");
         annotationUp = null;
+        annotationTracking?.Dispose();
+        annotationTracking = annotating ? StartAnnotationTracking(capture) : null;
+        var tracking = annotationTracking;
         var wantsADrawing = asked || annotating || DrawStageLesson.WantsADrawing(transcript) || TeacherQuestion.IsTeachingQuestion(transcript);
         AppLog.Write($"draw: answering by {(annotating ? "annotating the screen" : "drawing")} ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} canvas"
             + (drawingUp is null ? ")" : $", a follow-up to the drawing up ({drawingUp.Lines.Count} lines))"));
@@ -211,7 +240,7 @@ public sealed partial class CompanionManager
         // Les ancres de l'annotation sont cherchées sur la capture de la question, pendant que Claude écrit.
         using var annotation = annotating
             ? new AnnotationSession(capture, AnnotationElementFinder ??= new ScreenElementsAdapter(ScreenElements),
-                services.MainThread.Post, AppLog.Write)
+                services.MainThread.Post, AppLog.Write, tracking is null ? null : tracking.Attach)
             : null;
         if (annotation is not null)
         {

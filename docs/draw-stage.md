@@ -155,7 +155,9 @@ A question about what is on the screen ("explique-moi ce tableau") is answered o
 what it talks about and the app finds it on the PC (`Core/Annotations`, OCR for now, OCR + UI Automation from 0.13.2).
 Marks on an anchor wait (1 s at most) for the app's reply and are drawn by hand in violet (`annotate.js`), never with
 more precision than was found: an element gets its outline, a point a small ring, an estimate a dashed loop
-"environ ici", and a thing not found nothing. Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
+"environ ici", and a thing not found nothing. A kept explanation follows its elements when the page scrolls or the
+window moves (`anchorsMoved`, lot A2), from UI Automation rectangles only, without new captures.
+Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
 
 | Call | Draws |
 |---|---|
@@ -163,6 +165,22 @@ more precision than was found: an element gets its outline, a point a small ring
 | `area(x, y, w, h)`, `words(a, text)` | an anchor on a part with no text (a zone), words inside another anchor |
 | `underline(a)`, `circle(a)`, `highlight(a)` | a wobbly underline, a loose loop, a marker sweep on the anchor |
 | `arrowTo(a, {from})`, `note(a, words, {side})`, `badge(a, n)`, `cursorTo(a)` | a curved arrow, a note in a graphite bubble, a numbered dot, the pointer |
+
+### Rendu des traits (PleyCompanion)
+
+> Commun aux dessins (Draw & Explain) et aux annotations, dans `stage.js` (`inkStroke`). Un trait plein n’est plus une
+> ligne d’épaisseur constante mais un contour rempli : plus fin là où le crayon se pose et se lève, avec une légère
+> pression qui varie le long du trait. Ces variations, comme le tremblé, viennent d’une graine tirée des points du
+> trait : le même dessin est identique à chaque fois (aucun `Math.random`). Le trait se découvre par un masque le long
+> de son milieu, à la vitesse d’une main : départ lent, plus rapide en ligne droite, ralenti dans les virages, fin
+> adoucie (Web Animations à images clés, donc compatible avec l’horloge virtuelle de la vidéo et le lecteur exporté).
+> Un trait qui repasse près de lui-même (une boucle qui se referme) est découvert en plusieurs morceaux, pour que sa fin
+> n’apparaisse jamais en avance ; chaque masque est retiré dès que son morceau est tracé, rien de coûteux ne reste.
+> Formes : cercles aux rondeurs régulières dont les extrémités se croisent, côtés longs légèrement bombés, flèches à
+> pointe en deux gestes (un trait vers la pointe, un trait qui en repart) dont le halo passe sous la tige. Un trait en
+> pointillés reste une ligne régulière. « Réduire les animations » : chaque trait apparaît en fondu, sans tracé.
+> Vérifier : `drawstage-probe.mjs … traits` (planches du crayon au travail et fin, clair, sombre, contraste élevé,
+> sans animation).
 
 ### Graphs and timelines
 

@@ -20,11 +20,15 @@ public sealed class AnnotationSession : IDisposable
     private readonly Action<string> log;
     private readonly CancellationTokenSource cancellation = new();
     private readonly ConcurrentDictionary<string, AnchorReply> replies = new();
+    private readonly Action<string, ScreenRect>? anchored;
     private int asked;
 
     /// <param name="onMainThread">Exécute une action sur le thread de l'interface (les réponses à la page y sont envoyées).</param>
-    public AnnotationSession(CompanionScreenCapture capture, IScreenElementFinder? finder, Action<Action> onMainThread, Action<string> log)
+    /// <param name="anchored">Une ancre retrouvée (son rectangle dans la capture), à suivre ensuite (AnnotationTracking).</param>
+    public AnnotationSession(CompanionScreenCapture capture, IScreenElementFinder? finder, Action<Action> onMainThread, Action<string> log,
+                             Action<string, ScreenRect>? anchored = null)
     {
+        this.anchored = anchored;
         this.capture = capture;
         this.onMainThread = onMainThread;
         this.log = log;
@@ -84,6 +88,11 @@ public sealed class AnnotationSession : IDisposable
         replies[request.Id] = reply;
         // Le texte cherché n'est pas journalisé : il vient de l'écran de la personne.
         log($"annotation: anchor {request.Id} → {reply.Precision.ToString().ToLowerInvariant()} ({reply.Source}) in {(DateTimeOffset.UtcNow - startedAt).TotalMilliseconds:0} ms");
+        if (reply.Precision != AnchorPrecision.Lost && reply.Rect is { } rect)
+        {
+            try { anchored?.Invoke(request.Id, rect); }
+            catch (Exception error) when (error is not OutOfMemoryException) { log($"annotation: anchor {request.Id} not followed ({error.GetType().Name})"); }
+        }
         var json = reply.ToJson();
         onMainThread(() => post(json));
     }

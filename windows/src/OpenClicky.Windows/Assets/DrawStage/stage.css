@@ -70,6 +70,21 @@ html, body {
   stroke-linejoin: round;
 }
 
+/* The pen's strokes are filled outlines (stage.js inkStroke: thinner where the pen lands and lifts). The white halo
+   pieces sit in one layer whose opacity is applied once, so two pieces of a stroke never show a darker seam. */
+#stage .ink-halo {
+  opacity: 0.85;
+}
+
+#stage .ink-halo path {
+  fill: #ffffff;
+  stroke: none;
+}
+
+#stage .ink {
+  stroke: none;
+}
+
 #stage .fade {
   opacity: 0;
 }
@@ -287,15 +302,21 @@ body.pip #tools button { padding: 5px 7px; }
 }
 
 /* Anchored annotations on the real screen (annotate.js): violet ink over a graphite halo, notes in graphite bubbles
-   (Pley.Bubble.Surface #211F2B, Pley.Bubble.Border #454050, Pley.Accent #C5ACFF, Pley.Cursor.Deep #8E6BF2). */
+   (#17161E at 90 %, Pley.Bubble.Border #454050, Pley.Accent #C5ACFF, Pley.Cursor.Deep #8E6BF2), as the written answers'
+   bubbles. A solid stroke is a filled outline (.a-ink, its halo pieces in one .a-ink-halo layer: stage.js inkStroke);
+   a dashed one (an estimate, « environ ici ») stays a plain stroke (.a-pen over .a-halo). */
 #stage .a-halo, #stage .a-pen {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+#stage .a-ink, #stage .a-ink-halo path {
+  stroke: none;
+}
+
 #stage .a-note-text, #stage .a-badge-text {
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-weight: 600;
   paint-order: normal;
   stroke: none;
@@ -303,6 +324,13 @@ body.pip #tools button { padding: 5px 7px; }
 
 #stage .a-badge-text {
   font-weight: 700;
+}
+
+/* Marks follow their things on the screen (lot A2): a short glide between two readings, a fade while hidden. */
+#stage .a-mark {
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition: transform 0.09s linear, opacity 0.18s ease;
 }
 
 /* The annotations fade out a few seconds after the explication, unless they are kept. */
@@ -315,13 +343,16 @@ body.pip #tools button { padding: 5px 7px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #stage { transition: none; }
+  #stage, #stage .a-mark { transition: none; }
 }
 
 /* Windows high contrast: the system's highlight colour for the ink, its own colours for the notes. */
 @media (forced-colors: active) {
   #stage .a-pen { stroke: Highlight; }
   #stage .a-halo { stroke: Canvas; stroke-opacity: 1; }
+  #stage .a-ink { fill: Highlight; }
+  #stage .a-ink-halo { opacity: 1; }
+  #stage .a-ink-halo path { fill: Canvas; }
   #stage .a-sweep { fill: Highlight; fill-opacity: 0.35; }
   #stage .a-note rect { fill: Canvas; fill-opacity: 1; stroke: CanvasText; }
   #stage .a-note .a-note-accent { fill: Highlight; }

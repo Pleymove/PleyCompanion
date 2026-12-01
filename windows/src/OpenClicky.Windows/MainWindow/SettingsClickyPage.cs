@@ -32,6 +32,8 @@ internal sealed partial class SettingsRowFactory
                         rate => services.Preferences.Set(OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.PreferenceKey, rate), 200)));
             case OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey:
                 return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey, true);
+            case OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey:
+                return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey, true);
             case "clicky.pointerColor":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(PointerLook.Colors.Select(color => (color.Name, color.Title)),

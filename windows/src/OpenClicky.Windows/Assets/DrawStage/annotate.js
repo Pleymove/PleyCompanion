@@ -16,7 +16,7 @@ window.PleyAnnotate = (function () {
   // Pley.Cursor.Light / Pley.Accent → Pley.Cursor.Deep, over a graphite halo (Pley.Cursor.Outline); Pley.Bubble.*.
   const INK_FROM = '#C5ACFF', INK_TO = '#8E6BF2', HALO = '#17161E', HALO_OPACITY = 0.35;
   const SWEEP = '#C5ACFF', SWEEP_OPACITY = 0.28;
-  const BUBBLE = '#211F2B', BUBBLE_BORDER = '#454050', BUBBLE_TEXT = '#F5F2FC';
+  const BUBBLE = '#17161E', BUBBLE_OPACITY = 0.9, BUBBLE_BORDER = '#454050', BUBBLE_TEXT = '#F5F2FC'; // as the written answers' bubbles
   const HOLD_SECONDS = 1.0;       // how long a due mark waits for its anchor before it is left out
   const CURSOR_GAP_SECONDS = 1.2; // the pointer moves on its own at most this often
   const FADE_AFTER_SECONDS = 8;   // AnnotationIntent.FadeAfterSeconds
@@ -30,6 +30,7 @@ window.PleyAnnotate = (function () {
   let lastCursorAt = -Infinity;
   let notes = [];                 // the note bubbles' boxes, kept apart
   let annotated = [];             // {text, kind} for Pley Notes
+  let placed = [];                // drawn marks that follow their anchors: {group, kind, anchor, from, origin, fromOrigin, to}
   let asked = 0, uid = 0;
   let kept = false, fadeTimer = 0, closeTimer = 0;
 
@@ -53,6 +54,7 @@ window.PleyAnnotate = (function () {
     lastCursorAt = -Infinity;
     notes = [];
     annotated = [];
+    placed = [];
     asked = 0;
     kept = false;
     clearTimeout(fadeTimer);
@@ -128,11 +130,11 @@ window.PleyAnnotate = (function () {
     }
     const target = anchors.get(mark.anchor);
     if (!waiting) return target.reply.precision === 'lost' ? 'skip' : 'paint';
-    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
     if (mark.heldSince == null) mark.heldSince = t;
     if (t - mark.heldSince < HOLD_SECONDS) return 'wait';
     kit.log(`annotation: a ${mark.do.slice(2)} mark waited ${HOLD_SECONDS} s for its anchor and was left out`);
-    return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
   }
 
   // ------------------------------------------------------------------ timing
@@ -166,54 +168,64 @@ window.PleyAnnotate = (function () {
     return `url(#${id})`;
   }
 
-  // One pen stroke: a graphite halo under the violet line, both drawn from start to end.
-  function pen(group, d, ink, width, seconds, delay, dashed) {
+  // One pen stroke through pts: a graphite halo under the violet line, drawn by hand from start to end (stage.js
+  // inkStroke: thinner where the pen lands and lifts, slower in the bends), or faded in with « Réduire les animations ».
+  // A dashed stroke (an estimate) stays an even line, faded in.
+  function pen(group, pts, ink, width, seconds, delay, dashed, shape) {
+    if (!dashed) {
+      return kit.inkStroke(group, pts, Object.assign({ width, color: ink, halo: HALO, haloOpacity: HALO_OPACITY, haloWidth: px(3), seconds, delay,
+        penClass: 'a-ink', haloClass: 'a-ink-halo', fade: reducedMotion() }, shape || {}));
+    }
+    const d = kit.smoothPath(pts);
     const halo = kit.el('path', { d, class: 'a-halo', stroke: HALO, 'stroke-opacity': HALO_OPACITY, 'stroke-width': width + px(3) });
     const line = kit.el('path', { d, class: 'a-pen', stroke: ink, 'stroke-width': width });
-    if (dashed) for (const path of [halo, line]) path.setAttribute('stroke-dasharray', `${px(7)} ${px(6)}`);
+    for (const path of [halo, line]) path.setAttribute('stroke-dasharray', `${px(7)} ${px(6)}`);
     group.appendChild(halo);
     group.appendChild(line);
-    if (dashed || reducedMotion()) {
-      for (const path of [halo, line]) path.animate([{ opacity: 0 }, { opacity: dashed ? 0.6 : 1 }],
-        { duration: Math.max(120, seconds * 1000), delay: (delay || 0) * 1000, fill: 'both' });
-      return;
-    }
-    for (const path of [halo, line]) {
-      const total = path.getTotalLength() + 2;
-      path.style.strokeDasharray = `${total} ${total}`;
-      path.animate([{ strokeDashoffset: total }, { strokeDashoffset: 0 }],
-        { duration: seconds * 1000, delay: (delay || 0) * 1000, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'both' });
-    }
+    for (const path of [halo, line]) path.animate([{ opacity: 0 }, { opacity: 0.6 }],
+      { duration: Math.max(120, seconds * 1000), delay: (delay || 0) * 1000, fill: 'both' });
+    return null;
   }
 
   const penWidth = r => clamp(r ? r.h * 0.11 : px(3.4), px(2.6), px(4.6));
 
-  // A hand's underline: a little longer than the words, a slight slant and wobble, lifted at its end.
+  // A hand's underline: a little longer than the words (more past their end than before their start), a slight slant,
+  // a slow wave rather than a ruler's line, and a small lift where the pen leaves the screen.
   function underlinePoints(r, rnd) {
     const over = Math.min(px(8), r.w * 0.06), y = r.y + r.h + Math.max(px(3), r.h * 0.12);
-    const slant = (rnd() - 0.5) * Math.min(px(5), r.w * 0.02);
-    const x0 = r.x - over, x1 = r.x + r.w + over;
-    const pts = kit.handPoints([[x0, y - slant], [x1, y + slant]], rnd, false);
+    const x0 = r.x - over * (0.5 + rnd() * 0.5), x1 = r.x + r.w + over * (0.9 + rnd() * 0.5);
+    const slant = (rnd() - 0.5) * Math.min(px(5), r.w * 0.02), sag = (rnd() - 0.3) * Math.min(px(2.2), r.w * 0.01);
+    const amp = Math.min(px(1.3), r.h * 0.06), waves = Math.max(1, Math.round((x1 - x0) / px(150))) + rnd() * 0.5, phase = rnd() * 6.3;
+    const n = Math.max(4, Math.round((x1 - x0) / px(22))), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      pts.push([x0 + (x1 - x0) * t, y + slant * (2 * t - 1) + sag * Math.sin(Math.PI * t) + amp * Math.sin(6.283 * waves * t + phase) * Math.sin(Math.PI * t)]);
+    }
     const last = pts[pts.length - 1];
-    pts.push([last[0] + px(5), last[1] - px(3)]);
+    pts.push([last[0] + px(4), last[1] - px(2.5)]);
     return pts;
   }
 
-  // A loose loop round a box: started at its upper left as a hand would, going round a bit more than once and a little
-  // wider at the end, so the ends cross instead of closing neatly.
+  // A loose loop round a box: started at its upper left as a hand would, a little tilted and egg-shaped, going on past
+  // its start and wider on the way back, so its ends cross and overlap a little instead of closing neatly.
   function loopPoints(r, rnd, padding) {
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     const pad = padding != null ? padding : Math.max(px(7), r.h * 0.45);
     const rx = r.w / 2 + pad * 1.2, ry = r.h / 2 + pad;
-    const start = -2.3 + (rnd() - 0.5) * 0.4, overshoot = 0.1 + rnd() * 0.06, p1 = rnd() * 6, p2 = rnd() * 6;
-    const n = 48, out = [];
+    const start = -2.3 + (rnd() - 0.5) * 0.4, overshoot = 0.13 + rnd() * 0.07, p1 = rnd() * 6, p2 = rnd() * 6;
+    const tilt = (rnd() - 0.5) * Math.min(0.12, 18 / Math.max(rx, 1)), drift = 0.05 + rnd() * 0.04;
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    const n = 56, out = [];
     for (let i = 0; i <= n * (1 + overshoot); i++) {
       const f = i / n, a = start + f * Math.PI * 2;
-      const wobble = 1 + 0.035 * Math.sin(2 * a + p1) + 0.02 * Math.sin(3 * a + p2) + 0.05 * Math.max(0, f - 0.92);
-      out.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+      const wobble = 1 + 0.03 * Math.sin(2 * a + p1) + 0.018 * Math.sin(3 * a + p2);
+      const grow = 1 - drift * 0.4 + drift * smooth((f - 0.6) / 0.55);
+      const x = Math.cos(a) * rx * wobble * grow, y = Math.sin(a) * ry * wobble * grow;
+      out.push([cx + x * cos - y * sin, cy + x * sin + y * cos]);
     }
     return out;
   }
+  const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 
   // The point on box r's edge (plus a gap) on the way from p to its centre.
   function edgeToward(r, p, gap) {
@@ -243,43 +255,56 @@ window.PleyAnnotate = (function () {
     return [cx - r.w / 2 - reach, cy - reach * 0.7];
   }
 
+  // A hand's arrow: one curved stroke, bent more near its start than its end (a wrist's arc), then the head in two
+  // gestures, a barb drawn into the tip and the other drawn out of it.
   function curvedArrow(group, from, to, ink, width, seconds, rnd) {
     const dx = to[0] - from[0], dy = to[1] - from[1], d = Math.hypot(dx, dy) || 1;
     const bend = (rnd() < 0.5 ? -1 : 1) * Math.min(px(60), d * 0.22);
-    const c = [(from[0] + to[0]) / 2 - dy / d * bend, (from[1] + to[1]) / 2 + dx / d * bend];
+    const nx = -dy / d, ny = dx / d, b1 = bend * (1.05 + rnd() * 0.25), b2 = bend * (0.55 + rnd() * 0.25);
+    const c1 = [from[0] + dx / 3 + nx * b1, from[1] + dy / 3 + ny * b1], c2 = [from[0] + dx * 2 / 3 + nx * b2, from[1] + dy * 2 / 3 + ny * b2];
     const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24, u = 1 - t;
-      pts.push([u * u * from[0] + 2 * u * t * c[0] + t * t * to[0], u * u * from[1] + 2 * u * t * c[1] + t * t * to[1]]);
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, e = t * t * t;
+      pts.push([a * from[0] + b * c1[0] + c * c2[0] + e * to[0], a * from[1] + b * c1[1] + c * c2[1] + e * to[1]]);
     }
-    const shaft = Math.max(0.1, seconds - 0.16);
-    pen(group, kit.smoothPath(pts), ink, width, shaft, 0);
-    const angle = Math.atan2(to[1] - c[1], to[0] - c[0]), size = clamp(d * 0.18, px(10), px(18));
-    for (const side of [-1, 1]) {
-      const a = angle + Math.PI + side * 0.48;
-      pen(group, kit.smoothPath([to, [to[0] + Math.cos(a) * size, to[1] + Math.sin(a) * size]]), ink, width, 0.12, shaft);
-    }
+    const head = 0.085, shaft = Math.max(0.1, seconds - 2 * head - 0.03);
+    const drawn = pen(group, pts, ink, width, shaft, 0, false, kit.SHAFT);
+    const angle = drawn ? drawn.angle : Math.atan2(to[1] - c2[1], to[0] - c2[0]), size = clamp(d * 0.16, px(10), px(17));
+    kit.arrowHead(to, angle, size, rnd).forEach((barb, k) =>
+      pen(group, barb, ink, width * 0.92, head, shaft + 0.015 + k * (head + 0.015), false, Object.assign({ into: drawn }, k ? kit.HEAD_OUT : kit.HEAD_INTO)));
   }
 
-  // A soft marker sweep behind a phrase, wiped on from left to right.
+  // A soft marker sweep behind a phrase, wiped on from left to right: a band with slightly wavy edges and slanted,
+  // chisel-like ends, a touch higher at its end than at its start, as a felt pen pulled across.
   function sweep(group, r, seconds, rnd) {
     const top = r.y + r.h * 0.08, bottom = r.y + r.h * 1.02, l = r.x - px(4), rr = r.x + r.w + px(4);
-    const j = () => (rnd() - 0.5) * px(3);
-    const d = `M${l + j()} ${top + j()} L${rr + j()} ${top + j()} L${rr + j()} ${bottom + j()} L${l + j()} ${bottom + j()} Z`;
+    const rise = (rnd() - 0.35) * Math.min(px(3), r.w * 0.012), amp = Math.min(px(1), r.h * 0.05), phase = rnd() * 6.3;
+    const n = Math.max(3, Math.round((rr - l) / px(24))), upper = [], lower = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = l + (rr - l) * t, lift = -rise * t;
+      upper.push([x + (i === 0 ? px(3) : i === n ? -px(1) : 0), top + lift + amp * Math.sin(9 * t + phase)]);
+      lower.push([x + (i === 0 ? -px(1) : i === n ? px(3) : 0), bottom + lift + amp * Math.sin(7 * t + phase + 2)]);
+    }
+    const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const d = 'M' + upper.map(f).join('L') + 'L' + lower.reverse().map(f).join('L') + 'Z';
     const band = kit.el('path', { d, class: 'a-sweep', fill: SWEEP, 'fill-opacity': SWEEP_OPACITY, stroke: 'none' });
     group.appendChild(band);
+    if (reducedMotion()) {
+      band.animate([{ opacity: 0 }, { opacity: 1 }], { duration: Math.max(120, seconds * 1000), fill: 'both' });
+      return;
+    }
     const id = 'sweep' + (++uid), clip = kit.el('clipPath', { id });
-    const wipe = kit.el('rect', { x: l - px(4), y: top - px(4), width: 0, height: bottom - top + px(8) });
+    const wipe = kit.el('rect', { x: l - px(4), y: top - px(6), width: 0, height: bottom - top + px(12) });
     clip.appendChild(wipe);
     group.appendChild(clip);
     band.setAttribute('clip-path', `url(#${id})`);
     wipe.animate([{ width: '0px' }, { width: `${rr - l + px(8)}px` }],
-      { duration: reducedMotion() ? 1 : seconds * 1000, easing: 'cubic-bezier(.3,.1,.4,1)', fill: 'forwards' });
+      { duration: seconds * 1000, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
   }
 
   // A short note in a graphite bubble beside the thing, a thin violet line to it.
   function note(group, r, words, side, ink, seconds, anchorId) {
-    const size = px(15), padX = px(10), padY = px(6), gap = Math.max(px(22), r.h * 0.55 + px(14)); // clear of a loop round it
+    const size = px(13), padX = px(10), padY = px(6), gap = Math.max(px(22), r.h * 0.55 + px(14)); // clear of a loop round it
     const probe = kit.el('text', { class: 'a-note-text', 'font-size': size, visibility: 'hidden' });
     probe.textContent = words;
     kit.svg.appendChild(probe);
@@ -303,12 +328,15 @@ window.PleyAnnotate = (function () {
 
     const leaderFrom = edgeToward(box, centreOf(r), px(2)), leaderTo = edgeToward(r, centreOf(box), px(4));
     const leaderSeconds = Math.min(0.3, seconds * 0.35);
-    pen(group, kit.smoothPath([leaderFrom, leaderTo]), ink, px(2), leaderSeconds, 0);
+    // The line to the thing: a short hand stroke with a slight sag, from the bubble to a dot.
+    const lx = leaderTo[0] - leaderFrom[0], ly = leaderTo[1] - leaderFrom[1], ld = Math.hypot(lx, ly) || 1, sag = Math.min(px(4), ld * 0.06);
+    const leaderMid = [(leaderFrom[0] + leaderTo[0]) / 2 + (-ly / ld) * sag * (lx >= 0 ? 1 : -1), (leaderFrom[1] + leaderTo[1]) / 2 + (lx / ld) * sag * (lx >= 0 ? 1 : -1)];
+    pen(group, [leaderFrom, leaderMid, leaderTo], ink, px(2.2), leaderSeconds, 0, false, { landing: 0.6, lifting: 0.7 });
     const dot = kit.el('circle', { cx: leaderTo[0], cy: leaderTo[1], r: px(3), class: 'a-dot', fill: INK_TO, stroke: HALO, 'stroke-opacity': HALO_OPACITY, 'stroke-width': px(1) });
     group.appendChild(dot);
 
     const bubble = kit.el('g', { class: 'a-note' });
-    bubble.appendChild(kit.el('rect', { x: box.x, y: box.y, width: w, height: h, rx: px(9), fill: BUBBLE, 'fill-opacity': 0.94, stroke: BUBBLE_BORDER, 'stroke-width': px(1) }));
+    bubble.appendChild(kit.el('rect', { x: box.x, y: box.y, width: w, height: h, rx: px(8), fill: BUBBLE, 'fill-opacity': BUBBLE_OPACITY, stroke: BUBBLE_BORDER, 'stroke-width': px(1) }));
     bubble.appendChild(kit.el('rect', { x: box.x + px(1), y: box.y + px(5), width: px(3), height: h - px(10), rx: px(1.5), fill: INK_FROM, class: 'a-note-accent' }));
     const text = kit.el('text', { class: 'a-note-text', x: box.x + padX, y: box.y + h / 2, 'font-size': size, 'dominant-baseline': 'central', fill: BUBBLE_TEXT });
     text.textContent = words;
@@ -338,7 +366,7 @@ window.PleyAnnotate = (function () {
   const cursorPoint = r => [r.x + r.w + px(4), r.y + r.h * 0.7];
 
   function moveCursor(anchor, t) {
-    const r = boxOf(anchor.reply);
+    const r = anchor.now || boxOf(anchor.reply);
     const label = anchor.text ? (anchor.text.length > 32 ? anchor.text.slice(0, 31) + '…' : anchor.text) : '';
     const at = anchor.reply.precision === 'element' ? cursorPoint(r) : centreOf(r);
     kit.send({ type: 'cursorTo', at: [Math.round(at[0]), Math.round(at[1])], label });
@@ -358,7 +386,8 @@ window.PleyAnnotate = (function () {
     const anchor = anchors.get(m.anchor);
     if (!anchor || !anchor.reply || anchor.reply.precision === 'lost') return;
     const t = kit.now();
-    const reply = anchor.reply, r = boxOf(reply), precision = reply.precision;
+    // Where the thing is now: it may have moved (the page scrolled) since the app found it.
+    const reply = anchor.reply, r = anchor.now || boxOf(reply), precision = reply.precision;
     group.setAttribute('data-kind', 'annotation');
     group.setAttribute('class', 'a-mark');
 
@@ -370,9 +399,14 @@ window.PleyAnnotate = (function () {
 
     if (m.do === 'a.cursor') {
       cursorDoneLines.add(line);
-      moveCursor(anchor, t);
+      if (anchor.sight !== 'hidden') moveCursor(anchor, t);
       return;
     }
+    const follow = { group, kind: m.do, anchor: anchor.id, origin: r };
+    group.dataset.anchor = anchor.id;
+    group.dataset.mark = m.do;
+    placed.push(follow);
+    if (anchor.sight === 'hidden') group.style.opacity = '0';
     const ink = inkFor(group, { x: r.x - px(20), y: r.y - px(20), w: r.w + px(40), h: r.h + px(40) });
     const width = penWidth(precision === 'element' ? r : null);
     switch (m.do) {
@@ -381,23 +415,28 @@ window.PleyAnnotate = (function () {
           // Only a point or a guess: a small ring or a dashed loop "about here", once per anchor.
           if (anchor.outlined) return;
           anchor.outlined = true;
-          if (precision === 'zone') pen(group, kit.smoothPath(loopPoints(r, rnd, px(4))), ink, px(2.6), seconds, 0, true);
-          else pen(group, kit.smoothPath(loopPoints(r, rnd, px(6))), ink, width, seconds, 0);
+          if (precision === 'zone') pen(group, loopPoints(r, rnd, px(4)), ink, px(2.6), seconds, 0, true);
+          else pen(group, loopPoints(r, rnd, px(6)), ink, width, seconds, 0);
           remember(anchor, 'circle');
           return;
         }
-        if (m.do === 'a.underline') { pen(group, kit.smoothPath(underlinePoints(r, rnd)), ink, width, seconds, 0); remember(anchor, 'underline'); }
-        else if (m.do === 'a.circle') { pen(group, kit.smoothPath(loopPoints(r, rnd)), ink, width, seconds, 0); remember(anchor, 'circle'); }
+        if (m.do === 'a.underline') { pen(group, underlinePoints(r, rnd), ink, width, seconds, 0, false, { landing: 0.4, lifting: 0.25 }); remember(anchor, 'underline'); }
+        else if (m.do === 'a.circle') { pen(group, loopPoints(r, rnd), ink, width, seconds, 0, false, { landing: 0.5, lifting: 0.35 }); remember(anchor, 'circle'); }
         else { sweep(group, r, seconds, rnd); remember(anchor, 'highlight'); }
         return;
       }
       case 'a.arrow': {
         const fromAnchor = typeof m.from === 'string' ? anchors.get(m.from) : null;
         let from = null;
-        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(boxOf(fromAnchor.reply), centreOf(r), px(6));
+        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(fromAnchor.now || boxOf(fromAnchor.reply), centreOf(r), px(6));
         else if (Array.isArray(m.fromAt) && finite(m.fromAt[0]) && finite(m.fromAt[1])) from = m.fromAt;
         if (!from) from = freeStart(r, anchor.id);
         const to = edgeToward(r, from, px(precision === 'element' ? 6 : 2));
+        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') {
+          follow.from = fromAnchor.id;
+          follow.fromOrigin = fromAnchor.now || boxOf(fromAnchor.reply);
+        }
+        follow.ends = [from, to];
         curvedArrow(group, from, to, ink, width, seconds, rnd);
         remember(anchor, 'arrow');
         return;
@@ -418,6 +457,57 @@ window.PleyAnnotate = (function () {
       default:
         kit.log('annotation: unknown mark ' + m.do);
     }
+  }
+
+  // ------------------------------------------------------------------ following the things on the screen (lot A2)
+  // The app follows each anchor's element (UI Automation, no capture) and says where it went: {id, state: visible |
+  // hidden | lost, x, y, w, h}. Every mark on it moves with it (a short glide between two readings), fades out while the
+  // thing is scrolled away, covered or unsure, and comes back with it; a thing gone for good takes its marks with it.
+  function moved(message) {
+    if (!kit || !Array.isArray(message.anchors)) return;
+    for (const entry of message.anchors) {
+      const anchor = anchors.get(entry && entry.id);
+      if (!anchor || !anchor.reply || anchor.reply.precision === 'lost') continue;
+      // Kept apart from anchor.state (its search: waiting, asked, done), which gates the marks still to draw.
+      const state = ['visible', 'hidden', 'lost'].includes(entry.state) ? entry.state : 'hidden';
+      anchor.sight = state;
+      if (state === 'visible' && [entry.x, entry.y, entry.w, entry.h].every(finite) && entry.w > 0 && entry.h > 0)
+        anchor.now = { x: entry.x, y: entry.y, w: entry.w, h: entry.h };
+    }
+    for (const follow of placed) place(follow);
+  }
+
+  // The transform that takes a mark from where it was drawn to where its anchor is now.
+  function place(follow) {
+    const target = anchors.get(follow.anchor), source = follow.from ? anchors.get(follow.from) : null;
+    const states = [target, source].filter(Boolean).map(a => a.sight || 'visible');
+    if (states.includes('lost')) { follow.group.remove(); follow.gone = true; return; }
+    const shown = !states.includes('hidden');
+    follow.group.style.opacity = shown ? '' : '0';
+    if (!shown || follow.gone) return;
+    const o = follow.origin, n = target.now || o;
+    let matrix;
+    if (follow.kind === 'a.arrow' && follow.ends) {
+      // Each end goes with its own anchor; the arrow turns and stretches between them.
+      const [f0, t0] = follow.ends;
+      const shift = (p, from, to) => [p[0] + (to.x + to.w / 2) - (from.x + from.w / 2), p[1] + (to.y + to.h / 2) - (from.y + from.h / 2)];
+      const t1 = shift(t0, o, n);
+      const f1 = source && follow.fromOrigin ? shift(f0, follow.fromOrigin, source.now || follow.fromOrigin) : shift(f0, o, n);
+      const ax = t0[0] - f0[0], ay = t0[1] - f0[1], bx = t1[0] - f1[0], by = t1[1] - f1[1];
+      const d = ax * ax + ay * ay || 1;
+      const a = (ax * bx + ay * by) / d, b = (ax * by - ay * bx) / d; // rotation and scale
+      matrix = [a, b, -b, a, f1[0] - (a * f0[0] - b * f0[1]), f1[1] - (b * f0[0] + a * f0[1])];
+    } else if (follow.kind === 'a.note' || follow.kind === 'a.badge') {
+      // A note or a numbered dot keeps its size: it moves with the thing's centre (a badge with its corner).
+      const dx = follow.kind === 'a.badge' ? n.x - o.x : (n.x + n.w / 2) - (o.x + o.w / 2);
+      const dy = follow.kind === 'a.badge' ? n.y - o.y : (n.y + n.h / 2) - (o.y + o.h / 2);
+      matrix = [1, 0, 0, 1, dx, dy];
+    } else {
+      const sx = o.w > 0 ? n.w / o.w : 1, sy = o.h > 0 ? n.h / o.h : 1;
+      matrix = [sx, 0, 0, sy, n.x - o.x * sx, n.y - o.y * sy];
+    }
+    const still = Math.abs(matrix[0] - 1) < 1e-3 && Math.abs(matrix[3] - 1) < 1e-3 && Math.abs(matrix[1]) < 1e-3 && Math.abs(matrix[4]) < 0.05 && Math.abs(matrix[5]) < 0.05;
+    follow.group.style.transform = still ? '' : `matrix(${matrix.map(v => +v.toFixed(4)).join(',')})`;
   }
 
   // ------------------------------------------------------------------ after the explanation: fade, keep, note
@@ -445,5 +535,5 @@ window.PleyAnnotate = (function () {
     kit.send({ type: 'saveNote', items: annotated.slice() });
   }
 
-  return { bind, reset, active, owns, addAnchor, received, gate, seconds, added, paint, finished, keep, saveNote, isKept: () => kept };
+  return { bind, reset, active, owns, addAnchor, received, moved, gate, seconds, added, paint, finished, keep, saveNote, isKept: () => kept };
 })();

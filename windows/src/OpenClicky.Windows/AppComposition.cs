@@ -61,6 +61,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly PleyNotesService notes;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
+    private readonly ClipHistory.ClipHistoryModule clipHistory;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -189,6 +190,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         OpenClickyConfiguration.SettingsChanged += refreshMarkerKeys;
         Companion = new CompanionManager(services,
             new CompanionModels(companionUi.Overlay, companionUi.Island, companionUi.Orb, companionUi.AgentCard), this);
+        // Annotations stay on their element when it scrolls or moves (lot A2): rectangles read through UI Automation, no capture.
+        Companion.AnnotationTracker = new OpenClicky.Windows.Annotations.UiaAnchorTracker();
 
         // Updates come from PleyCompanion's GitHub releases (Velopack); Install and restart quits the app the usual way.
         updater = new UpdateController(new VelopackUpdateEngine(QuitForUpdate), preferences, platform.MainThread.Post);
@@ -205,6 +208,15 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
         snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
         providers.Register(snippets.LauncherProvider);
+        // Clipboard history: local and encrypted, never the password managers' copies; listed in the launcher only after « pp ».
+        clipHistory = ClipHistory.ClipHistoryModule.Create(platform, preferences, dispatcher);
+        clipHistory.LauncherProvider.Delivered += result =>
+        {
+            if (result.Outcome != OpenClicky.Core.ClipHistory.ClipDeliveryOutcome.Pasted) dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(result.Message));
+        };
+        providers.Register(clipHistory.LauncherProvider);
+        // Calculator: local parser only (no code is ever evaluated); replaces the built-in calculator row.
+        providers.Register(new OpenClicky.Core.Calculation.CalculatorLauncherProvider());
         // File search through the Windows index (replaces the launcher's built-in file search).
         providers.Register(FileSearch.FileSearchModule.Create(platform.DesktopActions, preferences));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
@@ -461,6 +473,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         AnswerNotes.Current = null;
         try { snippets.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
+        try { clipHistory.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
