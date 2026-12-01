@@ -472,6 +472,8 @@ public sealed partial class CompanionManager
                 return;
             }
             drawingReplay = (cancellation, drawing);
+            // The talk key, the stop button and a new question stop its voice as they stop an answer's (StopActiveAnswer).
+            activeAnswerPlayback = cancellation;
             AppLog.Write($"draw: a saved drawing was opened ({drawing.Lines.Count} lines{(thenSave is { } kind ? $", to save as {kind}" : "")})");
             if (thenSave is null) await SayTheLinesAgainAsync(stage, drawing, cancellation.Token);
             else stage.FinishNow();
@@ -481,12 +483,15 @@ public sealed partial class CompanionManager
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // Stopped (esc, a new question, the close button): StopDrawingReplay already finished it or the stage went.
+            // Stopped: by StopDrawingReplay (esc, a new question, the close button), which already finished it or saw the
+            // stage go; or by the talk key or the stop button, as an answer's voice is: it is finished and kept the same way.
+            if (drawingReplay is { } stopped && ReferenceEquals(stopped.Cancellation, cancellation)) StopDrawingReplay();
             return;
         }
         finally
         {
             stage.Finished -= Finished;
+            if (ReferenceEquals(activeAnswerPlayback, cancellation)) activeAnswerPlayback = null;
             if (drawingReplay is { } replay && ReferenceEquals(replay.Cancellation, cancellation)) drawingReplay = null;
             cancellation.Dispose();
         }
