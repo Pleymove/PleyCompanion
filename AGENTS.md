@@ -49,6 +49,7 @@ Aucune PR n’est fusionnée sans l’autorisation explicite de Pierre.
 | `windows/tests/OpenClicky.Core.Tests` | Tests xUnit de Core | Actif |
 | `windows/installer`, `windows/scripts` | Packaging Velopack, tests de mise à niveau, sondes | Actif |
 | `.github/workflows/windows-release.yml` | Build, tests, installateur, mise à niveau, captures et mesures sur `windows-2025` | Actif |
+| `.github/workflows/test.yml`, `.github/workflows/macos.yml` | Contrôles TypeScript et Linux sur chaque PR ; app macOS héritée à la main ou si `macos/` change ([gouvernance GitHub](docs/gouvernance-github.md)) | Actif |
 | `docs/ROADMAP.md`, `docs/etudes/` | Feuille de route et études préparatoires | Actif |
 | `macos/`, `linux/`, `agent/`, `backend/` | Code hérité d’OpenClicky | Hérité, ne pas modifier sans besoin explicite |
 | `skills/`, `app-skills/`, `draw-stage/` | Skills et stage de dessin partagés | Hérité, partagé |
@@ -98,6 +99,7 @@ Documentation technique Windows :
 4. **Conventions C#** de [windows/PORTING.md](windows/PORTING.md). Noms de champs JSON compatibles. Pas de nouveau paquet NuGet sans justification dans la PR. SDK .NET et CLI Velopack épinglés, CLI et référence NuGet Velopack mis à jour ensemble. Restauration en mode verrouillé (`packages.lock.json`).
 5. **Identité distincte d’OpenClicky** : package `PleyCompanion.Windows`, données `%LOCALAPPDATA%\PleyCompanion`, canal `pleycompanion-win-x64`.
 6. **Préserver** la licence MIT, les crédits d’OpenClicky et des contributeurs amont, ainsi que les instructions locales comme [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md).
+7. **Revue indépendante par Codex, non bloquante.** Codex relit chaque PR selon la section « Code Review Rules » ci-dessous. L’agent auteur lit et traite chacune de ses remarques (corrigée, refusée avec une raison, ou reportée) avant de demander la fusion, et le résume dans la PR. Un test n’est jamais désactivé pour satisfaire une remarque. Détails : [docs/gouvernance-github.md](docs/gouvernance-github.md).
 
 ## Livrer une version Windows
 
@@ -142,3 +144,67 @@ Règles permanentes :
 - Ne jamais fusionner une PR sans autorisation explicite de Pierre.
 - Ne déclencher aucune dépense supplémentaire (service payant, runner plus grand, secret, abonnement) sans son accord.
 - Garder les clés API, jetons, réglages personnels et journaux locaux hors du dépôt et des artefacts.
+
+## Code Review Rules
+
+Règles destinées à Codex (OpenAI Codex Code Review) et à tout relecteur des PR. Codex est un relecteur indépendant et **consultatif** : ses remarques ne bloquent pas la fusion, que seul Pierre décide. Elles complètent la CI sans la remplacer. Les fichiers `AGENTS.md` plus proches du code (par exemple [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md)) s’ajoutent pour leur dossier.
+
+### Portée et format
+
+- Écrire les remarques en français. Pour chacune : fichier et ligne, scénario concret qui casse (entrée, état, résultat faux), correction proposée.
+- Relire en priorité `windows/**` et `.github/workflows/**`. Le code hérité (`macos/`, `linux/`, `agent/`, `backend/`) seulement quand la PR le modifie.
+- Ne pas signaler le style, la mise en forme ou ce que le lint vérifie déjà.
+- Tout manquement aux règles ci-dessous qui peut atteindre un utilisateur, ses données ou une release est au moins P1.
+
+### Régressions
+
+- Une fonction validée (dictée, voix, Alt + Espace, modèles vocaux, paramètres, mises à jour, curseur, encoche) ne disparaît pas et ne change pas de comportement sans que la PR l’annonce.
+- Un test supprimé, ignoré (`Skip`, filtre, `continue-on-error`, `|| true`, exclusion de projet) ou affaibli pour rendre la CI verte est un P1.
+- Une logique nouvelle dans `OpenClicky.Core` vient avec ses tests xUnit. `OpenClicky.Core` ne référence ni WPF, ni WinForms, ni WinRT, ni P/Invoke.
+
+### Sécurité
+
+- Aucun secret, jeton, clé API, adresse privée ou réglage personnel dans le code, les journaux, les artefacts ou les releases.
+- Workflows : permissions minimales ; une valeur venant d’une PR, d’une branche ou d’un champ libre passe par `env:` et n’est jamais interpolée avec `${{ }}` dans un script `run` ; aucun nouveau secret ni service payant.
+- Une version publique lit uniquement les GitHub Releases de ce dépôt : `PLEY_UPDATE_FEED` et `-UpdateTestFeed` restent réservés aux versions de test de la CI.
+- Commandes, chemins et URL venant d’une IA ou de l’utilisateur : validés, jamais exécutés avec élévation ; UAC, champs sécurisés et fenêtres élevées respectés.
+- Pas de nouveau paquet NuGet ou npm sans justification ; `packages.lock.json` cohérent.
+
+### Confidentialité
+
+- Audio, captures d’écran, texte dicté et presse-papiers restent sur le PC, sauf choix explicite d’un service distant par l’utilisateur.
+- Aucune transcription, aucun contenu d’écran, aucune clé ni aucun jeton dans les journaux.
+- Les champs de mot de passe et les fenêtres protégées ne sont jamais capturés ni envoyés. Pas de télémétrie.
+
+### Fuites de mémoire et ressources
+
+- Chaque abonnement à un événement (surtout statique), minuteur (`DispatcherTimer`, `Timer`), `CancellationTokenSource`, processus auxiliaire Sherpa, hook clavier ou souris, flux audio, handle natif et fenêtre d’overlay a une libération claire (`Dispose`, désabonnement, `Close`).
+- Animations et storyboards arrêtés à la fermeture ; caches, historiques et listes bornés.
+
+### Performances
+
+- Rien de long sur le thread d’interface : fichiers, réseau, chargement de modèle, inférence, capture, attente de processus.
+- Pas de travail lourd ni d’allocation répétée dans les boucles de rendu (`CompositionTarget.Rendering`, minuteurs rapides).
+- Pas de nouveau travail synchrone au démarrage ni à l’ouverture d’Alt + Espace.
+
+### Threading WPF
+
+- Tout accès à un objet WPF se fait sur son dispatcher (`Dispatcher.InvokeAsync`, `CheckAccess`).
+- Pas de `.Result`, `.Wait()` ni `GetAwaiter().GetResult()` sur le thread d’interface ; pas d’`async void` hors gestionnaires d’événements ; exceptions des tâches observées.
+- Une exception dans un gestionnaire ne laisse pas l’interface dans un état incohérent (cause du gel de menu de la 0.12.8).
+
+### Conservation des données
+
+- `%LOCALAPPDATA%\PleyCompanion` (préférences, `shell.json`, modèles, identifiants, historiques) n’est jamais effacé ni écrasé par une mise à jour, une migration ou un changement de canal.
+- Noms de champs JSON compatibles ; une valeur absente ou inconnue garde le comportement précédent ; une préférence existante n’est jamais réinitialisée.
+- Identité inchangée : package `PleyCompanion.Windows`, canal `pleycompanion-win-x64`.
+
+### Qualité des mises à jour
+
+- Un changement de `<Version>` dans `windows/Directory.Build.props` s’accompagne de `windows/release-notes/X.Y.Z.md` et de la version de référence du test de mise à niveau dans `windows-release.yml`.
+- Le canal Stable ne reçoit jamais de préversion. Aucune action ne publie ni ne remplace une release sans confirmation manuelle. Chaque paquet est vérifié par SHA-256.
+- CLI et référence NuGet Velopack mis à jour ensemble ; SDK .NET épinglé.
+
+### Interface
+
+- Textes visibles en français. Ressources `Pley.*` jamais renommées, supprimées ni changées de sens. Contraste élevé et « Réduire les animations » respectés.
