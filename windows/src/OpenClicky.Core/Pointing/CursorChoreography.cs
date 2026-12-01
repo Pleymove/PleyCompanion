@@ -72,6 +72,21 @@ public sealed record CursorChoreography
     /// <summary>The ring under a bare point settles in over this long (0 = at once).</summary>
     public double PointMarkSeconds { get; init; } = 0.4;
 
+    /// <summary>The listening waveform (0.13.0-beta.4): OpenClicky's five bars, in violet, in place of the arrow. Whether
+    /// they ripple on their own (a slow wave across the bars, and a flicker that keeps loud speech from moving them as one
+    /// block); false: they only follow the microphone.</summary>
+    public bool VoiceBarsRipple { get; init; } = true;
+    /// <summary>How long the arrow and the bars take to give way to each other, in seconds.</summary>
+    public double VoiceBarsSwapSeconds { get; init; } = 0.22;
+
+    public const int VoiceBarCount = 5;
+    public const double VoiceBarWidth = 2.6;
+    public const double VoiceBarGap = 2.2;
+    public const double VoiceBarMinHeight = 3;
+    public const double VoiceBarMaxRise = 13;
+    /// <summary>Taller in the middle, as in OpenClicky.</summary>
+    public static IReadOnlyList<double> VoiceBarProfile { get; } = [0.45, 0.75, 1.0, 0.75, 0.45];
+
     public static CursorChoreography Default { get; } = new();
 
     /// <summary>The variant for "Reduce motion": nothing travels, trails, breathes, orbits, grows or sways.</summary>
@@ -95,6 +110,8 @@ public sealed record CursorChoreography
         FrameDrawSeconds = 0,
         ZoneTurnSeconds = 0,
         PointMarkSeconds = 0,
+        VoiceBarsRipple = false,
+        VoiceBarsSwapSeconds = 0,
     };
 
     public static CursorChoreography For(bool reduceMotion) => reduceMotion ? Reduced : Default;
@@ -134,6 +151,23 @@ public sealed record CursorChoreography
         var progress = seconds / ShakeSeconds;
         return ShakeAmplitude * Math.Sin(2 * Math.PI * ShakeCycles * progress) * (1 - EaseInOut(progress));
     }
+
+    /// <summary>The height of bar <paramref name="index"/> (0…4) for a 0…1 microphone level (already eased),
+    /// <paramref name="seconds"/> into listening: at least VoiceBarMinHeight, at most VoiceBarMinHeight + VoiceBarMaxRise
+    /// + the ripple. As OpenClicky: the level raises the bars along the profile; a gentle wave keeps them alive in
+    /// silence.</summary>
+    public double VoiceBarHeight(int index, double level, double seconds)
+    {
+        var profile = VoiceBarProfile[Math.Clamp(index, 0, VoiceBarCount - 1)];
+        var clamped = Math.Clamp(level, 0, 1);
+        if (!VoiceBarsRipple) return VoiceBarMinHeight + VoiceBarMaxRise * clamped * profile;
+        var flicker = 0.82 + 0.18 * Math.Sin(seconds * 8.3 + index * 1.7);
+        var wave = (Math.Sin(seconds * 3.6 - index * 0.55) + 1) / 2 * 1.6;
+        return VoiceBarMinHeight + VoiceBarMaxRise * clamped * profile * flicker + wave;
+    }
+
+    /// <summary>The tallest a bar can be.</summary>
+    public double VoiceBarMaxHeight => VoiceBarMinHeight + VoiceBarMaxRise + (VoiceBarsRipple ? 1.6 : 0);
 
     /// <summary>The listening halo's radius for a 0…1 level.</summary>
     public double HaloRadius(double level) =>
