@@ -1,7 +1,7 @@
 // Annotation contextuelle (livraison 1, étude docs/etudes/annotation-contextuelle.md) : ce dont les tracés ancrés ont
 // besoin pour retrouver un élément réel de l'écran. L'annotation ne localise rien elle-même : la localisation (OCR, UI
-// Automation, recalage) appartient à la compréhension de l'écran (0.13.2), qui fournit une implémentation de cette
-// interface. En attendant, InterimTextElementFinder s'appuie sur l'OCR existant.
+// Automation, recalage) appartient à la compréhension de l'écran (0.13.2) : ScreenElementsAdapter traduit son contrat
+// (ScreenUnderstanding.IScreenElementFinder) dans celui-ci.
 
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;

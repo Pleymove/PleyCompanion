@@ -254,3 +254,43 @@ public sealed class AnnotationCloseWordsTests
     public void ErasingTheAnnotationsClosesThem(string request, bool expected) =>
         Assert.Equal(expected, DrawStageLesson.IsCloseRequest(request));
 }
+
+public sealed class ScreenElementsAdapterTests
+{
+    private static readonly CompanionScreenCapture Capture = new([], "image/jpeg", "screen", true, 1280, 720,
+        new PixelRect(0, 0, 2560, 1440), 2, "DISPLAY1", 1280, 720);
+
+    [Fact]
+    public void TranslatesTheQueryWithoutEverAskingClaude()
+    {
+        var translated = ScreenElementsAdapter.Translate(new ElementQuery("Total", "header", Within: new ScreenRect(100, 100, 200, 40), Nth: 1));
+        Assert.Equal("Total", translated.Text);
+        Assert.Equal("header", translated.Role);
+        Assert.Equal(new ScreenPoint(200, 120), translated.Near);
+        Assert.Equal(2, translated.Nth);
+        Assert.False(translated.AllowGrounding);
+        Assert.Equal(0, ScreenElementsAdapter.Translate(new ElementQuery("Total")).Nth);
+    }
+
+    [Fact]
+    public void AMeasuredElementKeepsItsBoxAndSource()
+    {
+        var found = OpenClicky.Core.ScreenUnderstanding.FoundElement.Make(Capture, new ScreenPoint(110, 110), new ScreenRect(100, 100, 20, 20),
+            OpenClicky.Core.ScreenUnderstanding.ElementSource.Accessibility, PointingConfidence.High, "uia");
+        var accepted = ScreenElementsAdapter.Accept(new ElementQuery("Total"), found)!;
+        Assert.Equal("uia", accepted.Source);
+        Assert.Equal(new ScreenRect(100, 100, 20, 20), accepted.BoundsInScreenshot);
+        Assert.Equal(AnchorPrecision.Element, AnnotationMessages.Decide(new AnchorRequest("a1", new ElementQuery("Total"), null), accepted, Capture).Precision);
+    }
+
+    [Fact]
+    public void AnEstimateOrAMatchOutsideTheZoneIsNotTaken()
+    {
+        var guess = OpenClicky.Core.ScreenUnderstanding.FoundElement.Estimate(Capture, new ScreenPoint(50, 50));
+        Assert.Null(ScreenElementsAdapter.Accept(new ElementQuery("Total", Near: new ScreenPoint(50, 50)), guess));
+        var far = OpenClicky.Core.ScreenUnderstanding.FoundElement.Make(Capture, new ScreenPoint(600, 600), new ScreenRect(590, 590, 20, 20),
+            OpenClicky.Core.ScreenUnderstanding.ElementSource.Ocr, PointingConfidence.High, "ocr");
+        Assert.Null(ScreenElementsAdapter.Accept(new ElementQuery("Total", Within: new ScreenRect(0, 0, 100, 100)), far));
+        Assert.Null(ScreenElementsAdapter.Accept(new ElementQuery("Total"), null));
+    }
+}

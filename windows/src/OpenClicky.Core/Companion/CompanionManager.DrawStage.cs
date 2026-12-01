@@ -45,8 +45,8 @@ public sealed partial class CompanionManager
     /// <summary>The fast-voice question being answered by drawing, while it is (null otherwise).</summary>
     private CancellationTokenSource? realtimeDrawing;
 
-    /// <summary>Annotation contextuelle : retrouve sur le PC les éléments que Claude nomme. Par défaut la recherche provisoire
-    /// par l'OCR ; la compréhension de l'écran (0.13.2) la remplace par sa chaîne OCR + UI Automation.</summary>
+    /// <summary>Annotation contextuelle : retrouve sur le PC les éléments que Claude nomme. Par défaut la chaîne de la
+    /// compréhension de l'écran (ScreenElements : fenêtres, UI Automation, OCR), sans appel à Claude.</summary>
     public IScreenElementFinder? AnnotationElementFinder { get; set; }
 
     /// <summary>L'explication annotée affichée sur la scène (sa question et ses phrases), tant qu'elle y est.</summary>
@@ -210,7 +210,7 @@ public sealed partial class CompanionManager
         var detail = DrawStageLesson.DetailFrom(settings.DrawingDetail);
         // Les ancres de l'annotation sont cherchées sur la capture de la question, pendant que Claude écrit.
         using var annotation = annotating
-            ? new AnnotationSession(capture, AnnotationElementFinder ??= new InterimTextElementFinder(services.TextRecognizer, AppLog.Write),
+            ? new AnnotationSession(capture, AnnotationElementFinder ??= new ScreenElementsAdapter(ScreenElements),
                 services.MainThread.Post, AppLog.Write)
             : null;
         if (annotation is not null)

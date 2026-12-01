@@ -26,10 +26,10 @@ est à l’écran (« explique-moi ce tableau », « que veut dire cette page ? 
 
 ## Recherche des éléments
 
-En attendant la chaîne de localisation de la 0.13.2 (OCR + UI Automation, fil « compréhension de l’écran »), la
-recherche provisoire `InterimTextElementFinder` lit l’écran une fois par réponse avec l’OCR de Windows et retrouve le
-texte mot à mot (`ScreenTextMatching`). Quand les deux branches seront intégrées, un adaptateur branchera
-`CompanionManager.ScreenElements` sur `AnnotationElementFinder` et la recherche provisoire sera supprimée.
+Les ancres sont cherchées par la chaîne de la compréhension de l’écran (`CompanionManager.ScreenElements` :
+fenêtres, UI Automation, OCR), à travers `ScreenElementsAdapter`, sans appel à Claude (`AllowGrounding` reste faux).
+Une estimation sans élément mesuré n’est pas reprise : l’annotation dessine alors sa propre zone autour du point de
+Claude, ou rien.
 
 ## Curseur, effacement et Pley Notes
 
