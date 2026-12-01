@@ -173,6 +173,13 @@ internal static class LauncherActionsProbe
                 await Click(window.ConfirmAccept);
                 Check(quicklinks.Store.Find(youtube.Id) is null && window.IsVisible, "Un clic sur « Supprimer » supprime le lien rapide");
 
+                // The shortcut button's own menu (a Separator among Pley.MenuItem rows) still opens beside the action menu.
+                await Click(window.Shortcut);
+                var shortcutMenu = (ContextMenu)typeof(LauncherWindow).GetField("shortcutMenu", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
+                Check(shortcutMenu.IsOpen && !window.ActionMenuOpen, "Le bouton du raccourci global ouvre toujours son propre menu");
+                shortcutMenu.IsOpen = false;
+                await Idle();
+
                 await Keys(Control, A);
                 await Keys(Back);
                 await Type("wiki");
