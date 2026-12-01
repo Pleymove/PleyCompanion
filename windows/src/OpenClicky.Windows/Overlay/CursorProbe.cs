@@ -42,6 +42,7 @@ internal static class CursorProbe
     private const int Samples = 25;
     private const int SampleMilliseconds = 200;
     private const int Flights = 50;
+    private const int WarmupFlights = 12;
 
     internal static int Run(string folder)
     {
@@ -182,9 +183,20 @@ internal static class CursorProbe
                 await Follow(window, 0);
                 await Task.Delay(1000);
 
+                // Warm-up flights first, not measured: the first flights fill one-time caches (JIT, glyphs, brushes, the render
+                // thread's resources), which the memory budget read as growth and which varied from run to run by several MB.
+                for (var flight = 0; flight < WarmupFlights; flight++)
+                {
+                    model.PointAt(flight % 2 == 0 ? new ScreenPoint(center.X - 360, center.Y - 100) : new ScreenPoint(center.X + 300, center.Y + 120), frame, "Ici");
+                    await WaitForMode(window, "PointingAtTarget", 4000);
+                }
+                await WaitForMode(window, "FollowingCursor", 10000);
+                await Task.Delay(500);
+
                 // 50 flights between two targets, retargeted on arrival; the render operations' duration on the UI thread.
                 ForceCollection();
                 var memoryBefore = Process.GetCurrentProcess().PrivateMemorySize64;
+                var managedBefore = GC.GetTotalMemory(forceFullCollection: true);
                 // The UI thread's own CPU work per frame (its cycle count between two frames), not the wall time a frame
                 // spends waiting for presentation.
                 var renderWork = new List<double>();
@@ -217,6 +229,7 @@ internal static class CursorProbe
                 await WaitForMode(window, "FollowingCursor", 10000);
                 ForceCollection();
                 var memoryAfter = Process.GetCurrentProcess().PrivateMemorySize64;
+                var managedAfter = GC.GetTotalMemory(forceFullCollection: true);
                 Check(startsAtOnce == Flights, $"Every flight starts on the next frame ({startsAtOnce}/{Flights})");
 
                 var metrics = new
@@ -249,6 +262,7 @@ internal static class CursorProbe
                     privateMemoryBeforeFlightsBytes = memoryBefore,
                     privateMemoryAfterFlightsBytes = memoryAfter,
                     privateMemoryGrowthBytes = memoryAfter - memoryBefore,
+                    managedMemoryGrowthBytes = managedAfter - managedBefore,
                 };
                 File.WriteAllText(Path.Combine(folder, "metrics.json"), JsonSerializer.Serialize(metrics, new JsonSerializerOptions { WriteIndented = true }));
                 notes.AddRange([
@@ -258,7 +272,7 @@ internal static class CursorProbe
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
                     $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
                     $"frame pacing in flight p50/p95: {metrics.frameIntervalP50Ms:F1}/{metrics.frameIntervalP95Ms:F1} ms, {metrics.longFramesPercent:F1} % of frames after a gap over 25 ms",
-                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
+                    $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB (managed heap {(managedAfter - managedBefore) / 1048576.0:+0.00;-0.00} MB)",
                     "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
                 ]);
                 File.WriteAllLines(Path.Combine(folder, "timings.txt"), notes);
@@ -482,9 +496,16 @@ internal static class CursorProbe
             if (pointAtTarget is not null)
             {
                 // PointingConfidence does not exist in 0.12.10, which compiles this file too.
-                var confidenceType = Nullable.GetUnderlyingType(pointingTarget!.GetConstructors()[0].GetParameters()[4].ParameterType)!;
+                var confidenceType = Nullable.GetUnderlyingType(pointingTarget!.GetConstructors()[0].GetParameters().First(parameter => parameter.Name == "Confidence").ParameterType)!;
                 var confidence = Enum.Parse(confidenceType, "Low");
-                var target = Activator.CreateInstance(pointingTarget!, [attachment, frame, "La pièce jointe", null, confidence, ZoneDips * scale])!;
+                // By parameter name, so later optional parameters (Accompany, beta.4) keep their defaults.
+                var constructor = pointingTarget!.GetConstructors()[0];
+                var values = new Dictionary<string, object?>
+                {
+                    ["Location"] = attachment, ["DisplayFrame"] = frame, ["Label"] = "La pièce jointe", ["Confidence"] = confidence, ["ZoneRadius"] = ZoneDips * scale,
+                };
+                var target = constructor.Invoke(constructor.GetParameters()
+                    .Select(parameter => values.TryGetValue(parameter.Name!, out var value) ? value : parameter.DefaultValue).ToArray());
                 await Pointing("pointage-zone", () => pointAtTarget.Invoke(model, [target]));
             }
 

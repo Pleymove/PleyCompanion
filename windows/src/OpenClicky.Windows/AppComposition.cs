@@ -270,6 +270,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         UpdatesEnabled = updater.IsConfigured,
         UpdateVersion = updater.Status is { Stage: UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToInstall, Release: { } release }
             ? release.Version : null,
+        IsScreenPaused = preferences.GetBool(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, false),
     };
 
     /// <summary>Settings › Général, where the updates panel is; a check starts when asked and none is running.</summary>
@@ -297,6 +298,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.SettingsRequested += () => Companion.ShowSettings();
         trayIcon.ReplayWelcomeRequested += Companion.ReplayWelcomeTour;
         trayIcon.QuitRequested += Companion.QuitWithFarewell;
+        trayIcon.ScreenPauseRequested += paused => preferences.Set(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, paused);
         trayIcon.CheckForUpdatesRequested += () => ShowUpdates(checkNow: true);
         trayIcon.UpdateRequested += () => ShowUpdates(checkNow: false);
         // A new version found by the automatic check: one discreet notification per version.

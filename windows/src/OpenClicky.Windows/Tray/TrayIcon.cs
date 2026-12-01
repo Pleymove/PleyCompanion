@@ -25,6 +25,9 @@ public sealed record TrayMenuState(
     /// <summary>The newer version found, downloading or ready to install, or null.</summary>
     public string? UpdateVersion { get; init; }
 
+    /// <summary>« Ne pas regarder l’écran » is on (screen.paused, 0.13.2).</summary>
+    public bool IsScreenPaused { get; init; }
+
     /// <summary>"Ready", or what OpenClicky is busy with (MenuBarPanelManager.statusText).</summary>
     public static string StatusTextFor(string voiceState, bool agentIsWorking) => voiceState switch
     {
@@ -51,6 +54,8 @@ public sealed class TrayIcon : IDisposable
     public event Action? SettingsRequested;
     public event Action? ReplayWelcomeRequested;
     public event Action? QuitRequested;
+    /// <summary>« Ne pas regarder l’écran » clicked: the new state.</summary>
+    public event Action<bool>? ScreenPauseRequested;
     /// <summary>"Rechercher les mises à jour…": opens the updates panel and checks.</summary>
     public event Action? CheckForUpdatesRequested;
     /// <summary>The "Mise à jour disponible" item or notification: opens the updates panel.</summary>
@@ -137,6 +142,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Item("Ouvrir le lanceur", () => LauncherRequested?.Invoke()));
         menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir l’Island", () => OpenIslandRequested?.Invoke()));
+        menu.Items.Add(Item("Ne pas regarder l’écran", () => ScreenPauseRequested?.Invoke(!state.IsScreenPaused), isOn: state.IsScreenPaused));
         menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
         menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
         if (state.UpdatesEnabled)

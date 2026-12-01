@@ -22,8 +22,8 @@ internal static class MotionClock
 /// <summary>A damped spring (mass 1): stiffness (2π / response)², damping 4π · dampingFraction / response.</summary>
 internal sealed class Spring
 {
-    private readonly double stiffness;
-    private readonly double damping;
+    private double stiffness;
+    private double damping;
     private double velocity;
 
     public double Value { get; private set; }
@@ -38,6 +38,13 @@ internal sealed class Spring
     }
 
     public bool IsSettled => Math.Abs(Value - Target) < 0.01 && Math.Abs(velocity) < 0.01;
+
+    /// <summary>New (response, dampingFraction), keeping the value and its velocity.</summary>
+    public void Tune(double response, double dampingFraction)
+    {
+        stiffness = Math.Pow(2 * Math.PI / response, 2);
+        damping = 4 * Math.PI * dampingFraction / response;
+    }
 
     public void Snap(double value)
     {
@@ -88,6 +95,12 @@ internal sealed class Spring2D
     {
         horizontal.Snap(x);
         vertical.Snap(y);
+    }
+
+    public void Tune(double response, double dampingFraction)
+    {
+        horizontal.Tune(response, dampingFraction);
+        vertical.Tune(response, dampingFraction);
     }
 
     public void Step(double deltaSeconds)

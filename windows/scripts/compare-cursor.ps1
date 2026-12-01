@@ -13,7 +13,7 @@ $report = @(
     "| Mesure | $Before | $After | Écart |"
     '| --- | ---: | ---: | ---: |'
 )
-foreach ($metric in @('idleOverlayCpuP50Percent', 'idleCpuP50Percent', 'idleCpuP95Percent', 'floorCpuP50Percent', 'floorCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frameIntervalP50Ms', 'frameIntervalP95Ms', 'longFramesPercent', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
+foreach ($metric in @('idleOverlayCpuP50Percent', 'idleCpuP50Percent', 'idleCpuP95Percent', 'floorCpuP50Percent', 'floorCpuP95Percent', 'movingCpuP50Percent', 'movingCpuP95Percent', 'renderWorkP50Ms', 'renderWorkP95Ms', 'frameIntervalP50Ms', 'frameIntervalP95Ms', 'longFramesPercent', 'frames', 'flightStartsWithinOneFrame', 'privateMemoryGrowthBytes', 'managedMemoryGrowthBytes', 'privateMemoryAfterFlightsBytes')) {
     $old = [double]$beforeMetrics.$metric
     $new = [double]$afterMetrics.$metric
     $difference = if ($old -eq 0) { 'n/a' } else { '{0:+0.0;-0.0;0}%' -f (100 * ($new - $old) / $old) }

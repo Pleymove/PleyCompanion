@@ -282,7 +282,7 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
           python -I -X utf8 scripts/cursor-demos.py --out (Join-Path $env:RUNNER_TEMP 'cursor-demos') `
             --run "before=$folder/before/demos" --label 'before=Avant · 0.12.10' `
-            --run "after=$folder/after/demos" --label 'after=Après · 0.13.0-beta.2'
+            --run "after=$folder/after/demos" --label 'after=Après · nouveau curseur' --log-strips after
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.cursor-demos.outcome == 'success' || steps.cursor-demos.outcome == 'failure') }}
@@ -397,6 +397,30 @@ jobs:
             Get-Content $report
           }
           if ($process.ExitCode -ne 0) { throw "Win32 clipboard probe failed with exit code $($process.ExitCode)." }
+
+      - name: Measure pointing on the hosted desktop
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'windows-x64-pointing'
+          $app = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
+          $process = Start-Process -FilePath $app -PassThru -Wait -ArgumentList @('--pley-smoke-pointing', ('"{0}"' -f $folder))
+          $summary = Join-Path $folder 'pointing-windows.md'
+          if (Test-Path $summary) {
+            Get-Content $summary >> $env:GITHUB_STEP_SUMMARY
+            Get-Content $summary
+          }
+          $errorFile = Join-Path $folder 'error.txt'
+          if (Test-Path $errorFile) { Get-Content $errorFile }
+          if ($process.ExitCode -ne 0) { throw "Pointing probe failed with exit code $($process.ExitCode)." }
+
+      - name: Upload pointing measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-pointing
+          path: ${{ runner.temp }}/windows-x64-pointing
+          if-no-files-found: warn
 
       - name: Keep the French voice measurements
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}

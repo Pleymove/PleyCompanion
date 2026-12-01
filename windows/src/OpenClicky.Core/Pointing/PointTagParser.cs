@@ -13,13 +13,16 @@ namespace OpenClicky.Core.Pointing;
 /// <param name="Coordinate">The parsed pixel coordinate, or null if Claude said "none" or no tag was found.</param>
 /// <param name="ElementLabel">Short label describing the element (e.g. "run button"), or "none".</param>
 /// <param name="ScreenNumber">Which screen the coordinate refers to (1-based), or null to default to the cursor screen.</param>
-public sealed record PointingParseResult(string SpokenText, ScreenPoint? Coordinate, string? ElementLabel, int? ScreenNumber);
+/// <param name="ElementText">The element's exact on-screen text, written after a "|" in the label
+/// ([POINT:612,88:joindre|Joindre un fichier], 0.13.2); empty for an icon or the older format. The screen understanding
+/// looks for it in the OCR and UI Automation to put the pointer on the element itself.</param>
+public sealed record PointingParseResult(string SpokenText, ScreenPoint? Coordinate, string? ElementLabel, int? ScreenNumber, string ElementText = "");
 
 public static class PointTagParser
 {
     private const string TagPattern = @"\[POINT:(?:none|(\d+)\s*,\s*(\d+)(?::([^\]:\s][^\]:]*?))?(?::screen(\d+))?)\]";
 
-    /// <summary>Matches [POINT:none] or [POINT:123,456:label] or [POINT:123,456:label:screen2] at the end of the
+    /// <summary>Matches [POINT:none] or [POINT:123,456:label] or [POINT:123,456:label|visible text:screen2] at the end of the
     /// text (with trailing whitespace). <c>\z</c> stands for Swift's <c>$</c> without multiline.</summary>
     private static readonly Regex TrailingTagRegex = new(TagPattern + @"\s*\z", RegexOptions.CultureInvariant);
     /// <summary>The same, as the whole string.</summary>
@@ -66,10 +69,11 @@ public static class PointTagParser
             // No tag found at all (a malformed leading tag is still never spoken).
             return new PointingParseResult(leadingTag is null ? responseText : spokenText, null, null, null);
         }
-        return new PointingParseResult(spokenText, firstReadableTag.Coordinate, firstReadableTag.ElementLabel, firstReadableTag.ScreenNumber);
+        return new PointingParseResult(spokenText, firstReadableTag.Coordinate, firstReadableTag.ElementLabel, firstReadableTag.ScreenNumber,
+                                       firstReadableTag.ElementText);
     }
 
-    private sealed record ReadTag(ScreenPoint? Coordinate, string? ElementLabel, int? ScreenNumber);
+    private sealed record ReadTag(ScreenPoint? Coordinate, string? ElementLabel, int? ScreenNumber, string ElementText = "");
 
     /// <summary>One tag on its own, read: null when it is not a well-formed tag; a null coordinate for [POINT:none].</summary>
     private static ReadTag? ReadPointTag(string pointTag)
@@ -83,7 +87,15 @@ public static class PointTagParser
             return new ReadTag(null, "none", null);
         }
         string? elementLabel = match.Groups[3].Success ? match.Groups[3].Value.Trim(' ', '\t') : null;
+        // "label|visible text": the label stops at the first "|" (it goes in the bubble), the rest is the on-screen text.
+        var elementText = "";
+        if (elementLabel is not null && elementLabel.IndexOf('|') is var bar and >= 0)
+        {
+            elementText = elementLabel[(bar + 1)..].Trim(' ', '\t');
+            elementLabel = elementLabel[..bar].Trim(' ', '\t');
+            if (elementLabel.Length == 0) elementLabel = elementText.Length > 0 ? elementText : null;
+        }
         int? screenNumber = match.Groups[4].Success && int.TryParse(match.Groups[4].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var screen) ? screen : null;
-        return new ReadTag(new ScreenPoint(x, y), elementLabel, screenNumber);
+        return new ReadTag(new ScreenPoint(x, y), elementLabel, screenNumber, elementText);
     }
 }

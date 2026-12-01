@@ -48,6 +48,7 @@ public sealed partial class CompanionManager
         if (!PointAt(location, FrameOf(capture), label)) return;
         // A guide checks the click that finishes this step against it (the Teacher's label stops are not steps).
         guidedStepPointedLocation = location;
+        guidedStepPointedBounds = null;
         guidedStepPointedScale = capture.DisplayScale;
         AppLog.Write($"point: ({screenshotPoint.X:0}, {screenshotPoint.Y:0}) → \"{label?.Trim() ?? "element"}\"");
     }
@@ -72,12 +73,19 @@ public sealed partial class CompanionManager
     private void PointAtAnswerTag(string pointTag, IReadOnlyList<CompanionScreenCapture> screenCaptures)
     {
         var parseResult = PointTagParser.ParsePointingCoordinates(pointTag);
-        if (parseResult.Coordinate is not { } pointCoordinate) return;
+        if (parseResult.Coordinate is not { } pointCoordinate)
+        {
+            // [POINT:none]: nothing to find, the screen reading stops (0.13.2).
+            EndAskScreenReading();
+            return;
+        }
         CompanionScreenCapture? targetScreenCapture = parseResult.ScreenNumber is { } screenNumber && screenNumber >= 1 && screenNumber <= screenCaptures.Count
             ? screenCaptures[screenNumber - 1]
             : screenCaptures.FirstOrDefault(capture => capture.IsCursorScreen);
         if (targetScreenCapture is null) return;
+        // Off at once towards Claude's estimate, then onto the element the screen reading finds (0.13.2).
         PointAt(pointCoordinate, parseResult.ElementLabel, targetScreenCapture);
+        RefineAnswerPoint(parseResult, pointCoordinate, targetScreenCapture);
     }
 
     /// <summary>
@@ -100,7 +108,17 @@ public sealed partial class CompanionManager
             AppLog.Write($"click: \"{request.Label}\" refused, it could commit something");
             return Actions.AskLaneClick.RiskySentence(request.Label);
         }
-        if (!PointAt(ScreenLocation(screenshotPoint, capture), FrameOf(capture), request.Label))
+        // Claude's point is checked against the screen first (0.13.2): a click only lands on an element that was found.
+        ScreenUnderstanding.FoundElement found;
+        try { found = await LocateForAskClickAsync(request, capture, cancellationToken); }
+        catch (OperationCanceledException) { return ""; }
+        if (!found.IsLocated)
+        {
+            ShowFoundElement(found, request.Label);
+            AppLog.Write($"click: \"{request.Label}\" refused, not found precisely ({found.Resolution})");
+            return Actions.AskLaneClick.NotSureSentence;
+        }
+        if (!ShowFoundElement(found, request.Label))
         {
             AppLog.Write("click: not done, it was on a windows permission prompt");
             return Actions.AskLaneClick.UnreadableSentence;
@@ -108,12 +126,13 @@ public sealed partial class CompanionManager
         // Let the buddy arrive first, so the person sees where the click lands.
         try { await Task.Delay(AskLaneClickFlightDelay, cancellationToken); }
         catch (OperationCanceledException) { return ""; }
-        var result = await services.DesktopActions.ClickAsync(capture.GlobalPoint(request.X, request.Y), request.InNewTab);
+        var clickPoint = found.PointInScreenshot;
+        var result = await services.DesktopActions.ClickAsync(capture.GlobalPoint(clickPoint.X, clickPoint.Y), request.InNewTab);
         if (result is Actions.ScreenClickResult.Clicked or Actions.ScreenClickResult.FollowedLink or Actions.ScreenClickResult.OpenedLinkInNewTab)
         {
             LastSuccessfulQuickActionAt = DateTimeOffset.Now;
         }
-        AppLog.Write($"click: ({request.X:0}, {request.Y:0}) \"{request.Label}\" on the ask lane → {result}");
+        AppLog.Write($"click: ({request.X:0}, {request.Y:0}) \"{request.Label}\" {found.Resolution} on the ask lane → {result}");
         return Actions.AskLaneClick.SpokenSentence(result, request.Label);
     }
 

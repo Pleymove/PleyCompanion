@@ -81,6 +81,23 @@ public class OverlayModelTests
     }
 
     [Fact]
+    public void AnAccompanyingTargetIsFollowedInSilenceOnlyUntilTheNextPoint()
+    {
+        var (model, _, _) = Make();
+        Assert.False(model.TargetAccompanies);
+        var token = model.DetectedElementPointToken;
+        model.PointAt(new PointingTarget(new ScreenPoint(40, 50), Primary, "Paramètres", Accompany: true));
+        Assert.True(model.TargetAccompanies);
+        Assert.Equal(token + 1, model.DetectedElementPointToken);
+        Assert.Equal(new ScreenPoint(40, 50), model.DetectedElementScreenLocation);
+
+        model.PointAt(new ScreenPoint(10, 10), Primary, "Ici");
+        Assert.False(model.TargetAccompanies);
+        model.PointAt(new PointingTarget(new ScreenPoint(1, 1), Primary));
+        Assert.False(model.TargetAccompanies);
+    }
+
+    [Fact]
     public void NotFoundAndAppearanceAreForTheOverlay()
     {
         var (model, _, _) = Make();

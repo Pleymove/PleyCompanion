@@ -139,6 +139,25 @@ public static class GuidedStepClickCheck
         return new Verdict.OffTarget((int)Math.Round(distance / 10, MidpointRounding.AwayFromZero) * 10);
     }
 
+    /// <summary>How far outside the pointed element's rectangle a click still counts (points: DIPs on Windows).</summary>
+    public const double BoundsMargin = 12;
+
+    /// <summary>
+    /// With the pointed element's rectangle (0.13.2, measured by UI Automation or the OCR, global physical pixels): the
+    /// click is on target when it lands inside the rectangle grown by <see cref="BoundsMargin"/> points, off target
+    /// otherwise, whatever the distance. Without a rectangle, the distance rule above.
+    /// </summary>
+    public static Verdict Check(ScreenPoint? pointedAt, ScreenRect? pointedBounds, ScreenPoint? clickedAt, double pixelsPerPoint = 1)
+    {
+        if (pointedBounds is not { IsEmpty: false } bounds || clickedAt is not { } clicked) return Check(pointedAt, clickedAt, pixelsPerPoint);
+        var margin = BoundsMargin * Math.Max(pixelsPerPoint, 0.01);
+        var grown = bounds.Inset(-margin, -margin);
+        if (clicked.X >= grown.Left && clicked.X <= grown.Right && clicked.Y >= grown.Top && clicked.Y <= grown.Bottom) return new Verdict.OnTarget();
+        var from = pointedAt ?? bounds.Center;
+        var distance = from.DistanceTo(clicked) / Math.Max(pixelsPerPoint, 0.01);
+        return new Verdict.OffTarget(Math.Max(10, (int)Math.Round(distance / 10, MidpointRounding.AwayFromZero) * 10));
+    }
+
     /// <summary>For the log: "on target", "off target by 180", "unknown".</summary>
     public static string Describe(Verdict verdict) => verdict switch
     {
