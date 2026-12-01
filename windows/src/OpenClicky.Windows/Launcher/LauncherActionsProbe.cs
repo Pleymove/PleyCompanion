@@ -248,7 +248,10 @@ internal static class LauncherActionsProbe
                 await Type("signature");
                 await Select("Signature du bureau");
                 await Keys(Control, K);
-                Check(Titles().Contains("Ajouter aux favoris du lanceur") && Titles().Contains("Ajouter aux favoris"),
+                // Part B already starred it in the module: its own entry now reads « Retirer des favoris » and keeps Ctrl + D.
+                var starEntries = window.ActionList.Items.Cast<LauncherMenuEntry>().Where(entry => entry.Title.Contains("favoris", StringComparison.Ordinal)).ToList();
+                Check(starEntries.Any(entry => entry.Title == "Ajouter aux favoris du lanceur" && entry.ShortcutLabel == "")
+                    && starEntries.Any(entry => !entry.Title.EndsWith("du lanceur", StringComparison.Ordinal) && entry.ShortcutLabel == "Ctrl + D"),
                     "Un extrait garde son favori (Ctrl + D) et reçoit en plus celui du lanceur");
                 await Type("alias");
                 await Keys(Enter);
