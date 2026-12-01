@@ -176,6 +176,20 @@ internal static class FileSearchProbe
                 Check(!FileRows().Contains("ancien contrat.txt"), "« Exclure » retire le dossier des résultats, le lanceur reste ouvert");
                 Check(preferences.GetStringArray(FileSearchSettings.Excluded)?.Contains(excluded) == true, "Le dossier exclu est enregistré dans les préférences");
 
+                // Undo from the launcher itself: « exclus » lists the excluded folders, Entrée restores one.
+                await Keys(Control, A);
+                await Type("exclus");
+                await Select("Exclu de la recherche : Archives");
+                Capture("dossiers-exclus");
+                await Keys(Enter);
+                await Settle();
+                Check(preferences.GetStringArray(FileSearchSettings.Excluded)?.Contains(excluded) == false && window.IsVisible,
+                    "« exclus » puis Entrée rétablit le dossier, le lanceur reste ouvert");
+                await Keys(Control, A);
+                await Type("ancien contrat");
+                await WaitUntil(() => FileRows().Contains("ancien contrat.txt"));
+                Check(FileRows().Contains("ancien contrat.txt"), "Le fichier du dossier rétabli réapparaît");
+
                 await Keys(Control, A);
                 await Type("Rechercher des fichiers");
                 await Select("Rechercher des fichiers");

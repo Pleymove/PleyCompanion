@@ -130,6 +130,14 @@ public sealed class FileExclusionsTests
     }
 
     [Fact]
+    public void RestoringAFolderRemovesOnlyThatEntry()
+    {
+        Assert.Equal(["AppData", ".git", "$Recycle.Bin"], FileExclusions.Without(null, "NODE_MODULES"));
+        Assert.Equal(["node_modules"], FileExclusions.Without(["node_modules", @"C:\Archives\"], @"c:\archives"));
+        Assert.Equal(["node_modules"], FileExclusions.Without(["node_modules"], @"C:\Autre"));
+    }
+
+    [Fact]
     public void TheSettingsTextIsOneEntryPerLine()
     {
         var exclusions = FileExclusions.FromText("node_modules\r\nC:\\Temp\\\n\n.git;AppData");

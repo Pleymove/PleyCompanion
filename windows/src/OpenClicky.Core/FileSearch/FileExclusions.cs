@@ -65,6 +65,15 @@ public sealed class FileExclusions
         return current.ToArray();
     }
 
+    /// <summary>The stored entries without <paramref name="entry"/> (the defaults when nothing was saved yet).</summary>
+    public static string[] Without(string[]? stored, string entry)
+    {
+        var cleaned = Clean(entry, path => path);
+        return (stored ?? Defaults)
+            .Where(current => !string.Equals(Clean(current, Environment.ExpandEnvironmentVariables), cleaned, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+    }
+
     /// <summary>True when <paramref name="path"/> is an excluded folder or lies inside one.</summary>
     public bool Excludes(string path)
     {

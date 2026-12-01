@@ -146,6 +146,28 @@ public sealed class FileSearchProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task TypingExclusListsTheExcludedFoldersAndRestoresThem()
+    {
+        var (provider, _, store) = Make(new Index(_ => [Hit(@"C:\Users\Léa\Archives\vieux plan.txt")]), defaultExclusions: true);
+        provider.Exclude(@"C:\Users\Léa\Archives");
+        Assert.Empty(await provider.SearchAsync(new LauncherQuery("vieux"), CancellationToken.None));
+
+        var rows = await provider.SearchAsync(new LauncherQuery("dossiers exclus"), CancellationToken.None);
+        var archives = rows.Single(row => row.Id == FileSearchProvider.ExclusionIdPrefix + @"C:\Users\Léa\Archives");
+        Assert.Equal("Exclu de la recherche : Archives", archives.Title);
+        Assert.Equal("Rétablir dans la recherche", archives.Primary.Hint);
+        Assert.True(archives.Primary.KeepOpen);
+        Assert.Contains(rows, row => row.Title == "Exclu de la recherche : node_modules" && row.Subtitle == "Tous les dossiers de ce nom");
+
+        archives.Primary.Run(new LauncherInvocation(0, new LauncherQuery("exclus")));
+        Assert.Equal(FileExclusions.Defaults, store.Saved);
+        Assert.Equal("vieux plan.txt", Assert.Single(await provider.SearchAsync(new LauncherQuery("vieux"), CancellationToken.None)).Title);
+        // An ordinary search shows no exclusion rows.
+        Assert.DoesNotContain(await provider.SearchAsync(new LauncherQuery("vieux"), CancellationToken.None),
+            row => row.Id.StartsWith(FileSearchProvider.ExclusionIdPrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ExclusionsReachTheIndexQuery()
     {
         var index = new Index(_ => []);

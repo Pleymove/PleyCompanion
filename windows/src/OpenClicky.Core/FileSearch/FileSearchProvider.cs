@@ -54,6 +54,9 @@ public sealed class FileSearchProvider : IAsyncLauncherProvider
 
     /// <summary>Row ids are this prefix and the full path: stable, so the launcher can remember them.</summary>
     public const string IdPrefix = "files:";
+
+    /// <summary>The rows listing the excluded folders (typed « exclus »).</summary>
+    public const string ExclusionIdPrefix = "files-excluded:";
     public static readonly TimeSpan IndexRetryDelay = TimeSpan.FromMinutes(1);
 
     private readonly IFileIndex index;
@@ -147,7 +150,39 @@ public sealed class FileSearchProvider : IAsyncLauncherProvider
         var now = clock();
         var ranked = FileSearchRanking.Rank(hits, parsed, excluded, now, Limit);
         Last = new FileSearchMeasure(query.Trimmed, source, watch.Elapsed, hits.Count, ranked.Count);
-        return ranked.Select(entry => Item(entry.Hit, entry.Score, now)).ToList();
+        var rows = ExclusionRows(query, excluded);
+        rows.AddRange(ranked.Select(entry => Item(entry.Hit, entry.Score, now)));
+        return rows;
+    }
+
+    /// <summary>
+    /// Typing « exclus » (« dossiers exclus », « exclusions ») lists the excluded folders, each with « Rétablir dans la
+    /// recherche »: an exclusion made by mistake from Ctrl + K is undone from the launcher itself.
+    /// </summary>
+    private List<LauncherItem> ExclusionRows(LauncherQuery query, FileExclusions excluded)
+    {
+        var rows = new List<LauncherItem>();
+        if (!FileSearchText.Fold(query.Trimmed).Contains("EXCLU", StringComparison.Ordinal)) return rows;
+        foreach (var entry in excluded.Entries)
+        {
+            var label = FileSearchText.FileName(entry) is { Length: > 0 } shortName ? shortName : entry;
+            var restore = new LauncherAction("Rétablir dans la recherche", _ => Restore(entry), KeepOpen: true)
+            {
+                Glyph = "\uE777",
+                Done = $"« {Shorten(label)} » réapparaît dans la recherche de fichiers.",
+            };
+            var copy = new LauncherAction("Copier", invocation => invocation.CopyText(entry)) { Glyph = "\uE8C8" };
+            rows.Add(new LauncherItem(ExclusionIdPrefix + entry, $"Exclu de la recherche : {Shorten(label)}",
+                excluded.Paths.Contains(entry) ? entry : "Tous les dossiers de ce nom", "\uE8D8", Category, 95, restore, copy));
+        }
+        return rows;
+    }
+
+    /// <summary>Removes <paramref name="entry"/> from the saved exclusions.</summary>
+    public void Restore(string entry)
+    {
+        saveExclusions(FileExclusions.Without(storedExclusions(), entry));
+        scan.Invalidate();
     }
 
     /// <summary>
@@ -213,7 +248,7 @@ public sealed class FileSearchProvider : IAsyncLauncherProvider
             more.Add(new LauncherAction($"Exclure « {Shorten(folderName)} » de la recherche", _ => Exclude(folder), KeepOpen: true)
             {
                 Glyph = "",
-                Done = $"« {Shorten(folderName)} » n’apparaîtra plus dans la recherche de fichiers. Paramètres pour annuler.",
+                Done = $"« {Shorten(folderName)} » n’apparaîtra plus dans la recherche de fichiers. Tapez « exclus » pour le rétablir.",
             });
         }
         return new LauncherItem(IdPrefix + path, name, FileFacts.Subtitle(hit, home, now), FileFacts.Glyph(hit), Category, score, open, reveal)
