@@ -270,4 +270,39 @@ public sealed class MarkdownParserTests
             + "Q(P(Astuce : redémarrez le terminal.))",
             Describe(answer));
     }
+    [Fact]
+    public void AWholeAnswerCopiesAsCleanText()
+    {
+        const string answer = """
+        ## Installer Python
+
+        Voici les **3 étapes**, à suivre dans l’ordre :
+
+        1. Télécharger l’installateur sur [python.org](https://www.python.org/downloads/).
+        2. Cocher *Add python.exe to PATH*, puis cliquer sur **Install Now**.
+        3. Vérifier dans un terminal :
+           ```powershell
+           python --version
+           ```
+
+        ### Versions
+
+        | Version | Sortie | Support |
+        |:---|:---:|---:|
+        | 3.13 | 2024 | 2029 |
+        | 3.12 | 2023 | 2028 |
+
+        ### À faire
+
+        - [ ] Télécharger l’installateur
+        - [ ] Créer un environnement avec `python -m venv .venv`
+
+        > Astuce : redémarrez le terminal après l’installation.
+        """;
+        var plain = MarkdownDocument.Parse(answer).ToPlainText();
+        Assert.StartsWith("Installer Python", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("**", plain, StringComparison.Ordinal);
+        Assert.DoesNotContain("##", plain, StringComparison.Ordinal);
+        Assert.Contains("python --version", plain, StringComparison.Ordinal);
+    }
 }

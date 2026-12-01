@@ -325,8 +325,8 @@ internal static class NotesProbe
                     await Click(answerWindow.HeaderButtons["copy"]);
                     var copied = Clipboard.GetText();
                     Check(copied.StartsWith("Installer Python", StringComparison.Ordinal) && !copied.Contains("**", StringComparison.Ordinal) && !copied.Contains("##", StringComparison.Ordinal),
-                        "Copy puts the text without its Markdown syntax");
-                    Check(Clipboard.ContainsData(DataFormats.Rtf), "Copy also puts the formatted text (RTF)");
+                        $"Copy puts the text without its Markdown syntax (clipboard: « {(copied.Length > 90 ? copied[..90] : copied).Replace("\n", "⏎")} », formats: {string.Join(", ", Clipboard.GetDataObject()?.GetFormats() ?? [])}; copy button {(answerWindow.HeaderButtons["copy"].IsVisible ? "visible" : "hidden")}{(NoteMarkdownView.LastRichCopyError is { } copyError ? $", rich copy: {copyError}" : "")})");
+                    Check(Clipboard.ContainsData(DataFormats.Rtf), $"Copy also puts the formatted text (RTF){(NoteMarkdownView.LastRichCopyError is { } richError ? $": {richError}" : "")}");
                     Check(GetForegroundWindow() == frontHandle, $"Copying leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     lines.Add("Pin and copy (plain text without syntax, and RTF) by real clicks, keyboard left to the app in front: passed");
 

@@ -114,7 +114,8 @@ internal sealed class NoteMarkdownView : FlowDocumentScrollViewer
         {
             var viewer = new NoteMarkdownView();
             viewer.SetColors(Color.FromRgb(0x1B, 0x1A, 0x22), Color.FromRgb(0x5B, 0x3F, 0xD0), highContrast: false);
-            var document = new Builder(font, 11, null).Build(MarkdownDocument.Parse(markdown));
+            // Other apps find fonts by name: the embedded Inter is named plainly, and falls back to Segoe UI there.
+            var document = new Builder(font, 11, null, forClipboard: true).Build(MarkdownDocument.Parse(markdown));
             viewer.Document = document;
             // The colours are resource references: they resolve once the document is in the viewer's tree.
             document.Foreground = (Brush)viewer.Resources[TextKey];
@@ -123,12 +124,17 @@ internal sealed class NoteMarkdownView : FlowDocumentScrollViewer
             range.Save(stream, DataFormats.Rtf);
             return System.Text.Encoding.UTF8.GetString(stream.ToArray());
         }
-        catch (Exception error) when (error is InvalidOperationException or ArgumentException or IOException)
+        catch (Exception error)
         {
+            // The plain text is copied anyway: a formatting failure never loses the copy.
+            LastRichCopyError = $"{error.GetType().Name}: {error.Message}";
             AppLog.Write($"notes: rich copy failed: {error.GetType().Name}");
             return null;
         }
     }
+
+    /// <summary>Why the last formatted copy failed, for the Windows probe.</summary>
+    internal static string? LastRichCopyError { get; private set; }
 
     private static SolidColorBrush Frozen(Color color)
     {
@@ -141,10 +147,10 @@ internal sealed class NoteMarkdownView : FlowDocumentScrollViewer
 
     // MARK: - Building the document
 
-    private sealed class Builder(NoteFonts.Choice font, double size, Action<int>? toggle)
+    private sealed class Builder(NoteFonts.Choice font, double size, Action<int>? toggle, bool forClipboard = false)
     {
-        private readonly FontFamily body = PleyFonts.Family(font);
-        private readonly FontFamily headings = PleyFonts.HeadingFamily(font);
+        private readonly FontFamily body = forClipboard ? new FontFamily(font.Families) : PleyFonts.Family(font);
+        private readonly FontFamily headings = forClipboard ? new FontFamily(font.Families) : PleyFonts.HeadingFamily(font);
         private readonly bool codeFont = font.Id == "code";
         private readonly Dictionary<string, int> counts = new(StringComparer.Ordinal);
         private bool first = true;
