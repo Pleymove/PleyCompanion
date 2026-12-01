@@ -84,10 +84,29 @@ Préférence `annotations.onScreen` (activée par défaut, nécessite la scène 
 `annotations.follow` (activée par défaut) : désactivée, les tracés restent là où ils ont été dessinés. La ligne de réglage
 « Annoter l’écran pendant les explications » est demandée au fil d’intégration de la bêta.
 
+## Rendu des traits
+
+Les tracés imitent une personne qui dessine à côté de vous, en violet sur un halo graphite :
+
+- **Épaisseur vivante** : chaque trait plein est un contour rempli (`stage.js`, `inkStroke`), plus fin à l’attaque et à
+  la levée, avec une pression qui varie doucement. Les irrégularités sont déterministes (graine tirée des points du
+  trait) : la même explication se dessine toujours de la même façon.
+- **Formes** : soulignement légèrement ondulé, plus long après les mots qu’avant, avec une petite levée finale ; boucle
+  un peu inclinée, en œuf, qui dépasse son départ et se chevauche au lieu de se refermer net ; flèche à tige courbe,
+  plus cintrée au départ, pointe tracée en deux gestes ; surlignage aux bords légèrement ondulés et aux extrémités en
+  biseau, comme un feutre ; trait de la note légèrement creusé. La bulle de note reprend les valeurs des réponses
+  écrites : Inter puis Segoe UI Variable, 13 px SemiBold, #F5F2FC sur #17161E à 90 %, rayon 8, contour #454050.
+- **Vitesse du crayon** : départ lent, accélération en ligne droite, ralenti dans les virages, fin adoucie, sans
+  à-coup (images clés Web Animations calculées sur la courbure). Une boucle est découverte en deux morceaux pour que sa
+  fin ne se montre pas en avance là où elle croise son départ.
+- **Légèreté** : environ un point tous les 1,5 à 5 px du trait, aucun filtre SVG ; le masque du tracé est retiré dès que le
+  trait est fini. Le suivi des éléments (lot A2) déplace les groupes comme avant.
+
 ## Accessibilité
 
 « Réduire les animations » et la préférence Windows : les tracés apparaissent en fondu, sans animation de tracé.
-Contraste élevé : couleurs du système (`Highlight`, `Canvas`, `CanvasText`).
+Contraste élevé : couleurs du système (`Highlight`, `Canvas`, `CanvasText`), y compris pour les traits remplis
+(`.a-ink`, `.a-ink-halo`).
 
 ## Vérifier sans Windows
 
@@ -98,7 +117,9 @@ node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/D
 Joue `samples/annotation-ventes-fr.js` sur un faux tableau de ventes (clair puis sombre) avec une application simulée
 qui trouve les ancres, enregistre captures et vidéo, et vérifie le bouton Notes et l’effacement. Le mode `probe` vérifie
 en plus que les ancres ne permettent aucune sortie du bac à sable. Le mode `follow` garde une explication, fait défiler
-le faux écran et vérifie que chaque tracé reste à sa place sur son élément, se masque et revient.
+le faux écran et vérifie que chaque tracé reste à sa place sur son élément, se masque et revient. Le mode `traits`
+enregistre, sur l’horloge virtuelle, des planches du crayon au travail et la fin des tracés (galerie de traits du dessin,
+puis cet exemple en clair, sombre, contraste élevé et sans animation), pour comparer avant et après un changement du rendu.
 
 Sur Windows, `PleyCompanion.exe --pley-smoke-annotation-follow <dossier>` fait suivre de vrais éléments (une fenêtre
 WPF, le Bloc-notes, une page locale dans Edge) : défilement, redimensionnement, déplacement, fenêtre devant, réduction,
