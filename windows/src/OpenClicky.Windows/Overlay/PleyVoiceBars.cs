@@ -9,6 +9,9 @@
 //  after. Heights come from CursorChoreography.VoiceBarHeight (tested in Core); reduced motion keeps
 //  only the microphone's level; high contrast draws them in the system highlight colour.
 //
+//  While the bars and the arrow swap, the bars rise out of a row of dots and flatten
+//  back into it (the presence passed to SetHeights), so the swap reads as one shape changing.
+//
 
 using System.Windows;
 using System.Windows.Controls;
@@ -49,13 +52,15 @@ public sealed class PleyVoiceBars : Canvas
         SetHeights(CursorChoreography.Reduced, 0, 0);
     }
 
-    /// <summary>The bars for a 0…1 microphone level (already eased), <paramref name="seconds"/> into listening.</summary>
-    public void SetHeights(CursorChoreography choreography, double level, double seconds)
+    /// <summary>The bars for a 0…1 microphone level (already eased), <paramref name="seconds"/> into listening.
+    /// <paramref name="presence"/> (CursorLayers.Bars) flattens them into a row of dots while they give
+    /// way to the arrow, and raises them out of it while they take its place.</summary>
+    public void SetHeights(CursorChoreography choreography, double level, double seconds, double presence = 1)
     {
         for (var index = 0; index < bars.Length; index++)
         {
             // Quarter-DIP steps: a level that hardly moves redraws nothing.
-            var height = Math.Round(choreography.VoiceBarHeight(index, level, seconds) * 4) / 4;
+            var height = Math.Round(choreography.VoiceBarHeight(index, level, seconds, presence) * 4) / 4;
             if (heights[index] == height) continue;
             heights[index] = height;
             bars[index].Height = height;

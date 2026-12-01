@@ -30,12 +30,16 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private const double Covering = 0.8;
     private const int LongestClimb = 8, LongestScrollClimb = 12;
 
-    private sealed record Entry(AutomationElement Element, AutomationElement? Scroller, IntPtr Root);
+    private sealed record Entry(AutomationElement Element, AutomationElement? Scroller, IntPtr Root, bool Blind);
 
     private readonly BlockingCollection<Action> work = new();
     private readonly Thread thread;
     private readonly ConcurrentDictionary<int, Entry> entries = new();
     private readonly ConcurrentDictionary<int, string?> imageNames = new();
+    private readonly ConcurrentDictionary<int, DateTime> unavailableSince = new();
+    private readonly BlindInputWatch inputs = new();
+    /// <summary>Un élément introuvable dans une fenêtre encore ouverte est masqué, puis tenu pour perdu après ce délai.</summary>
+    private static readonly TimeSpan UnavailableFor = TimeSpan.FromSeconds(20);
     private readonly bool allowOwnProcess;
     private readonly CacheRequest geometry = new();
     private readonly CacheRequest navigation = new();
@@ -128,7 +132,10 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
             climbing = walker.GetParent(climbing);
         }
         var handle = Interlocked.Increment(ref nextHandle);
-        entries[handle] = new Entry(chosen, scroller, root);
+        // Une ancre sur un grand bloc sans zone de défilement connue est « aveugle » : une entrée dans sa fenêtre la masque.
+        var blind = scroller is null && AnchorFollow.IsCoarse(anchor, elementBounds);
+        if (blind) inputs.Watch(root);
+        entries[handle] = new Entry(chosen, scroller, root, blind);
         return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller), contentScrolls);
     }
 
@@ -151,6 +158,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
             if (!entries.TryGetValue(handle, out var entry)) continue;
             if (entry.Root != IntPtr.Zero && !IsWindow(entry.Root)) { result[handle] = new ElementSighting(SightingState.Gone, null); continue; }
             if (entry.Root != IntPtr.Zero && IsIconic(entry.Root)) { result[handle] = new ElementSighting(SightingState.Minimized, null); continue; }
+            if (entry.Blind && inputs.WasTouched(entry.Root)) { result[handle] = new ElementSighting(SightingState.Offscreen, null); continue; }
             try
             {
                 var fresh = entry.Element.GetUpdatedCache(geometry);
@@ -160,10 +168,17 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
                 result[handle] = offscreen || bounds is null
                     ? new ElementSighting(SightingState.Offscreen, null, scroll)
                     : new ElementSighting(SightingState.Shown, bounds, scroll);
+                unavailableSince.TryRemove(handle, out _);
             }
             catch (ElementNotAvailableException)
             {
-                result[handle] = new ElementSighting(SightingState.Gone, null);
+                // Les grilles et listes virtualisées (Excel, pages web longues, listes WinUI) libèrent l'élément d'une cellule
+                // qui sort de la vue : tant que sa fenêtre vit, les tracés se masquent au lieu d'être retirés, et ne sont
+                // retirés qu'après un moment sans élément (une page qui a changé, un dialogue refermé).
+                var since = unavailableSince.GetOrAdd(handle, _ => DateTime.UtcNow);
+                result[handle] = DateTime.UtcNow - since > UnavailableFor
+                    ? new ElementSighting(SightingState.Gone, null)
+                    : new ElementSighting(SightingState.Offscreen, null);
             }
             catch (Exception error) when (UiaSupport.IsUiaFailure(error))
             {
@@ -194,11 +209,16 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         return false;
     }
 
-    public void Release(int handle) => entries.TryRemove(handle, out _);
+    public void Release(int handle)
+    {
+        if (entries.TryRemove(handle, out var entry) && entry.Blind) inputs.Unwatch(entry.Root);
+        unavailableSince.TryRemove(handle, out _);
+    }
 
     public void Dispose()
     {
         entries.Clear();
+        inputs.Dispose();
         work.CompleteAdding();
     }
 

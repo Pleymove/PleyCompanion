@@ -166,6 +166,22 @@ Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
 | `underline(a)`, `circle(a)`, `highlight(a)` | a wobbly underline, a loose loop, a marker sweep on the anchor |
 | `arrowTo(a, {from})`, `note(a, words, {side})`, `badge(a, n)`, `cursorTo(a)` | a curved arrow, a note in a graphite bubble, a numbered dot, the pointer |
 
+### Rendu des traits (PleyCompanion)
+
+> Commun aux dessins (Draw & Explain) et aux annotations, dans `stage.js` (`inkStroke`). Un trait plein n’est plus une
+> ligne d’épaisseur constante mais un contour rempli : plus fin là où le crayon se pose et se lève, avec une légère
+> pression qui varie le long du trait. Ces variations, comme le tremblé, viennent d’une graine tirée des points du
+> trait : le même dessin est identique à chaque fois (aucun `Math.random`). Le trait se découvre par un masque le long
+> de son milieu, à la vitesse d’une main : départ lent, plus rapide en ligne droite, ralenti dans les virages, fin
+> adoucie (Web Animations à images clés, donc compatible avec l’horloge virtuelle de la vidéo et le lecteur exporté).
+> Un trait qui repasse près de lui-même (une boucle qui se referme) est découvert en plusieurs morceaux, pour que sa fin
+> n’apparaisse jamais en avance ; chaque masque est retiré dès que son morceau est tracé, rien de coûteux ne reste.
+> Formes : cercles aux rondeurs régulières dont les extrémités se croisent, côtés longs légèrement bombés, flèches à
+> pointe en deux gestes (un trait vers la pointe, un trait qui en repart) dont le halo passe sous la tige. Un trait en
+> pointillés reste une ligne régulière. « Réduire les animations » : chaque trait apparaît en fondu, sans tracé.
+> Vérifier : `drawstage-probe.mjs … traits` (planches du crayon au travail et fin, clair, sombre, contraste élevé,
+> sans animation).
+
 ### Graphs and timelines
 
 `chart()` and `timeline()` are drawn with the marks above, but take values instead of canvas units, so the scale is

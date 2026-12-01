@@ -27,6 +27,11 @@
 //  once nothing moves and the mouse has been still for half a second; a 100 ms timer or a model
 //  change starts it again.
 //
+//  Refined motion: the Éclat flies a NaturalFlightPath (minimum-jerk pace that stops exactly on the
+//  target, never past it; a new target mid-flight or a flight from following carries on with the
+//  speed, heading and turn it has), and its look follows a CursorStateBlend (listening, thinking,
+//  speaking and pointing eased into one another in 150 to 300 ms, at once under reduced motion).
+//
 //  The window is the monitor's overlay, but its HWND is a viewport around the buddy (680 × 320 DIPs,
 //  kept inside the monitor) that moves with it: a WPF transparent window is a layered window
 //  rendered in software and copied whole every frame, which for a 3024 × 1964 full-screen window
@@ -147,12 +152,12 @@ public sealed class OverlayWindow : Window
     private readonly Tween clickRippleOpacity = new(0);
     private readonly Tween dockScale = new(1);
     private readonly Tween eclatGate = new(0);
-    // The listening bars (0.13.0-beta.4) in the Éclat's place; haloGate is how far they have taken it.
+    // The listening bars (0.13.0-beta.4) in the Éclat's place; the state blend's Bars layer is how far they have taken it.
     private readonly PleyVoiceBars voiceBars = new();
     private readonly ScaleTransform voiceBarsScale = new(1, 1);
     private double listeningSince;
-    private readonly Tween haloGate = new(0);
-    private readonly Tween orbitGate = new(0);
+    /// <summary>The Éclat's look between listening, thinking, speaking and pointing.</summary>
+    private readonly CursorStateBlend stateBlend = new();
     /// <summary>The microphone level as the halo shows it, smoothed (CursorChoreography.SmoothLevel).</summary>
     private double haloLevelValue;
     /// <summary>When the answer started being spoken: the speaking glow starts from rest.</summary>
@@ -191,8 +196,10 @@ public sealed class OverlayWindow : Window
     private double lastFrameTime;
     private bool isClosed;
 
-    /// <summary>A flight; <paramref name="Teleport"/> is reduced motion's: fade out where it is, fade in at the end.</summary>
-    private sealed record BezierFlight(Point Start, Point Control, Point End, double DurationSeconds, double StartTime, Action OnComplete, bool Teleport = false, bool Natural = false);
+    /// <summary>A flight; <paramref name="Teleport"/> is reduced motion's: fade out where it is, fade in at the end.
+    /// <paramref name="Path"/>: the Éclat's planned flight, which drives position, turn and stretch.</summary>
+    private sealed record BezierFlight(Point Start, Point Control, Point End, double DurationSeconds, double StartTime, Action OnComplete, bool Teleport = false, bool Natural = false,
+        NaturalFlightPath? Path = null);
 
     public ScreenRect ScreenFrame => screenFrame;
 
@@ -430,9 +437,10 @@ public sealed class OverlayWindow : Window
         if (IsEclat && choreography.BreathAmplitude > 0 && now - lastMouseMoveAt < choreography.RestAfterSeconds + choreography.BreathPeriodSeconds) return false;
         if (now - landedAt < choreography.LandingSeconds || now < warnUntil || trail.IsVisible) return false;
         if (highlight.IsActive(now, choreography)) return false;
+        if (stateBlend.IsAnimating(now)) return false;
         if (!triangleSpring.IsSettled || !bubbleSpring.IsSettled) return false;
         foreach (var tween in new[] { cursorOpacity, welcomeBubbleOpacity, navigationBubbleOpacity, captionOpacity, triangleGate, waveformGate, spinnerGate,
-                     clickRippleScale, clickRippleOpacity, dockScale, eclatGate, haloGate, orbitGate, noticeOpacity, triangleRotation, navigationBubbleEntrance })
+                     clickRippleScale, clickRippleOpacity, dockScale, eclatGate, noticeOpacity, triangleRotation, navigationBubbleEntrance })
         {
             if (tween.IsAnimating) return false;
         }
@@ -712,8 +720,9 @@ public sealed class OverlayWindow : Window
         lastPresenceAllowsPointer = presenceAllowsPointer;
         waveformGate.AnimateTo(!eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Listening ? 1 : 0, 0.15, Easing.EaseIn);
         spinnerGate.AnimateTo(!eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Processing ? 1 : 0, 0.15, Easing.EaseIn);
-        haloGate.AnimateTo(eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Listening ? 1 : 0, choreography.VoiceBarsSwapSeconds, Easing.EaseInOut);
-        orbitGate.AnimateTo(eclatStyle && buddyVisible && voiceState == CompanionVoiceState.Processing ? 1 : 0, 0.15, Easing.EaseIn);
+        // The Éclat's look: listening, thinking, speaking and pointing eased into one another; the bars
+        // and the arrow take each other's place, the dots and the glow come and go. Its visibility stays in eclatGate.
+        var layers = stateBlend.Update(CursorChoreography.ActivityFor(voiceState, buddyNavigationMode != BuddyNavigationMode.FollowingCursor), now, choreography);
 
         var cursorOpacityValue = cursorOpacity.Value * flightFade;
         var trianglePosition = new Point(triangleSpring.X, triangleSpring.Y);
@@ -737,22 +746,23 @@ public sealed class OverlayWindow : Window
         if (eclat.Opacity > 0.001)
         {
             var (breath, sparkle) = RestMotion(now);
-            var listening = haloGate.Value;
+            var listening = layers.Bars;
             eclatScale = dockScale.Value * choreography.LandingSettle(now - landedAt) * breath * (1 + choreography.FlightStretch * flightPulse);
             eclat.RotationDegrees = eclatRotation;
             // While listening the arrow shrinks a little and fades as the bars take its place.
-            eclat.FlightScale = eclatScale * (1 - 0.3 * listening);
-            eclat.ArrowOpacity = (voiceState == CompanionVoiceState.Processing ? 0.8 : 1) * (1 - listening);
-            eclat.GlowLevel = voiceState != CompanionVoiceState.Responding ? 0
-                : choreography.SpeakingPulseHertz > 0 ? 0.5 - 0.5 * Math.Cos(2 * Math.PI * choreography.SpeakingPulseHertz * (now - respondingSince)) : 0.6;
-            // Listening: OpenClicky's bars, in violet, centred where the arrow's body is.
+            eclat.FlightScale = eclatScale * layers.ArrowScale;
+            eclat.ArrowOpacity = layers.ArrowOpacity;
+            // The speaking glow swells and fades, and comes and goes with its layer instead of switching.
+            eclat.GlowLevel = choreography.SpeakingGlow(now - respondingSince, layers.Glow);
+            // Listening: OpenClicky's bars, in violet, centred where the arrow's body is; they rise out of a row of dots
+            // and flatten back into it.
             eclat.SetHalo(0, 0);
             voiceBars.Opacity = listening * eclat.Opacity;
             if (voiceBars.Opacity > 0.001)
             {
                 haloLevelValue = choreography.SmoothLevel(haloLevelValue, EasedLevel(model.CurrentAudioPowerLevel), deltaSeconds);
-                voiceBars.SetHeights(choreography, haloLevelValue, now - listeningSince);
-                var barsScale = 0.7 + 0.3 * listening;
+                voiceBars.SetHeights(choreography, haloLevelValue, now - listeningSince, listening);
+                var barsScale = layers.BarsScale;
                 if (voiceBarsScale.ScaleX != barsScale)
                 {
                     voiceBarsScale.ScaleX = voiceBarsScale.ScaleY = barsScale;
@@ -767,10 +777,11 @@ public sealed class OverlayWindow : Window
             {
                 haloLevelValue = 0;
             }
-            if (orbitGate.Value > 0.001)
+            // Thinking: the dots come out of the arrow's middle (PleyCursorView.SetOrbit) and go back into it.
+            if (layers.Orbit > 0.001)
             {
                 var angle = 2 * Math.PI * (now % choreography.OrbitPeriodSeconds) / choreography.OrbitPeriodSeconds;
-                eclat.SetOrbit(orbitGate.Value, angle, choreography.OrbitRadius, choreography.OrbitMoves ? -1 : (int)(now / 0.4) % 3);
+                eclat.SetOrbit(layers.Orbit, angle, choreography.OrbitRadius, choreography.OrbitMoves ? -1 : (int)(now / 0.4) % 3);
             }
             else
             {
@@ -953,6 +964,11 @@ public sealed class OverlayWindow : Window
 
         cursorPositionWhenNavigationStarted = MouseInLocalDips();
 
+        // The Éclat takes off from where it is drawn (the follow spring trails the mouse) and with the spring's speed,
+        // so it does not jump to the mouse first.
+        var takesOffFromFollowing = buddyNavigationMode == BuddyNavigationMode.FollowingCursor && IsEclat;
+        if (takesOffFromFollowing) cursorPosition = new Point(triangleSpring.X, triangleSpring.Y);
+
         // Retarget while already pointing (the next step of a walkthrough): drop the bubble and invalidate the pending
         // fly-back, then fly on from where the buddy is now.
         if (buddyNavigationMode == BuddyNavigationMode.PointingAtTarget)
@@ -970,12 +986,13 @@ public sealed class OverlayWindow : Window
         {
             if (buddyNavigationMode != BuddyNavigationMode.NavigatingToTarget) return;
             StartPointingAtElement();
-        });
+        }, takesOffFromFollowing);
     }
 
     /// <summary>A quadratic Bézier arc from where the buddy is to <paramref name="destination"/>: the tip turns along the
-    /// curve, the buddy swells at the midpoint, the glow brightens with it.</summary>
-    private void AnimateBezierFlightArc(Point destination, Action onComplete)
+    /// curve, the buddy swells at the midpoint, the glow brightens with it. <paramref name="fromFollowing"/>: the Éclat
+    /// leaves the mouse with the follow spring's speed.</summary>
+    private void AnimateBezierFlightArc(Point destination, Action onComplete, bool fromFollowing = false)
     {
         var startPosition = cursorPosition;
         if (!choreography.AnimatesFlights)
@@ -989,10 +1006,25 @@ public sealed class OverlayWindow : Window
         var distance = Math.Sqrt(deltaX * deltaX + deltaY * deltaY);
         if (IsEclat)
         {
-            // The Éclat's natural flight (NaturalFlight, 0.13.0-beta.4): a reach's pace and length, a bow to the side,
-            // a turn eased in and out.
-            var bow = NaturalFlight.ControlPoint(new ScreenPoint(startPosition.X, startPosition.Y), new ScreenPoint(destination.X, destination.Y));
-            currentFlight = new BezierFlight(startPosition, new Point(bow.X, bow.Y), destination, NaturalFlight.DurationSeconds(distance), MotionClock.Now, onComplete, Natural: true);
+            // The Éclat's natural flight (NaturalFlightPath): a reach's pace and length, a bow to the side,
+            // a turn eased in and out, a soft stop exactly on the target. Sent on mid-flight, or leaving the mouse it followed,
+            // it carries the speed, heading and turn it has, so nothing jumps.
+            var now = MotionClock.Now;
+            var (velocityX, velocityY, turnWeight, travel) = (0.0, 0.0, 0.0, double.NaN);
+            if (currentFlight is { Path: { } previousPath } previousFlight)
+            {
+                var moment = previousPath.Sample(now - previousFlight.StartTime);
+                startPosition = new Point(moment.Position.X, moment.Position.Y);
+                (velocityX, velocityY, turnWeight, travel) = (moment.VelocityX, moment.VelocityY, moment.TurnWeight, moment.TravelDegrees);
+            }
+            else if (fromFollowing)
+            {
+                (velocityX, velocityY) = (triangleSpring.VelocityX, triangleSpring.VelocityY);
+            }
+            var path = NaturalFlightPath.Plan(new ScreenPoint(startPosition.X, startPosition.Y), new ScreenPoint(destination.X, destination.Y), choreography,
+                velocityX, velocityY, turnWeight, travel, RestRotation);
+            currentFlight = new BezierFlight(startPosition, new Point(path.Control.X, path.Control.Y), destination, Math.Max(path.DurationSeconds, 1.0 / 60.0), now,
+                onComplete, Natural: true, Path: path);
             return;
         }
         // Short hops are quick, long flights more dramatic: 0.6 s – 1.4 s.
@@ -1029,6 +1061,17 @@ public sealed class OverlayWindow : Window
             triangleRotation.Snap(triangleRotationDegrees);
             buddyFlightScale = 1.0;
             flightPulse = 0;
+            return;
+        }
+        if (flight.Path is { } path)
+        {
+            // The Éclat's planned flight: position, turn and stretch (with its speed), continuous from take-off to landing.
+            var moment = path.Sample(now - flight.StartTime);
+            cursorPosition = new Point(moment.Position.X, moment.Position.Y);
+            triangleRotationDegrees = moment.TurnDegrees;
+            buddyFlightScale = 1.0;
+            flightPulse = moment.Pulse;
+            triangleRotation.Snap(triangleRotationDegrees);
             return;
         }
         // Smoothstep easeInOut: 3t² − 2t³; the Éclat's natural pace (a brisk start, a long soft approach).
@@ -1194,6 +1237,12 @@ public sealed class OverlayWindow : Window
 
     private void CancelNavigationAndResumeFollowing()
     {
+        // Following takes over with the flight's speed, so the pointer does not stop dead.
+        if (currentFlight is { Path: { } path } flight)
+        {
+            var moment = path.Sample(MotionClock.Now - flight.StartTime);
+            triangleSpring.Snap(cursorPosition.X, cursorPosition.Y, moment.VelocityX, moment.VelocityY);
+        }
         currentFlight = null;
         flightFade = 1;
         flightPulse = 0;

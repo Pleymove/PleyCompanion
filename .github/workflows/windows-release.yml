@@ -312,6 +312,30 @@ jobs:
           path: ${{ runner.temp }}/launcher-actions-probe/**
           if-no-files-found: warn
 
+      - name: Check the clipboard history on the real clipboard
+        id: clipboard-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Throwaway encrypted history, detached module: copies only, nothing is pasted on the runner's desktop.
+          $folder = Join-Path $env:RUNNER_TEMP 'clipboard-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-clipboard-history', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The clipboard history probe timed out.' }
+          Get-Content "$folder/results.txt" -ErrorAction Continue
+          '### Historique du presse-papiers' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The clipboard history probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.clipboard-probe.outcome == 'success' || steps.clipboard-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-clipboard-history
+          path: |
+            ${{ runner.temp }}/clipboard-probe/*.png
+            ${{ runner.temp }}/clipboard-probe/*.txt
+            ${{ runner.temp }}/clipboard-probe/*.json
+          if-no-files-found: warn
+
       - name: Stress the settings navigation (the 0.12.8 freeze)
         id: navigation-stress
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
@@ -833,9 +857,9 @@ jobs:
 
   # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
   windows-upgrade-from-beta:
-    # next beta: the published 0.13.0-beta.5 installer, then this build's installer over it, with the
+    # next beta: the published 0.13.0-beta.6 installer, then this build's installer over it, with the
     # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
-    # The real in-app update from beta.5 is checked on GitHub after publication (windows-verify-release.yml).
+    # The real in-app update from beta.6 is checked on GitHub after publication (windows-verify-release.yml).
     needs: windows-client
     runs-on: windows-2025
     timeout-minutes: 20
@@ -853,16 +877,16 @@ jobs:
         with:
           name: PleyCompanion-windows-x64
           path: windows/this-build
-      - name: Upgrade from the published 0.13.0-beta.5
+      - name: Upgrade from the published 0.13.0-beta.6
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'beta5'
-          gh release download v0.13.0-beta.5 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
+          $download = Join-Path $env:RUNNER_TEMP 'beta6'
+          gh release download v0.13.0-beta.6 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
           $expected = (Get-Content (Join-Path $download 'SHA256SUMS.txt') | Where-Object { $_ -match 'PleyCompanion-Setup\.exe' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
-          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.5 installer does not match its SHA256SUMS.txt.' }
+          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.6 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
               -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Upgrade from the published 0.13.0-beta.5' >> $env:GITHUB_STEP_SUMMARY
+          '### Upgrade from the published 0.13.0-beta.6' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
   windows-update:

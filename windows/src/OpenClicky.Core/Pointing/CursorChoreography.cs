@@ -6,6 +6,15 @@
 // beta.2 follows the 30 November mock-up, made calmer after Pierre's review of beta.1: no bounce anywhere (the pointer
 // settles from slightly larger, without overshoot), a slight stretch in flight, a soft streak instead of ghost copies,
 // a slow sway instead of a shake, and frames traced with an ease rather than at a constant speed.
+//
+// Then, "améliorer les transitions entre écoute, réflexion, parole et pointage": what the Éclat shows in each
+// activity (CursorLayers) and how it goes from one to the next (CursorStateBlend). The arrow and the voice bars always
+// add up to one, so the two never show at once in full and the pointer never blinks out between them; the bars flatten
+// into the arrow's middle as it grows back, the thinking dots come out of it and go back in, the speaking glow fades in
+// and out instead of switching. Each change takes 150 to 300 ms with an ease in and out; a change that arrives during
+// another starts from what is on screen. Reduced motion shows the new state at once.
+
+using OpenClicky.Core.Companion;
 
 namespace OpenClicky.Core.Pointing;
 
@@ -83,6 +92,12 @@ public sealed record CursorChoreography
     /// <summary>How long the arrow and the bars take to give way to each other, in seconds.</summary>
     public double VoiceBarsSwapSeconds { get; init; } = 0.22;
 
+    /// <summary>Changes between listening, thinking, speaking and pointing are eased (false: shown at once).</summary>
+    public bool AnimatesStateChanges { get; init; } = true;
+    /// <summary>The bounds of every eased state change, in seconds.</summary>
+    public const double MinimumStateChangeSeconds = 0.15;
+    public const double MaximumStateChangeSeconds = 0.30;
+
     public const int VoiceBarCount = 5;
     public const double VoiceBarWidth = 2.6;
     public const double VoiceBarGap = 2.2;
@@ -118,9 +133,55 @@ public sealed record CursorChoreography
         PointMarkSeconds = 0,
         VoiceBarsRipple = false,
         VoiceBarsSwapSeconds = 0,
+        AnimatesStateChanges = false,
     };
 
     public static CursorChoreography For(bool reduceMotion) => reduceMotion ? Reduced : Default;
+
+    /// <summary>What the Éclat is doing, from the voice state and whether it is flying to, or pointing at, a target.
+    /// Listening wins (the person is talking); then pointing; then thinking or speaking.</summary>
+    public static CursorActivity ActivityFor(CompanionVoiceState voiceState, bool isPointing) => voiceState switch
+    {
+        CompanionVoiceState.Listening => CursorActivity.Listening,
+        _ when isPointing => CursorActivity.Pointing,
+        CompanionVoiceState.Processing => CursorActivity.Thinking,
+        CompanionVoiceState.Responding => CursorActivity.Speaking,
+        _ => CursorActivity.Idle,
+    };
+
+    /// <summary>How long the Éclat takes to go from <paramref name="from"/> to <paramref name="to"/>, in seconds: 0.15 to
+    /// 0.30 (0 for no change, or under reduced motion). The bars swap with the arrow over VoiceBarsSwapSeconds; the dots
+    /// come out quickly (0.18 s); the glow comes in over 0.2 s and fades away more slowly (0.28 s); pointing takes over
+    /// fast (0.16 s), because the flight starts at once.</summary>
+    public double StateChangeSeconds(CursorActivity from, CursorActivity to)
+    {
+        if (!AnimatesStateChanges || from == to) return 0;
+        var seconds = (from, to) switch
+        {
+            (_, CursorActivity.Listening) or (CursorActivity.Listening, _) => VoiceBarsSwapSeconds,
+            (_, CursorActivity.Pointing) => 0.16,
+            (_, CursorActivity.Thinking) => 0.18,
+            (_, CursorActivity.Speaking) => 0.2,
+            (CursorActivity.Speaking, CursorActivity.Idle) => 0.28,
+            (CursorActivity.Pointing, CursorActivity.Idle) => 0.24,
+            _ => 0.2,
+        };
+        return Math.Clamp(seconds, MinimumStateChangeSeconds, MaximumStateChangeSeconds);
+    }
+
+    /// <summary>The speaking glow (PleyCursorView.GlowLevel) <paramref name="secondsSpeaking"/> into the answer, scaled
+    /// by the glow layer, so it fades in and out with the state instead of switching on or off.</summary>
+    public double SpeakingGlow(double secondsSpeaking, double glowLayer)
+    {
+        var layer = Math.Clamp(glowLayer, 0, 1);
+        if (layer <= 0) return 0;
+        var pulse = SpeakingPulseHertz > 0 ? 0.5 - 0.5 * Math.Cos(2 * Math.PI * SpeakingPulseHertz * Math.Max(secondsSpeaking, 0)) : 0.6;
+        return layer * pulse;
+    }
+
+    /// <summary>How far out the thinking dots are, as a share of OrbitRadius, while they appear or go
+    /// (<paramref name="presence"/> 0…1): they come out of the arrow's middle and go back into it.</summary>
+    public static double OrbitReach(double presence) => 0.4 + 0.6 * EaseOut(presence);
 
     /// <summary>Cubic ease-out, 0…1 → 0…1.</summary>
     public static double EaseOut(double progress)
@@ -170,6 +231,14 @@ public sealed record CursorChoreography
         var flicker = 0.82 + 0.18 * Math.Sin(seconds * 8.3 + index * 1.7);
         var wave = (Math.Sin(seconds * 3.6 - index * 0.55) + 1) / 2 * 1.6;
         return VoiceBarMinHeight + VoiceBarMaxRise * clamped * profile * flicker + wave;
+    }
+
+    /// <summary>The bar's height while the bars come or go (<paramref name="presence"/> 0…1, CursorLayers.Bars): they
+    /// flatten into a row of dots as they give way to the arrow, and rise out of it as they take its place.</summary>
+    public double VoiceBarHeight(int index, double level, double seconds, double presence)
+    {
+        var full = VoiceBarHeight(index, level, seconds);
+        return VoiceBarMinHeight + (full - VoiceBarMinHeight) * Math.Clamp(presence, 0, 1);
     }
 
     /// <summary>The tallest a bar can be.</summary>
@@ -224,4 +293,111 @@ public sealed record CursorChoreography
 
     /// <summary>Whether a click that started <paramref name="seconds"/> ago is still drawing.</summary>
     public bool RippleIsActive(double seconds) => seconds >= 0 && seconds < RippleSeconds + Math.Max(0, RippleRings - 1) * RippleRingGapSeconds;
+}
+
+/// <summary>What the Éclat is doing, for its look (CursorChoreography.ActivityFor).</summary>
+public enum CursorActivity
+{
+    /// <summary>Following the mouse, nothing said.</summary>
+    Idle,
+    /// <summary>The voice bars in the arrow's place.</summary>
+    Listening,
+    /// <summary>The arrow at 80 %, two dots in orbit.</summary>
+    Thinking,
+    /// <summary>The arrow with a glow that swells and fades.</summary>
+    Speaking,
+    /// <summary>Flying to, or pointing at, a target: the arrow alone, its streak and the target's mark.</summary>
+    Pointing,
+}
+
+/// <summary>How much of each of the Éclat's visuals shows, 0…1. <paramref name="Arrow"/> and <paramref name="Bars"/>
+/// always add up to 1 (one takes the other's place); <paramref name="ArrowDim"/> is the arrow's own opacity (0.8 while
+/// thinking).</summary>
+public readonly record struct CursorLayers(double Arrow, double Bars, double Orbit, double Glow, double ArrowDim)
+{
+    /// <summary>What shows once <paramref name="activity"/> has settled.</summary>
+    public static CursorLayers For(CursorActivity activity) => activity switch
+    {
+        CursorActivity.Listening => new(0, 1, 0, 0, 1),
+        CursorActivity.Thinking => new(1, 0, 1, 0, 0.8),
+        CursorActivity.Speaking => new(1, 0, 0, 1, 1),
+        _ => new(1, 0, 0, 0, 1),
+    };
+
+    /// <summary>The arrow's opacity.</summary>
+    public double ArrowOpacity => Arrow * ArrowDim;
+    /// <summary>The arrow shrinks a little as the bars take its place, and grows back with them gone.</summary>
+    public double ArrowScale => 0.7 + 0.3 * Arrow;
+    /// <summary>The bars grow out of the arrow's middle, and shrink back into it.</summary>
+    public double BarsScale => 0.7 + 0.3 * Bars;
+
+    /// <summary><paramref name="weight"/> (0…1) of the way from <paramref name="from"/> to <paramref name="to"/>.</summary>
+    public static CursorLayers Blend(CursorLayers from, CursorLayers to, double weight)
+    {
+        var w = Math.Clamp(weight, 0, 1);
+        return new(
+            from.Arrow + (to.Arrow - from.Arrow) * w,
+            from.Bars + (to.Bars - from.Bars) * w,
+            from.Orbit + (to.Orbit - from.Orbit) * w,
+            from.Glow + (to.Glow - from.Glow) * w,
+            from.ArrowDim + (to.ArrowDim - from.ArrowDim) * w);
+    }
+}
+
+/// <summary>The Éclat's look as it goes from one activity to the next: an eased blend of CursorLayers over
+/// CursorChoreography.StateChangeSeconds. It keeps no clock: the overlay passes the time with each frame, and the blend
+/// is over once <see cref="IsAnimating"/> is false, so the frame loop can rest.</summary>
+public sealed class CursorStateBlend
+{
+    private CursorLayers from;
+    private CursorLayers to;
+    private double startedAt;
+    private double duration;
+
+    public CursorStateBlend(CursorActivity initial = CursorActivity.Idle)
+    {
+        Activity = initial;
+        from = to = CursorLayers.For(initial);
+    }
+
+    public CursorActivity Activity { get; private set; }
+
+    /// <summary>Moves toward <paramref name="activity"/> and returns what shows at <paramref name="now"/> (seconds). A
+    /// change during another starts from what is on screen; under reduced motion the new look shows at once.</summary>
+    public CursorLayers Update(CursorActivity activity, double now, CursorChoreography choreography)
+    {
+        if (activity != Activity)
+        {
+            var current = ValueAt(now);
+            duration = choreography.StateChangeSeconds(Activity, activity);
+            from = current;
+            to = CursorLayers.For(activity);
+            startedAt = now;
+            Activity = activity;
+        }
+        else if (!choreography.AnimatesStateChanges && duration > 0)
+        {
+            // Reduced motion turned on during a change: finish it now.
+            duration = 0;
+        }
+        return ValueAt(now);
+    }
+
+    /// <summary>What shows at <paramref name="now"/>, without changing anything.</summary>
+    public CursorLayers ValueAt(double now)
+    {
+        if (duration <= 0 || now - startedAt >= duration) return to;
+        return CursorLayers.Blend(from, to, CursorChoreography.EaseInOut((now - startedAt) / duration));
+    }
+
+    /// <summary>Whether a change is still under way at <paramref name="now"/>.</summary>
+    public bool IsAnimating(double now) => duration > 0 && now - startedAt < duration;
+
+    /// <summary>Shows <paramref name="activity"/> at once.</summary>
+    public void Snap(CursorActivity activity)
+    {
+        Activity = activity;
+        from = to = CursorLayers.For(activity);
+        duration = 0;
+    }
 }

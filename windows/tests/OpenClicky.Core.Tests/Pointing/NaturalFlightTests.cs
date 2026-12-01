@@ -1,4 +1,5 @@
-// 0.13.0-beta.4: the Éclat's flights start briskly, approach softly, bow upward and turn smoothly.
+// The Éclat's flights: beta.4's natural flight (bow upward, turn eased in and out), refined later (minimum-jerk
+// pace with an early peak, a straight short hop, a bow that grows with the distance, a turn that depends on it).
 
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
@@ -11,9 +12,10 @@ public class NaturalFlightTests
     public void ProgressStartsAndEndsAtRestWithoutOvershoot()
     {
         Assert.Equal(0, NaturalFlight.Progress(0));
-        Assert.Equal(1, NaturalFlight.Progress(1));
+        Assert.Equal(1, NaturalFlight.Progress(1), 12);
         Assert.Equal(0, NaturalFlight.Progress(-0.5));
-        Assert.Equal(1, NaturalFlight.Progress(1.5));
+        Assert.Equal(1, NaturalFlight.Progress(1.5), 12);
+        Assert.Equal(0, NaturalFlight.Progress(double.NaN));
         var previous = 0.0;
         for (var step = 1; step <= 200; step++)
         {
@@ -27,24 +29,78 @@ public class NaturalFlightTests
     }
 
     [Fact]
-    public void TheApproachIsLongerThanTheTakeOff()
+    public void ThePaceHasNoJoltAtEitherEnd()
     {
-        // More than half the way is covered by mid-flight, so the second half is a softer approach.
-        Assert.True(NaturalFlight.Progress(0.5) > 0.7);
-        // And the last fifth still moves, without braking hard.
-        Assert.InRange(NaturalFlight.Progress(0.8), 0.9, 0.99);
+        // Zero speed at both ends…
+        Assert.Equal(0, NaturalFlight.ProgressRate(0));
+        Assert.Equal(0, NaturalFlight.ProgressRate(1));
+        // …and zero acceleration: the speed grows from 0 like t², not like t.
+        var early = NaturalFlight.ProgressRate(0.01);
+        var later = NaturalFlight.ProgressRate(0.02);
+        Assert.True(early < 0.01, $"speed {early} just after take-off");
+        Assert.InRange(later / early, 3.0, 5.0);
+        var landing = NaturalFlight.ProgressRate(0.99);
+        Assert.True(landing < 0.01, $"speed {landing} just before landing");
     }
 
     [Fact]
-    public void DurationGrowsSlowlyWithDistance()
+    public void TheRateIsTheProgressSlope()
+    {
+        for (var step = 1; step < 100; step++)
+        {
+            var time = step / 100.0;
+            var slope = (NaturalFlight.Progress(time + 1e-6) - NaturalFlight.Progress(time - 1e-6)) / 2e-6;
+            Assert.Equal(slope, NaturalFlight.ProgressRate(time), 4);
+        }
+    }
+
+    [Fact]
+    public void TheSpeedPeaksOnceAndBeforeMidFlight()
+    {
+        var peakAt = 0.0;
+        var peak = 0.0;
+        var rising = true;
+        for (var step = 1; step < 1000; step++)
+        {
+            var time = step / 1000.0;
+            var rate = NaturalFlight.ProgressRate(time);
+            if (rate > peak)
+            {
+                // Once it has started falling it never rises again: one smooth peak.
+                Assert.True(rising, $"the speed rises again at {time}");
+                peak = rate;
+                peakAt = time;
+            }
+            else
+            {
+                rising = false;
+            }
+        }
+        Assert.InRange(peakAt, 0.36, 0.46);
+        // More than half the way is covered by mid-flight, so the second half is a softer approach.
+        Assert.InRange(NaturalFlight.Progress(0.5), 0.58, 0.7);
+    }
+
+    [Fact]
+    public void DurationGrowsSlowerThanTheDistance()
     {
         Assert.Equal(NaturalFlight.MinimumSeconds, NaturalFlight.DurationSeconds(0));
-        var hop = NaturalFlight.DurationSeconds(200);
-        var across = NaturalFlight.DurationSeconds(1200);
-        Assert.InRange(hop, 0.6, 0.85);
-        Assert.InRange(across, 0.95, NaturalFlight.MaximumSeconds);
+        Assert.Equal(NaturalFlight.MinimumSeconds, NaturalFlight.DurationSeconds(-5));
+        Assert.Equal(NaturalFlight.MinimumSeconds, NaturalFlight.DurationSeconds(double.NaN));
         Assert.Equal(NaturalFlight.MaximumSeconds, NaturalFlight.DurationSeconds(100_000));
-        Assert.True(across < 2 * hop);
+        Assert.Equal(NaturalFlight.MaximumSeconds, NaturalFlight.DurationSeconds(double.PositiveInfinity));
+        Assert.InRange(NaturalFlight.DurationSeconds(20), NaturalFlight.MinimumSeconds, 0.4);
+        Assert.InRange(NaturalFlight.DurationSeconds(200), 0.55, 0.7);
+        Assert.InRange(NaturalFlight.DurationSeconds(1200), 0.85, 1.0);
+        var previous = 0.0;
+        for (var distance = 0.0; distance <= 4000; distance += 10)
+        {
+            var seconds = NaturalFlight.DurationSeconds(distance);
+            Assert.InRange(seconds, Math.Max(previous, NaturalFlight.MinimumSeconds), NaturalFlight.MaximumSeconds);
+            previous = seconds;
+            // Sub-linear: twice as far never takes twice as long.
+            if (distance > 0) Assert.True(NaturalFlight.DurationSeconds(2 * distance) < 2 * seconds);
+        }
     }
 
     [Theory]
@@ -54,7 +110,8 @@ public class NaturalFlightTests
     [InlineData(200, 200, 0, 0)]
     [InlineData(0, 300, 0, 0)]
     [InlineData(0, 0, 0, 300)]
-    public void TheArcBowsUpwardOrLeftBySeventhOfTheDistance(double x0, double y0, double x1, double y1)
+    [InlineData(0, 0, 90, 40)]
+    public void TheArcBowsUpwardOrLeft(double x0, double y0, double x1, double y1)
     {
         var start = new ScreenPoint(x0, y0);
         var end = new ScreenPoint(x1, y1);
@@ -62,12 +119,34 @@ public class NaturalFlightTests
         var middle = new ScreenPoint((x0 + x1) / 2, (y0 + y1) / 2);
         var offset = Math.Sqrt(Math.Pow(control.X - middle.X, 2) + Math.Pow(control.Y - middle.Y, 2));
         var distance = start.DistanceTo(end);
-        Assert.Equal(Math.Min(distance / 7, NaturalFlight.MaximumBow), offset, 6);
+        Assert.Equal(NaturalFlight.Bow(distance), offset, 6);
         // Perpendicular to the line.
         Assert.Equal(0, (control.X - middle.X) * (x1 - x0) + (control.Y - middle.Y) * (y1 - y0), 6);
         // Upward, or to the left for a vertical flight.
         if (Math.Abs(control.Y - middle.Y) > 1e-9) Assert.True(control.Y < middle.Y);
         else Assert.True(control.X < middle.X);
+    }
+
+    [Fact]
+    public void TheBowDependsOnTheDistance()
+    {
+        // A short hop goes straight.
+        Assert.Equal(0, NaturalFlight.Bow(0));
+        Assert.Equal(0, NaturalFlight.Bow(NaturalFlight.StraightBelow));
+        Assert.Equal(0, NaturalFlight.Bow(double.NaN));
+        Assert.True(NaturalFlight.Bow(40) < 1);
+        // Then it grows with the distance, never shrinking, up to its ceiling.
+        var previous = 0.0;
+        for (var distance = 0.0; distance <= 3000; distance += 5)
+        {
+            var bow = NaturalFlight.Bow(distance);
+            Assert.InRange(bow, previous, NaturalFlight.MaximumBow);
+            previous = bow;
+        }
+        Assert.Equal(300 * NaturalFlight.BowShare, NaturalFlight.Bow(300), 9);
+        Assert.Equal(NaturalFlight.MaximumBow, NaturalFlight.Bow(2000));
+        // Relatively flatter on long flights.
+        Assert.True(NaturalFlight.Bow(2000) / 2000 < NaturalFlight.Bow(300) / 300);
     }
 
     [Fact]
@@ -88,6 +167,28 @@ public class NaturalFlightTests
             var change = Math.Abs(NaturalFlight.TurnWeight(step / 400.0) - NaturalFlight.TurnWeight((step - 1) / 400.0));
             Assert.True(change < 0.04, $"jump of {change} at step {step}");
         }
+    }
+
+    [Fact]
+    public void ATurnAlreadyUnderWayCarriesOn()
+    {
+        // Sent on while turned 70 %: the new flight starts at 70 %, not back at rest.
+        Assert.Equal(0.7, NaturalFlight.TurnWeight(0, 0.7, 1), 9);
+        Assert.Equal(1, NaturalFlight.TurnWeight(0.5, 0.7, 1), 9);
+        // A short hop sent on from a turn eases back toward its smaller turn.
+        Assert.Equal(0.7, NaturalFlight.TurnWeight(0, 0.7, 0), 9);
+        Assert.Equal(0, NaturalFlight.TurnWeight(0.5, 0.7, 0), 9);
+        Assert.Equal(0, NaturalFlight.TurnWeight(1, 0.7, 1), 9);
+    }
+
+    [Fact]
+    public void ShortHopsDoNotTurn()
+    {
+        Assert.Equal(0, NaturalFlight.TurnAmount(0));
+        Assert.Equal(0, NaturalFlight.TurnAmount(NaturalFlight.TurnFrom));
+        Assert.InRange(NaturalFlight.TurnAmount(50), 0.01, 0.99);
+        Assert.Equal(1, NaturalFlight.TurnAmount(NaturalFlight.FullTurnFrom));
+        Assert.Equal(1, NaturalFlight.TurnAmount(900));
     }
 
     [Theory]
