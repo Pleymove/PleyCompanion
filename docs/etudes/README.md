@@ -8,6 +8,7 @@ Une étude prépare une future mission de développement sans modifier le code. 
 |---|---|---|
 | Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 📝 spécification rendue, mission 0.13.0 |
 | Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 📝 spécification rendue, mission 0.13.2 |
+| Rendu Markdown dans Pley Notes | [notes-markdown.md](notes-markdown.md) | 📝 spécification rendue, bêta suivante |
 | Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 💤 suspendue, conservée pour plus tard |
 
 ## Format d’une étude

@@ -13,6 +13,11 @@
 // the caption and the buttons while the app records the drawing, and saving shows what the app is doing just outside
 // it. A drawing on a card can be dragged about by the card (and the wheel over it resizes it): the page then takes the
 // mouse over the card (reportHits).
+//
+// PleyCompanion: frameAt steps the drawing on a virtual clock, one frame at a time (the app's video, at a steady 30
+// frames a second however slowly the PC captures them); exportRecording answers recordingData, what drew the drawing
+// (each statement's marks and lines, the photos and 3D pieces: plain data, never the program), and playRecording draws
+// such a recording again with no worker (an exported animation's player, player.js).
 'use strict';
 
 (function () {
@@ -63,7 +68,16 @@
   let markCount = 0, errors = 0, uid = 0;
   let remembered = false, recording = false;
 
-  const now = () => performance.now() / 1000;
+  // The page's clock. While the app records a video, or a player plays an exported animation, it is virtual: it moves
+  // only when told (frameAt), one frame at a time, so each frame is drawn at exactly its time however slowly the PC
+  // captures it. The pen's strokes (Web Animations), the captions and the 3D figures all follow it.
+  let virtualTime = null;
+  const now = () => virtualTime !== null ? virtualTime : performance.now() / 1000;
+  window.drawStageClock = now;
+
+  // What drew the drawing on the stage, for an export: each statement's result from the worker (plain data: marks and
+  // lines, never the program), and the photos and 3D pieces the app sent. A replay of it needs no worker at all.
+  let recorded = [], replaying = null, quiet = false;
 
   function reset() {
     clearTimeout(pingTimer);
@@ -99,6 +113,7 @@
     finishing = false;
     finishedSent = false;
     ranSent = false;
+    quiet = false;
     errors = 0;
     remembered = false;
     showCaption(null);
@@ -106,6 +121,7 @@
   }
 
   function begin(message) {
+    leaveVirtualTime();
     reset();
     wake();
     useScriptFont(message.scriptFont);
@@ -115,7 +131,49 @@
     H = message.h > 0 ? message.h : H;
     pace = message.pace === 'speech' ? 'speech' : 'estimate';
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    recorded = [];
+    replaying = null;
+    // frames: true (the app records a video): the clock starts held at 0 and moves only with frameAt.
+    if (message.frames) virtualTime = 0;
     startWorker();
+  }
+
+  // An exported drawing played back: its recorded results drawn as they were, with no worker and no program.
+  function playRecording(message) {
+    const data = message.data || {};
+    leaveVirtualTime();
+    reset();
+    wake();
+    if (!message.keepPlace) { resetPlace(); hideSaving(); }
+    W = data.w > 0 ? data.w : W;
+    H = data.h > 0 ? data.h : H;
+    pace = 'speech';
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const results = Array.isArray(data.results) ? data.results : [];
+    const photoList = Array.isArray(data.photos) ? data.photos : [];
+    const pieceList = Array.isArray(data.pieces) ? data.pieces : [];
+    // Still the same drawing: exported again, it gives the same recording.
+    recorded = results.map(result => ({ result })).concat(photoList.map(photo => ({ photo })), pieceList.map(piece => ({ piece })));
+    replaying = { photos: photoList.slice(), pieces: new Map(pieceList.map(piece => [piece.id, piece])) };
+    if (message.frames) virtualTime = 0;
+    for (const result of results) apply(result);
+    feedDone = true;
+    runNext();
+    // The app's replay of a drawing it keeps: its program runs again in a new worker, drawing nothing, so a follow-up
+    // finds the names it made (its card, its figure) as after the first drawing. An exported animation has no program.
+    if (typeof message.program === 'string' && message.program.trim()) {
+      quiet = true;
+      startWorker();
+      feedDone = false;
+      feed({ code: message.program, done: true });
+    }
+  }
+
+  // The photo found for a polaroid, from the recording: the first one kept for the same search.
+  function recordedPhoto(query, text) {
+    const list = replaying.photos;
+    const i = list.findIndex(photo => photo.query === query && photo.text === text);
+    return i < 0 ? null : list.splice(i, 1)[0];
   }
 
   function startWorker() {
@@ -153,6 +211,7 @@
   // program made (its card, its figure and parts) are still there.
   function continueStream(message) {
     restartStream();
+    replaying = null;
     wake();
     pace = message.pace === 'speech' ? 'speech' : 'estimate';
     if (!worker) {
@@ -242,8 +301,17 @@
     clearTimeout(runTimer);
     const code = running.code;
     running = null;
+    // A replay's program run only for its names: its marks are drawn already.
+    if (quiet) { runNext(); return; }
     for (const warning of result.warnings || []) log('warning: ' + warning);
     if (result.error && errors++ < MAX_ERRORS) send({ type: 'error', text: result.error + ' in: ' + code.slice(0, 120) });
+    apply(result);
+    runNext();
+  }
+
+  // A statement's result drawn: its marks and lines, kept for an export unless this is already a replay of one.
+  function apply(result) {
+    if (!replaying) recorded.push({ result: { marks: result.marks || [], says: result.says || [] } });
     // Marks and lines in the order the statement made them: a mark belongs to the latest say() before it. say().at
     // counts the program's marks before it, as markCount does here.
     const says = (result.says || []).slice();
@@ -252,7 +320,6 @@
       addItem(mark);
     }
     while (says.length) addLine(says.shift());
-    runNext();
   }
 
   function stop(reason) {
@@ -293,7 +360,7 @@
     // A 3D piece the app makes: asked for as soon as its statement runs, so it is being made while the voice talks.
     if (mark.do === 'part3d' && mark.kind === 'piece') {
       const p = mark.params || {};
-      send({ type: 'pieceWanted', id: mark.id, text: String(p.make || p.name || 'a part'), of: p.of ? String(p.of) : '', size: Array.isArray(p.size) ? p.size.slice(0, 3) : [1, 1, 1] });
+      if (!replaying) send({ type: 'pieceWanted', id: mark.id, text: String(p.make || p.name || 'a part'), of: p.of ? String(p.of) : '', size: Array.isArray(p.size) ? p.size.slice(0, 3) : [1, 1, 1] });
     }
     items.push({ mark, line: lines.length - 1, seconds: naturalSeconds(mark) });
   }
@@ -313,7 +380,9 @@
     }
   }
 
-  function tick() {
+  function tick(stepOnly) {
+    // On a virtual clock only frameAt steps the drawing: the page's own frames stop until it goes back to the real one.
+    if (virtualTime !== null && stepOnly !== true) { ticking = false; return; }
     const t = now();
     askForLines(t);
     while (released < items.length) {
@@ -348,9 +417,55 @@
     checkFinished(t);
     // While it is drawn the card grows: where the page takes the mouse follows it.
     if (t - hitsCheckedAt > 0.3 && !gesture) { hitsCheckedAt = t; showTools(); }
+    // A virtual frame (frameAt) is one step: the page's own frames keep their loop.
+    if (stepOnly === true) return;
     // Nothing drawn and nothing to draw (cleared): no more frames until the next program.
     if (!worker && released >= items.length) { ticking = false; return; }
     requestAnimationFrame(tick);
+  }
+
+  // ------------------------------------------------------------------ frame by frame (a video, an exported animation)
+  // frameAt {t, seq}: the clock is set to t (seconds), the drawing is stepped there (the pen, every Web Animation and
+  // CSS transition, the 3D figures), and once it is on screen the page answers frameReady {seq, t}. t: null goes back
+  // to the real clock. Nothing depends on how long the app then takes to capture the frame. draw: false moves the 3D
+  // figures on without drawing them (a player's jump, stepped through many frames, draws only the last).
+  function frameAt(message) {
+    const t = message.t === null || message.t === undefined ? NaN : Number(message.t);
+    if (!isFinite(t)) { leaveVirtualTime(); return; }
+    virtualTime = t;
+    tick(true);
+    syncAnimations(t);
+    if (window.Figure3D && window.Figure3D.renderAt) window.Figure3D.renderAt(message.draw !== false);
+    if (message.seq === undefined) return;
+    // Two frames later the compositor has the step on screen: the app captures it then.
+    requestAnimationFrame(() => requestAnimationFrame(() => send({ type: 'frameReady', seq: message.seq, t })));
+  }
+
+  // Every animation on the page (pen strokes, fades, caption transitions) is held and set to where it is at t: one first
+  // seen now starts now, one already running keeps how far it had got.
+  function syncAnimations(t) {
+    for (const animation of document.getAnimations()) {
+      if (animation.pleyStart === undefined) {
+        animation.pleyStart = t - (Number(animation.currentTime) || 0) / 1000;
+        animation.pause();
+      }
+      animation.currentTime = Math.max(0, (t - animation.pleyStart) * 1000);
+    }
+  }
+
+  const cueTime = message => virtualTime !== null && typeof message.at === 'number' && isFinite(message.at) ? message.at : now();
+
+  function leaveVirtualTime() {
+    if (virtualTime === null) return;
+    virtualTime = null;
+    for (const animation of document.getAnimations()) {
+      if (animation.pleyStart === undefined) continue;
+      delete animation.pleyStart;
+      const end = animation.effect ? animation.effect.getComputedTiming().endTime : 0;
+      // A finished one stays finished (play() would start a stroke again); the rest go on from where they are.
+      if (isFinite(end) && Number(animation.currentTime) >= end) animation.finish(); else animation.play();
+    }
+    wake();
   }
 
   // The page asks for frames only while a program is drawn or up (an idle stage must not run at 60 fps all session).
@@ -665,7 +780,8 @@
     scriptFontChoice = choice;
     if (scriptFace) document.fonts.delete(scriptFace);
     scriptFace = null;
-    if (choice === 'system' || typeof FontFace === 'undefined') return;
+    // An exported animation (player.js) has no font file next to it: Windows' own script fonts draw Urdu there.
+    if (choice === 'system' || typeof FontFace === 'undefined' || document.body.classList.contains('exported')) return;
     const source = choice ? `local("${choice.replace(/["\\]/g, '')}")` : 'url("vendor/fonts/NotoNastaliqUrdu.ttf")';
     scriptFace = new FontFace('Clicky Script', source, { unicodeRange: SCRIPT_RANGE });
     document.fonts.add(scriptFace);
@@ -751,6 +867,8 @@
           rect = { x: ox + k * m.at[0], y: oy + k * m.at[1], w: k * m.w, h: k * m.h };
         }
         window.Figure3D.apply(m, seconds, rect);
+        // A replayed 3D piece arrives as soon as its part is there, from the recording.
+        if (replaying && m.do === 'part3d' && replaying.pieces.has(m.id)) window.Figure3D.pieceArrived(replaying.pieces.get(m.id));
         break;
       }
       case 'photo': {
@@ -771,8 +889,13 @@
         frame.animate([{ opacity: 0, transform: 'rotate(-2deg) translateY(10px)' }, { opacity: 1, transform: 'rotate(0) translateY(0)' }],
           { duration: seconds * 1000, easing: 'ease-out', fill: 'both' });
         const id = 'photo' + (++uid);
-        photos.set(id, { group: frame, box: { x: x + pad, y: y + pad, w: m.w - 2 * pad, h: m.h - pad - captionRoom } });
-        send({ type: 'photoWanted', id, query: String(m.query), text: String(m.caption || '') });
+        photos.set(id, { group: frame, box: { x: x + pad, y: y + pad, w: m.w - 2 * pad, h: m.h - pad - captionRoom }, query: String(m.query), text: String(m.caption || '') });
+        if (replaying) {
+          const kept = recordedPhoto(String(m.query), String(m.caption || ''));
+          queueMicrotask(() => showPhoto(kept ? { ...kept, id } : { id, failed: true }));
+        } else {
+          send({ type: 'photoWanted', id, query: String(m.query), text: String(m.caption || '') });
+        }
         break;
       }
       case 'card': {
@@ -935,6 +1058,32 @@
     showTools();
   }
 
+  // The drawing's box in the canvas's units (where it was drawn, however it was moved or resized since): a player of its
+  // export frames it in any window with this.
+  function boxOnCanvas() {
+    const box = contentBounds();
+    if (!box) return null;
+    const k = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const ox = (window.innerWidth - W * k) / 2, oy = (window.innerHeight - H * k) / 2;
+    const round = v => Math.round(v * 10) / 10;
+    return {
+      x: round(((box.x - place.x) / place.s - ox) / k), y: round(((box.y - place.y) / place.s - oy) / k),
+      w: round(box.w / place.s / k), h: round(box.h / place.s / k),
+    };
+  }
+
+  // An exported animation's player: the drawing's box (page pixels, as drawn) scaled and centred in the window, leaving
+  // `bottom` pixels free for the player's controls.
+  function fit(box, margin, bottom) {
+    resetPlace();
+    if (!box || !(box.w > 1) || !(box.h > 1)) return;
+    const roomW = Math.max(1, window.innerWidth - 2 * margin), roomH = Math.max(1, window.innerHeight - bottom - 2 * margin);
+    place.s = clamp(Math.min(roomW / box.w, roomH / box.h), SMALLEST, LARGEST);
+    place.x = margin + (roomW - place.s * box.w) / 2 - place.s * box.x;
+    place.y = margin + (roomH - place.s * box.h) / 2 - place.s * box.y;
+    applyPlace(true);
+  }
+
   function resetPlace() {
     place.x = place.y = 0;
     place.s = 1;
@@ -1090,6 +1239,7 @@
       case 'remembered': remembered = true; showTools(); break;
       case 'recording': {
         recording = !!message.on;
+        if (!recording) leaveVirtualTime();
         document.body.classList.toggle('recording', recording);
         // Shrunk into the corner (PiP), it is recorded at the size it was, then goes back.
         if (recording && pip && !pipWhileRecording) {
@@ -1115,21 +1265,40 @@
         break;
       }
       case 'feed': feed(message); break;
+      // at: when the line started or ended on a virtual clock (a video's timeline); otherwise now.
       case 'lineStarted': {
         const line = lines[message.k];
-        if (line && line.start == null) line.start = now();
+        if (line && line.start == null) line.start = cueTime(message);
         break;
       }
       case 'lineEnded': {
         const line = lines[message.k];
-        if (line) { if (line.start == null) line.start = now(); line.end = now(); }
+        if (line) { if (line.start == null) line.start = cueTime(message); line.end = cueTime(message); }
         break;
       }
       case 'finishNow': finishing = true; break;
-      case 'photo': showPhoto(message); break;
-      case 'piece': if (window.Figure3D) window.Figure3D.pieceArrived(message); break;
+      case 'photo': {
+        const wanted = photos.get(message.id);
+        if (wanted && !replaying) recorded.push({ photo: { query: wanted.query, text: wanted.text, data: message.data || null, credit: message.credit || '', failed: !!message.failed } });
+        showPhoto(message);
+        break;
+      }
+      case 'piece':
+        if (!replaying) recorded.push({ piece: message });
+        if (window.Figure3D) window.Figure3D.pieceArrived(message);
+        break;
+      case 'frameAt': frameAt(message); break;
+      case 'playRecording': playRecording(message); break;
+      case 'exportRecording':
+        send({ type: 'recordingData', data: {
+          version: 1, w: W, h: H, box: boxOnCanvas(),
+          results: recorded.filter(entry => entry.result).map(entry => entry.result),
+          photos: recorded.filter(entry => entry.photo).map(entry => entry.photo),
+          pieces: recorded.filter(entry => entry.piece).map(entry => entry.piece),
+        } });
+        break;
       case 'saving': showSaving(message); break;
-      case 'clear': reset(); resetPlace(); hideSaving(); break;
+      case 'clear': leaveVirtualTime(); reset(); resetPlace(); hideSaving(); break;
       case 'anchor': if (A) A.received(message); break;
       case 'anchorsMoved': if (A) A.moved(message); break;
       // "Enregistre l'explication": kept on the screen, and its annotated things go with the note.
@@ -1143,7 +1312,8 @@
   window.addEventListener('error', event => send({ type: 'error', text: 'page: ' + event.message + ' (' + (event.filename || '').split('/').pop() + ':' + event.lineno + ')' }));
   window.addEventListener('unhandledrejection', event => send({ type: 'error', text: 'page: ' + (event.reason && event.reason.message || event.reason) }));
   // For a preview in an ordinary browser: window.drawStage.handle({type: 'beginStream', ...}).
-  window.drawStage = { handle, reportHits, place };
+  // bounds and fit: for an exported animation's player (player.js).
+  window.drawStage = { handle, reportHits, place, bounds: () => contentBounds(), fit };
   if (A) A.bind({ svg, el, smoothPath, handPoints, send, log, now, size: () => ({ W, H }) });
   useScriptFont(null);
   reset();

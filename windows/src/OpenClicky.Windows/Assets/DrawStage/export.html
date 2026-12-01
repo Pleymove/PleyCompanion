@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<!-- Une animation exportée par PleyCompanion (https://github.com/Pleymove/PleyCompanion), d’après la scène de dessin
+     d’OpenClicky (MIT). Tout est dans ce fichier : aucun accès au réseau, aucun programme généré par l’IA (seulement les
+     traits qu’il a produits), aucun script en ligne hors de ceux listés par la politique ci-dessous. -->
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="PleyCompanion">
+<meta name="referrer" content="no-referrer">
+<title>{{title}}</title>
+<style>{{style}}</style>
+</head>
+<body class="exported">
+<div id="paper" hidden></div>
+<div id="board">
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg>
+<div id="figures"></div>
+<svg id="labels3d" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<div id="caption" hidden></div>
+<div id="tools" hidden>
+<button type="button" class="keep" data-act="keep" hidden><span class="icon"></span><span class="label"></span></button>
+<button type="button" class="note" data-act="note" hidden><span class="icon"></span><span class="label"></span></button>
+<button type="button" class="pip" data-act="pip" hidden><span class="icon"></span></button>
+<button type="button" class="close" data-act="close" hidden><span class="icon"></span></button>
+</div>
+<div id="grip" class="grip right" hidden></div>
+<div id="grip-left" class="grip left" hidden></div>
+<div id="saving" hidden><span class="spinner"></span><span class="text"></span><span class="bar"><span></span></span></div>
+<div id="player" hidden>
+<button type="button" class="play" title="Lire l’animation (Espace)"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="when-paused" d="M6 4l10 6-10 6z"/><path class="when-playing" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></svg><span class="label">Lire</span></button>
+<button type="button" class="restart" title="Recommencer depuis le début (R)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4a6 6 0 1 1-5.6 3.9l1.9.7A4 4 0 1 0 10 6v2.5L6 5l4-3.5z"/></svg><span class="label">Recommencer</span></button>
+<div class="track" role="slider" tabindex="0" aria-label="Progression de l’animation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="fill"></span></div>
+<span class="clock">0:00 / 0:00</span>
+<button type="button" class="voice" title="Couper la voix (M)" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path class="when-on" d="M13 7.2a4 4 0 0 1 0 5.6l1.1 1.1a5.6 5.6 0 0 0 0-7.8z"/><path class="when-off" d="M12.5 7.5l5 5m0-5l-5 5" stroke-width="1.6" fill="none"/></svg><span class="label">Voix</span></button>
+<span class="credit">PleyCompanion</span>
+</div>
+<noscript><p class="noscript">Cette animation a besoin de JavaScript pour se jouer.</p></noscript>
+<script type="application/json" id="pley-drawing">{{data}}</script>
+<script type="importmap">{{importmap}}</script>
+<script src="{{stage}}"></script>
+<script type="module" src="{{figure3d}}"></script>
+<script src="{{player}}"></script>
+</body>
+</html>

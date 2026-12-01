@@ -187,7 +187,7 @@ jobs:
           '### Pley Notes' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/results.txt" | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
           # A few captures also go to the log as base64 (between markers), for a review without downloading the artifact.
-          foreach ($name in @('readability-busy-auto', 'readability-light-auto', 'menu-background-96dpi')) {
+          foreach ($name in @('readability-busy-auto', 'readability-light-auto', 'menu-background-96dpi', 'answer-before-raw', 'answer-markdown-inter', 'answer-markdown-segoe')) {
             $png = Join-Path $folder "$name.png"
             if (Test-Path $png) { "PLEY-PNG-BEGIN $name"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png)); "PLEY-PNG-END $name" }
           }
@@ -488,6 +488,65 @@ jobs:
             ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn
 
+  drawstage-video:
+    # Draw & Explain: a drawing saved for real on Windows. The app draws a French sample answer and saves its picture
+    # and its video frame by frame (WebView2, DevTools capture of the drawing box, Media Foundation H.264), as a
+    # question's « Enregistrer » would. Fails if the app reports an error, if no MP4 is written or if the log lacks
+    # the frame-by-frame line. Its own job: windows-client is already close to its time limit.
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Build the app
+        run: dotnet build src/OpenClicky.Windows/OpenClicky.Windows.csproj -c Release -p:RestoreLockedMode=true
+
+      - name: Draw a sample answer and save it as a picture and a video
+        timeout-minutes: 12
+        run: |
+          $exe = Get-ChildItem src/OpenClicky.Windows/bin/Release -Recurse -Filter PleyCompanion.exe | Select-Object -First 1
+          if (!$exe) { throw 'PleyCompanion.exe was not built.' }
+          $sample = Join-Path $exe.DirectoryName 'Assets/DrawStage/samples/fusee-fr-reply.md'
+          $out = Join-Path $env:RUNNER_TEMP 'drawstage-video'
+          New-Item -ItemType Directory $out -Force | Out-Null
+          $process = Start-Process $exe.FullName -PassThru -RedirectStandardOutput "$out/smoke.txt" `
+              -ArgumentList @('--openclicky-drawstage-smoke', ('"reply:{0}"' -f $sample), '--save')
+          $finished = $process.WaitForExit(600000)
+          if (!$finished) { Stop-Process -Id $process.Id -Force }
+          Get-Content "$out/smoke.txt" -ErrorAction Continue
+          $log = Join-Path $env:LOCALAPPDATA 'PleyCompanion/Logs/app.log'
+          $drawLines = @(Select-String -Path $log -Pattern 'draw: ' -ErrorAction Continue | ForEach-Object Line)
+          $drawLines | Set-Content "$out/draw-log.txt"
+          $drawLines | Select-Object -Last 20
+          $videos = Join-Path ([Environment]::GetFolderPath('MyVideos')) 'PleyCompanion'
+          Get-ChildItem $videos -File -ErrorAction Continue | Copy-Item -Destination $out
+          $mp4 = @(Get-ChildItem $out -Filter *.mp4)
+          $recorded = @($drawLines | Where-Object { $_ -match 'draw: video recorded frame by frame' })
+          '### Dessin enregistré sous Windows' >> $env:GITHUB_STEP_SUMMARY
+          "- Vidéo : $(if ($mp4) { '{0} ({1:N0} octets)' -f $mp4[0].Name, $mp4[0].Length } else { 'aucune' })" >> $env:GITHUB_STEP_SUMMARY
+          if ($recorded) { "- Journal : $($recorded[-1])" >> $env:GITHUB_STEP_SUMMARY }
+          if (!$finished) { throw 'The drawing smoke timed out.' }
+          if ($process.ExitCode -ne 0) { throw "The drawing smoke failed with exit code $($process.ExitCode)." }
+          if (!$mp4) { throw 'No MP4 was written to Videos\PleyCompanion.' }
+          if (!$recorded) { throw 'The log has no « draw: video recorded frame by frame » line.' }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-x64-drawstage-video
+          path: |
+            ${{ runner.temp }}/drawstage-video/*
+          if-no-files-found: warn
+
   drawstage-sandbox:
     # Draw & Explain: programs written by the AI run in the drawing stage's worker. This job serves
     # Assets/DrawStage as DrawStageWindow does and runs, in headless Chromium, programs that try to reach the
@@ -632,9 +691,9 @@ jobs:
 
   # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
   windows-upgrade-from-beta:
-    # next beta: the published 0.13.0-beta.3 installer, then this build's installer over it, with the
+    # next beta: the published 0.13.0-beta.4 installer, then this build's installer over it, with the
     # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
-    # The real in-app update from beta.3 is checked on GitHub after publication (windows-verify-release.yml).
+    # The real in-app update from beta.4 is checked on GitHub after publication (windows-verify-release.yml).
     needs: windows-client
     runs-on: windows-2025
     timeout-minutes: 20
@@ -652,16 +711,16 @@ jobs:
         with:
           name: PleyCompanion-windows-x64
           path: windows/this-build
-      - name: Upgrade from the published 0.13.0-beta.3
+      - name: Upgrade from the published 0.13.0-beta.4
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'beta3'
-          gh release download v0.13.0-beta.3 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
+          $download = Join-Path $env:RUNNER_TEMP 'beta4'
+          gh release download v0.13.0-beta.4 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
           $expected = (Get-Content (Join-Path $download 'SHA256SUMS.txt') | Where-Object { $_ -match 'PleyCompanion-Setup\.exe' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
-          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.3 installer does not match its SHA256SUMS.txt.' }
+          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.4 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
               -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Upgrade from the published 0.13.0-beta.3' >> $env:GITHUB_STEP_SUMMARY
+          '### Upgrade from the published 0.13.0-beta.4' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
   windows-update:

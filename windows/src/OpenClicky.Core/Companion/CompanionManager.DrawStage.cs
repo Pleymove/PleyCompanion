@@ -368,8 +368,8 @@ public sealed partial class CompanionManager
         return true;
     }
 
-    /// <summary>Saves the drawing up on the stage: a picture of it, a video of it drawn again with its voice, or both. How it
-    /// goes shows beside the drawing.</summary>
+    /// <summary>Saves the drawing up on the stage: a picture of it, a video of it drawn again with its voice, both, or its
+    /// animation (a page that plays it in a browser, with its project file). How it goes shows beside the drawing.</summary>
     private void SaveDrawing(DrawingSaveKind what)
     {
         var stage = DrawStageController.Shared;
@@ -390,7 +390,12 @@ public sealed partial class CompanionManager
         var startedAt = DateTimeOffset.UtcNow;
         try
         {
-            stage.ShowSaving(new DrawingSaveProgress(what == DrawingSaveKind.Picture ? "Enregistrement de l’image…" : "Préparation…"));
+            stage.ShowSaving(new DrawingSaveProgress(what switch
+            {
+                DrawingSaveKind.Picture => "Enregistrement de l’image…",
+                DrawingSaveKind.Animation => "Création de l’animation…",
+                _ => "Préparation…",
+            }));
             var saved = await saver.SaveAsync(drawing, what, progress => services.MainThread.Post(() =>
             {
                 if (!cancellation.IsCancellationRequested) stage.ShowSaving(progress);
@@ -401,9 +406,9 @@ public sealed partial class CompanionManager
                 stage.ShowSaved($"Enregistrement impossible : {failure}", failed: true);
                 return;
             }
-            AppLog.Write($"draw: saved in {(DateTimeOffset.UtcNow - startedAt).TotalSeconds:0.0} s (picture {saved.PicturePath is not null}, video {saved.VideoPath is not null})");
-            var where = saved.VideoPath ?? saved.PicturePath;
-            var lostTheVideo = what != DrawingSaveKind.Picture && saved.VideoPath is null;
+            AppLog.Write($"draw: saved in {(DateTimeOffset.UtcNow - startedAt).TotalSeconds:0.0} s (picture {saved.PicturePath is not null}, video {saved.VideoPath is not null}, animation {saved.AnimationPath is not null}, project {saved.ProjectPath is not null})");
+            var where = saved.AnimationPath ?? saved.VideoPath ?? saved.PicturePath;
+            var lostTheVideo = what is (DrawingSaveKind.Both or DrawingSaveKind.Video) && saved.VideoPath is null;
             stage.ShowSaved(where is null ? "Enregistré."
                 : lostTheVideo ? $"La vidéo n’a pas pu être créée. L’image est dans {Path.GetFileName(Path.GetDirectoryName(where))}."
                 : $"Enregistré dans {Path.GetFileName(Path.GetDirectoryName(where))} : {Path.GetFileName(where)}", failed: lostTheVideo);

@@ -58,11 +58,74 @@ Vérification : `windows/scripts/drawstage-probe.mjs` sert la page comme l’app
 ```sh
 node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/DrawStage <dossier> probe
 node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/DrawStage <dossier> record
+node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/DrawStage <dossier> frames [exemple]
+node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/DrawStage <dossier> realtime [exemple]
+node windows/scripts/drawstage-probe.mjs windows/src/OpenClicky.Windows/Assets/DrawStage <dossier> export <animation.html>
 ```
+
+Pour produire une animation à essayer sans Windows : `PLEY_EXPORT_OUT=<fichier.html> PLEY_EXPORT_RECORDING=<dossier>/recording.json dotnet test windows/tests/OpenClicky.Core.Tests --filter TheAnimationIsOnePage` (l’enregistrement vient du mode `frames`).
+
+## Vidéo fluide (décembre 2026)
+
+### Cause des saccades
+
+Avant, la vidéo était faite en rejouant le dessin **en temps réel** et en photographiant la page aussi vite que possible : capture WebView2 de **tout le moniteur** (`CapturePreviewAsync`, JPEG), puis 55 ms d’attente, puis la capture suivante. Chaque capture prend du temps (lecture et compression d’un écran entier, d’autant plus long que l’écran est grand ou à 150-200 %), et le rendu de la page attend pendant ce temps. Le résultat : une dizaine de captures par seconde au mieux, à intervalles irréguliers, horodatées après la capture. La vidéo à 15 images/s répétait la dernière capture pour combler les trous : des images figées puis des sauts.
+
+Mesure dans Chromium (Linux, sans GPU, sur l’exemple de la fusée, `drawstage-probe.mjs realtime`) : 11,4 captures par seconde, 88 ms en moyenne entre deux captures (jusqu’à 128 ms), 105 images répétées sur 437. Sous Windows avec WebView2 et un grand écran, c’est en général pire. Le journal d’une sauvegarde l’indique (`draw: video recorded frame by frame … capture N ms on average`).
+
+### Solution : image par image, à cadence fixe
+
+- La page a une **horloge virtuelle** (`frameAt` dans `stage.js`) : pendant l’enregistrement, elle n’avance que quand l’application le demande. Pour chaque image, l’application démarre ou termine les phrases prévues à cet instant (`DrawingTimeline`), règle l’horloge sur l’instant exact de l’image (n / 30 s), la page fait avancer le stylo, les animations, la légende et les modèles 3D, puis répond `frameReady` quand l’image est à l’écran.
+- Seul le **cadre du dessin** est capturé (protocole DevTools `Page.captureScreenshot` avec découpe, repli sur la capture entière), puis envoyé à l’encodeur **au fil de l’eau** (`DrawingVideoWriter` : file de 6 images, encodage H.264 sur son propre fil). Plus de liste de toutes les images en mémoire.
+- **30 images par seconde**, chacune à son instant : la durée d’une capture change seulement le temps d’enregistrement, jamais la vidéo. 60 images/s est possible (`DrawingRecorder.FramesPerSecond`), mais double le temps d’enregistrement : à exposer plus tard dans les réglages.
+- Le dessin est rejoué **depuis son enregistrement** (les traits produits par le programme, les photos et les pièces 3D déjà reçues), sans redemander de photo ni refaire de pièce 3D. Le programme est seulement relancé, sans rien dessiner, pour qu’une question complémentaire retrouve ses noms.
+- La voix est placée au début exact de chaque phrase sur la même ligne de temps.
+
+Vérification dans Chromium (`drawstage-probe.mjs frames`) : 873 images à 30 i/s pour 29 s de dessin, aucune image répétée, le dessin terminé identique au dessin direct ; même chose avec le réacteur 3D. Vidéos avant/après jointes à la PR.
+
+## Exporter l’animation (HTML autonome)
+
+Le bouton **Animation** du dessin (ou « exporte l’animation », « enregistre-le en HTML », « sauvegarde le projet ») enregistre dans `Vidéos\PleyCompanion` :
+
+- `<titre> <date>.html` : **une seule page** qui rejoue le dessin dans n’importe quel navigateur, **hors ligne**. Commandes : Lire / Pause (Espace), Recommencer (R), barre de progression cliquable (flèches : ±5 s), voix activée ou coupée (M). Les légendes s’affichent comme dans l’application. Les modèles 3D se tournent à la souris et se zooment à la molette. La page s’adapte à la taille de la fenêtre.
+- `<titre> <date>.pleydessin` : le projet du dessin (voir plus bas).
+
+Contenu de la page : la feuille de style et le code de la scène de dessin (`stage.js`, `figure3d.js`, three.js), le lecteur (`player.js`, `player.css`), l’enregistrement du dessin, sa ligne de temps et, si le dessin en a, la voix de chaque phrase (WAV ou MP3). Environ 1,2 Mo sans la voix, à cause de three.js.
+
+### Confinement dans l’export
+
+- **Aucun programme généré par l’IA** dans la page : seulement les traits qu’il a produits (données). Le lecteur n’exécute rien du dessin.
+- Politique de sécurité de la page : `default-src 'none'`, scripts uniquement en `data:` (ceux de l’application) et la carte d’imports autorisée par son empreinte SHA-256, styles par empreinte, **pas d’`unsafe-inline` ni d’`unsafe-eval`**, `connect-src 'none'`, `worker-src 'none'`, images, sons et polices uniquement intégrés.
+- Les données du dessin sont dans un bloc JSON non exécutable, avec `<` échappé : un texte du dessin ne peut pas fermer le bloc.
+- `DrawingRecording.Clean` ne garde que ce que le lecteur lit ; une photo ou une pièce 3D n’est jamais un lien, seulement une image ou un modèle intégré.
+- Jamais dans l’export : la capture de l’écran, la question posée, la position à l’écran, les clés, les réglages, les journaux.
+
+Vérification dans Chromium (`drawstage-probe.mjs export`, page ouverte depuis le disque) : aucune requête réseau, aucune erreur, lecture, pause, saut, recommencer, voix synchronisée et arrêtée à la pause, redimensionnement, modèle 3D.
+
+Limites : un clic sur une pièce 3D ne pose pas de question (il faut PleyCompanion) ; un dessin en ourdou utilise les polices de Windows au lieu de la police fournie.
+
+## Format de projet `.pleydessin`
+
+But : garder un dessin pour le **rouvrir plus tard dans PleyCompanion**, le rejouer et le compléter par une question. JSON, version 1 (`DrawingProject.cs`) :
+
+| Champ | Contenu |
+|---|---|
+| `format`, `version` | `"pleycompanion.drawing"`, `1` |
+| `app`, `saved` | version de PleyCompanion, date UTC |
+| `title`, `canvas` | titre, taille du canevas `{w, h}` |
+| `lines` | phrases : `text`, `seconds`, `pauseBefore`, `audio` facultatif `{type, base64}` |
+| `program` | le programme de dessin écrit par le modèle |
+| `recording` | l’enregistrement (traits, photos, pièces 3D), même forme que dans l’export HTML |
+
+Ce qui n’y est jamais : la capture d’écran, les questions posées, la position à l’écran, les clés ou réglages.
+
+Lecture (`DrawingProject.Read`, testée) : format et version vérifiés, limites (400 phrases, 4 000 caractères par phrase, programme de 512 Ko, sons de 24 Mo), sons acceptés seulement s’ils sont de vrais WAV, MP3, Ogg ou FLAC, enregistrement nettoyé comme pour l’export.
+
+À la réouverture (prochaine étape, pas encore dans l’interface) : le dessin est rejoué depuis `recording`, sans rien exécuter. Le `program` ne sert qu’à une question complémentaire, et il ne s’exécute que dans le Web Worker confiné de la scène, comme un programme fraîchement généré. Un projet venu d’ailleurs n’a donc pas plus de droits qu’une réponse de Claude.
 
 ## Fonctions conservées
 
-Toutes les fonctions d’OpenClicky restent disponibles : schémas animés synchronisés avec la voix, flèches, cercles, surlignages, annotations, cartes, graphiques et frises, modèles 3D (machines, molécules, ADN, cellules, circulation sanguine, mitose), photos de Wikimedia Commons, déplacement par la carte, redimensionnement par les poignées ou la molette, réduction dans le coin, fermeture (bouton, Échap ou « ferme le dessin »), enregistrement en image PNG et en vidéo MP4 avec la voix dans `Vidéos\PleyCompanion`, questions complémentaires qui complètent le dessin affiché.
+Toutes les fonctions d’OpenClicky restent disponibles : schémas animés synchronisés avec la voix, flèches, cercles, surlignages, annotations, cartes, graphiques et frises, modèles 3D (machines, molécules, ADN, cellules, circulation sanguine, mitose), photos de Wikimedia Commons, déplacement par la carte, redimensionnement par les poignées ou la molette, réduction dans le coin, fermeture (bouton, Échap ou « ferme le dessin »), enregistrement en image PNG et en vidéo MP4 avec la voix dans `Vidéos\PleyCompanion` (désormais image par image, voir plus haut), export de l’animation en HTML, questions complémentaires qui complètent le dessin affiché.
 
 Aucun compte OpenClicky n’est réintroduit : le dessin utilise le fournisseur de réponses déjà choisi (Claude avec la clé de l’utilisateur).
 

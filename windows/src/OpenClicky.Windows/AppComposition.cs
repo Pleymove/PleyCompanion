@@ -169,7 +169,12 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Its drawings are saved to Videos\PleyCompanion as a picture and a video.
         var drawStageWindow = new DrawStageWindow();
         DrawStageController.Shared.Surface = drawStageWindow;
-        DrawStageController.Shared.Saver = new DrawingRecorder(drawStageWindow, DrawStageController.Shared);
+        var drawingRecorder = new DrawingRecorder(drawStageWindow, DrawStageController.Shared) { FramesPerSecond = DrawingVideoRate.Read(preferences) };
+        DrawStageController.Shared.Saver = drawingRecorder;
+        preferences.Changed += key =>
+        {
+            if (key == DrawingVideoRate.PreferenceKey) drawingRecorder.FramesPerSecond = DrawingVideoRate.Read(preferences);
+        };
         // Marking part of the screen to ask about (the island's marker button, Ctrl+Alt+M); its state is Core's ScreenMarker.
         // Its shortcut is held only while drawn answers are on, and follows the Teacher's switch, the drawing switch and Settings.
         screenMarker = new Overlay.ScreenMarkerWindow(platform.Screens, () => MarkerShortcuts.Wanted(
