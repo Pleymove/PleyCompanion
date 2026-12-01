@@ -28,6 +28,7 @@ public static class Program
         if (SherpaHelperMain.IsHelperInvocation(args)) return SherpaHelperMain.Run(args);
 
         if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);
+        if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
         if (args is ["--pley-smoke-snippets", var snippetsFolder]) return Snippets.SnippetProbe.Run(snippetsFolder);

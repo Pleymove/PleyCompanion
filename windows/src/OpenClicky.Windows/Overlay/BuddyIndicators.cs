@@ -20,7 +20,7 @@ using OpenClicky.Windows.Theme;
 namespace OpenClicky.Windows.Overlay;
 
 /// <summary>The pointer: a 16 × 16 triangle, rotated (-35° at rest), with a glow of the cursor colour.</summary>
-public sealed class PointerTriangleView : Grid
+public sealed class PointerTriangleView : Grid, ICursorRenderer
 {
     private readonly RotateTransform rotation = new(-35);
     private readonly ScaleTransform scale = new(1, 1);
@@ -43,7 +43,19 @@ public sealed class PointerTriangleView : Grid
             followers.RemoveAll(reference => !reference.TryGetTarget(out _));
             foreach (var reference in followers) if (reference.TryGetTarget(out var view)) view.Restyle(color, style);
         }
+        LookChanged?.Invoke();
     }
+
+    /// <summary>The colour the person picked.</summary>
+    public static Color CurrentColor => look.Color;
+
+    /// <summary>The shape the person picked; the overlay draws the Éclat (PleyCursorView) itself.</summary>
+    public static PointerStyle CurrentStyle => look.Style;
+
+    /// <summary>Raised on the UI thread after <see cref="ApplyLook"/>.</summary>
+    public static event Action? LookChanged;
+
+    public FrameworkElement Visual => this;
 
     public PointerTriangleView(double size = 16, Color? color = null, double glowRadius = 8)
     {
@@ -93,6 +105,7 @@ public sealed class PointerTriangleView : Grid
             PointerStyle.Arrow => Shapes.Arrow(size, size),
             PointerStyle.Dot => new EllipseGeometry(new Point(size / 2, size / 2), size * 0.36, size * 0.36),
             PointerStyle.Ring => new EllipseGeometry(new Point(size / 2, size / 2), size * 0.4, size * 0.4),
+            // The Éclat is PleyCursorView; this view, hidden then, keeps the triangle.
             _ => Shapes.Triangle(size, size),
         };
         var brush = DS.Brush(color);
@@ -100,7 +113,7 @@ public sealed class PointerTriangleView : Grid
         path.Stroke = style == PointerStyle.Ring ? brush : null;
         path.StrokeThickness = style == PointerStyle.Ring ? Math.Max(2, size * 0.16) : 0;
         // The arrow and round marks read as they are; only the triangle leans like a cursor.
-        rotation.Angle = style == PointerStyle.Triangle ? -35 : 0;
+        rotation.Angle = style is PointerStyle.Triangle or PointerStyle.Eclat ? -35 : 0;
         glow.Color = color;
     }
 

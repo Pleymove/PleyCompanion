@@ -44,7 +44,10 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.Equal("fr-FR", dictation.LanguageCode);
         Assert.Equal(DictationEngineChoice.Parakeet, dictation.Engine);
         Assert.False(preferences.GetOptionalBool(CompanionManager.RealtimeVoiceEnabledKey));
-        Assert.Equal(DictationLanguage.Named("fr-FR"), dictation.Language);
+        Assert.Equal(DictationLanguage.Named("fr-FR"), dictation.Language);        // 0.13.0: a new profile starts with the Éclat in the Pley violet.
+        Assert.Equal("violet", preferences.GetString(OpenClicky.Core.Pointing.PointerLook.ColorPreferenceKey));
+        Assert.Equal("eclat", preferences.GetString(OpenClicky.Core.Pointing.PointerLook.StylePreferenceKey));
+        Assert.True(preferences.GetBool(OpenClicky.Core.Pointing.PointerLookDefaults.DecidedPreferenceKey));
     }
 
     [Fact]
