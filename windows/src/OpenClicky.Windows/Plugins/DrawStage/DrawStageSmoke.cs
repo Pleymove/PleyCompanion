@@ -297,6 +297,7 @@ internal static class DrawStageSmoke
                 + (saved.Failure is { } failure ? $", failed: {failure}" : ""));
             if (saved.VideoPath is null) errors++;
             if (!await ReopenAsync(stage, recorder, saved, drawing.Frame, drawing.Scale, timeout.Token)) errors++;
+            if (!await CaptureLibraryAsync()) errors++;
         }
         if (shotPath is not null && drew) await SaveShotAsync(shotPath, capture.DisplayFrame, screenCapture);
         await Task.Delay(TimeSpan.FromSeconds(1.5));
@@ -351,6 +352,57 @@ internal static class DrawStageSmoke
         Console.WriteLine($"smoke: reopen: exported again: animation {again.AnimationPath ?? "none"}, project {again.ProjectPath ?? "none"}"
             + (again.Failure is { } failure ? $", failed: {failure}" : ""));
         return again.AnimationPath is not null && again.ProjectPath is not null;
+    }
+
+    /// <summary>The library window (--save) with the drawings just saved, drawn at 100, 125, 150 and 200 % into
+    /// Videos\PleyCompanion as smoke-bibliotheque-*.png (not named as drawings are, so the library never lists them). Nothing
+    /// in it is clicked: its host opens, plays and deletes nothing.</summary>
+    private static async Task<bool> CaptureLibraryAsync()
+    {
+        var preferences = new Preferences(Path.Combine(Path.GetTempPath(), $"pley-library-smoke-{Environment.ProcessId}.json"));
+        var index = new DrawingLibraryIndex(() => DrawingRecorder.Folder);
+        var window = new DrawingLibraryWindow(new NoHost(), index, preferences);
+        try
+        {
+            window.Present(null, rename: false);
+            for (var waited = 0; window.ListedCount == 0 && waited < 50; waited++) await Task.Delay(100);
+            await Task.Delay(400);
+            await System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            var frame = window.Frame;
+            frame.UpdateLayout();
+            foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+            {
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                    (int)Math.Ceiling(frame.ActualWidth * scale), (int)Math.Ceiling(frame.ActualHeight * scale),
+                    96 * scale, 96 * scale, System.Windows.Media.PixelFormats.Pbgra32);
+                bitmap.Render(frame);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                await using var file = File.Create(Path.Combine(DrawingRecorder.Folder, $"smoke-bibliotheque-{scale * 100:0}.png"));
+                encoder.Save(file);
+            }
+            Console.WriteLine($"smoke: library window: {window.ListedCount} drawings shown, captured at 100, 125, 150 and 200 %");
+            return window.ListedCount > 0;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            Console.WriteLine($"smoke: library window failed ({error.GetType().Name}: {error.Message})");
+            return false;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>The library's host for the smoke: it opens, plays, shows and deletes nothing.</summary>
+    private sealed class NoHost : IDrawingLibraryHost
+    {
+        public void ShowLibrary(string? name = null, bool rename = false) { }
+        public void Open(string projectPath, DrawingSaveKind? thenSave = null) { }
+        public bool OpenFile(string path) => false;
+        public void Reveal(string path) { }
+        public bool Recycle(IReadOnlyList<string> paths) => false;
     }
 
     /// <summary>The voice's part for one line: it starts now and lasts as long as reading it at 2.6 words a second.</summary>

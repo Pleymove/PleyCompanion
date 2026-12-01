@@ -29,7 +29,8 @@ internal sealed class DrawingLibraryWindow : Window
     private const double CardWidth = 232, ThumbnailHeight = 140;
     private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
-    private readonly DrawingLibraryModule module;
+    private readonly IDrawingLibraryHost module;
+    private readonly DrawingLibraryIndex index;
     private readonly Preferences preferences;
     private readonly TextBox filter;
     private readonly ListBox list;
@@ -53,9 +54,10 @@ internal sealed class DrawingLibraryWindow : Window
     private bool confirmingDelete;
     private int loads;
 
-    public DrawingLibraryWindow(DrawingLibraryModule module, Preferences preferences)
+    public DrawingLibraryWindow(IDrawingLibraryHost module, DrawingLibraryIndex index, Preferences preferences)
     {
         this.module = module;
+        this.index = index;
         this.preferences = preferences;
 
         Title = "Dessins · PleyCompanion";
@@ -221,12 +223,12 @@ internal sealed class DrawingLibraryWindow : Window
         deleteConfirmation.Tick += (_, _) => { deleteConfirmation.Stop(); confirmingDelete = false; PaintActions(); };
 
         PreviewKeyDown += OnKey;
-        module.Index.Changed += OnLibraryChanged;
+        index.Changed += OnLibraryChanged;
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         appearanceObservation = preferences.Observe(DictationSettings.Keys.ReduceAnimation, () => Dispatcher.InvokeAsync(ApplyAppearance));
         Closed += (_, _) =>
         {
-            module.Index.Changed -= OnLibraryChanged;
+            index.Changed -= OnLibraryChanged;
             SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
             appearanceObservation.Dispose();
             deleteConfirmation.Stop();
@@ -253,6 +255,9 @@ internal sealed class DrawingLibraryWindow : Window
     internal int ListedCount => list.Items.Count;
 
     internal string StatusText => status.Text;
+
+    /// <summary>The window's content (the smoke draws it at each display scale).</summary>
+    internal FrameworkElement Frame => (FrameworkElement)Content;
 
     // MARK: Listing
 
@@ -445,7 +450,7 @@ internal sealed class DrawingLibraryWindow : Window
         entries = [.. entries.Select(each => ReferenceEquals(each, entry) ? renamed : each)];
         Fill(renamed.Name);
         status.Text = $"Renommé en « {renamed.Title} ».";
-        _ = module.Index.RefreshAsync();
+        _ = index.RefreshAsync();
     }
 
     private void AskDelete()
@@ -464,7 +469,7 @@ internal sealed class DrawingLibraryWindow : Window
         deleteConfirmation.Stop();
         confirmingDelete = false;
         var done = module.Recycle(entry.Files);
-        module.Index.Forget(entry.Name);
+        index.Forget(entry.Name);
         status.Text = done ? $"« {entry.Title} » est dans la corbeille." : "Certains fichiers n’ont pas pu aller dans la corbeille.";
         Load();
     }

@@ -121,7 +121,7 @@ public sealed class DrawingLibraryModule : IDrawingLibraryHost
         {
             if (window is null)
             {
-                window = new DrawingLibraryWindow(this, preferences);
+                window = new DrawingLibraryWindow(this, Index, preferences);
                 window.Closed += (_, _) => window = null;
             }
             show(window);
