@@ -33,7 +33,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
 
     private const double HeaderHeight = 40;
     private const string CalendarGlyph = "";
-    private static readonly SolidColorBrush DimText = DS.Brush(Colors.White, 0.6);
+    private static Brush DimText => DS.HUD.Text2Brush;
 
     private readonly TextBlock month = Text("", 21, DS.HUD.TextBrush, FontWeights.Bold);
     private readonly UniformGrid week = new() { Rows = 1, Columns = CalendarSchedule.DayCount, Margin = new Thickness(4, 0, 0, 0) };
@@ -114,11 +114,11 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
     {
         var local = TimeZoneInfo.ConvertTime(day.Start, Store.Zone);
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var weekday = Text(local.ToString("ddd", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), 8, DS.Brush(Colors.White, 0.75), FontWeights.SemiBold);
+        var weekday = Text(local.ToString("ddd", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture), 8, DS.HUD.Text2Brush, FontWeights.SemiBold);
         weekday.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(weekday);
         var number = Text(local.Day.ToString(CultureInfo.CurrentCulture), 13,
-            isToday ? IslandDashUi.TodayBrush : DS.Brush(Colors.White, 0.85),
+            isToday ? IslandDashUi.TodayBrush : DS.HUD.TextBrush,
             isSelected ? FontWeights.Bold : isToday ? FontWeights.SemiBold : FontWeights.Medium);
         number.HorizontalAlignment = HorizontalAlignment.Center;
         number.Margin = new Thickness(0, 1, 0, 1);
@@ -133,7 +133,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         }
         stack.Children.Add(dots);
 
-        var restingFill = isSelected ? DS.Brush(Colors.White, 0.1) : Brushes.Transparent;
+        var restingFill = isSelected ? IslandDashUi.HoverFillBrush : Brushes.Transparent;
         var cell = Clickable(stack, () =>
         {
             selectedDayStart = day.Start;
@@ -141,7 +141,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         }, local.ToString("D", CultureInfo.CurrentCulture), restingFill, new CornerRadius(7));
         cell.Padding = new Thickness(0, 3, 0, 3);
         cell.Margin = new Thickness(1, 0, 1, 0);
-        cell.MouseEnter += (_, _) => { if (!isSelected) cell.Background = DS.Brush(Colors.White, 0.06); };
+        cell.MouseEnter += (_, _) => { if (!isSelected) cell.Background = IslandDashUi.HoverFillBrush; };
         cell.MouseLeave += (_, _) => cell.Background = restingFill;
         AutomationProperties.SetItemStatus(cell, (isSelected ? "selected, " : "") + (day.Events.Count == 0 ? "no events" : $"{day.Events.Count} events"));
         return cell;
@@ -201,7 +201,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         time.Margin = new Thickness(0, 1, 0, 0);
         words.Children.Add(time);
         row.Children.Add(words);
-        var hover = DS.Brush(Colors.White, 0.07);
+        var hover = IslandDashUi.HoverFillBrush;
         var border = Clickable(row, () => Store.Open(item), "open in Calendar", Brushes.Transparent, new CornerRadius(6));
         border.Padding = new Thickness(4, 3, 4, 3);
         border.Opacity = isPast ? 0.5 : 1;

@@ -4,13 +4,16 @@
 //
 //  One monitor's island: a transparent, topmost, non-activating window sized to the island's state
 //  (the transparent margin never blocks clicks elsewhere: fully transparent pixels of a layered
-//  window let clicks through). HeyClicky's look: solid black, the top corners flaring out into the
-//  edge it hangs from, rounded bottom corners, no border, no shadow. The black springs between
-//  sizes (SwiftUI's spring(0.42, 0.84); the tour's settle 1.3 / 0.92) and the content cross-fades,
-//  growing from 0.92 at the top. The open panel takes the island's style (Settings → Island):
-//  black, or the black fading away over a see-through tint (liquid glass, blend). The composer, the
-//  tour's field and a component's editor (Notes) take the keyboard; everything else leaves it with
-//  the app in front.
+//  window let clicks through). Since 0.13.1 Pley's look (mission 0.13.1, §4): the graphite surface
+//  (or the inherited black, Settings → Island → Style), the top corners flaring out into the edge it
+//  hangs from, rounded bottom corners (18 open, 12 for the strips), a 1-DIP hairline on the sides
+//  and the bottom only, and a soft shadow while open. One spring for every change of size
+//  (Pley.Motion.Island.Open, 0.34 / 0.86; the tour's settle 1.3 / 0.92 kept); the content no longer
+//  scales, it fades in after 70 ms. The open panel takes the see-through styles (glass, blend) over
+//  a graphite tint. Reduce motion (Windows or Settings): sizes snap and the content fades in 0.12 s.
+//  Nothing is drawn at rest: the frame loop runs only while something moves or shows a live
+//  indicator, and wakes on any change. The composer, the tour's field and a component's editor
+//  (Notes) take the keyboard; everything else leaves it with the app in front.
 //
 
 using System.ComponentModel;
@@ -18,6 +21,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Platform;
@@ -42,18 +46,33 @@ public sealed class IslandWindow : Window
     private readonly Rectangle dropCatcher = new();
     private static readonly Brush DropCatcherFill = MakeDropCatcherFill();
     private readonly Path islandShape = new() { Fill = DS.HUD.IslandBrush };
-    /// <summary>Under the black: the open panel's see-through tint in the glass styles, shown as the black fades.</summary>
+    /// <summary>Under the surface: the open panel's see-through tint in the glass styles, shown as the surface fades.</summary>
     private readonly Path glassShape = new() { Opacity = 0 };
+    /// <summary>The hairline (Pley.Island.Edge) on the sides and the bottom; clipped off the top edge, which melts into the
+    /// edge of the screen.</summary>
+    private readonly Path edgeShape = new() { Fill = null, IsHitTestVisible = false };
+    private readonly RectangleGeometry edgeClip = new();
+    /// <summary>The open island's soft shadow (only open, never under high contrast).</summary>
+    private readonly DropShadowEffect shadow = new()
+    {
+        Color = PleyIslandPalette.Shadow,
+        Opacity = PleyIslandPalette.ShadowOpacity,
+        BlurRadius = PleyIslandPalette.ShadowBlur,
+        ShadowDepth = PleyIslandPalette.ShadowDepth,
+        Direction = 270,
+        RenderingBias = RenderingBias.Performance,
+    };
     private readonly Tween blackOpacity = new(1);
     private readonly Grid contentHost = new();
     private FrameworkElement? currentContentElement;
     private IIslandContent? currentContent;
-    private readonly ScaleTransform contentScale = new(1, 1);
     private readonly Tween contentOpacity = new(1);
-    private Spring contentScaleSpring = new(0.42, 0.84, 1);
+    /// <summary>When the new content starts fading in (Pley.Motion.Island.Content: 70 ms after the change); 0 = started.</summary>
+    private double contentFadeAt;
 
-    private Spring widthSpring = new(0.42, 0.84);
-    private Spring heightSpring = new(0.42, 0.84);
+    private Spring widthSpring = NewSpring();
+    private Spring heightSpring = NewSpring();
+    private static Spring NewSpring(double value = 0) => new(PleyIslandPalette.OpenResponse, PleyIslandPalette.OpenDamping, value);
     private readonly Tween bottomRadius = new(11);
     private readonly Tween shapeOpacity = new(0);
     private bool isSettleSpring;
@@ -65,6 +84,13 @@ public sealed class IslandWindow : Window
     private nint windowBeforeKeyboard;
     private bool isClosed;
     private double lastFrameTime;
+    private bool isRendering;
+
+    /// <summary>Frames drawn by every island since start (the probe's "0 frames at rest" check reads it).</summary>
+    public static long RenderedFrames;
+
+    /// <summary>Whether this island's frame loop is running.</summary>
+    public bool IsRendering => isRendering;
 
     public IslandModel Model => model;
     public ScreenInfo Screen => screen;
@@ -74,19 +100,21 @@ public sealed class IslandWindow : Window
         this.model = model;
         this.hub = hub;
         this.screen = screen;
-        Title = "OpenClicky island";
+        Title = IslandTexts.Text(IslandTexts.AccessibleNameKey);
+        System.Windows.Automation.AutomationProperties.SetName(this, IslandTexts.Text(IslandTexts.AccessibleNameKey));
         FloatingWindowSupport.Configure(this, clickThrough: false);
         Content = root;
         root.Children.Add(dropCatcher);
         root.Children.Add(glassShape);
         root.Children.Add(islandShape);
+        edgeShape.Clip = edgeClip;
+        root.Children.Add(edgeShape);
         AllowDrop = true;
         DragEnter += OnDragOverIsland;
         DragOver += OnDragOverIsland;
         DragLeave += OnDragLeaveIsland;
         Drop += OnDropOnIsland;
         UpdateDropCatcher();
-        contentHost.RenderTransform = contentScale;
         root.Children.Add(contentHost);
         islandShape.MouseLeftButtonUp += OnIslandClicked;
         glassShape.MouseLeftButtonUp += OnIslandClicked;
@@ -102,11 +130,41 @@ public sealed class IslandWindow : Window
         DpiChanged += (_, _) => ApplyWindowFrame(appliedWindowFrame.IsEmpty ? model.Layout.WindowFrame : appliedWindowFrame);
         model.LayoutChanged += OnLayoutChanged;
         model.PropertyChanged += OnModelPropertyChanged;
+        model.RestProgressChanged += Wake;
         hub.PropertyChanged += OnHubPropertyChanged;
         Closed += (_, _) => TearDown();
-        CompositionTarget.Rendering += OnRendering;
         lastFrameTime = MotionClock.Now;
         RebuildContentIfNeeded(force: true);
+        Wake();
+    }
+
+    // MARK: - Drawing only when something moves (0.13.1)
+
+    /// <summary>Starts the frame loop if it is not running; it stops by itself once the island is at rest.</summary>
+    public void Wake()
+    {
+        if (isClosed || isRendering) return;
+        isRendering = true;
+        lastFrameTime = MotionClock.Now;
+        CompositionTarget.Rendering += OnRendering;
+    }
+
+    private void Sleep()
+    {
+        if (!isRendering) return;
+        isRendering = false;
+        CompositionTarget.Rendering -= OnRendering;
+    }
+
+    /// <summary>At rest: the handle alone (or nothing), every spring and fade finished, no indicator moving. Any other state
+    /// keeps the loop (its indicators, the modules' clocks), as before 0.13.1.</summary>
+    private bool IsAtRest()
+    {
+        if (model.Expansion is not (IslandExpansion.Collapsed or IslandExpansion.Peek)) return false;
+        if (!widthSpring.IsSettled || !heightSpring.IsSettled) return false;
+        if (shapeOpacity.IsAnimating || bottomRadius.IsAnimating || blackOpacity.IsAnimating || contentOpacity.IsAnimating || contentFadeAt > 0) return false;
+        if (shapeOpacity.Value > 0.001 && model.Expansion == IslandExpansion.Collapsed) return false;
+        return currentContent is not IIslandAnimating animating || !animating.IsAnimating;
     }
 
     // MARK: - Model changes
@@ -116,6 +174,7 @@ public sealed class IslandWindow : Window
         if (isClosed) return;
         RebuildContentIfNeeded();
         ResizeWindow();
+        Wake();
     }
 
     private void OnModelPropertyChanged(object? sender, PropertyChangedEventArgs eventArgs)
@@ -141,7 +200,12 @@ public sealed class IslandWindow : Window
                 break;
             case nameof(IslandModel.IsSettlingGracefully):
                 break;
+            case nameof(IslandModel.Badge):
+            case nameof(IslandModel.IsScreenPaused):
+                currentContent?.Refresh();
+                break;
         }
+        Wake();
     }
 
     private void OnHubPropertyChanged(object? sender, PropertyChangedEventArgs eventArgs)
@@ -149,6 +213,7 @@ public sealed class IslandWindow : Window
         if (isClosed) return;
         if (eventArgs.PropertyName is nameof(IslandCompanionModel.CurrentAudioPowerLevel)) return;
         currentContent?.Refresh();
+        Wake();
     }
 
     /// <summary>What the content shows, as a key: a new key builds a new view (only the active layer lives in the tree).</summary>
@@ -163,7 +228,7 @@ public sealed class IslandWindow : Window
             // The slot's component, the capsule's and the tools' buttons and home's columns are part of the panel.
             IslandExpansion.Full => "full:" + model.Placement + ":" + model.Selection.Active + ":" + string.Join(",", model.Selection.Available)
                 + ":" + model.HomeLayout,
-            IslandExpansion.Peek => "peek:" + model.Placement + ":" + model.PeekDirection,
+            IslandExpansion.Peek => "peek:" + model.Placement,
             _ => model.Expansion + ":" + model.Placement,
         };
     }
@@ -178,14 +243,15 @@ public sealed class IslandWindow : Window
         FrameworkElement element = model.Expansion switch
         {
             IslandExpansion.Compact when model.IsShowingCaption => new CaptionStripView(hub, model),
-            IslandExpansion.Compact => new CompactStatusView(hub),
+            IslandExpansion.Compact => new CompactStatusView(hub, ReducesMotion),
             IslandExpansion.Composer => new ComposerView(hub),
             IslandExpansion.Connect when model.ConnectPrompt is { } connectPrompt => new ConnectCardView(hub, connectPrompt, topInset, IslandLayout.ConnectWidth),
             IslandExpansion.Permission when model.PermissionPrompt is { } permissionPrompt => new PermissionCardView(hub, permissionPrompt, topInset),
             IslandExpansion.Tour when model.TourCard is { } tourCard => new TourCardView(hub, tourCard, topInset),
             IslandExpansion.Full => new FullPanelView(hub, model),
-            IslandExpansion.Peek => new PeekLineView(hub, model.Geometry.NotchHeight, isSideways: model.Layout.State.PeekGrowsSideways),
-            _ => new CollapsedHandleView(model.Placement, () => model.RestProgress, ReducesMotion),
+            // Hovered with "open on rest" off: the handle lights up and takes the click (no more "click to open" band).
+            IslandExpansion.Peek => new CollapsedHandleView(model.Placement, () => model.RestProgress, ReducesMotion, isLit: true, badge: () => model.Badge),
+            _ => new CollapsedHandleView(model.Placement, () => model.RestProgress, ReducesMotion, badge: () => model.Badge),
         };
         // The compact strip and the composer sit under the band (on Windows the band is 0 unless a taskbar is at the top).
         if (model.Expansion is IslandExpansion.Compact or IslandExpansion.Composer)
@@ -197,13 +263,18 @@ public sealed class IslandWindow : Window
         currentContent = element as IIslandContent ?? (element as Border)?.Child as IIslandContent;
         contentHost.Children.Add(element);
 
-        // The new layer fades in, growing from 0.92 (0.96 for the panel) at the top.
-        var isAppearing = model.Expansion != IslandExpansion.Collapsed;
+        // The new layer fades in without scaling (Pley.Motion.Island.Content: 0.16 s, 70 ms after the shape starts moving);
+        // the handle comes back at once. Reduce motion: a plain 0.12 s fade.
+        var isAppearing = model.Expansion is not (IslandExpansion.Collapsed or IslandExpansion.Peek);
         contentOpacity.Snap(isAppearing ? 0 : 1);
-        contentOpacity.AnimateTo(1, isAppearing ? 0.25 : 0.2, Easing.EaseOut);
-        var startScale = model.Expansion == IslandExpansion.Full ? 0.96 : model.Expansion == IslandExpansion.Collapsed ? 1.0 : 0.92;
-        contentScaleSpring = model.IsSettlingGracefully ? new Spring(1.3, 0.92, startScale) : new Spring(0.42, 0.84, startScale);
-        contentScaleSpring.Target = 1;
+        contentFadeAt = 0;
+        if (isAppearing)
+        {
+            if (ReducesMotion()) contentOpacity.AnimateTo(1, PleyIslandPalette.ReducedFadeSeconds, Easing.EaseOut);
+            else contentFadeAt = MotionClock.Now + PleyIslandPalette.ContentDelaySeconds;
+        }
+        UpdateShadow();
+        Wake();
 
         if (model.Expansion == IslandExpansion.Composer) FocusComposerSoon();
     }
@@ -240,6 +311,8 @@ public sealed class IslandWindow : Window
         var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
         // Hidden and idle, the island is nothing at all: no hover zone, no click target.
         FloatingWindowSupport.SetExtendedStyles(handle, clickThrough: model.IsInvisible, noActivate: windowBeforeKeyboard == 0);
+        // The island is placed relative to the window: redraw once in the new frame.
+        Wake();
     }
 
     /// <summary>The monitor changed (moved, rescaled, or the taskbar moved): re-place.</summary>
@@ -265,8 +338,34 @@ public sealed class IslandWindow : Window
 
     /// <summary>Windows' "animation effects" off, or Settings › Réduire les animations on: the handle's gauge fills
     /// without growing or flashing.</summary>
-    private static bool ReducesMotion() =>
-        !SystemParameters.ClientAreaAnimation || OpenClicky.Core.Configuration.Preferences.Shared.GetBool(OpenClicky.Core.Dictation.DictationSettings.Keys.ReduceAnimation);
+    internal static bool ReducesMotion() =>
+        !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast
+        || OpenClicky.Core.Configuration.Preferences.Shared.GetBool(OpenClicky.Core.Dictation.DictationSettings.Keys.ReduceAnimation);
+
+    /// <summary>The shadow is the open island's (the panel and the cards), never the handle's or the strips', never under
+    /// high contrast, never under a see-through style (it would show through).</summary>
+    private void UpdateShadow()
+    {
+        var isOpen = model.Expansion is IslandExpansion.Full or IslandExpansion.Connect or IslandExpansion.Permission
+            or IslandExpansion.Tour or IslandExpansion.Composer;
+        var wanted = isOpen && !ShowsGlass && !PleyIslandPalette.HighContrast;
+        islandShape.Effect = wanted ? shadow : null;
+    }
+
+    /// <summary>The open panel in a see-through style (glass or blend). Never under high contrast: the system's text colour
+    /// needs the system's opaque window colour behind it (Codex review of PR #25).</summary>
+    private bool ShowsGlass => model.Expansion == IslandExpansion.Full && model.Look.HasGlass() && !PleyIslandPalette.HighContrast;
+
+    /// <summary>The surface for the style: Pley's graphite, or the inherited black.</summary>
+    private Brush SurfaceBrush => model.Look == IslandLook.Black && !PleyIslandPalette.HighContrast ? BlackSurface : DS.HUD.IslandBrush;
+    private static readonly Brush BlackSurface = MakeFrozen(Colors.Black);
+
+    private static Brush MakeFrozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
 
     /// <summary>Physical pixels per DIP on this island's monitor.</summary>
     public double PixelScale => screen.Scale;
@@ -276,6 +375,7 @@ public sealed class IslandWindow : Window
     private void OnRendering(object? sender, EventArgs eventArgs)
     {
         if (isClosed) return;
+        System.Threading.Interlocked.Increment(ref RenderedFrames);
         var now = MotionClock.Now;
         var deltaSeconds = Math.Clamp(now - lastFrameTime, 0, 0.1);
         lastFrameTime = now;
@@ -285,28 +385,46 @@ public sealed class IslandWindow : Window
         {
             isSettleSpring = model.IsSettlingGracefully;
             var (width, height) = (widthSpring.Value, heightSpring.Value);
-            widthSpring = isSettleSpring ? new Spring(1.3, 0.92, width) : new Spring(0.42, 0.84, width);
-            heightSpring = isSettleSpring ? new Spring(1.3, 0.92, height) : new Spring(0.42, 0.84, height);
+            widthSpring = isSettleSpring ? new Spring(1.3, 0.92, width) : NewSpring(width);
+            heightSpring = isSettleSpring ? new Spring(1.3, 0.92, height) : NewSpring(height);
         }
         widthSpring.Target = layout.Width;
         heightSpring.Target = layout.Height;
-        widthSpring.Step(deltaSeconds);
-        heightSpring.Step(deltaSeconds);
-        contentScaleSpring.Step(deltaSeconds);
+        var calm = ReducesMotion() && !isSettleSpring;
+        if (calm)
+        {
+            // Reduce motion: no spring, the island takes its size at once and only the content fades.
+            widthSpring.Snap(layout.Width);
+            heightSpring.Snap(layout.Height);
+        }
+        else
+        {
+            widthSpring.Step(deltaSeconds);
+            heightSpring.Step(deltaSeconds);
+        }
+        if (contentFadeAt > 0 && now >= contentFadeAt)
+        {
+            contentFadeAt = 0;
+            contentOpacity.AnimateTo(1, PleyIslandPalette.ContentFadeSeconds, Easing.EaseOut);
+        }
 
-        var isCollapsed = model.Expansion == IslandExpansion.Collapsed;
-        shapeOpacity.AnimateTo(isCollapsed ? 0 : 1, isCollapsed ? 0.25 : 0.12, Easing.EaseInOut);
+        // Collapsed or hovered, only the handle marks the spot: no surface behind it.
+        var isCollapsed = model.Expansion is IslandExpansion.Collapsed or IslandExpansion.Peek;
+        shapeOpacity.AnimateTo(isCollapsed ? 0 : 1, isCollapsed ? PleyIslandPalette.CloseSeconds : 0.12, isCollapsed ? Easing.EaseIn : Easing.EaseInOut);
         var targetRadius = model.Expansion switch
         {
-            IslandExpansion.Collapsed => 11,
+            IslandExpansion.Collapsed or IslandExpansion.Peek => 11,
             // The Mac rounds its in-band strips a touch less since the dashboard (IslandCorners: 12).
-            IslandExpansion.Peek or IslandExpansion.Compact => 12,
-            _ => DS.HUD.IslandRadius,
+            IslandExpansion.Compact => PleyIslandPalette.RadiusStrip,
+            _ => PleyIslandPalette.RadiusOpen,
         };
-        bottomRadius.AnimateTo(targetRadius, 0.3, Easing.EaseInOut);
-        // The open panel in a see-through style: the black fades away over the tint (IslandAppearance.cs).
-        var showsGlass = model.Expansion == IslandExpansion.Full && model.Look.HasGlass();
+        if (calm) bottomRadius.Snap(targetRadius);
+        else bottomRadius.AnimateTo(targetRadius, 0.3, Easing.EaseInOut);
+        // The open panel in a see-through style: the surface fades away over the tint (IslandAppearance.cs).
+        var showsGlass = ShowsGlass;
         if (glassShape.Fill != GlassBrush(model.Look)) glassShape.Fill = GlassBrush(model.Look);
+        var surface = SurfaceBrush;
+        if (islandShape.Fill != surface) islandShape.Fill = surface;
         blackOpacity.AnimateTo(showsGlass ? 0 : 1, 0.25, Easing.EaseInOut);
 
         // Where the island hangs in the window: centred at the top, or against the drawer's screen edge.
@@ -331,9 +449,10 @@ public sealed class IslandWindow : Window
             Canvas.SetTop(dropCatcher, islandTop);
         }
 
-        // The black: only while open on a display without a notch (collapsed, only the handle marks the spot).
+        // The surface: only while open on a display without a notch (collapsed, only the handle marks the spot).
         islandShape.Opacity = shapeOpacity.Value * blackOpacity.Value;
         glassShape.Opacity = shapeOpacity.Value * (1 - blackOpacity.Value);
+        edgeShape.Opacity = shapeOpacity.Value;
         if (shapeOpacity.Value > 0.001)
         {
             var shapeRect = new Rect(islandLeft - flare, islandTop, animatedWidth + flare * 2, animatedHeight);
@@ -342,6 +461,16 @@ public sealed class IslandWindow : Window
                 : Shapes.Island(shapeRect, bottomRadius.Value, flare);
             islandShape.Data = outline;
             glassShape.Data = outline;
+            edgeShape.Data = outline;
+            var highContrast = PleyIslandPalette.HighContrast;
+            edgeShape.Stroke = DS.HUD.EdgeBrush;
+            edgeShape.StrokeThickness = highContrast ? 2 : 1;
+            // The hairline stops short of the screen's edge the island hangs from (a drawer's side edge, or the top).
+            edgeClip.Rect = isSideDrawer
+                ? (model.Placement == HUDPlacement.Left
+                    ? new Rect(islandLeft + 1.5, islandTop - 4, animatedWidth + 8, animatedHeight + 8)
+                    : new Rect(islandLeft - 8, islandTop - 4, animatedWidth + 6.5, animatedHeight + 8))
+                : new Rect(islandLeft - flare - 4, islandTop + 1.5, animatedWidth + flare * 2 + 8, animatedHeight + 4);
             islandShape.IsHitTestVisible = !isCollapsed;
             glassShape.IsHitTestVisible = !isCollapsed;
         }
@@ -359,19 +488,16 @@ public sealed class IslandWindow : Window
         };
         Canvas.SetLeft(contentHost, Math.Round(contentLeft));
         Canvas.SetTop(contentHost, Math.Round(islandTop));
-        contentScale.CenterX = contentWidth / 2;
-        contentScale.CenterY = 0;
-        contentScale.ScaleX = contentScaleSpring.Value;
-        contentScale.ScaleY = contentScaleSpring.Value;
         contentHost.Opacity = contentOpacity.Value;
         currentContent?.Tick();
+        if (IsAtRest()) Sleep();
     }
 
     // MARK: - Style (IslandAppearance.swift)
 
-    /// <summary>Liquid glass: an even dark tint; blend: solid black for the top third, thinning towards the bottom. A layered
-    /// window cannot blur what is behind it, so both are darker than the Mac's (whose glass is frosted) to keep the text
-    /// readable on a bright wallpaper.</summary>
+    /// <summary>Glass: an even graphite tint (78 %); blend: solid graphite for the top third, thinning to 72 % at the
+    /// bottom. A layered window cannot blur what is behind it, so both are darker than the Mac's (whose glass is frosted)
+    /// to keep the text readable on a bright wallpaper.</summary>
     private static readonly Brush LiquidGlassBrush = MakeGlassBrush(blend: false);
     private static readonly Brush BlendBrush = MakeGlassBrush(blend: true);
 
@@ -379,15 +505,16 @@ public sealed class IslandWindow : Window
 
     private static Brush MakeGlassBrush(bool blend)
     {
+        Color Tint(double opacity) => Color.FromArgb((byte)Math.Round(255 * opacity), PleyIslandPalette.Surface.R, PleyIslandPalette.Surface.G, PleyIslandPalette.Surface.B);
         Brush brush = blend
             ? new LinearGradientBrush(new GradientStopCollection
             {
-                new(Color.FromArgb(255, 0, 0, 0), 0),
-                new(Color.FromArgb(255, 0, 0, 0), 0.35),
-                new(Color.FromArgb(217, 0, 0, 0), 0.7),
-                new(Color.FromArgb(184, 0, 0, 0), 1),
+                new(Tint(1), 0),
+                new(Tint(1), 0.35),
+                new(Tint(0.86), 0.7),
+                new(Tint(0.72), 1),
             }, 90)
-            : new SolidColorBrush(Color.FromArgb(199, 0, 0, 0));
+            : new SolidColorBrush(Tint(0.78));
         brush.Freeze();
         return brush;
     }
@@ -530,10 +657,11 @@ public sealed class IslandWindow : Window
 
     private void TearDown()
     {
+        Sleep();
         isClosed = true;
-        CompositionTarget.Rendering -= OnRendering;
         model.LayoutChanged -= OnLayoutChanged;
         model.PropertyChanged -= OnModelPropertyChanged;
+        model.RestProgressChanged -= Wake;
         hub.PropertyChanged -= OnHubPropertyChanged;
     }
 }
