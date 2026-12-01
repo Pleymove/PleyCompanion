@@ -76,6 +76,14 @@ public sealed class SnippetLauncherProvider : ILauncherProvider
         return items;
     }
 
+    /// <summary>A snippet by its launcher id (« snippets:… »), even renamed; the commands are found by their title.</summary>
+    public LauncherItem? Find(string id)
+    {
+        var prefix = ProviderId + ":";
+        if (!id.StartsWith(prefix, StringComparison.Ordinal) || !Guid.TryParseExact(id[prefix.Length..], "N", out var snippetId)) return null;
+        return store.All.FirstOrDefault(snippet => snippet.Id == snippetId) is { } found ? Item(found, 100) : null;
+    }
+
     private IReadOnlyList<SnippetSearchEntry> Index()
     {
         lock (indexLock) return index ??= SnippetSearch.Index(store.All);

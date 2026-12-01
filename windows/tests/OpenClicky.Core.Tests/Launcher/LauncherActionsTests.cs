@@ -17,6 +17,7 @@ public sealed class LauncherActionsTests
             Action("Supprimer", LauncherShortcut.Delete), Action("Modifier", LauncherShortcut.Edit), Action("Favori", LauncherShortcut.Favorite)));
         Assert.Equal(["Ouvrir", "Copier", "Modifier", "Favori", "Supprimer"], menu.Select(entry => entry.Title));
         Assert.Equal(["↵", "Ctrl + ↵", "Ctrl + E", "Ctrl + D", "Ctrl + Maj + Suppr"], menu.Select(entry => entry.ShortcutLabel));
+        Assert.Equal("Ctrl + Y", LauncherActions.Label(LauncherShortcut.Preview));
         Assert.All(menu, entry => Assert.False(string.IsNullOrEmpty(entry.Glyph)));
     }
 
@@ -62,6 +63,8 @@ public sealed class LauncherActionsTests
     [InlineData(LauncherActions.KeyD, true, false, LauncherKeyCommand.Shortcut, LauncherShortcut.Favorite)]
     [InlineData(LauncherActions.KeyP, true, false, LauncherKeyCommand.Shortcut, LauncherShortcut.Pin)]
     [InlineData(LauncherActions.KeyDelete, true, true, LauncherKeyCommand.Shortcut, LauncherShortcut.Delete)]
+    [InlineData(LauncherActions.KeyY, true, false, LauncherKeyCommand.Shortcut, LauncherShortcut.Preview)]
+    [InlineData(LauncherActions.KeyY, true, true, LauncherKeyCommand.None, LauncherShortcut.None)]
     // Text editing keys stay with the search field: plain Delete, Ctrl + Delete (word), Shift + Delete (cut), Ctrl + C, letters.
     [InlineData(LauncherActions.KeyDelete, false, false, LauncherKeyCommand.None, LauncherShortcut.None)]
     [InlineData(LauncherActions.KeyDelete, true, false, LauncherKeyCommand.None, LauncherShortcut.None)]

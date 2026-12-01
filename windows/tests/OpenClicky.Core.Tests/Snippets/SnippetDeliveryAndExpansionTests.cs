@@ -176,6 +176,20 @@ public sealed class SnippetDeliveryTests : IDisposable
     }
 
     [Fact]
+    public void TheLauncherFindsARenamedSnippetAgainByItsId()
+    {
+        var provider = new SnippetLauncherProvider(store, new SnippetDelivery(store, desktop.Host), _ => { }, () => { });
+        var item = provider.Search(new LauncherQuery("lettre")).First();
+        var id = Guid.Parse(item.Id["snippets:".Length..]);
+        store.Update(id, new SnippetDraft("Courrier type", "Madame, Monsieur"));
+        Assert.Equal("Courrier type", provider.Find(item.Id)!.Title);
+        store.Delete(id);
+        Assert.Null(provider.Find(item.Id));
+        Assert.Null(provider.Find("snippets:manage"));
+        Assert.Null(provider.Find("notes:1"));
+    }
+
+    [Fact]
     public void TheIndexFollowsTheStore()
     {
         var provider = new SnippetLauncherProvider(store, new SnippetDelivery(store, desktop.Host), _ => { }, () => { });
