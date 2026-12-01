@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 30 novembre 2026 (0.12.10 validée par Pierre, lancement de la 0.13.0 curseur Éclat). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 1er décembre 2026 (refonte du curseur pour la 0.13.0-beta.2, quatre missions parallèles : Draw & Explain, Pley Notes, Quicklinks, Snippets). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -57,15 +57,16 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Curseur animé Éclat, d’abord en 0.13.0-beta.1 sur le canal Bêta | [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Refonte du curseur Éclat : beta.1 refusée, beta.2 en préparation sur le canal Bêta | [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), [étude curseur](etudes/curseur-anime.md) |
 | 📋 0.13.1 | Encoche premium et interactions | à étudier |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
 | 📋 0.13.4 | Optimisation | à étudier |
-| 💤 Ensuite | Fonctions avancées de productivité façon Raycast | à étudier |
+| 🚧 En parallèle | Draw & Explain, Pley Notes, Quicklinks, Snippets | section « Missions parallèles » ci-dessous |
+| 💤 Ensuite | Autres fonctions de productivité façon Raycast | à étudier |
 | 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
 
-Chaque mission démarre après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, encoche, workflow Windows). À partir de la 0.12.9, chaque version validée est distribuée par les GitHub Releases du dépôt : brouillon préparé automatiquement, publication seulement avec l’accord de Pierre.
+Les versions numérotées démarrent après la fusion de la précédente, car elles partagent des fichiers (paramètres, overlay, encoche, workflow Windows). Depuis le 1er décembre 2026, quatre missions indépendantes avancent en parallèle de la 0.13.0, avec une propriété des fichiers fixée à l’avance (voir plus bas). À partir de la 0.12.9, chaque version validée est distribuée par les GitHub Releases du dépôt : brouillon préparé automatiquement, publication seulement avec l’accord de Pierre.
 
 PleyCompanion reste entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 
@@ -102,6 +103,16 @@ Demande de Pierre du 30 novembre 2026 : tester une version depuis l’applicatio
 ### 🚧 0.13.0 · Curseur animé Éclat
 
 Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), lancée officiellement par Pierre le 30 novembre 2026 après la validation de la 0.12.10. En cours dans la [PR #17](https://github.com/Pleymove/PleyCompanion/pull/17), guide `windows/docs/pley-cursor.md`. Captures et mesures dans l’artefact `windows-x64-cursor`, référence 0.12.10.
+
+**Retour de Pierre sur la 0.13.0-beta.1 (1er décembre 2026) : design non validé.** Le pointeur et ses animations ne sont pas assez élégants et ne correspondent pas à la maquette présentée dans le projet Claude PleyCompanion. Priorité absolue de livraison : la refonte, dans la même PR #17.
+
+- Retrouver la maquette d’origine et en faire la référence graphique. Si elle est introuvable, le signaler et proposer captures ou démonstration animée avant de figer un nouveau design.
+- Revoir le pointeur (rendu, proportions), les mouvements, transitions, trajectoires et effets, ainsi que les états d’écoute, de réflexion, de recherche, de déplacement, de pointage et de cible introuvable.
+- Tracés progressifs propres et contours élégants autour des éléments. Distinguer une cible réellement localisée d’une zone approximative, sans simuler une précision inexistante.
+- Pas d’effets lumineux excessifs, de rebonds artificiels ni d’animations saccadées.
+- Vérifier le curseur réellement sélectionné après la migration depuis la 0.12.10.
+- Budgets CPU, mémoire et fluidité, contraste élevé et mouvement réduit préservés.
+- Captures et démonstrations animées du rendu réel, puis `0.13.0-beta.2` sur le canal Bêta pour validation visuelle par Pierre. Une CI verte ne vaut pas validation esthétique.
 
 **Consignes de Pierre.**
 
@@ -152,9 +163,66 @@ Réorganisation des paramètres autour des usages (voix, dictée, launcher, curs
 
 Stabilité, latence de bout en bout (voix → réponse → voix), consommation au repos et en conversation, qualité des interactions vocales. Pistes déjà connues : moteur Pocket TTS gardé en mémoire et lecture au fil de l’eau ([étude](../windows/docs/natural-voice-investigation.md)), profil vocal préféré en un geste. Une étude courte précède la mission.
 
+### 🚧 Missions parallèles (1er décembre 2026)
+
+Décision de Pierre : exploiter le quota Claude disponible pour mener plusieurs missions indépendantes en parallèle, sans consommation d’API payante supplémentaire. La refonte du curseur reste prioritaire. Aucune mission secondaire ne change un numéro de version ni ne publie de release ; chacune est intégrée puis distribuée par le canal Bêta, avec l’accord de Pierre.
+
+| Mission | Branche | Avancement | Dépendances | Résultat attendu |
+|---|---|---|---|---|
+| 1 · Refonte du curseur (priorité) | `claude/project-thread-6lhwdd` ([PR #17](https://github.com/Pleymove/PleyCompanion/pull/17)) | 🚧 beta.1 refusée, beta.2 en préparation | Maquette d’origine | `0.13.0-beta.2`, captures et démonstrations animées |
+| 2 · Draw & Explain | `feat/draw-explain` | 🚧 démarrage, audit | Interfaces partagées avec le curseur et les notes flottantes | Dessins explicatifs réactivés et confinés |
+| 3 · Pley Notes | `feat/pley-notes` | 🚧 démarrage | Coordonne les fichiers communs | Notes rapides flottantes, réponses IA conservables |
+| 4 · Quicklinks | `feat/quicklinks` | 🚧 démarrage | Intégration au launcher par Pley Notes | Liens rapides depuis Alt + Espace |
+| 5 · Snippets | `feat/snippets` | 🚧 démarrage | Intégration au launcher par Pley Notes ; collage existant | Extraits de texte depuis le launcher |
+
+**Propriété des fichiers.** La mission Pley Notes est la seule à modifier les fichiers communs : launcher, paramètres, `AppComposition.cs`, ressources graphiques `Pley.*` et workflows. Les autres missions livrent leurs composants séparément et lui confient leur branchement. Le curseur garde ses fichiers dans la PR #17. Le curseur, les dessins et les notes flottantes partagent des interfaces définies à l’avance.
+
+**Mission 2 · Draw & Explain.** Auditer les fonctions héritées d’OpenClicky (`docs/draw-stage.md`, `Core/Plugins/DrawStage`, `Core/Plugins/Teacher`, `CompanionManager.DrawStage.cs`, `Windows/Plugins/DrawStage`, `Assets/DrawStage`) et comprendre pourquoi elles ne sont pas visibles dans PleyCompanion. Les rendre fonctionnelles avec Claude et Pocket Estelle :
+
+- dessins explicatifs, flèches, cercles, soulignements et annotations à l’écran ;
+- schémas animés synchronisés avec la voix ;
+- illustrations et modèles 3D existants ;
+- dessins déplaçables, redimensionnables, fermables et sauvegardables, avec explications complémentaires sur un dessin existant.
+
+Le dessin pédagogique reste distinct du guidage précis (0.13.2). Les programmes de dessin générés par l’IA restent confinés : aucun accès au système, aux fichiers, au réseau ni aux secrets. Les crédits MIT des contributeurs d’origine sont conservés, et le compte OpenClicky n’est pas réintroduit.
+
+**Mission 3 · Pley Notes.** Notes rapides façon Raycast, à partir du `NotesStore` existant, sans perte des anciennes notes :
+
+- plusieurs notes avec titre et contenu, création depuis Alt + Espace, recherche instantanée ;
+- fenêtres flottantes déplaçables et redimensionnables, épinglage au premier plan, fond opaque, semi-transparent ou transparent ;
+- typographie moderne et taille réglable, texte sélectionnable, modifiable et copiable ;
+- sauvegarde locale automatique, réouverture après redémarrage, fermeture distincte de la suppression.
+
+Côté IA, une réponse courte s’affiche brièvement près du curseur. Une réponse longue s’ouvre dans une note flottante modifiable et conservable. L’utilisateur peut demander à voix haute de créer une note ou de compléter une note existante. Une note personnelle n’est jamais écrasée sans autorisation.
+
+**Mission 4 · Quicklinks.** Liens rapides façon Raycast :
+
+- nom, URL, icône, mots-clés ;
+- création, modification, suppression, favoris ;
+- recherche depuis Alt + Espace, ouverture dans le navigateur par défaut ;
+- URL avec paramètre de recherche (par exemple Google ou YouTube).
+
+Stockage local. Les URL et les protocoles autorisés sont validés : aucune commande système ne peut être lancée par une URL.
+
+**Mission 5 · Snippets.** Extraits de texte façon Raycast :
+
+- titre, contenu multiligne, mots-clés, abréviation facultative, catégories, favoris ;
+- recherche depuis le launcher, copie dans le presse-papiers ou insertion dans l’application active ;
+- import et export locaux.
+
+L’expansion automatique des abréviations est facultative et désactivée par défaut. Les mécanismes de dictée et de collage existants sont réutilisés quand c’est pertinent. Les interactions avec les raccourcis vocaux sont vérifiées, et aucun texte n’est jamais injecté dans une application non ciblée.
+
+**Règles communes.**
+
+- Interface française premium, graphite et violet.
+- PleyCompanion reste public, open source et gratuit, et fonctionne sans Hermes.
+- Aucun secret ni serveur personnel dans le dépôt ou les releases.
+- Ne pas casser la voix, le launcher ni les mises à jour validées, et ne supprimer aucune donnée utilisateur.
+- Aucune fusion ni publication sans l’accord de Pierre. Les validations passent par le canal Bêta.
+
 ### 💤 Ensuite
 
-- Fonctions avancées de productivité façon Raycast : presse-papiers, extraits de texte, gestion des fenêtres, extensions.
+- Autres fonctions de productivité façon Raycast : presse-papiers, gestion des fenêtres, extensions.
 - **Curseur Pley 2** : prototype de rendu GPU (Windows.UI.Composition), adopté seulement si les mesures montrent un gain net.
 - Signature numérique de l’installateur et des packages, sans service payant si possible.
 - Version macOS de PleyCompanion à partir du code macOS hérité.
