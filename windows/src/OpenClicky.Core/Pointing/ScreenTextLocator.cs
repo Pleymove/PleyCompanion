@@ -36,7 +36,11 @@ public sealed record ScreenTextLine(string Text, ScreenRect Box, Func<int, int, 
 
 /// <param name="Text">The recognized line the match was found in (as read, so "HNew" or "Now" are possible).</param>
 /// <param name="Distance">Distance from the model's guess, in screenshot pixels.</param>
-public sealed record ScreenTextMatch(string Text, ScreenPoint Center, double Distance);
+/// <param name="Box">The matched characters' box in screenshot pixels (0.13.2: the frame the cursor and the annotations
+/// draw); empty when unknown.</param>
+/// <param name="MatchesWholeHint">The whole hint matched (true), or only one of its distinctive words (false), which is
+/// weaker evidence.</param>
+public sealed record ScreenTextMatch(string Text, ScreenPoint Center, double Distance, ScreenRect Box = default, bool MatchesWholeHint = true);
 
 public static class ScreenTextLocator
 {
@@ -72,9 +76,33 @@ public static class ScreenTextLocator
         foreach (var word in words)
         {
             if (word == needle) continue;
-            if (Nearest(ExactMatches(word, lines), guess, maxDistance, ambiguityMargin) is { } wordMatch) return wordMatch;
+            if (Nearest(ExactMatches(word, lines), guess, maxDistance, ambiguityMargin) is { } wordMatch) return wordMatch with { MatchesWholeHint = false };
         }
         return null;
+    }
+
+    /// <summary>Every on-screen occurrence of the whole <paramref name="hint"/>, lines that are the caption itself first,
+    /// each group in reading order (top to bottom, then left to right). For callers with no estimate to measure distance
+    /// from (an annotation anchor without "near", the n-th occurrence of a repeated caption). Empty when the hint is
+    /// empty or generic.</summary>
+    public static IReadOnlyList<ScreenTextMatch> AllMatches(string hint, IReadOnlyList<ScreenTextLine> lines)
+    {
+        var needle = Normalize(hint);
+        if (needle.Length < 3 || GenericWords.Contains(needle)) return [];
+        var exactMatches = ExactMatches(needle, lines);
+        var wholeLines = exactMatches.Where(exact => Normalize(exact.Text) == needle);
+        var inSentences = exactMatches.Where(exact => Normalize(exact.Text) != needle);
+        return ReadingOrder(wholeLines).Concat(ReadingOrder(inSentences)).ToList();
+    }
+
+    /// <summary>Top to bottom, then left to right; two boxes whose centres are less than half a line apart vertically are
+    /// on the same row.</summary>
+    public static IEnumerable<ScreenTextMatch> ReadingOrder(IEnumerable<ScreenTextMatch> matches)
+    {
+        var list = matches.ToList();
+        if (list.Count < 2) return list;
+        var rowHeight = Math.Max(4, list.Select(match => match.Box.Height).Where(height => height > 0).DefaultIfEmpty(12).Average() / 2);
+        return list.OrderBy(match => Math.Floor(match.Center.Y / rowHeight)).ThenBy(match => match.Center.X);
     }
 
     // Matching
@@ -108,7 +136,7 @@ public static class ScreenTextLocator
                 if (found < 0 || matchLength == 0) break;
                 var start = searchStart + found;
                 var box = line.BoxFor(start, matchLength);
-                matches.Add(new ScreenTextMatch(line.Text, box.Center, 0));
+                matches.Add(new ScreenTextMatch(line.Text, box.Center, 0, box));
                 var end = start + matchLength;
                 if (end >= line.Text.Length) break;
                 searchStart = end;

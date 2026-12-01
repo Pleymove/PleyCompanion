@@ -139,6 +139,8 @@ public sealed partial class CompanionManager
             ? DrawOnTheStageInstead(toolName, capture)
             : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture));
         client.OnPointAt = (screenshotPoint, label, capture) => PointAt(screenshotPoint, label, capture);
+        // 0.13.2: the cursor frames what was measured and shows an unconfirmed guess as a zone.
+        client.OnPointAtFound = (found, label) => ShowFoundElement(found, label);
         client.OnClick = async (point, inNewTab) =>
         {
             var result = await services.DesktopActions.ClickAsync(point, inNewTab);
@@ -214,7 +216,10 @@ public sealed partial class CompanionManager
     {
         try
         {
-            var capture = await services.ScreenCapture.CaptureCursorScreenAsync();
+            // Screen privacy (0.13.2): nothing is captured when it is withheld; excluded and private windows are masked.
+            var (captures, withheld) = await CaptureScreensPrivatelyAsync("realtime", cursorScreenOnly: true, CancellationToken.None);
+            if (withheld is not null) return null;
+            var capture = captures.FirstOrDefault();
             if (capture is null) return null;
             var (pointerX, pointerY) = capture.ScreenshotPoint(services.Screens.CursorPosition());
             var caption = $"Screenshot of the user's screen ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} px). The pointer is at ({(int)pointerX}, {(int)pointerY}) from the top-left.";
@@ -228,41 +233,34 @@ public sealed partial class CompanionManager
     }
 
     /// <summary>
-    /// The point_at chain's steps after the OCR snap: a window's caption buttons and browser tabs,
-    /// UI Automation, then Claude. The caption buttons ride in the browser-tab step (they run first,
-    /// as on the Mac) so RealtimeVoiceClient's chain is left as it is; its log then says
-    /// "browser tab \"close button of …\"".
+    /// The point_at chain's steps around the OCR snap: a window's caption buttons and browser tabs,
+    /// UI Automation, then Claude (ScreenUnderstanding.ElementLocator runs them in order).
     /// </summary>
     private RealtimePointingServices MakePointingServices() => new()
     {
         LocateBrowserTab = (label, text, userRequest, capture) => Task.Run(() =>
-        {
-            // A window's close / minimize / maximize buttons: the front window's own frame says
-            // exactly where they are.
-            var windowControl = WindowControlLocator.Locate(label, text, userRequest, GeometryOf(capture), FrontWindowCaptionButtons, AppLog.Write);
-            if (windowControl is not null)
-            {
-                return ((ScreenPoint Point, string Title)?)(windowControl.Point, $"{WindowControlLocator.Name(windowControl.Control)} button of {windowControl.AppName}");
-            }
-            var located = BrowserTabLocator.Locate(label, text, userRequest, GeometryOf(capture), services.BrowserTabs,
-                services.WindowList.OwnProcessId, AppLog.Write);
-            return located is null ? ((ScreenPoint Point, string Title)?)null : (located.Point, located.Tab.Title);
-        }),
-        LocateAccessibleElement = async (label, text, userRequest, guess, capture, maxDistance, ambiguityMargin) =>
-        {
-            var controls = await services.FocusedElements.CaptionedControlsInForegroundWindowAsync();
-            var candidates = new List<AccessibleElementCandidate>();
-            foreach (var control in controls)
-            {
-                var (centerX, centerY) = capture.ScreenshotPoint(control.Bounds.Center);
-                if (!capture.ContainsScreenshotPoint(centerX, centerY)) continue;
-                candidates.Add(new AccessibleElementCandidate(control.Role, control.Title, control.ContainerTitles, new ScreenPoint(centerX, centerY)));
-            }
-            return AccessibleElementLocator.BestMatch(AccessibleElementLocator.CaptionHint(label, text), userRequest, guess, candidates, maxDistance, ambiguityMargin);
-        },
-        GroundWithClaude = (label, text, userRequest, capture) =>
-            ScreenElementGrounding.LocateAsync(label, text, userRequest, capture.ImageData, capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels),
+            LocateWindowControlOrTab(label, text, userRequest, capture) is { } found
+                ? ((ScreenPoint Point, string Title, ScreenRect? Bounds)?)(found.Point, found.Title, found.Bounds)
+                : null),
+        ReadAccessibleControls = capture => ScreenUnderstanding.ScreenElementFinder.ReadControlsAsync(services.FocusedElements, capture, CancellationToken.None),
+        GroundWithClaude = GroundWithClaudeCounted,
     };
+
+    /// <summary>A window's close / minimize / maximize buttons (the front window's own frame says exactly where they
+    /// are), else a visible browser tab. The caption buttons ride in the browser-tab step (they run first, as on the Mac);
+    /// the log then says "browser tab \"close button of …\"".</summary>
+    private ScreenUnderstanding.FixedElement? LocateWindowControlOrTab(string label, string text, string? userRequest, CompanionScreenCapture capture)
+    {
+        var windowControl = WindowControlLocator.Locate(label, text, userRequest, GeometryOf(capture), FrontWindowCaptionButtons, AppLog.Write);
+        if (windowControl is not null)
+        {
+            return new ScreenUnderstanding.FixedElement(windowControl.Point, $"{WindowControlLocator.Name(windowControl.Control)} button of {windowControl.AppName}",
+                                                        ScreenUnderstanding.ElementSource.WindowControl);
+        }
+        var located = BrowserTabLocator.Locate(label, text, userRequest, GeometryOf(capture), services.BrowserTabs,
+            services.WindowList.OwnProcessId, AppLog.Write);
+        return located is null ? null : new ScreenUnderstanding.FixedElement(located.Point, located.Tab.Title, ScreenUnderstanding.ElementSource.BrowserTab);
+    }
 
     /// <summary>The caption buttons of the app in front (never OpenClicky's own window).</summary>
     private CaptionButtonLayout? FrontWindowCaptionButtons()

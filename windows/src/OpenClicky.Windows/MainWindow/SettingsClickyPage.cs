@@ -25,6 +25,8 @@ internal sealed partial class SettingsRowFactory
         var companion = services.Companion;
         switch (item.Id)
         {
+            case OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey:
+                return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey, true);
             case "clicky.pointerColor":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(PointerLook.Colors.Select(color => (color.Name, color.Title)),

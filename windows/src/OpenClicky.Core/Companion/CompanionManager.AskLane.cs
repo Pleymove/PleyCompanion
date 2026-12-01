@@ -174,17 +174,21 @@ public sealed partial class CompanionManager
         // Captured after the pause, so what is sent is what is on screen now.
         // Every screen (an account sends at most two), told apart from a backend failure.
         IReadOnlyList<CompanionScreenCapture> allScreenCaptures;
+        // Screen privacy (0.13.2): paused, or an excluded app or a private window in front, and nothing is captured.
+        ScreenUnderstanding.ScreenWithheldReason? screenWithheld;
         try
         {
-            allScreenCaptures = await services.ScreenCapture.CaptureAllScreensAsync(cancellationToken: cancellationToken);
+            (allScreenCaptures, screenWithheld) = await CaptureScreensPrivatelyAsync("ask", cursorScreenOnly: false, cancellationToken);
         }
         catch (Exception error) when (!AskLaneFailures.IsCancellation(error))
         {
             throw new AskScreenCaptureException(error);
         }
-        if (allScreenCaptures.Count == 0) throw new AskScreenCaptureException(new InvalidOperationException("no screen was captured"));
+        if (allScreenCaptures.Count == 0 && screenWithheld is null) throw new AskScreenCaptureException(new InvalidOperationException("no screen was captured"));
         var screenCaptures = ScreensForAsk(allScreenCaptures, AccountCapabilities.Current());
         cancellationToken.ThrowIfCancellationRequested();
+        // The screen understanding reads the screens (OCR, UI Automation) while Claude writes (0.13.2).
+        BeginAskScreenReading(screenCaptures, transcript);
         // A part of the screen marked before asking: a close-up of it rides along and the question says where it is.
         markInQuestion = ScreenMarker.Shared.ForQuestion(DateTimeOffset.Now);
         (byte[] Data, string Label)? markCloseUp = null;
@@ -223,14 +227,14 @@ public sealed partial class CompanionManager
         var cursorCapture = CursorCapture(screenCaptures);
         // A question a picture answers is answered by drawing on the screen while speaking (CompanionManager.DrawStage).
         // Drawn on the screen with the mark, so the drawing can point at it.
-        if (!isGuidedStepContinuation
+        if (!isGuidedStepContinuation && screenWithheld is null
             && await TryDrawingAnswerAsync(transcript, markedCapture ?? cursorCapture, conversationHistory.ToList(), cancellationToken,
                 markCloseUp, markedAreaLine))
         {
             return;
         }
         // The Teacher's own board only teaches while the drawing stage is off (the stage took this question if it wanted it).
-        if (!isGuidedStepContinuation && !DrawingStageIsOn) TeacherPlugin.StartLesson(transcript, cursorCapture);
+        if (!isGuidedStepContinuation && !DrawingStageIsOn && screenWithheld is null) TeacherPlugin.StartLesson(transcript, cursorCapture);
         var labeledImages = screenCaptures.Select(ImageLabeledWithItsPixelSize).ToList();
         // The pointer's place in its screenshot goes into the question, and a close-up of what is
         // around it rides along, so "what is this?" is about the thing pointed at and not the
@@ -273,6 +277,7 @@ public sealed partial class CompanionManager
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
             pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn));
+        if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
@@ -646,7 +651,7 @@ public sealed partial class CompanionManager
             onStepDone: clickLocation => services.MainThread.Post(() =>
             {
                 if (guidedStepWatcher != watcher) return;
-                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, clickLocation, guidedStepPointedScale);
+                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, guidedStepPointedBounds, clickLocation, guidedStepPointedScale);
                 AppLog.Write($"guide: step {guidedStepsGivenSoFar} done ({GuidedStepClickCheck.Describe(clickCheck)}), asking for the next");
                 guidedStepWatcher = null;
                 if (clickCheck is GuidedStepClickCheck.Verdict.OffTarget) ShowAskCaption(GuidedStepClickCheck.OffTargetCaption, 4);

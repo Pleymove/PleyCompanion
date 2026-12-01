@@ -48,6 +48,8 @@ public sealed partial class OverlayModel : ObservableObject
     [ObservableProperty] private PointingConfidence? targetConfidence;
     /// <summary>An estimate's reach round the point, in physical pixels (0: none given). See PointingTarget.</summary>
     [ObservableProperty] private double targetZoneRadius;
+    /// <summary>The current target is followed in silence (PointingTarget.Accompany): no bubble, no mark, a short pause.</summary>
+    [ObservableProperty] private bool targetAccompanies;
     /// <summary>Bumped when the pointing found nothing: the cursor shakes and says so where it is.</summary>
     [ObservableProperty] private int targetNotFoundToken;
 
@@ -226,6 +228,7 @@ public sealed partial class OverlayModel : ObservableObject
     {
         var (location, displayFrame, label, bounds, confidence) = (target.Location, target.DisplayFrame, target.Label, target.Bounds, target.Confidence);
         TargetZoneRadius = Math.Max(0, target.ZoneRadius);
+        TargetAccompanies = target.Accompany;
         // The spinner (processing) hides the triangle, so the flight would be invisible.
         if (VoiceState == CompanionVoiceState.Processing) VoiceState = CompanionVoiceState.Idle;
         var trimmedLabel = label?.Trim();
@@ -246,6 +249,7 @@ public sealed partial class OverlayModel : ObservableObject
         TargetBounds = null;
         TargetConfidence = null;
         TargetZoneRadius = 0;
+        TargetAccompanies = false;
     }
 
     /// <summary>The pointing found nothing: the cursor shakes where it is and says so (0.13.0).</summary>
@@ -271,6 +275,7 @@ public sealed partial class OverlayModel : ObservableObject
         TargetBounds = null;
         TargetConfidence = null;
         TargetZoneRadius = 0;
+        TargetAccompanies = false;
         if (!IsOverlayVisible) ShowOverlayOnAllScreens();
         DetectedElementBubbleText = string.IsNullOrEmpty(bubble) ? null : bubble;
         DetectedElementDisplayFrame = displayFrame;

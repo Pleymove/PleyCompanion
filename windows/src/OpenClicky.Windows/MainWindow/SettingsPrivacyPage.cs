@@ -11,6 +11,7 @@ using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Settings;
+using OpenClicky.Core.ScreenUnderstanding;
 using WpfUi = Wpf.Ui.Controls;
 
 namespace OpenClicky.Windows.AppWindow;
@@ -23,6 +24,14 @@ internal sealed partial class SettingsRowFactory
         {
             case "privacy.microphone":
                 return new LiveContent(() => Ui.Card(MicrophonePermissionRow(item, query)), Changes.Every(TimeSpan.FromSeconds(1.5)));
+            case ScreenPrivacySettings.PausedKey:
+                return PreferenceToggleRow(item, query, ScreenPrivacySettings.PausedKey, false);
+            case ScreenPrivacySettings.HidePrivateBrowsingKey:
+                return PreferenceToggleRow(item, query, ScreenPrivacySettings.HidePrivateBrowsingKey, true);
+            case ScreenPrivacySettings.MaskPasswordFieldsKey:
+                return PreferenceToggleRow(item, query, ScreenPrivacySettings.MaskPasswordFieldsKey, true);
+            case ScreenPrivacySettings.ExcludedAppsKey:
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, ExcludedAppsBox()));
             case "privacy.readNearbyText":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ReadNearbyText, isOn => Settings.ReadNearbyText = isOn, nameof(DictationSettings.ReadNearbyText));
             case "privacy.pauseBeforeSendingScreen":
@@ -54,6 +63,44 @@ internal sealed partial class SettingsRowFactory
             default:
                 return null;
         }
+    }
+
+    /// <summary>A switch bound to one boolean preference, redrawn when it changes elsewhere (the tray's « Ne pas regarder l’écran »).</summary>
+    private LiveContent PreferenceToggleRow(SettingsItem item, string query, string key, bool defaultValue)
+    {
+        var preferences = services.Preferences;
+        return new LiveContent(
+            () => Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Toggle(preferences.GetBool(key, defaultValue), isOn => preferences.Set(key, isOn)))),
+            changed =>
+            {
+                void OnChanged(string changedKey) { if (changedKey == key) changed(); }
+                preferences.Changed += OnChanged;
+                return new PreferenceSubscription(() => preferences.Changed -= OnChanged);
+            });
+    }
+
+    private sealed class PreferenceSubscription(Action dispose) : IDisposable
+    {
+        public void Dispose() => dispose();
+    }
+
+    /// <summary>The programs never looked at, comma separated; saved when the box loses focus or on Enter. Empty keeps none.</summary>
+    private TextBox ExcludedAppsBox()
+    {
+        var preferences = services.Preferences;
+        string Read() => string.Join(", ", ScreenPrivacySettings.Load(preferences).ExcludedApps);
+        var box = new TextBox { Text = Read(), MinWidth = 260, MaxWidth = 360, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Center };
+        Ui.AutomationProperties(box, "Applications jamais regardées");
+        void Commit()
+        {
+            var apps = box.Text.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            preferences.Set(ScreenPrivacySettings.ExcludedAppsKey, apps);
+            box.Text = Read();
+        }
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Commit(); };
+        return box;
     }
 
     /// <summary>The microphone's live state: "Allowed", or what Windows has switched off and the way to Settings.</summary>

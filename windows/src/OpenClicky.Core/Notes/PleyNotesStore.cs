@@ -52,6 +52,9 @@ public sealed class PleyNotesStore
     {
         public int Version { get; init; } = FormatVersion;
         public List<PleyNote> Notes { get; init; } = [];
+
+        /// <summary>The look new notes get; absent until the person saves one (0.13.0-beta.4).</summary>
+        public NoteLook? NewNoteLook { get; init; }
     }
 
     private readonly List<PleyNote> notes = [];
@@ -100,6 +103,21 @@ public sealed class PleyNotesStore
     }
 
     public PleyNote? Find(string id) => notes.FirstOrDefault(note => note.Id == id);
+
+    /// <summary>The look new notes get: above other applications, unless the person saved another look.</summary>
+    public NoteLook NewNoteLook { get; private set; } = NoteLook.Default;
+
+    /// <summary>A new note's window: the saved look, open or not.</summary>
+    public NoteWindowState NewWindow(bool isOpen) => new NoteWindowState { IsOpen = isOpen }.WithLook(NewNoteLook).Sanitized();
+
+    /// <summary>« Utiliser cette apparence pour les nouvelles notes ». Notes already there keep theirs.</summary>
+    public void SetNewNoteLook(NoteLook look)
+    {
+        var sanitized = new NoteWindowState().WithLook(look).Sanitized().Look;
+        if (sanitized == NewNoteLook) return;
+        NewNoteLook = sanitized;
+        Commit("");
+    }
 
     // MARK: - Changes
 
@@ -277,7 +295,7 @@ public sealed class PleyNotesStore
             isDirty = false;
             try
             {
-                var file = new NotesFile { Notes = notes.ToList() };
+                var file = new NotesFile { Notes = notes.ToList(), NewNoteLook = NewNoteLook == NoteLook.Default ? null : NewNoteLook };
                 AtomicFile.WriteAllText(FilePath, JsonSerializer.Serialize(file, JsonOptions));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -308,6 +326,7 @@ public sealed class PleyNotesStore
                     if (string.IsNullOrWhiteSpace(note.Id) || notes.Any(existing => existing.Id == note.Id)) continue;
                     notes.Add(note with { Title = note.Title ?? "", Content = note.Content ?? "", Window = (note.Window ?? new()).Sanitized() });
                 }
+                if (file.NewNoteLook is { } look) NewNoteLook = new NoteWindowState().WithLook(look).Sanitized().Look;
                 PurgeBin();
                 return;
             }

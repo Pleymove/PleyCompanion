@@ -72,6 +72,13 @@ public static class DrawingAnswer
     public static string HoldLineFor(string question, string languageCode) =>
         languageCode == "fr" || DrawStageFrench.LooksFrench(question) ? HoldLineFrench : HoldLine;
 
+    /// <summary>La phrase d'attente d'une explication annotée sur l'écran.</summary>
+    public const string AnnotationHoldLine = "One moment, let me show you on your screen.";
+    public const string AnnotationHoldLineFrench = "Un instant, je vous montre sur l’écran.";
+
+    public static string AnnotationHoldLineFor(string question, string languageCode) =>
+        languageCode == "fr" || DrawStageFrench.LooksFrench(question) ? AnnotationHoldLineFrench : AnnotationHoldLine;
+
     public static readonly TimeSpan HoldLineAfter = TimeSpan.FromSeconds(2);
 
     /// <summary>The longest the page may still take to load once the program is written; past it the question is answered

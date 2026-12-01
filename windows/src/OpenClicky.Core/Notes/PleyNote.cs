@@ -52,6 +52,22 @@ public sealed record NoteWindowState
 
     public double FontSize { get; init; } = DefaultFontSize;
 
+    /// <summary>The window's outline, shown or hidden whatever the background (0.13.0-beta.4).</summary>
+    public bool ShowBorder { get; init; } = true;
+
+    /// <summary>One of <see cref="NoteColors.Choices"/>' ids; « auto » follows the theme.</summary>
+    public string TextColor { get; init; } = NoteColors.DefaultId;
+
+    /// <summary>This window's look (background, outline, text, pinning) without its place, size or open state.</summary>
+    public NoteLook Look => new(IsPinned, Background, ShowBorder, Font, FontSize, TextColor);
+
+    /// <summary>The same place, size and open state with <paramref name="look"/>.</summary>
+    public NoteWindowState WithLook(NoteLook look) => this with
+    {
+        IsPinned = look.IsPinned, Background = look.Background, ShowBorder = look.ShowBorder,
+        Font = look.Font, FontSize = look.FontSize, TextColor = look.TextColor,
+    };
+
     /// <summary>The same state with sizes clamped to what the window accepts.</summary>
     public NoteWindowState Sanitized() => this with
     {
@@ -61,7 +77,23 @@ public sealed record NoteWindowState
         Top = Top is { } top && double.IsFinite(top) ? top : null,
         FontSize = double.IsFinite(FontSize) ? Math.Clamp(FontSize, MinimumFontSize, MaximumFontSize) : DefaultFontSize,
         Font = NoteFonts.Find(Font).Id,
+        TextColor = NoteColors.Find(TextColor).Id,
     };
+}
+
+/// <summary>
+/// How a note looks, kept apart from where its window is: the look new notes get (« Utiliser cette apparence pour les
+/// nouvelles notes »). New notes stay above other applications by default (Pierre, 1 December 2026).
+/// </summary>
+public sealed record NoteLook(
+    bool IsPinned = true,
+    NoteBackground Background = NoteBackground.Opaque,
+    bool ShowBorder = true,
+    string Font = NoteFonts.DefaultId,
+    double FontSize = NoteWindowState.DefaultFontSize,
+    string TextColor = NoteColors.DefaultId)
+{
+    public static NoteLook Default { get; } = new();
 }
 
 /// <summary>One note.</summary>
@@ -125,4 +157,34 @@ public static class NoteFonts
     ];
 
     public static Choice Find(string? id) => Choices.FirstOrDefault(choice => choice.Id == id) ?? Choices[0];
+}
+
+/// <summary>The text colours a note can use, as #RRGGBB; « auto » is the theme's text colour.</summary>
+public static class NoteColors
+{
+    public sealed record Choice(string Id, string Label, string? Hex);
+
+    public const string DefaultId = "auto";
+
+    public static IReadOnlyList<Choice> Choices { get; } =
+    [
+        new(DefaultId, "Automatique", null),
+        new("blanc", "Blanc", "#FFFFFF"),
+        new("noir", "Noir", "#16151C"),
+        new("violet", "Violet", "#C4B0FF"),
+        new("jaune", "Jaune", "#FFD966"),
+        new("vert", "Vert", "#86E3A8"),
+        new("bleu", "Bleu", "#8CC8FF"),
+        new("rose", "Rose", "#FF9BC4"),
+    ];
+
+    public static Choice Find(string? id) => Choices.FirstOrDefault(choice => choice.Id == id) ?? Choices[0];
+
+    /// <summary>Relative luminance (0 dark, 1 light) of a #RRGGBB colour, for the halo that keeps text readable without a background.</summary>
+    public static double Luminance(string hex)
+    {
+        var value = Convert.ToInt32(hex.TrimStart('#'), 16);
+        static double Channel(int c) { var s = c / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); }
+        return 0.2126 * Channel((value >> 16) & 0xFF) + 0.7152 * Channel((value >> 8) & 0xFF) + 0.0722 * Channel(value & 0xFF);
+    }
 }

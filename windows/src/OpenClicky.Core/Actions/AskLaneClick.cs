@@ -84,5 +84,9 @@ public static class AskLaneClick
 
     public const string UnreadableSentence = "I couldn't tell where to click.";
 
+    /// <summary>Said when the element could not be found on the screen precisely enough to click it safely (0.13.2): the
+    /// pointer shows the estimate as a zone and the person clicks.</summary>
+    public const string NotSureSentence = "Je ne suis pas sûr de l'endroit exact, je te laisse cliquer.";
+
     private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }

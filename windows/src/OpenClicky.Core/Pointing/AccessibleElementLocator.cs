@@ -21,10 +21,12 @@ namespace OpenClicky.Core.Pointing;
 /// <param name="ContainerTitles">Names of the groups the control sits in, nearest ancestor first. This is where a list
 /// row's name lives, and it is what tells two identical buttons apart.</param>
 /// <param name="Center">Centre of the control in screenshot pixels, so it is comparable with the model's guess.</param>
-public sealed record AccessibleElementCandidate(string Role, string Title, IReadOnlyList<string> ContainerTitles, ScreenPoint Center)
+/// <param name="Bounds">The control's rectangle in screenshot pixels (0.13.2: the frame the cursor draws); null when the
+/// caller did not map it.</param>
+public sealed record AccessibleElementCandidate(string Role, string Title, IReadOnlyList<string> ContainerTitles, ScreenPoint Center, ScreenRect? Bounds = null)
 {
     public bool Equals(AccessibleElementCandidate? other) =>
-        other is not null && Role == other.Role && Title == other.Title && Center == other.Center
+        other is not null && Role == other.Role && Title == other.Title && Center == other.Center && Bounds == other.Bounds
         && ContainerTitles.SequenceEqual(other.ContainerTitles);
 
     public override int GetHashCode() => HashCode.Combine(Role, Title, Center, ContainerTitles.Count);
@@ -115,13 +117,13 @@ public static class AccessibleElementLocator
 
     /// <summary>Whether the control's own caption is the one being asked for: the whole caption, or the caption as one of
     /// its words ("Edit profile" answers to "edit").</summary>
-    private static bool CandidateCarriesCaption(AccessibleElementCandidate candidate, string needle)
+    internal static bool CandidateCarriesCaption(AccessibleElementCandidate candidate, string needle)
     {
         var title = Normalize(candidate.Title);
         return title == needle || Words(title).Contains(needle);
     }
 
-    private static string Normalize(string text) => string.Join(' ', Words(text));
+    internal static string Normalize(string text) => string.Join(' ', Words(text));
 
     internal static List<string> Words(string text)
     {

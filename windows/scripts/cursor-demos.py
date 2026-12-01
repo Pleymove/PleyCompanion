@@ -274,11 +274,31 @@ def render(scene: Scene, folder: Path, out: Path, label: str) -> None:
     print(f"{out.name}/{name}: {len(rows)} recorded frames over {duration:.1f} s -> {video.name}, {gif.name}")
 
 
+def log_strip(path: Path, title: str) -> None:
+    """Prints a strip to the log as base64 JPEG between markers, so it can be reviewed from the job log alone."""
+    import base64
+    import io
+
+    if not path.exists():
+        return
+    picture = Image.open(path).convert("RGB")
+    buffer = io.BytesIO()
+    picture.save(buffer, "JPEG", quality=82, optimize=True)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    print(f"::group::strip {title}")
+    print(f"PLEY-STRIP-BEGIN {title}")
+    for start in range(0, len(encoded), 4000):
+        print(encoded[start:start + 4000])
+    print(f"PLEY-STRIP-END {title}")
+    print("::endgroup::")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run", action="append", required=True, help="name=folder of a probe's demos")
     parser.add_argument("--label", action="append", default=[], help="name=caption shown in the videos")
     parser.add_argument("--out", required=True)
+    parser.add_argument("--log-strips", default="", help="name of a run whose strips are also printed to the log (JPEG, base64)")
     arguments = parser.parse_args()
     labels = dict(item.split("=", 1) for item in arguments.label)
     failures = 0
@@ -295,6 +315,8 @@ def main() -> None:
         for scenario in sorted(path for path in demos.iterdir() if (path / "frames.csv").exists()):
             try:
                 render(scene, scenario, out, labels.get(name, name))
+                if name == arguments.log_strips:
+                    log_strip(out / f"{scenario.name}-strip.png", f"{name}/{scenario.name}")
             except Exception as error:  # one broken scenario must not hide the others
                 failures += 1
                 print(f"{name}/{scenario.name}: {error}", file=sys.stderr)

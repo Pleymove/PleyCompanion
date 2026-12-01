@@ -111,4 +111,60 @@ public class CursorChoreographyTests
         Assert.Equal(0.5, CursorChoreography.EaseInOut(0.5), 6);
         Assert.Equal(1, CursorChoreography.EaseOut(2));
     }
+
+    [Fact]
+    public void VoiceBarsRiseWithTheLevelTallestInTheMiddle()
+    {
+        var choreography = CursorChoreography.Default;
+        for (var time = 0.0; time < 3; time += 0.05)
+        {
+            for (var index = 0; index < CursorChoreography.VoiceBarCount; index++)
+            {
+                var quiet = choreography.VoiceBarHeight(index, 0, time);
+                var loud = choreography.VoiceBarHeight(index, 1, time);
+                Assert.InRange(quiet, CursorChoreography.VoiceBarMinHeight, CursorChoreography.VoiceBarMinHeight + 1.6 + 1e-9);
+                Assert.InRange(loud, quiet, choreography.VoiceBarMaxHeight + 1e-9);
+            }
+        }
+        // Without the ripple: exactly the level along the profile, the middle bar tallest.
+        var still = CursorChoreography.Reduced;
+        Assert.Equal(CursorChoreography.VoiceBarMinHeight, still.VoiceBarHeight(2, 0, 1.3));
+        Assert.Equal(CursorChoreography.VoiceBarMinHeight + CursorChoreography.VoiceBarMaxRise, still.VoiceBarHeight(2, 1, 1.3));
+        Assert.True(still.VoiceBarHeight(2, 0.6, 0) > still.VoiceBarHeight(1, 0.6, 0));
+        Assert.True(still.VoiceBarHeight(1, 0.6, 0) > still.VoiceBarHeight(0, 0.6, 0));
+        Assert.Equal(still.VoiceBarHeight(1, 0.6, 0), still.VoiceBarHeight(3, 0.6, 5));
+        Assert.Equal(0, still.VoiceBarsSwapSeconds);
+    }
+
+    [Fact]
+    public void VoiceBarsRippleInSilenceButNotAsOneBlock()
+    {
+        var choreography = CursorChoreography.Default;
+        var heights = Enumerable.Range(0, CursorChoreography.VoiceBarCount).Select(index => choreography.VoiceBarHeight(index, 0, 0.7)).ToArray();
+        Assert.True(heights.Distinct().Count() > 1);
+        Assert.NotEqual(choreography.VoiceBarHeight(2, 0, 0.1), choreography.VoiceBarHeight(2, 0, 0.5));
+    }
+
+    [Fact]
+    public void TheFrameClosesInOnItsElementThenItsGlowSettles()
+    {
+        var motion = CursorChoreography.Default;
+        Assert.Equal(motion.FrameFocusScale, motion.FrameFocus(0), 9);
+        Assert.Equal(1, motion.FrameFocus(motion.FrameDrawSeconds), 9);
+        Assert.Equal(1, motion.FrameFocus(10), 9);
+        var previous = double.MaxValue;
+        for (var time = 0.0; time <= motion.FrameDrawSeconds; time += 0.01)
+        {
+            var focus = motion.FrameFocus(time);
+            Assert.InRange(focus, 1, previous);
+            previous = focus;
+        }
+        Assert.Equal(1, motion.FrameGlow(motion.FrameDrawSeconds / 2));
+        Assert.Equal(0.55, motion.FrameGlow(motion.FrameDrawSeconds + motion.FrameSettleSeconds), 9);
+        Assert.InRange(motion.FrameGlow(motion.FrameDrawSeconds + motion.FrameSettleSeconds / 2), 0.55, 1);
+
+        var still = CursorChoreography.Reduced;
+        Assert.Equal(1, still.FrameFocus(0));
+        Assert.Equal(0.55, still.FrameGlow(0));
+    }
 }
