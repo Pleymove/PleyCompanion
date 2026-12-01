@@ -176,7 +176,7 @@ jobs:
       - name: Capture and measure the 0.12.10 and 0.13.0 pointers
         id: cursor-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           # The same pointer probe in both builds (the baseline rebuilt by the launcher step): every state
           # captured at four DPI, idle and moving CPU, UI-thread work in flight, memory after 50 flights.
@@ -186,7 +186,7 @@ jobs:
           foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
             $output = Join-Path $folder $revision.Name
             $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-cursor', ('"{0}"' -f $output))
-            if (!$process.WaitForExit(300000)) { Stop-Process -Id $process.Id -Force; throw "Cursor probe timed out: $($revision.Name)" }
+            if (!$process.WaitForExit(480000)) { Stop-Process -Id $process.Id -Force; throw "Cursor probe timed out: $($revision.Name)" }
             if (Test-Path "$output/timings.txt") { Get-Content "$output/timings.txt" }
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Cursor probe failed: $($revision.Name)" }
           }
@@ -203,7 +203,40 @@ jobs:
             ${{ runner.temp }}/cursor-probe/**/timings.txt
             ${{ runner.temp }}/cursor-probe/**/error.txt
             ${{ runner.temp }}/cursor-probe/comparison.md
+            ${{ runner.temp }}/cursor-probe/*/demos/error.txt
           if-no-files-found: warn
+
+      - name: Encode the pointer demonstrations
+        id: cursor-demos
+        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
+        timeout-minutes: 15
+        run: |
+          # The probe's recorded frames (the real WPF rendering) over a mock desktop: MP4, GIF and strips.
+          python -m pip install --disable-pip-version-check --quiet pillow imageio-ffmpeg
+          $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
+          python -I -X utf8 scripts/cursor-demos.py --out (Join-Path $env:RUNNER_TEMP 'cursor-demos') `
+            --run "before=$folder/before/demos" --label 'before=Avant · 0.12.10' `
+            --run "after=$folder/after/demos" --label 'after=Après · 0.13.0-beta.2'
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.cursor-demos.outcome == 'success' || steps.cursor-demos.outcome == 'failure') }}
+        with:
+          name: windows-x64-cursor-demos
+          path: |
+            ${{ runner.temp }}/cursor-demos/**/*.mp4
+            ${{ runner.temp }}/cursor-demos/**/*.gif
+            ${{ runner.temp }}/cursor-demos/**/*.png
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
+        with:
+          # The raw recordings, to re-encode the demonstrations elsewhere; kept briefly.
+          name: windows-x64-cursor-frames
+          path: |
+            ${{ runner.temp }}/cursor-probe/*/demos/**
+          retention-days: 5
+          if-no-files-found: ignore
 
       - name: Capture the 0.12.10 and 0.13.0 settings windows
         id: settings-shots

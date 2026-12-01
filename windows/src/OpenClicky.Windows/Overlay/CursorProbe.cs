@@ -9,8 +9,13 @@
 //  rectangles and confidence, "not found") are reached by reflection and skipped where absent.
 //
 //  Writes, per run: PNG of each state (96, 120, 144 and 192 DPI on graphite, 96 DPI on light too),
-//  metrics.json (idle and moving CPU, UI-thread render work during flights, memory after 50 flights)
-//  and timings.txt. The budgets are checked by scripts/compare-cursor.ps1 against the previous version.
+//  metrics.json (idle and moving CPU, UI-thread render work and frame pacing during flights, memory
+//  after 50 flights) and timings.txt. The budgets are checked by scripts/compare-cursor.ps1 against the
+//  previous version.
+//
+//  From 0.13.0-beta.2 it also records animated demonstrations (demos/<scenario>/): the overlay's real
+//  frames at 192 DPI, timestamped, with the viewport's place and the mouse's, over a mock desktop
+//  described in demos/scene.json. scripts/cursor-demos.py turns them into MP4, GIF and poster images.
 //
 
 using System.Collections;
@@ -118,6 +123,18 @@ internal static class CursorProbe
                     reduceMotion.SetValue(model, false);
                 }
 
+                // Animated demonstrations of the real rendering; a failure here is reported but never hides the measurements.
+                try { await RecordDemos(window); }
+                catch (Exception e)
+                {
+                    File.WriteAllText(Path.Combine(folder, "demos", "error.txt"), e.ToString());
+                    notes.Add($"demos: failed ({e.GetType().Name}), see demos/error.txt");
+                    reduceMotion?.SetValue(model, false);
+                    model.VoiceState = CompanionVoiceState.Idle;
+                    model.CurrentAudioPowerLevel = 0;
+                    await Task.Delay(4000);
+                }
+
                 // Tokens: the code's palette and PleyPremium.xaml agree.
                 var palette = typeof(CursorProbe).Assembly.GetType("OpenClicky.Windows.Theme.PleyCursorPalette");
                 if (palette?.GetProperty("Tokens")?.GetValue(null) is IEnumerable tokens)
@@ -171,12 +188,19 @@ internal static class CursorProbe
                 // The UI thread's own CPU work per frame (its cycle count between two frames), not the wall time a frame
                 // spends waiting for presentation.
                 var renderWork = new List<double>();
+                // And the pacing: the time between two frames, where a long gap is a visible jerk.
+                var frameIntervals = new List<double>();
                 ulong? lastThreadCycles = null;
+                var frameClock = Stopwatch.StartNew();
+                double? lastFrameAt = null;
                 EventHandler onFrame = (_, _) =>
                 {
                     QueryThreadCycleTime(GetCurrentThread(), out var cycles);
                     if (lastThreadCycles is { } last) renderWork.Add((cycles - last) / CyclesPerMillisecond);
                     lastThreadCycles = cycles;
+                    var at = frameClock.Elapsed.TotalMilliseconds;
+                    if (lastFrameAt is { } previous) frameIntervals.Add(at - previous);
+                    lastFrameAt = at;
                 };
                 CompositionTarget.Rendering += onFrame;
                 var startsAtOnce = 0;
@@ -219,6 +243,9 @@ internal static class CursorProbe
                     cyclesPerMillisecond = CyclesPerMillisecond,
                     renderWorkP50Ms = Percentile(renderWork, .5),
                     renderWorkP95Ms = Percentile(renderWork, .95),
+                    frameIntervalP50Ms = Percentile(frameIntervals, .5),
+                    frameIntervalP95Ms = Percentile(frameIntervals, .95),
+                    longFramesPercent = frameIntervals.Count == 0 ? 0 : 100.0 * frameIntervals.Count(interval => interval > 25) / frameIntervals.Count,
                     privateMemoryBeforeFlightsBytes = memoryBefore,
                     privateMemoryAfterFlightsBytes = memoryAfter,
                     privateMemoryGrowthBytes = memoryAfter - memoryBefore,
@@ -230,6 +257,7 @@ internal static class CursorProbe
                     $"floor CPU without pointer windows p50/p95: {metrics.floorCpuP50Percent:F3}/{metrics.floorCpuP95Percent:F3} %; the pointer at rest: {metrics.idleOverlayCpuP50Percent:F3} % of one core",
                     $"moving CPU (SetCursorPos ~60 Hz) p50/p95: {metrics.movingCpuP50Percent:F2}/{metrics.movingCpuP95Percent:F2} % of one core",
                     $"{Flights} flights in {flightSeconds:F1} s, {startsAtOnce} started at once; UI-thread CPU work per frame p50/p95: {metrics.renderWorkP50Ms:F2}/{metrics.renderWorkP95Ms:F2} ms over {renderWork.Count} frames",
+                    $"frame pacing in flight p50/p95: {metrics.frameIntervalP50Ms:F1}/{metrics.frameIntervalP95Ms:F1} ms, {metrics.longFramesPercent:F1} % of frames after a gap over 25 ms",
                     $"private memory after {Flights} flights: {(memoryAfter - memoryBefore) / 1048576.0:+0.00;-0.00} MB",
                     "PNG: WPF raster exports of the overlay viewport at 96/120/144/192 DPI; physical mixed-DPI monitors remain a manual check.",
                 ]);
@@ -347,6 +375,167 @@ internal static class CursorProbe
             }
         }
 
+        // A mock desktop (a mail window with an "Envoyer" button, a paperclip, an attachment) around the screen's centre,
+        // in this monitor's DIPs; the pointer is driven over it exactly as the app drives it, and recorded.
+        async Task RecordDemos(OverlayWindow window)
+        {
+            var demos = Path.Combine(folder, "demos");
+            Directory.CreateDirectory(demos);
+            var monitor = window.ScreenFrame;
+            var middle = new Point((center.X - monitor.Left) / scale, (center.Y - monitor.Top) / scale);
+            ScreenPoint At(double x, double y) => new(center.X + x * scale, center.Y + y * scale);
+            ScreenRect Box(double x, double y, double width, double height) => new(center.X + x * scale, center.Y + y * scale, width * scale, height * scale);
+            object Dips(double x, double y, double width, double height) => new { x = middle.X + x, y = middle.Y + y, width, height };
+            object Spot(double x, double y) => new { x = middle.X + x, y = middle.Y + y };
+            var home = At(150, 120);
+            var buttonCenter = At(-90, 140);
+            var button = Box(-160, 122, 140, 36);
+            var paperclip = At(-496, -168);
+            var attachment = At(-380, 60);
+            const double ZoneDips = 44;
+            File.WriteAllText(Path.Combine(demos, "scene.json"), JsonSerializer.Serialize(new
+            {
+                version,
+                look = hasEclat ? "eclat-violet" : "triangle-red",
+                scale,
+                dpi = DemoRecorder.Dpi,
+                crop = Dips(-600, -250, 860, 480),
+                window = Dips(-560, -220, 560, 400),
+                button = Dips(-160, 122, 140, 36),
+                paperclip = Spot(-496, -168),
+                attachment = Dips(-470, 42, 180, 36),
+                zone = new { x = middle.X - 380, y = middle.Y + 60, radius = ZoneDips },
+                mouseHome = Spot(150, 120),
+            }, new JsonSerializerOptions { WriteIndented = true }));
+
+            var recorder = new DemoRecorder(window, demos, monitor, scale);
+            var pointingTarget = typeof(OverlayModel).Assembly.GetType("OpenClicky.Core.Pointing.PointingTarget");
+            var pointAtTarget = pointingTarget is null ? null : typeof(OverlayModel).GetMethod("PointAt", [pointingTarget]);
+            var recorded = new List<string>();
+
+            async Task AtHome()
+            {
+                await WaitForMode(window, "FollowingCursor", 12000);
+                MoveMouse(home.X + 30, home.Y + 10);
+                await Task.Delay(50);
+                MoveMouse(home.X, home.Y);
+                await Task.Delay(900);
+            }
+
+            async Task Pointing(string name, Action point, Func<Task>? whilePointing = null)
+            {
+                await AtHome();
+                recorder.Start(name);
+                await Task.Delay(400);
+                point();
+                await WaitForMode(window, "PointingAtTarget", 4000);
+                if (whilePointing is not null) await whilePointing();
+                await WaitForMode(window, "FollowingCursor", 12000);
+                await Task.Delay(800);
+                await recorder.Stop();
+                recorded.Add(name);
+            }
+
+            void PointAtButton()
+            {
+                if (pointAtWithTarget is not null) PointAt(buttonCenter, button, "High", "Envoyer");
+                else model.PointAt(buttonCenter, frame, "Envoyer");
+            }
+
+            // Following the mouse: a few gestures, then still (the Éclat breathes and rests).
+            await AtHome();
+            recorder.Start("suivi");
+            await Task.Delay(300);
+            await MoveMouseAlong(home, 2.6, t => new Vector(-260 * Math.Sin(Math.PI * t) - 80 * t, -150 * Math.Sin(2 * Math.PI * t)));
+            await Task.Delay(3000);
+            await recorder.Stop();
+            recorded.Add("suivi");
+
+            // The voice: listening (the halo follows the level), thinking, speaking with its caption.
+            await AtHome();
+            recorder.Start("voix");
+            await Task.Delay(400);
+            model.VoiceState = CompanionVoiceState.Listening;
+            var voiceClock = Stopwatch.StartNew();
+            while (voiceClock.Elapsed.TotalSeconds < 2.4)
+            {
+                var t = voiceClock.Elapsed.TotalSeconds;
+                model.CurrentAudioPowerLevel = Math.Clamp(0.35 + 0.3 * Math.Sin(t * 7.1) * Math.Sin(t * 2.3 + 0.4), 0, 1);
+                await Task.Delay(40);
+            }
+            model.CurrentAudioPowerLevel = 0;
+            model.VoiceState = CompanionVoiceState.Processing;
+            await Task.Delay(1900);
+            model.VoiceState = CompanionVoiceState.Responding;
+            model.ShowLiveCaption("Voici ce que j’ai trouvé sur votre écran.");
+            await Task.Delay(3200);
+            model.DismissCursorCaption();
+            model.VoiceState = CompanionVoiceState.Idle;
+            await Task.Delay(900);
+            await recorder.Stop();
+            recorded.Add("voix");
+
+            // An element whose rectangle is known: flight, frame traced round it, bubble, return.
+            if (pointAtWithTarget is not null) await Pointing("pointage-element", PointAtButton);
+
+            // An estimate: a zone round the place, never a frame (0.13.0-beta.2 onwards).
+            if (pointAtTarget is not null)
+            {
+                // PointingConfidence does not exist in 0.12.10, which compiles this file too.
+                var confidenceType = Nullable.GetUnderlyingType(pointingTarget!.GetConstructors()[0].GetParameters()[4].ParameterType)!;
+                var confidence = Enum.Parse(confidenceType, "Low");
+                var target = Activator.CreateInstance(pointingTarget!, [attachment, frame, "La pièce jointe", null, confidence, ZoneDips * scale])!;
+                await Pointing("pointage-zone", () => pointAtTarget.Invoke(model, [target]));
+            }
+
+            // A bare point, as every [POINT] tag gives until 0.13.2.
+            await Pointing("pointage-point", () => model.PointAt(paperclip, frame, null));
+
+            // Showing a click on the element.
+            await Pointing("clic", PointAtButton, async () =>
+            {
+                await Task.Delay(700);
+                model.ShowPointerClick();
+            });
+
+            // Not found.
+            if (notFound is not null)
+            {
+                await AtHome();
+                recorder.Start("introuvable");
+                await Task.Delay(400);
+                notFound.Invoke(model, null);
+                await Task.Delay(3400);
+                await recorder.Stop();
+                recorded.Add("introuvable");
+            }
+
+            // Windows' "show animations" off (or Réduire les animations): no flight, a short fade.
+            if (reduceMotion is not null)
+            {
+                reduceMotion.SetValue(model, true);
+                try { await Pointing("mouvement-reduit", PointAtButton); }
+                finally { reduceMotion.SetValue(model, false); }
+            }
+
+            await AtHome();
+            notes.Add($"demos: {string.Join(", ", recorded)} ({recorder.FramesWritten} frames at {DemoRecorder.Dpi} DPI)");
+        }
+
+        // Moves the mouse from origin along origin + path(t), t from 0 to 1 over the given seconds, at about 60 Hz.
+        async Task MoveMouseAlong(ScreenPoint origin, double seconds, Func<double, Vector> path)
+        {
+            var clock = Stopwatch.StartNew();
+            while (true)
+            {
+                var t = Math.Min(1, clock.Elapsed.TotalSeconds / seconds);
+                var offset = path(t);
+                MoveMouse(origin.X + offset.X * scale, origin.Y + offset.Y * scale);
+                if (t >= 1) break;
+                await Task.Delay(15);
+            }
+        }
+
         async Task WaitForMode(OverlayWindow window, string mode, int timeoutMilliseconds) =>
             await WaitUntil(() => Field(window, "buddyNavigationMode")?.ToString() == mode, timeoutMilliseconds, $"the pointer to be {mode}");
 
@@ -440,6 +629,77 @@ internal static class CursorProbe
 
     private static void MoveMouse(double x, double y) => SetCursorPos((int)Math.Round(x), (int)Math.Round(y));
 
+    /// <summary>Records the overlay's frames while a demonstration plays: at most one every 30 ms, rendered at 192 DPI,
+    /// with the time, the viewport's top-left and the mouse, both in the monitor's DIPs. The pixels are copied on the UI
+    /// thread and compressed (zlib, premultiplied BGRA) on the thread pool, so no WPF object leaves the UI thread.</summary>
+    private sealed class DemoRecorder(OverlayWindow window, string folder, ScreenRect monitor, double scale)
+    {
+        public const double Dpi = 192;
+        private const double MinimumGapMilliseconds = 30;
+        private readonly Stopwatch clock = new();
+        private readonly List<string> rows = [];
+        private readonly List<Task> writes = [];
+        private string scenario = "";
+        private double lastFrameAt = double.NegativeInfinity;
+        private int index;
+
+        public int FramesWritten { get; private set; }
+
+        public void Start(string name)
+        {
+            scenario = Path.Combine(folder, name);
+            Directory.CreateDirectory(scenario);
+            rows.Clear();
+            writes.Clear();
+            index = 0;
+            lastFrameAt = double.NegativeInfinity;
+            clock.Restart();
+            CompositionTarget.Rendering += OnFrame;
+        }
+
+        public async Task Stop()
+        {
+            CompositionTarget.Rendering -= OnFrame;
+            await Task.WhenAll(writes);
+            File.WriteAllLines(Path.Combine(scenario, "frames.csv"), ["t,file,width,height,originX,originY,mouseX,mouseY", .. rows]);
+        }
+
+        private void OnFrame(object? sender, EventArgs e)
+        {
+            var at = clock.Elapsed.TotalMilliseconds;
+            if (at - lastFrameAt < MinimumGapMilliseconds) return;
+            lastFrameAt = at;
+            var root = (FrameworkElement)window.Content;
+            var width = (int)Math.Ceiling(root.ActualWidth * Dpi / 96);
+            var height = (int)Math.Ceiling(root.ActualHeight * Dpi / 96);
+            if (width <= 0 || height <= 0) return;
+            var bitmap = new RenderTargetBitmap(width, height, Dpi, Dpi, PixelFormats.Pbgra32);
+            bitmap.Render(root);
+            var pixels = new byte[width * height * 4];
+            bitmap.CopyPixels(pixels, width * 4, 0);
+            var origin = Field(window, "viewportOrigin") is Point point ? point : new Point();
+            GetCursorPos(out var mouse);
+            var file = $"{index++:D4}.bgra.z";
+            rows.Add(string.Join(',', [
+                at.ToString("F1", System.Globalization.CultureInfo.InvariantCulture), file, width.ToString(), height.ToString(),
+                origin.X.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), origin.Y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
+                ((mouse.X - monitor.Left) / scale).ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
+                ((mouse.Y - monitor.Top) / scale).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)]));
+            var path = Path.Combine(scenario, file);
+            writes.Add(Task.Run(() =>
+            {
+                using var output = File.Create(path);
+                using var zlib = new System.IO.Compression.ZLibStream(output, System.IO.Compression.CompressionLevel.Fastest);
+                zlib.Write(pixels);
+            }));
+            FramesWritten++;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MousePoint { public int X; public int Y; }
+
+    [DllImport("user32")] private static extern bool GetCursorPos(out MousePoint point);
     [DllImport("user32")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("kernel32")] private static extern nint GetCurrentThread();
     [DllImport("kernel32")] private static extern nint GetCurrentProcess();
