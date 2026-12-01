@@ -44,6 +44,10 @@ internal sealed class NoteWindow : Window
     private bool applying;
     private bool closingFromButton;
     private string? appliedFont;
+    private readonly Preferences preferences;
+    /// <summary>The automatic text is dark because the backdrop around the note is light (no background only).</summary>
+    private bool autoDarkText;
+    private System.Windows.Threading.DispatcherTimer? backdropTimer;
 
     public string NoteId { get; }
 
@@ -66,10 +70,17 @@ internal sealed class NoteWindow : Window
     /// <summary>The text's halo (null when the note has a background).</summary>
     internal DropShadowEffect? TextHalo => contentBox.Effect as DropShadowEffect;
 
+    /// <summary>Whether the automatic text is dark over a light backdrop (Windows probe).</summary>
+    internal bool AutoTextIsDark => autoDarkText;
+
+    /// <summary>Reads the backdrop now instead of at the next tick (Windows probe).</summary>
+    internal void SampleBackdropNow() => SampleBackdrop();
+
     public NoteWindow(PleyNotesStore store, NoteWindowManager manager, PleyNote note, Preferences preferences)
     {
         this.store = store;
         this.manager = manager;
+        this.preferences = preferences;
         NoteId = note.Id;
         state = note.Window;
 
@@ -205,12 +216,12 @@ internal sealed class NoteWindow : Window
 
         titleBox.TextChanged += (_, _) => { UpdatePlaceholders(); SaveText(); };
         contentBox.TextChanged += (_, _) => { UpdatePlaceholders(); SaveText(); };
-        LocationChanged += (_, _) => SaveBounds();
-        SizeChanged += (_, _) => SaveBounds();
+        LocationChanged += (_, _) => { SaveBounds(); BackdropSoon(); };
+        SizeChanged += (_, _) => { SaveBounds(); BackdropSoon(); };
         MouseEnter += (_, _) => UpdateChrome();
         MouseLeave += (_, _) => UpdateChrome();
         PreviewKeyDown += OnKey;
-        Closing += (_, _) => manager.WindowClosing(this, closingFromButton);
+        Closing += (_, _) => { backdropTimer?.Stop(); manager.WindowClosing(this, closingFromButton); };
         Deactivated += (_, _) => store.SaveNow();
 
         Width = state.Width;
@@ -497,8 +508,12 @@ internal sealed class NoteWindow : Window
         frame.BorderThickness = new Thickness(look.ShowBorder || highContrast ? 1 : 0);
         header.Opacity = transparent && !hovered ? 0.0 : 1.0;
 
-        // The text colour, and without a background a halo of the opposite lightness around every letter.
+        // The text colour, and without a background a halo of the opposite lightness around every letter. Without a
+        // background the automatic colour follows the backdrop: dark text over a light page, light text over a dark one.
         var color = NoteColors.Find(look.TextColor);
+        var followsBackdrop = transparent && color.Hex is null;
+        WatchBackdrop(followsBackdrop);
+        if (followsBackdrop && autoDarkText) color = new NoteColors.Choice(NoteColors.DefaultId, "", NoteBackdrop.DarkText);
         Color textColor;
         if (highContrast || color.Hex is null)
         {
@@ -534,6 +549,58 @@ internal sealed class NoteWindow : Window
             contentGrid.Effect = null;
             titleBox.Parent.SetValue(EffectProperty, null);
         }
+    }
+
+    // MARK: - Backdrop of a note without a background
+
+    private const double BackdropSeconds = 1.5;
+
+    private void WatchBackdrop(bool watch)
+    {
+        if (!watch)
+        {
+            backdropTimer?.Stop();
+            autoDarkText = false;
+            return;
+        }
+        if (backdropTimer is null)
+        {
+            backdropTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromSeconds(BackdropSeconds),
+            };
+            backdropTimer.Tick += (_, _) =>
+            {
+                backdropTimer.Interval = TimeSpan.FromSeconds(BackdropSeconds);
+                SampleBackdrop();
+            };
+        }
+        if (!backdropTimer.IsEnabled)
+        {
+            backdropTimer.Start();
+            Dispatcher.BeginInvoke(new Action(SampleBackdrop), System.Windows.Threading.DispatcherPriority.Background);
+        }
+    }
+
+    /// <summary>The note moved or changed size: read the new backdrop shortly, once the move pauses.</summary>
+    private void BackdropSoon()
+    {
+        if (backdropTimer is not { IsEnabled: true }) return;
+        backdropTimer.Stop();
+        backdropTimer.Interval = TimeSpan.FromMilliseconds(250);
+        backdropTimer.Start();
+    }
+
+    private void SampleBackdrop()
+    {
+        if (backdropTimer is not { IsEnabled: true }) return;
+        // « Ne pas regarder l’écran » also stops this local reading: the text keeps its colour.
+        if (preferences.GetBool(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey)) return;
+        if (NoteBackdropSampler.Luminance(this) is not { } luminance) return;
+        var dark = NoteBackdrop.WantsDarkText(luminance, autoDarkText);
+        if (dark == autoDarkText) return;
+        autoDarkText = dark;
+        UpdateChrome();
     }
 
     private static DropShadowEffect Halo(Color color, double blur, double opacity)

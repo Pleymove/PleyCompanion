@@ -152,11 +152,18 @@ internal static class NotesProbe
                     SetCursorPos(0, 0);
                     await Idle();
                     await Task.Delay(400);
+                    if (backdropTextColor == NoteColors.DefaultId && backdropName != "busy")
+                    {
+                        window.SampleBackdropNow();
+                        await Idle();
+                        Check(window.AutoTextIsDark == (backdropName == "light"),
+                            $"Automatic text follows the {backdropName} backdrop ({(window.AutoTextIsDark ? "dark" : "light")} text)");
+                    }
                     ScreenShot(window, $"readability-{backdropName}-{backdropTextColor}");
                     backdrop.Close();
                 }
                 Set(note.Id, current => current with { Background = NoteBackground.Opaque, TextColor = NoteColors.DefaultId, FontSize = NoteWindowState.DefaultFontSize, IsPinned = false });
-                results.Add("Readability: transparent note captured from the screen over light, dark and busy backdrops (readability-*.png): exported");
+                results.Add("Readability: automatic text dark over a light backdrop and light over a dark one; transparent note captured from the screen over light, dark and busy backdrops (readability-*.png): passed");
 
                 // 3. A long answer in a temporary note, kept by the person.
                 var answer = service.ShowAnswer("Comment fonctionnent les mises à jour ?",
