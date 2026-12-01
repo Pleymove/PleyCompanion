@@ -6,7 +6,7 @@
 // with a stand-in for the app that finds each anchor in that screen, and saves screenshots and a video of it.
 // Fonts and icons are Linux's, not Windows'.
 // Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record|annotate]
-/* global window, document, drawStage -- code passed to page.evaluate runs in the browser page. */
+/* global window, document, drawStage, NodeFilter -- code passed to page.evaluate runs in the browser page. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
