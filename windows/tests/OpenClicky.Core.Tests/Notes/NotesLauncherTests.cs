@@ -155,7 +155,7 @@ public sealed class NotesLauncherTests : IDisposable
         var startsPinned = store.Find(courses.Id)!.Window.IsPinned;
         string PinTitle(bool pinned) => pinned ? "Ne plus épingler" : "Épingler au premier plan";
         var menu = LauncherActions.Menu(Find());
-        Assert.Equal(["Ouvrir", "Copier le texte", "Modifier", "Ajouter aux favoris", PinTitle(startsPinned),
+        Assert.Equal(["Ouvrir", "Copier le texte", "Modifier", PinTitle(startsPinned), "Ajouter aux favoris",
             "Exporter en Markdown (.md)…", "Exporter en texte (.txt)…", "Mettre à la corbeille"], menu.Select(entry => entry.Title));
 
         LauncherActions.Find(menu, LauncherShortcut.Edit)!.Action.Run(Invocation);

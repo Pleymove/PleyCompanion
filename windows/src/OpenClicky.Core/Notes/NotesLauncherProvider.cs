@@ -135,17 +135,17 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             Actions =
             [
                 new LauncherAction("Modifier", _ => notes.Open(id)) { Shortcut = LauncherShortcut.Edit },
-                new LauncherAction(favorite ? "Retirer des favoris" : "Ajouter aux favoris", _ => notes.Store.SetFavorite(id, !favorite), KeepOpen: true)
-                {
-                    Shortcut = LauncherShortcut.Favorite,
-                    Glyph = favorite ? "\uE8D9" : "\uE734",
-                    Done = favorite ? $"« {title} » n’est plus dans les favoris." : $"« {title} » est dans les favoris.",
-                },
                 new LauncherAction(pinned ? "Ne plus épingler" : "Épingler au premier plan", _ => SetPinned(id, !pinned), KeepOpen: true)
                 {
                     Shortcut = LauncherShortcut.Pin,
                     Glyph = pinned ? "\uE77A" : "\uE718",
                     Done = pinned ? $"« {title} » n’est plus au premier plan." : $"« {title} » reste au premier plan.",
+                },
+                new LauncherAction(favorite ? "Retirer des favoris" : "Ajouter aux favoris", _ => notes.Store.SetFavorite(id, !favorite), KeepOpen: true)
+                {
+                    Shortcut = LauncherShortcut.Favorite,
+                    Glyph = favorite ? "\uE8D9" : "\uE734",
+                    Done = favorite ? $"« {title} » n’est plus dans les favoris." : $"« {title} » est dans les favoris.",
                 },
                 new LauncherAction("Exporter en Markdown (.md)…", _ => notes.Windows?.Export(id, NoteExportFormat.Markdown)) { Glyph = "\uEDE1" },
                 new LauncherAction("Exporter en texte (.txt)…", _ => notes.Windows?.Export(id, NoteExportFormat.Text)) { Glyph = "\uE8A5" },
