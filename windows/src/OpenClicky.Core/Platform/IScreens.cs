@@ -55,6 +55,9 @@ public sealed record ScreenCaptureOptions
     public int JpegQuality { get; init; } = 80;
     /// <summary>Only the monitor the cursor is on.</summary>
     public bool CursorScreenOnly { get; init; }
+    /// <summary>Rectangles (global physical pixels) painted over in graphite before the image is scaled and encoded: the
+    /// screen privacy's excluded apps and private windows (0.13.2). Nothing unmasked is ever written anywhere.</summary>
+    public IReadOnlyList<PixelRect> Masks { get; init; } = [];
 }
 
 /// <summary>

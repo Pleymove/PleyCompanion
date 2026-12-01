@@ -197,6 +197,27 @@ internal static class PointingProbe
         markdown.AppendLine();
         markdown.AppendLine("Lignes lues par l'OCR : " + string.Join(" · ", lines.Select(line => line.Text).Take(60)));
 
+        // Screen privacy (0.13.2): the probe's window declared private is painted graphite before encoding.
+        var windowTopLeft = window.PointToScreen(new WpfPoint(0, 0));
+        var windowBottomRight = window.PointToScreen(new WpfPoint(window.ActualWidth, window.ActualHeight));
+        var windowRect = PixelRect.FromEdges((int)windowTopLeft.X, (int)windowTopLeft.Y, (int)windowBottomRight.X, (int)windowBottomRight.Y);
+        var masked = (await capturer.CaptureAllScreensAsync(new ScreenCaptureOptions { Masks = [windowRect] }))
+            .FirstOrDefault(each => Contains(each.DisplayFrame, windowCenter));
+        var maskApplied = false;
+        if (masked is not null)
+        {
+            using var stream = new MemoryStream(masked.ImageData);
+            using var image = new System.Drawing.Bitmap(stream);
+            var (sampleX, sampleY) = masked.ScreenshotPoint(new PixelPoint((int)windowCenter.X, (int)windowCenter.Y));
+            var pixel = image.GetPixel(Math.Clamp((int)sampleX, 0, image.Width - 1), Math.Clamp((int)sampleY, 0, image.Height - 1));
+            maskApplied = Math.Abs(pixel.R - 0x1E) <= 12 && Math.Abs(pixel.G - 0x1D) <= 12 && Math.Abs(pixel.B - 0x24) <= 12;
+            File.WriteAllBytes(Path.Combine(folder, "pointing-capture-masked.jpg"), masked.ImageData);
+        }
+        report["privacyMaskApplied"] = maskApplied;
+        markdown.AppendLine();
+        markdown.AppendLine($"Confidentialité : fenêtre déclarée privée masquée avant l'encodage : {(maskApplied ? "oui" : "NON")}.");
+        File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
+
         report["timings"] = new
         {
             captureP50 = Percentile(captureTimes, 0.5), captureP95 = Percentile(captureTimes, 0.95),
@@ -208,7 +229,7 @@ internal static class PointingProbe
         File.WriteAllText(Path.Combine(folder, "pointing-report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
         window.Close();
-        return 0;
+        return maskApplied ? 0 : 2;
     }
 
     // MARK: - The test window

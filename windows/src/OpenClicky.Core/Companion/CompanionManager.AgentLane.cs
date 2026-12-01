@@ -70,7 +70,8 @@ public sealed partial class CompanionManager
 
     private async Task<IReadOnlyList<CompanionScreenCapture>> CaptureScreensQuietlyAsync(CancellationToken cancellationToken)
     {
-        try { return await services.ScreenCapture.CaptureAllScreensAsync(cancellationToken: cancellationToken); }
+        // Screen privacy (0.13.2): none when withheld, masked otherwise.
+        try { return (await CaptureScreensPrivatelyAsync("agent", cursorScreenOnly: false, cancellationToken)).Captures; }
         catch (Exception error)
         {
             AppLog.Write($"agent: no screenshot ({error.GetType().Name})");
