@@ -85,6 +85,8 @@ public class CalculatorEngineTests
     [InlineData("cos(pi)", "-1")]
     [InlineData("2 * π", "6,28318530718")]
     [InlineData("tan(45°)", "1")]
+    [InlineData("pi + pi", "6,28318530718")]
+    [InlineData("e^e", "15,1542622415")]
     [InlineData("2 sqrt(4)", null)]
     public void Functions(string input, string? expected) => Assert.Equal(expected, Copy(input));
 

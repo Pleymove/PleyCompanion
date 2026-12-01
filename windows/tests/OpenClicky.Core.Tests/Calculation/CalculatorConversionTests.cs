@@ -56,6 +56,9 @@ public class CalculatorConversionTests
     [InlineData("180° en rad", "3,14159 rad")]
     [InlineData("1 tour en degrés", "360 °")]
     [InlineData("(2 + 3) km en m", "5000 m")]
+    [InlineData("(2²) km en m", "4000 m")]
+    [InlineData("sin(30°) m en cm", "50 cm")]
+    [InlineData("pi rad en degrés", "180 °")]
     [InlineData("1 000 m en km", "1 km")]
     [InlineData("5 km -> m", "5000 m")]
     [InlineData("5 km → m", "5000 m")]
@@ -132,6 +135,7 @@ public class CalculatorConversionTests
         Assert.Equal("15", item.Title);
         Assert.Equal(CalculatorLauncherProvider.CategoryName, item.Category);
         Assert.Equal(100, item.Score);
+        Assert.True(item.IsPrivate);
 
         var copied = new List<string>();
         var invocation = new LauncherInvocation(0, new LauncherQuery("")) { CopyText = copied.Add };

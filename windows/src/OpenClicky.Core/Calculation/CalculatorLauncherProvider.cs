@@ -56,6 +56,8 @@ public sealed class CalculatorLauncherProvider : ILauncherProvider
             new LauncherAction("Copier le résultat", invocation => invocation.CopyText(result.Copy)),
             new LauncherAction("Copier avec un point décimal", invocation => invocation.CopyText(result.Invariant)))
         {
+            // A result lasts one query and every calculation shares ItemId: never a frequent, favourite, alias or shortcut.
+            IsPrivate = true,
             Preview = Preview(result),
             Actions =
             [

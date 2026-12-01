@@ -67,8 +67,6 @@ public static class CalculatorEngine
         if (text.StartsWith('=')) text = text[1..].TrimStart();
         if (text.EndsWith('=') && !text.EndsWith("=>", StringComparison.Ordinal)) text = text[..^1].TrimEnd();
         if (text.Length is 0 or > MaxLength) return null;
-        // Cheap refusal of plain words ("notepad"): a calculation has a digit, π or a function's parenthesis.
-        if (!text.Any(letter => char.IsAsciiDigit(letter) || letter is 'π' or '(')) return null;
 
         try
         {
@@ -111,7 +109,7 @@ public static class CalculatorEngine
         if (CalculatorUnits.Find(right) is not { } target) return null;
         try
         {
-            // ° and ² stay part of the unit here ("90° en rad", "3 m² en cm²"), not the suffixes of plain arithmetic.
+            // Outside parentheses, ° and ² stay part of the unit here ("90° en rad", "3 m² en cm²").
             var parser = new Parser(left, allowSuffixes: false);
             var value = parser.Expression();
             if (CalculatorUnits.Find(parser.Rest) is not { } source || source.Dimension != target.Dimension) return null;
@@ -180,6 +178,9 @@ public static class CalculatorEngine
         public string Rest => text[Current.Start..].Trim();
 
         private Token Current => tokens[position];
+
+        /// <summary>° ² ³ are arithmetic inside parentheses and functions even in a conversion: "(2²) km en m".</summary>
+        private bool Suffixes => allowSuffixes || depth > 0;
 
         /// <summary>The current token, moving past it; the end token is never passed.</summary>
         private Token Next()
@@ -283,12 +284,12 @@ public static class CalculatorEngine
                     Next();
                     value = new(Factorial(value.Number));
                 }
-                else if (allowSuffixes && Current.Is("°"))
+                else if (Suffixes && Current.Is("°"))
                 {
                     Next();
                     value = new(value.Number * Math.PI / 180);
                 }
-                else if (allowSuffixes && (Current.Is("²") || Current.Is("³")))
+                else if (Suffixes && (Current.Is("²") || Current.Is("³")))
                 {
                     value = new(Math.Pow(value.Number, Next().Is("²") ? 2 : 3));
                 }

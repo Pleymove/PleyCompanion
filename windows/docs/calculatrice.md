@@ -41,7 +41,7 @@ Un nombre seul (`2024`), un mot (`notepad`), une erreur (`1/0`, `racine(-1)`) ou
 | Ctrl + Entrée | le nombre seul avec un point décimal | `1234.5` |
 | Ctrl + Maj + C | le calcul complet | `5 km = 3,10686 mi` |
 
-Le titre de la ligne sépare les milliers par une espace fine (`1 234,5`) ; la copie n’en a pas, pour se coller comme un nombre dans Excel ou LibreOffice en français. Le volet d’aperçu (Ctrl + Y) affiche le calcul et les deux écritures du résultat.
+Le titre de la ligne sépare les milliers par une espace fine (`1 234,5`) ; la copie n’en a pas, pour se coller comme un nombre dans Excel ou LibreOffice en français. Le volet d’aperçu (Ctrl + Y) affiche le calcul et les deux écritures du résultat. Un résultat ne dure que le temps de la saisie : il n’entre jamais dans les favoris, les éléments fréquents, les alias ni les raccourcis.
 
 ## Précision
 
