@@ -104,7 +104,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
             sessionsColumn.Children.Add(line);
             if (row.IsLive)
             {
-                var bar = new Canvas { Height = 2, ClipToBounds = true, Margin = new Thickness(0, 3, 0, 0), Background = DS.Brush(Colors.White, 0.12) };
+                var bar = new Canvas { Height = 2, ClipToBounds = true, Margin = new Thickness(0, 3, 0, 0), Background = IslandDashUi.TrackBrush };
                 var highlight = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = DS.HUD.PointerBrush };
                 bar.Children.Add(highlight);
                 sessionsColumn.Children.Add(bar);
@@ -158,9 +158,9 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
     /// <summary>One plan window: a ring with the percentage inside, the window's name and its reset under it.</summary>
     private static FrameworkElement UsageRing(string label, UsageWindow window)
     {
-        var color = window.Fraction >= 1 ? DS.HUD.PointerBrush : window.Fraction > 0.8 ? DS.Brush(DS.Colors.Warning) : DS.HUD.TextBrush;
+        var color = window.Fraction >= 1 ? DS.HUD.PointerBrush : window.Fraction > 0.8 ? DS.HUD.WarnBrush : DS.HUD.TextBrush;
         var ring = new Grid { Width = SystemIslandView.RingSize, Height = SystemIslandView.RingSize, HorizontalAlignment = HorizontalAlignment.Center };
-        ring.Children.Add(new Ellipse { Stroke = DS.Brush(Colors.White, 0.12), StrokeThickness = SystemIslandView.RingThickness });
+        ring.Children.Add(new Ellipse { Stroke = IslandDashUi.TrackBrush, StrokeThickness = SystemIslandView.RingThickness });
         if (window.Fraction > 0)
         {
             ring.Children.Add(new Path

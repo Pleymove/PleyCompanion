@@ -2,8 +2,8 @@
 //  IslandDashboardStyle.cs
 //  OpenClicky (Windows port of IslandDashboardStyle.swift)
 //
-//  The open island's dashboard look, shared by every column and tile on it: white at low opacity
-//  on the black or see-through island, soft corners, small semibold type. The sizes are Core's
+//  The open island's dashboard look, shared by every column and tile on it: since 0.13.1 Pley's
+//  graphite tiles and hairlines (PleyIslandPalette), soft corners, small semibold type. The sizes are Core's
 //  (OpenClicky.Core.Companion.IslandDash); the brushes and the controls are here: a tile's chrome,
 //  a round icon button that lights up under the pointer, and a small pill button.
 //
@@ -20,17 +20,17 @@ namespace OpenClicky.Windows.Island;
 
 internal static class IslandDashUi
 {
-    public static readonly SolidColorBrush DividerBrush = DS.Brush(Colors.White, 0.08);
-    public static readonly SolidColorBrush TileFillBrush = DS.Brush(Color.FromRgb(28, 28, 28));
-    public static readonly SolidColorBrush TileBorderBrush = DS.Brush(Colors.White, 0.08);
-    /// <summary>Round icon buttons (the band's tools, transport) are white 0.12 under the pointer.</summary>
-    public static readonly SolidColorBrush HoverFillBrush = DS.Brush(Colors.White, 0.12);
-    public static readonly SolidColorBrush PillFillBrush = DS.Brush(Colors.White, 0.16);
-    public static readonly SolidColorBrush PillPressedBrush = DS.Brush(Colors.White, 0.25);
-    public static readonly SolidColorBrush TrackBrush = DS.Brush(Colors.White, 0.18);
-    public static readonly SolidColorBrush SecondaryTextBrush = DS.Brush(Colors.White, 0.55);
-    /// <summary>Today's number in the calendar's week strip (the system red).</summary>
-    public static readonly SolidColorBrush TodayBrush = DS.Brush(Color.FromRgb(255, 69, 58));
+    public static Brush DividerBrush => PleyIslandPalette.For(PleyIslandPalette.Edge, SystemColors.WindowTextBrush);
+    public static Brush TileFillBrush => PleyIslandPalette.For(PleyIslandPalette.Raised, SystemColors.WindowBrush);
+    public static Brush TileBorderBrush => PleyIslandPalette.For(PleyIslandPalette.Edge, SystemColors.WindowTextBrush);
+    /// <summary>Round icon buttons (the band's tools, transport) light up under the pointer (Pley.Island.Hover).</summary>
+    public static Brush HoverFillBrush => PleyIslandPalette.For(PleyIslandPalette.Hover, SystemColors.HighlightBrush);
+    public static Brush PillFillBrush => PleyIslandPalette.For(PleyIslandPalette.Hover, SystemColors.ControlBrush);
+    public static Brush PillPressedBrush => PleyIslandPalette.For(PleyIslandPalette.Pressed, SystemColors.HighlightBrush);
+    public static Brush TrackBrush => PleyIslandPalette.ProgressTrack;
+    public static Brush SecondaryTextBrush => PleyIslandPalette.For(PleyIslandPalette.TextSecondary, SystemColors.WindowTextBrush);
+    /// <summary>Today's number in the calendar's week strip: the accent (was the system red).</summary>
+    public static Brush TodayBrush => PleyIslandPalette.For(PleyIslandPalette.Accent, SystemColors.HighlightBrush);
     /// <summary>Symbols that are pictures rather than icons (the weather's sky).</summary>
     public static readonly FontFamily SymbolFont = new("Segoe UI Symbol");
 
@@ -59,6 +59,8 @@ internal static class IslandDashUi
         var label = IslandUi.Text(title, 11, DS.HUD.TextBrush, FontWeights.SemiBold);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         var pill = IslandUi.Clickable(label, onClick, toolTip ?? title, PillFillBrush, new CornerRadius(11));
+        pill.BorderBrush = DividerBrush;
+        pill.BorderThickness = new Thickness(1);
         pill.Padding = new Thickness(12, 4, 12, 5);
         pill.HorizontalAlignment = HorizontalAlignment.Center;
         pill.VerticalAlignment = VerticalAlignment.Center;

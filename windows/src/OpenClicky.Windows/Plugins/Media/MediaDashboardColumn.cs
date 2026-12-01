@@ -43,7 +43,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
     private readonly StackPanel trackInfo = new() { Margin = new Thickness(14, 2, 0, 0) };
     private readonly StackPanel emptyInfo = new() { Margin = new Thickness(14, 8, 0, 0) };
     private readonly TextBlock title = Text("", 13, DS.HUD.TextBrush, FontWeights.Bold, trimming: TextTrimming.CharacterEllipsis);
-    private readonly TextBlock artist = Text("", 12, DS.Brush(Colors.White, 0.6), trimming: TextTrimming.CharacterEllipsis);
+    private readonly TextBlock artist = Text("", 12, DS.HUD.Text2Brush, trimming: TextTrimming.CharacterEllipsis);
     private readonly Grid bar = new() { Height = 10, Background = Brushes.Transparent, Cursor = Cursors.Hand };
     private readonly Border barTrack = new() { Height = 5, CornerRadius = new CornerRadius(2.5), Background = IslandDashUi.TrackBrush };
     private readonly Border barFill = new() { Height = 5, CornerRadius = new CornerRadius(2.5), HorizontalAlignment = HorizontalAlignment.Left };
@@ -195,10 +195,10 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
                 // A cover WPF cannot decode: the placeholder instead.
             }
         }
-        var note = Glyph(MusicGlyph, IslandDash.ArtworkSize * 0.4, DS.Brush(Colors.White, 0.7));
+        var note = Glyph(MusicGlyph, IslandDash.ArtworkSize * 0.4, DS.HUD.Text2Brush);
         var placeholder = new Border
         {
-            Background = new LinearGradientBrush(Color.FromRgb(128, 128, 128), Color.FromRgb(51, 51, 51), 90),
+            Background = new LinearGradientBrush(PleyIslandPalette.Hover, PleyIslandPalette.Surface, 90),
             Child = note,
         };
         return (placeholder, DS.HUD.TextBrush);
