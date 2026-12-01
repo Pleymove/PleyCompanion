@@ -20,6 +20,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using OpenClicky.Core.Pointing;
 using OpenClicky.Windows.Theme;
 
 namespace OpenClicky.Windows.Overlay;
@@ -178,7 +179,9 @@ public sealed class PleyCursorView : Canvas, ICursorRenderer
     }
 
     /// <summary>The thinking orbit: two dots turning at <paramref name="angleRadians"/> round the arrow's middle, or,
-    /// when <paramref name="litIndex"/> is 0…2 (reduced motion), three still dots under the arrow lit in turn.</summary>
+    /// when <paramref name="litIndex"/> is 0…2 (reduced motion), three still dots under the arrow lit in turn. While they
+    /// appear or go (<paramref name="opacity"/> below 1), the turning dots come out of the arrow's middle and go back
+    /// into it (CursorChoreography.OrbitReach) instead of only fading in place.</summary>
     public void SetOrbit(double opacity, double angleRadians, double radius, int litIndex = -1)
     {
         if (opacity <= 0.001)
@@ -189,12 +192,13 @@ public sealed class PleyCursorView : Canvas, ICursorRenderer
         const double half = 2.6;
         if (litIndex < 0)
         {
+            var reach = radius * CursorChoreography.OrbitReach(opacity);
             for (var index = 0; index < orbitDots.Length; index++)
             {
                 if (index >= 2) { orbitDots[index].Opacity = 0; continue; }
                 var angle = angleRadians + index * Math.PI;
-                SetLeft(orbitDots[index], Tip + BodyCenter.X + radius * Math.Cos(angle) - half);
-                SetTop(orbitDots[index], Tip + BodyCenter.Y + radius * Math.Sin(angle) - half);
+                SetLeft(orbitDots[index], Tip + BodyCenter.X + reach * Math.Cos(angle) - half);
+                SetTop(orbitDots[index], Tip + BodyCenter.Y + reach * Math.Sin(angle) - half);
                 orbitDots[index].Opacity = opacity;
             }
             return;

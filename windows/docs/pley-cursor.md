@@ -43,6 +43,42 @@ L’« élément » et la « position estimée » ne se produisent pas encore en
 
 Contraste élevé : remplissage `SystemColors.Highlight`, contour `SystemColors.WindowText`, bulles aux couleurs système, ni lueur ni traînée. Le changement est suivi en direct.
 
+## Mouvements et transitions affinés
+
+Demande de Pierre : « affiner les mouvements du curseur » et « améliorer les transitions entre écoute, réflexion, parole et pointage ». L’apparence de l’Éclat ne change pas (flèche, dégradé violet, contour graphite, ligne de vol). Toute la décision est dans Core et testée ; WPF ne fait que dessiner.
+
+**Vols** (`Core/Pointing/NaturalFlight.cs`)
+
+| Point | Beta.4 | Maintenant |
+|---|---|---|
+| Allure | courbe `cubic-bezier(0.4, 0, 0.2, 1)` : départ avec un à-coup d’accélération | « minimum jerk » : vitesse et accélération nulles au départ et à l’arrivée, pic de vitesse vers 41 % du vol |
+| Durée | 0,5 à 1,2 s | 0,32 à 1,15 s, croît avec le logarithme de la distance (un petit saut est vif, un long vol ne traîne pas) |
+| Courbure | un septième de la distance, au plus 56 DIP | tout droit sous 24 DIP, puis 15 % de la distance, au plus 56 DIP : relativement plus plat sur les longs vols |
+| Arrivée | arrêt sur la cible | décélération douce jusqu’à l’arrêt exactement sur la cible, sans jamais la dépasser (aucun rebond) ; envoyé vers une cible proche en plein vol, l’élan s’efface plus tôt pour ne pas la dépasser |
+| Rotation | vers la direction du vol sur le premier cinquième | sur les premiers 30 % puis retour sur les derniers 35 %, au plus 120° (un vol vers le bas à droite incline la flèche au lieu de la retourner) ; presque aucune rotation sous 40 DIP |
+| Nouvelle cible en plein vol | repart de la position, mais à l’arrêt et à l’angle de repos | repart de la position, de la vitesse, du cap et de la rotation en cours ; la vitesse emportée s’efface en 0,4 s au plus |
+| Étirement | selon le temps (milieu du vol) | selon la vitesse réelle : un petit saut s’étire à peine |
+| Réduire les animations | fondu de 120 ms | inchangé (`NaturalFlightPath` est direct) |
+
+`NaturalFlightPath.Plan(...)` prépare un vol, `Sample(t)` donne la position, la vitesse, le cap déroulé, l’angle de la flèche et l’étirement.
+
+**Transitions d’état** (`Core/Pointing/CursorChoreography.cs`)
+
+- `CursorChoreography.ActivityFor` choisit l’activité : l’écoute prime, puis le pointage (vol ou pointage), puis la réflexion ou la parole.
+- `CursorLayers` dit ce qui s’affiche : la flèche et les barres vocales font toujours 1 à elles deux (jamais les deux pleinement, jamais un trou), les points de réflexion, la lueur de parole, la flèche à 80 % pendant la réflexion.
+- `CursorStateBlend` passe d’une activité à l’autre avec une courbe douce en 150 à 300 ms (barres ↔ flèche 0,22 s, réflexion 0,18 s, parole 0,2 s, retour au repos après la parole 0,28 s, pointage 0,16 s). Un changement qui arrive pendant un autre repart de ce qui est à l’écran. Avec Réduire les animations, le nouvel état s’affiche d’un coup. Aucune horloge : la boucle d’images peut toujours s’arrêter au repos.
+- Rendu : les barres s’aplatissent en une rangée de points en rendant la place à la flèche (`PleyVoiceBars.SetHeights`, paramètre `presence`), les points de réflexion sortent du centre de la flèche et y rentrent (`PleyCursorView.SetOrbit`), la lueur de parole apparaît et s’éteint en fondu (`SpeakingGlow`) au lieu de s’allumer ou de s’éteindre d’un coup.
+
+**Dans l’overlay** (`Windows/Overlay/OverlayWindow.cs`). L’Éclat vole avec `NaturalFlightPath` : un nouveau vol en plein vol reprend la vitesse, le cap et la rotation en cours ; un vol qui part du suivi de la souris part de la position dessinée (le ressort de suivi) avec sa vitesse, au lieu de sauter d’abord sur la souris ; si la souris annule le retour, le suivi reprend avec la vitesse du vol. `CursorStateBlend` remplace les fondus `haloGate` et `orbitGate` pour les barres, les points et la lueur ; `CanRest` attend la fin d’une transition, puis la boucle s’arrête comme avant. Les formes héritées gardent leur vol d’origine.
+
+Vérifications manuelles ajoutées (Windows 11) :
+
+1. Demander deux pointages à la suite, le second pendant le premier vol : la flèche change de direction en courbe, sans saut ni arrêt brusque.
+2. Un pointage lointain : départ doux, arrivée qui ralentit et s’arrête pile sur la cible, sans la dépasser ; aucun rebond.
+3. Parler, attendre, écouter la réponse : les barres se résorbent dans la flèche, les points sortent de la flèche, la lueur apparaît et s’éteint en fondu, sans clignotement ni double affichage.
+4. Avec Réduire les animations : changements d’état immédiats, pas de vol.
+5. Souris immobile : la consommation reste proche de 0 % (la sonde `CursorProbe` le mesure aussi en CI).
+
 ## Choix de performance
 
 - **La boucle s’arrête.** L’overlay se désabonne de `CompositionTarget.Rendering` quand il suit une souris immobile depuis 0,5 s, sans état vocal, sans bulle ni animation en cours (et après la respiration de l’Éclat). Un minuteur de 100 ms qui lit la position de la souris, un changement du modèle ou un changement d’apparence la relance. Le niveau du micro seul ne la relance pas : pendant l’écoute, elle tourne déjà.

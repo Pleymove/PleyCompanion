@@ -250,6 +250,46 @@ internal static class AnnotationFollowProbe
                 tracking.Dispose();
                 metrics["workingSetMb"] = Math.Round(Process.GetCurrentProcess().WorkingSet64 / 1048576.0, 1);
 
+                // ---------------------------------------------------------------- 1b. a window with nothing to follow
+                // Only painted shapes, no UI Automation element and no scrolling area under the anchor: the marks follow the
+                // window as a whole, and any input that may change its content (here the wheel) hides them for good.
+                var canvas = new Canvas { Background = new SolidColorBrush(Color.FromRgb(0x24, 0x22, 0x2E)) };
+                for (var index = 0; index < 6; index++)
+                {
+                    var shape = new Shapes.Rectangle { Width = 90, Height = 40, Fill = new SolidColorBrush(Color.FromRgb(0x5B, 0x3F, 0xD0)), RadiusX = 6, RadiusY = 6 };
+                    Canvas.SetLeft(shape, 30 + index % 3 * 120);
+                    Canvas.SetTop(shape, 40 + index / 3 * 90);
+                    canvas.Children.Add(shape);
+                }
+                var painted = new Window
+                {
+                    Title = "Fenêtre sans éléments", WindowStartupLocation = WindowStartupLocation.Manual,
+                    Left = primary.WorkAreaInDips.X + 80, Top = primary.WorkAreaInDips.Y + 80, Width = 440, Height = 320, Content = canvas,
+                };
+                painted.Show();
+                painted.Activate();
+                await Task.Delay(800);
+                var paintedAtStart = Local(RectOf(canvas));
+                var blindMark = new ScreenRect(paintedAtStart.X + 150 * scale, paintedAtStart.Y + 40 * scale, 90 * scale, 40 * scale);
+                var blindTracking = NewTracking();
+                await blindTracking.AttachAsync("aveugle", blindMark);
+                page.Seed("aveugle", blindMark);
+                if (blindTracking.Count != 1) failures.Add("the painted window's anchor was not attached");
+                await Task.Delay(500);
+                var (paintedLeft, paintedTop) = (painted.Left, painted.Top);
+                await Animate(0, 1, t => { painted.Left = paintedLeft + 100 * t; painted.Top = paintedTop + 50 * t; }, 900);
+                await Expect("window without elements moved: the mark follows the window", "aveugle",
+                    (s, r) => s == "visible" && Near(r, Translate(blindMark, Local(RectOf(canvas)), paintedAtStart)), failures);
+                await Task.Delay(400);
+                var canvasNow = RectOf(canvas);
+                SetCursorPos((int)(canvasNow.X + canvasNow.Width / 2), (int)(canvasNow.Y + canvasNow.Height / 2));
+                mouse_event(MOUSEEVENTF_WHEEL, 0, 0, -120, UIntPtr.Zero);
+                await Expect("wheel over a window without elements: the mark hides (its content may have moved)", "aveugle", (s, _) => s == "hidden", failures);
+                await Task.Delay(400);
+                painted.Close();
+                await Expect("window without elements closed: the mark is dropped", "aveugle", (s, _) => s == "lost", failures);
+                blindTracking.Dispose();
+
                 // ---------------------------------------------------------------- 2. other applications (reported only)
                 await TryNotepad(folder, primary, NewTracking, page, Expect, Local, soft, results);
                 await TryEdge(folder, primary, NewTracking, page, Expect, Local, soft, results);
