@@ -30,8 +30,8 @@ namespace OpenClicky.Windows.Plugins.DrawStage;
 
 internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageController stage) : IDrawingSaver
 {
-    /// <summary>The video's steady rate (60 is possible: twice the frames, twice as long to save).</summary>
-    public int FramesPerSecond { get; init; } = 30;
+    /// <summary>The video's steady rate (60 is possible: twice the frames, twice as long to save). Settings › Dessins.</summary>
+    public int FramesPerSecond { get; set; } = DrawingVideoRate.Default;
 
     /// <summary>How long a frame may take to reach the screen before it is captured anyway.</summary>
     private static readonly TimeSpan FrameWait = TimeSpan.FromSeconds(2);
