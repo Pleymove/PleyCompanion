@@ -1,6 +1,6 @@
 # Gouvernance GitHub : CI, revue Codex et protection de `main`
 
-Mise à jour : 1er décembre 2026. Ce document explique pourquoi la CI héritée d’OpenClicky échouait, comment les workflows sont répartis depuis cette PR, comment la revue de Codex s’insère dans le développement, et propose une protection de la branche `main`. **Aucune protection n’est appliquée par ce document** : elle ne le sera qu’avec l’accord explicite de Pierre.
+Mise à jour : 1er décembre 2026. Ce document explique pourquoi la CI héritée d’OpenClicky échouait, comment les workflows sont répartis depuis la PR #30, comment la revue de Codex s’insère dans le développement, et fixe la protection de la branche `main`. Pierre a validé la fusion de la PR #30 et le principe de la protection le 1er décembre 2026, avec les ajustements intégrés à la section 4. Les agents ne peuvent pas modifier les réglages du dépôt : Pierre les applique en suivant la section 5.
 
 ## 1. Analyse des échecs du workflow `tests`
 
@@ -33,6 +33,7 @@ Les 2 échecs `typescript` sont de vrais défauts (erreurs ESLint `no-undef` dan
 | `windows-release.yml` | PR et `main` qui touchent `windows/**`, à la main | Build, tests Core, installateur, mise à niveau, sondes, mises à jour | Aucun (le fil d’intégration de la bêta 3 en est propriétaire) |
 | `windows-publish.yml`, `windows-verify-release.yml` | Version sur `main`, à la main, publication | Brouillons, publication, vérification du vrai flux | Aucun |
 | `test.yml` (`tests`) | Chaque PR et `main` | `typescript` (typecheck, lint, skills, changelog, tests, builds) et `linux-client` (pytest) | Job `macos-app` déplacé ; un nouveau push sur une PR remplace le run précédent de cette PR |
+| `windows-required.yml` (nouveau) | Chaque PR | Vérification unique `windows-required` : reprend le résultat de `windows-release.yml` quand des fichiers Windows changent, réussit sinon | Nouveau, voir section 4 |
 | `macos.yml` (nouveau) | **À la main** (Actions › « macOS (hérité) » › Run workflow), et automatiquement si une PR ou `main` touche `macos/**`, `.swiftlint.yml` ou ce workflow | SwiftLint, build et tests unitaires de l’app macOS, mêmes commandes qu’avant | Nouveau, avec trois essais pour le seul téléchargement des paquets Swift |
 | `linux-release.yml`, `upstream-watch.yml` | Réservés au dépôt OpenClicky d’origine (`if: github.repository == ...`) | Publication Linux d’OpenClicky, veille HeyClicky | Aucun : ils ne font rien dans ce dépôt (runs « skipped ») |
 
@@ -48,56 +49,72 @@ Quand le support macOS redeviendra une priorité : rendre `DictationTakeControll
 
 Codex (OpenAI Codex Code Review) relit les PR en lecteur indépendant. Il lit la section `## Code Review Rules` de [AGENTS.md](../AGENTS.md), qui liste ce qu’il doit vérifier en priorité : régressions, sécurité, confidentialité, fuites de mémoire, performances, threading WPF, conservation des données et qualité des mises à jour. Les fichiers `AGENTS.md` plus proches du code (comme `macos/OpenClicky/AGENTS.md`) s’ajoutent pour leur dossier.
 
-- **Déclenchement** : revue automatique à l’ouverture d’une PR prête pour revue ou au passage de brouillon à prête, ou commentaire `@codex review` (indispensable pour une PR en brouillon). Codex, compte `chatgpt-codex-connector[bot]`, réagit avec 👀, tient à jour un commentaire « Codex Review Summary », puis publie ses remarques ou « Didn't find any major issues » (👍). Sur GitHub, il ne signale que les problèmes P0 et P1. Première revue dans ce dépôt : PR #30, aucune remarque majeure.
+- **Déclenchement** : revue automatique à l’ouverture d’une PR prête pour revue ou au passage de brouillon à prête, ou commentaire `@codex review` (indispensable pour une PR en brouillon). Règle d’économie commune à toutes les missions : une demande par PR prête à intégrer, plus une seule après des changements majeurs ([CLAUDE.md](../CLAUDE.md)). Codex, compte `chatgpt-codex-connector[bot]`, réagit avec 👀, tient à jour un commentaire « Codex Review Summary », puis publie ses remarques ou « Didn't find any major issues » (👍). Sur GitHub, il ne signale que les problèmes P0 et P1. Première revue dans ce dépôt : PR #30, aucune remarque majeure.
 - **Non bloquant** : Codex n’est pas une vérification requise. Ses remarques sont lues et traitées avant de demander la fusion, mais la décision reste à Pierre.
 - **Traitement** : procédure dans [CLAUDE.md](../CLAUDE.md), section « Revue Codex ». Chaque remarque est corrigée, refusée avec une raison écrite dans le fil, ou reportée et notée dans la PR. Le compte rendu de la PR contient une section « Revue Codex ».
 
-## 4. Proposition de protection de `main` (à valider par Pierre)
+## 4. Protection de `main` : configuration finale
 
-État actuel : `main` n’a aucune protection ni ruleset. Toutes les PR sont ouvertes au nom de `Pleymove` et fusionnées par Pierre avec un commit de fusion.
+Validée par Pierre le 1er décembre 2026, avec ses ajustements : pas de contournement administrateur permanent, Codex consultatif, Secret Scanning et Push Protection, contrôle Windows obligatoire compatible avec toutes les PR, publications Stable et Bêta intactes.
 
-### Règles proposées (ruleset de branche « Protection de main »)
+État au moment de l’écriture : `main` n’a aucune protection ni ruleset. Toutes les PR sont ouvertes au nom de `Pleymove` et fusionnées avec un commit de fusion.
 
-| Règle | Proposition | Raison |
+### Règles du ruleset de branche « Protection de main »
+
+| Règle | Réglage | Raison |
 |---|---|---|
-| Cible | Branche par défaut (`main`) | |
+| Cible | Branche par défaut (`main`) | Les autres branches et les étiquettes ne sont pas concernées. |
 | Interdire la suppression | Oui | |
-| Interdire le force push | Oui | L’historique de `main` sert de référence aux brouillons de release (`--target` sur un commit de `main`) et au test de mise à niveau. |
-| Exiger une PR avant fusion | Oui, **0 approbation requise** | Les PR sont ouvertes au nom de Pierre : GitHub ne permet pas d’approuver sa propre PR, une approbation obligatoire bloquerait tout. L’accord de Pierre reste donné dans la conversation, comme aujourd’hui. |
-| Exiger la résolution des conversations | Non, pour l’instant | Sinon chaque fil de Codex non résolu bloquerait la fusion, ce qui rendrait Codex bloquant. |
-| Vérifications requises | `typescript` et `linux-client` (application GitHub Actions) | Ce sont les seuls contrôles qui tournent sur **toutes** les PR. |
-| Exiger une branche à jour | Non | Avec plusieurs PR en parallèle, chaque fusion forcerait les autres à se remettre à jour et à relancer la CI Windows (temps et minutes). |
-| Historique linéaire | Non | Les PR sont fusionnées par commit de fusion. |
-| Commits signés | Non | Les commits des agents ne sont pas signés aujourd’hui. |
-| Contournement | Rôle administrateur du dépôt (Pierre), réservé aux urgences | Permet de réparer `main` si une vérification requise est cassée par GitHub lui-même. |
-| Revue Codex | **Non requise** | Décision de Pierre du 1er décembre 2026. |
+| Interdire le force push | Oui | L’historique de `main` sert de référence aux brouillons de release et au test de mise à niveau. |
+| Exiger une PR avant fusion | Oui, **0 approbation requise** | Les PR sont ouvertes au nom de Pierre : GitHub ne permet pas d’approuver sa propre PR. L’accord de Pierre reste donné dans la conversation. |
+| Exiger la résolution des conversations | Non | Sinon chaque fil de Codex non résolu bloquerait la fusion, ce qui rendrait Codex bloquant. |
+| Vérifications requises | `typescript`, `linux-client`, puis `windows-required` | Contrôles qui démarrent sur **toutes** les PR (voir plus bas pour Windows). |
+| Exiger une branche à jour | Non | Avec plusieurs PR en parallèle, chaque fusion forcerait les autres à se remettre à jour et à relancer la CI Windows. |
+| Historique linéaire, commits signés | Non | Fusions par commit de fusion ; commits des agents non signés. |
+| Contournement | **Aucun** | Les règles s’appliquent à tout le monde, administrateur compris, dans le travail quotidien. En cas d’urgence (vérification requise cassée par GitHub lui-même), Pierre passe le ruleset en « Disabled », répare, puis le remet en « Active ». |
+| Revue Codex | **Non requise** | Codex reste consultatif. |
 
-### Pourquoi les vérifications Windows ne sont pas requises dès maintenant
+### Contrôle Windows obligatoire : `windows-required`
 
-`windows-release.yml` ne démarre que si la PR touche `windows/**`. Une vérification requise qui ne démarre jamais reste « en attente » et bloque la fusion des PR de documentation. Étape suivante proposée, **après** la fin des missions qui modifient ce workflow :
+`windows-release.yml` ne démarre que si une PR touche `windows/**`, `.github/workflows/windows-release.yml` ou `LICENSE`. Exiger directement ses jobs bloquerait toutes les PR de documentation. Le workflow `windows-required.yml` démarre sur **toutes** les PR et produit une seule vérification, `windows-required` :
 
-1. faire démarrer `windows-release.yml` sur toutes les PR, avec un premier job léger qui regarde les fichiers changés ; les jobs Windows sont ignorés (`if:`) quand rien ne touche `windows/**`. Un job ignoré compte comme réussi pour GitHub ;
-2. ajouter alors `windows-client`, `windows-update` et `windows-update-channels` aux vérifications requises.
+- aucun fichier Windows modifié : réussite immédiate (le build Windows ne tourne pas non plus) ;
+- sinon : il attend le run de `windows-release.yml` du même commit et reprend son résultat. Un job en échec, annulé ou hors délai fait échouer `windows-required`. Rien n’est relancé ni masqué ;
+- il ne modifie pas `windows-release.yml` : les missions qui y ajoutent des jobs ou des étapes ne sont pas dérangées, et un nouveau job compte aussitôt ;
+- après une relance de `windows-release.yml`, relancer aussi `windows-required` (bouton « Re-run » du check).
 
-### Compatibilité avec les workflows de publication
+Vérifié à la main avec le script du workflow contre de vrais runs : PR #30 (aucun fichier Windows) → réussite immédiate ; PR #27 (run Windows réussi, 6 jobs dont `drawstage-sandbox` et `windows-upgrade-from-beta`) → réussite ; run Windows en échec du commit `192f114` → échec avec le lien du run.
+
+`windows-required` n’est ajouté aux vérifications requises qu’**après** la fusion de son workflow sur `main` : sinon toutes les PR seraient bloquées en attente d’un check qui n’existe pas encore. Les PR ouvertes avant cette fusion reçoivent le check au prochain push ou après une mise à jour depuis `main`.
+
+### Compatibilité avec les publications Stable et Bêta
 
 | Workflow | Ce qu’il écrit | Effet de la protection |
 |---|---|---|
-| `windows-publish.yml` | Brouillons et releases, étiquette `vX.Y.Z` créée à la publication, par `GITHUB_TOKEN` | Aucun : il ne pousse jamais sur `main`. Les règles portent sur la branche, pas sur les étiquettes. |
+| `windows-publish.yml`, `preparer-brouillon` et `preparer-beta` | Brouillon de release ou de préversion, par `GITHUB_TOKEN` | Aucun : il ne pousse sur aucune branche. `preparer-beta` peut toujours partir de la branche d’une PR. |
+| `windows-publish.yml`, `publier-brouillon` et `publier-beta` | Publication d’un brouillon existant, ce qui crée l’étiquette `vX.Y.Z` ou `vX.Y.Z-beta.N` | Aucun : le ruleset ne vise que la branche `main`, pas les étiquettes ni les releases. |
 | `windows-verify-release.yml` | Rien (lecture seule) | Aucun |
-| `windows-release.yml`, `test.yml`, `macos.yml` | Rien | Aucun |
+| `windows-release.yml`, `windows-required.yml`, `test.yml`, `macos.yml` | Rien | Aucun |
 | `upstream-watch.yml` | Pousserait sur `main`, mais ne tourne que dans le dépôt OpenClicky d’origine | Aucun |
-| Agents (Claude, Codex) | Branches `claude/...` et PR | Aucun : ils ne poussent jamais sur `main`. |
+| Agents (Claude, Codex) | Branches `claude/...` et PR, fusion par l’API avec l’accord de Pierre | La fusion reste possible dès que les vérifications requises sont vertes. |
 
-Une protection des étiquettes de version est possible plus tard (ruleset d’étiquettes `v*` interdisant suppression et modification, **sans** restreindre la création, que `windows-publish.yml` utilise). Elle n’est pas nécessaire tout de suite.
+Contrôle après activation : `gh api repos/Pleymove/PleyCompanion/rules/branches/main` doit lister `deletion`, `non_fast_forward`, `pull_request` et `required_status_checks`, et aucune règle ne doit s’appliquer à une étiquette `v*` (`gh api repos/Pleymove/PleyCompanion/rulesets` ne contient qu’un ruleset de cible `branch`).
 
-### Autre recommandation, gratuite pour un dépôt public
+Une protection des étiquettes `v*` (interdire suppression et modification, **sans** restreindre la création utilisée par `windows-publish.yml`) reste possible plus tard. Elle n’est pas nécessaire tout de suite.
 
-Activer **Secret scanning** et **Push protection** (Settings › Code security, nommé Advanced Security sur certains comptes) : GitHub refuse alors un push qui contient une clé reconnue. Cela répond à la règle du projet sur la détection automatique des secrets. À activer seulement avec l’accord de Pierre.
+### Détection des secrets
 
-### Mise en place (par Pierre, après accord)
+Secret Scanning et Push Protection sont gratuits pour un dépôt public. Activés, ils signalent les clés connues présentes dans le dépôt et son historique, et refusent un push qui en contient une. Validé par Pierre le 1er décembre 2026.
 
-Settings › Rules › Rulesets › New ruleset › Import a ruleset, avec le fichier suivant, puis vérifier l’écran avant d’enregistrer :
+## 5. Ce que Pierre fait lui-même
+
+L’environnement des agents n’a pas le droit de modifier les réglages du dépôt (refus vérifié le 1er décembre 2026 pour les rulesets et pour la sécurité). Trois opérations restent donc à faire par Pierre, dans l’ordre :
+
+1. **Secrets** : Settings › Advanced Security (ou Code security) › activer **Secret Protection** / **Secret scanning**, puis **Push protection**.
+2. **Ruleset** : Settings › Rules › Rulesets › New ruleset › **Import a ruleset**, choisir le fichier ci-dessous (`ruleset-main.json`), vérifier l’écran (cible « Default », aucun « Bypass », 2 vérifications requises), puis **Create**.
+3. **Après la fusion de `windows-required.yml`** : ouvrir le ruleset › Require status checks to pass › Add checks › `windows-required` (source GitHub Actions) › **Save changes**.
+
+Fichier `ruleset-main.json` (étape 2) :
 
 ```json
 {
@@ -105,9 +122,7 @@ Settings › Rules › Rulesets › New ruleset › Import a ruleset, avec le fi
   "target": "branch",
   "enforcement": "active",
   "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
-  "bypass_actors": [
-    { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }
-  ],
+  "bypass_actors": [],
   "rules": [
     { "type": "deletion" },
     { "type": "non_fast_forward" },
@@ -135,4 +150,4 @@ Settings › Rules › Rulesets › New ruleset › Import a ruleset, avec le fi
 }
 ```
 
-`actor_id: 5` désigne le rôle administrateur du dépôt ; `integration_id: 15368` est l’application GitHub Actions (vérifiée sur les vérifications de `main`). Après l’activation : ouvrir une PR de test qui ne touche que la documentation et vérifier qu’elle est fusionnable une fois `typescript` et `linux-client` verts, puis qu’un push direct sur `main` est refusé.
+`integration_id: 15368` est l’application GitHub Actions (vérifiée sur les vérifications de `main`). Après chaque étape, l’agent vérifie le résultat par l’API (`rules/branches/main`) et le rapporte à Pierre.
