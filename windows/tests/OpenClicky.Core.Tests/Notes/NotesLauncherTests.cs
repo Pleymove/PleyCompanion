@@ -25,6 +25,49 @@ public sealed class NotesLauncherTests : IDisposable
         catch (IOException) { }
     }
 
+    [Fact]
+    public void ALauncherFavouriteFindsTheNoteAgainAfterARename()
+    {
+        var note = store.Create("Courses", "pain #maison");
+        var id = $"notes:{note.Id}";
+        store.Edit(note.Id, "Courses du samedi", "pain #maison");
+        var found = provider.Find(id);
+        Assert.NotNull(found);
+        Assert.Equal(id, found!.Id);
+        Assert.Equal("Courses du samedi", found.Title);
+        Assert.False(found.IsPrivate);
+        Assert.Null(provider.Find("notes:new"));
+        Assert.Null(provider.Find("notes:arrange"));
+        Assert.Null(provider.Find($"notes:bin:{note.Id}"));
+        Assert.Null(provider.Find($"snippets:{note.Id}"));
+        store.MoveToBin(note.Id);
+        Assert.Null(provider.Find(id));
+    }
+
+    [Fact]
+    public void TheNewNoteRowWithTypedTextIsNeverRemembered()
+    {
+        var typed = provider.Search(new LauncherQuery("note acheter du pain")).First(item => item.Id == "notes:new");
+        Assert.True(typed.IsPrivate);
+        var empty = provider.Search(new LauncherQuery("")).First(item => item.Id == "notes:new");
+        Assert.False(empty.IsPrivate);
+    }
+
+    [Fact]
+    public async Task TheSelectedNoteShowsItsTextAndFactsInThePreview()
+    {
+        var note = store.Create("Courses", "- [ ] pain #maison #Été");
+        store.SetFavorite(note.Id, true);
+        var row = provider.Search(new LauncherQuery("courses")).First(item => item.Id == $"notes:{note.Id}");
+        Assert.NotNull(row.LoadPreview);
+        var preview = await row.LoadPreview!(CancellationToken.None);
+        Assert.NotNull(preview);
+        Assert.Equal("- [ ] pain #maison #Été", preview!.Text);
+        Assert.Equal("Courses", preview.Title);
+        Assert.Equal(["Modifiée", "Étiquettes", "Favori"], preview.Facts.Select(fact => fact.Label));
+        Assert.Equal("#maison #ete", preview.Facts[1].Value);
+    }
+
     private sealed class FakeWindows : INoteWindows
     {
         public List<(string Id, bool Activate)> Opened { get; } = [];

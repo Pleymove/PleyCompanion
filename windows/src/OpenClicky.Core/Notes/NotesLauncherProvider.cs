@@ -98,8 +98,40 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             text.Length == 0 ? "Créer une note flottante" : "Créer cette note et l’ouvrir",
             NewNoteGlyph, Category, score,
             new LauncherAction("Créer", _ => notes.Create(text)),
-            text.Length == 0 ? null : new LauncherAction("Créer sans ouvrir", _ => notes.Create(text, open: false)));
+            text.Length == 0 ? null : new LauncherAction("Créer sans ouvrir", _ => notes.Create(text, open: false)))
+        {
+            // Built from what was typed: never written to launcher.json (frequents, favourites, aliases).
+            IsPrivate = text.Length > 0,
+        };
     }
+
+    /// <summary>A note by its launcher id (« notes:… »), even renamed, for the launcher's favourites, frequents and aliases.</summary>
+    public LauncherItem? Find(string id)
+    {
+        const string prefix = "notes:";
+        if (!id.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var noteId = id[prefix.Length..];
+        if (noteId.Length == 0 || noteId.Contains(':') || noteId is "new" or "arrange" or "close-all") return null;
+        return notes.Store.Find(noteId) is { IsDeleted: false } note ? Row(note, 100) : null;
+    }
+
+    /// <summary>
+    /// The pane beside the selected note (Ctrl + Y for the full view): its raw text, never rendered as markup, and a few
+    /// facts. Built from the note already in memory, off the UI thread, only when the row is selected.
+    /// </summary>
+    internal static LauncherPreview PreviewOf(PleyNote note)
+    {
+        var facts = new List<LauncherFact>
+        {
+            new("Modifiée", note.UpdatedAt.ToLocalTime().ToString("d MMMM yyyy 'à' HH:mm", French)),
+        };
+        if (note.Tags is { Count: > 0 } tags) facts.Add(new LauncherFact("Étiquettes", string.Join(" ", tags.Select(tag => "#" + tag))));
+        if (note.Favorite) facts.Add(new LauncherFact("Favori", "oui"));
+        if (note.Origin == NoteOrigin.Assistant) facts.Add(new LauncherFact("Origine", "Réponse de Pley"));
+        return new LauncherPreview(note.Content.Length == 0 ? "(note vide)" : note.Content) { Title = note.DisplayTitle, Facts = facts };
+    }
+
+    private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>« Ranger les notes ouvertes » and « Fermer toutes les notes », for the open windows.</summary>
     private static IEnumerable<LauncherItem> OpenNotesCommands(INoteWindows windows, int score)
@@ -132,6 +164,7 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             new LauncherAction("Ouvrir", _ => notes.Open(id)),
             new LauncherAction("Copier le texte", _ => copy(notes.Store.Find(id)?.Content ?? note.Content)))
         {
+            LoadPreview = _ => Task.FromResult<LauncherPreview?>(PreviewOf(note)),
             Actions =
             [
                 new LauncherAction("Modifier", _ => notes.Open(id)) { Shortcut = LauncherShortcut.Edit },
