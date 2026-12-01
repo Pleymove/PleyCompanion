@@ -103,7 +103,7 @@ internal static class VoiceLatencyProbe
             report.WriteLine(FormattableString.Invariant($"  First sound, local part: before {Ms(before[0].Generation)}; after, preloaded while talking {Ms(after[0].Generation)}; after, not preloaded {Ms(cold.Generation)}."));
             for (var i = 0; i < Answer.Length; i++)
                 report.WriteLine(FormattableString.Invariant(
-                    $"  Progressive piece {i + 1}: playable after {Ms(progressive[i].FirstPlayable)} (whole piece {Ms(progressive[i].Total)}), same samples as before: {(progressive[i].Identical ? "yes" : "no")} ({progressive[i].Duration.TotalSeconds:F2} s), waits while playing: {progressive[i].Underruns} (worst {Ms(progressive[i].WorstWait)})."));
+                    $"  Progressive piece {i + 1} (start buffer {Ms(PocketVoice.StartBuffer)}): playable after {Ms(progressive[i].FirstPlayable)} (whole piece {Ms(progressive[i].Total)}), same samples as before: {(progressive[i].Identical ? "yes" : "no")} ({progressive[i].Duration.TotalSeconds:F2} s), waits while playing: {progressive[i].Underruns} (worst {Ms(progressive[i].WorstWait)})."));
             report.WriteLine(FormattableString.Invariant($"  First sound, local part, progressive (default): {Ms(progressive[0].FirstPlayable)} against {Ms(before[0].Generation)} before."));
             report.WriteLine(FormattableString.Invariant($"  Kept-ready start (model and voice loaded, hidden by preloading): {Ms(startTime)}."));
             report.WriteLine(FormattableString.Invariant($"  Silence between pieces of the 3-piece answer: before {Ms(Gaps(before))}, after {Ms(Gaps(after))}; whole answer ends {Ms(End(before))} vs {Ms(End(after))} after the first request."));

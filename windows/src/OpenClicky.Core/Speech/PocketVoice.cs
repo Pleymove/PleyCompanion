@@ -72,8 +72,12 @@ public sealed class PocketVoice : LocalSpeechVoice
         }, cancellationToken);
     }
 
-    /// <summary>Audio buffered before a progressive piece starts playing, so a slow first moment is not heard.</summary>
-    public static readonly TimeSpan StartBuffer = TimeSpan.FromMilliseconds(300);
+    /// <summary>
+    /// Audio buffered before a progressive piece starts playing. Pocket pauses its output at each sentence it starts
+    /// inside a piece (measured on the Windows runner: 174 ms short with a 300 ms buffer on a two-sentence piece), so
+    /// the buffer covers that pause; it costs about a quarter of its length in generation time.
+    /// </summary>
+    public static readonly TimeSpan StartBuffer = TimeSpan.FromMilliseconds(600);
 
     public const int SampleRate = 24_000;
 

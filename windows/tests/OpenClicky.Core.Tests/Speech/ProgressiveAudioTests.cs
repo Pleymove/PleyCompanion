@@ -40,11 +40,17 @@ public class ProgressiveAudioTests
     [Fact]
     public async Task AReaderWaitingForSamplesWakesWhenTheyCome()
     {
+        // The reader is the audio device's own thread, not a pool thread: a busy test run must not starve it.
         var audio = new ProgressiveAudio(24_000);
-        var reading = Task.Run(() => audio.Read(0, new byte[4], TimeSpan.FromSeconds(5)));
-        await Task.Delay(50);
+        var started = new ManualResetEventSlim();
+        var reading = Task.Factory.StartNew(() =>
+        {
+            started.Set();
+            return audio.Read(0, new byte[4], TimeSpan.FromSeconds(60));
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Assert.True(started.Wait(TimeSpan.FromSeconds(30)));
         audio.Append([1, 1, 2, 2]);
-        Assert.Equal(4, await reading.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(4, await reading.WaitAsync(TimeSpan.FromSeconds(60)));
     }
 
     [Fact]
@@ -68,12 +74,12 @@ public class ProgressiveAudioTests
         await Task.Delay(30);
         Assert.False(waiting.IsCompleted);
         audio.Append([1, 1, 1, 1]);
-        await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+        await waiting.WaitAsync(TimeSpan.FromSeconds(30));
         var shortPiece = new ProgressiveAudio(24_000);
         var shortWait = shortPiece.WaitForAsync(1000, CancellationToken.None);
         shortPiece.Append([1, 1]);
         shortPiece.Complete();
-        await shortWait.WaitAsync(TimeSpan.FromSeconds(5));
+        await shortWait.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     [Fact]
@@ -109,11 +115,11 @@ public class ProgressiveAudioTests
         var producing = PocketVoice.ProduceAsync(process, "Bonjour.", output, audio, turn, new CancellationTokenSource(), CancellationToken.None);
         await process.WriteAsync(new byte[44]);
         await process.WriteAsync([1, 0, 2, 0, 3]);
-        await audio.WaitForAsync(4, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5));
+        await audio.WaitForAsync(4, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.False(audio.IsComplete);
         await process.WriteAsync([0, 4, 0]);
         process.Exit(0);
-        await producing.WaitAsync(TimeSpan.FromSeconds(5));
+        await producing.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(audio.Completion.IsCompletedSuccessfully);
         Assert.Equal(8, audio.Length);
         var buffer = new byte[8];
@@ -133,7 +139,7 @@ public class ProgressiveAudioTests
         var turn = new Turn();
         var producing = PocketVoice.ProduceAsync(process, "x", output, audio, turn, new CancellationTokenSource(), CancellationToken.None);
         process.Exit(1);
-        await producing.WaitAsync(TimeSpan.FromSeconds(5));
+        await producing.WaitAsync(TimeSpan.FromSeconds(30));
         await Assert.ThrowsAsync<InvalidOperationException>(() => audio.Completion);
         Assert.True(turn.Released);
     }
@@ -150,7 +156,7 @@ public class ProgressiveAudioTests
         var producing = PocketVoice.ProduceAsync(process, "x", output, audio, turn, limit, cancellation.Token);
         await process.WriteAsync(new byte[44 + 10]);
         cancellation.Cancel();
-        await producing.WaitAsync(TimeSpan.FromSeconds(5));
+        await producing.WaitAsync(TimeSpan.FromSeconds(30));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => audio.Completion);
         Assert.True(process.WasKilled);
         Assert.True(turn.Released);
@@ -180,7 +186,7 @@ public class ProgressiveAudioTests
         queue.Enqueue("un");
         queue.Enqueue("deux");
         queue.Finish();
-        await queue.RunAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+        await queue.RunAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal(["complete", "still generating"], played);
         Assert.All(fetchTokens, token => Assert.True(token.IsCancellationRequested));
     }

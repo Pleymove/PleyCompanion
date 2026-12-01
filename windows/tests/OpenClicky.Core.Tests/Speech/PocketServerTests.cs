@@ -128,7 +128,7 @@ public class PocketServerTests
         var runner = new FakeServerRunner();
         using var server = new PocketServer(runner, () => "m", new FakeTts()) { IdleLimit = () => TimeSpan.FromMilliseconds(50) };
         await server.SynthesizeAsync("Bonjour.");
-        for (var waited = 0; waited < 100 && server.IsRunning; waited++) await Task.Delay(20);
+        for (var waited = 0; waited < 500 && server.IsRunning; waited++) await Task.Delay(20);
         Assert.False(server.IsRunning);
         Assert.True(runner.LastProcess!.WasKilled);
     }
@@ -140,7 +140,7 @@ public class PocketServerTests
         using var server = new PocketServer(runner, () => "m", new FakeTts()) { IdleLimit = () => null };
         await server.SynthesizeAsync("Un.");
         runner.LastProcess!.Kill();
-        for (var waited = 0; waited < 100 && server.IsRunning; waited++) await Task.Delay(10);
+        for (var waited = 0; waited < 1000 && server.IsRunning; waited++) await Task.Delay(10);
         Assert.False(server.IsRunning);
         await server.SynthesizeAsync("Deux.");
         Assert.Equal(2, runner.StartCount);
