@@ -315,17 +315,19 @@ internal static class NotesProbe
 
                     // Real clicks on a non-activating window: pin, copy, a task's box.
                     var pinned = store.Find(shownAnswer.Id)!.Window.IsPinned;
+                    Check(GetForegroundWindow() == frontHandle, $"The app in front still has the keyboard before the clicks (now {ForegroundTitle()})");
                     await Click(answerWindow.HeaderButtons["pin"]);
                     Check(store.Find(shownAnswer.Id)!.Window.IsPinned != pinned, "The pin button works on the answer");
+                    Check(GetForegroundWindow() == frontHandle, $"Unpinning the answer leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     await Click(answerWindow.HeaderButtons["pin"]);
-                    Check(GetForegroundWindow() == frontHandle, "Pinning the answer leaves the keyboard to the app in front");
+                    Check(GetForegroundWindow() == frontHandle, $"Pinning the answer leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     Clipboard.Clear();
                     await Click(answerWindow.HeaderButtons["copy"]);
                     var copied = Clipboard.GetText();
                     Check(copied.StartsWith("Installer Python", StringComparison.Ordinal) && !copied.Contains("**", StringComparison.Ordinal) && !copied.Contains("##", StringComparison.Ordinal),
                         "Copy puts the text without its Markdown syntax");
                     Check(Clipboard.ContainsData(DataFormats.Rtf), "Copy also puts the formatted text (RTF)");
-                    Check(GetForegroundWindow() == frontHandle, "Copying leaves the keyboard to the app in front");
+                    Check(GetForegroundWindow() == frontHandle, $"Copying leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     lines.Add("Pin and copy (plain text without syntax, and RTF) by real clicks, keyboard left to the app in front: passed");
 
                     var box = TaskBoxes(answerWindow.ReadView.Document).First();
@@ -463,6 +465,15 @@ internal static class NotesProbe
     }
 
     [System.Runtime.InteropServices.DllImport("user32")] private static extern nint GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetWindowText(nint window, System.Text.StringBuilder text, int length);
+
+    /// <summary>The window that has the keyboard, by its title, to say what took it when a check fails.</summary>
+    private static string ForegroundTitle()
+    {
+        var text = new System.Text.StringBuilder(256);
+        GetWindowText(GetForegroundWindow(), text, text.Capacity);
+        return $"« {text} »";
+    }
     [System.Runtime.InteropServices.DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
     [System.Runtime.InteropServices.DllImport("user32")] private static extern void keybd_event(byte key, byte scan, uint flags, nint extraInfo);
 

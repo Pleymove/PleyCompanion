@@ -275,7 +275,17 @@ internal sealed class NoteWindow : Window
             // Leaving the window shows the rendering again (study docs/etudes/notes-markdown.md).
             if (editing && RendersMarkdown) EndEditing();
         };
-        SourceInitialized += (_, _) => { if (OpensWithoutActivation) SetWithoutActivation(true); };
+        SourceInitialized += (_, _) =>
+        {
+            if (OpensWithoutActivation) SetWithoutActivation(true);
+            // A click on a non-activating answer must not take the keyboard, whatever the click lands on.
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((nint _, int message, nint _, nint _, ref bool handled) =>
+            {
+                if (message != WmMouseActivate || !withoutActivation) return 0;
+                handled = true;
+                return MaNoActivate;
+            });
+        };
         // Typing needs the keyboard: a click in a text box of a non-activating answer takes it, as asked.
         PreviewMouseLeftButtonDown += (_, eventArgs) =>
         {
@@ -327,7 +337,7 @@ internal sealed class NoteWindow : Window
         if (appliedFont != font.Id)
         {
             appliedFont = font.Id;
-            contentBox.FontFamily = new FontFamily(font.Families);
+            contentBox.FontFamily = PleyFonts.Family(font);
             contentPlaceholder.FontFamily = contentBox.FontFamily;
         }
         contentBox.FontSize = look.FontSize;
@@ -423,6 +433,8 @@ internal sealed class NoteWindow : Window
 
     private const int GwlExStyle = -20;
     private const long WsExNoActivate = 0x08000000;
+    private const int WmMouseActivate = 0x0021;
+    private const nint MaNoActivate = 3;
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static extern nint GetWindowLongPtr(nint window, int index);
@@ -566,7 +578,7 @@ internal sealed class NoteWindow : Window
         {
             var choice = font;
             var item = LookItem(menu, font.Label, state.Font == font.Id, look => look with { Font = choice.Id });
-            item.FontFamily = new FontFamily(font.Families);
+            item.FontFamily = PleyFonts.Family(font);
             menu.Items.Add(item);
         }
         menu.Items.Add(Divider());
