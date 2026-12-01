@@ -94,6 +94,25 @@ internal sealed class DrawStageWindow : IDrawStageSurface, IDisposable
         return stream.ToArray();
     }
 
+    /// <summary>Only <paramref name="box"/> of the page (page pixels) as a JPEG, through the DevTools protocol (much less to
+    /// read back and encode than the whole monitor, for a video's frames); null when that isn't available.</summary>
+    public async Task<byte[]?> CaptureBoxAsync(DrawStageBounds box)
+    {
+        if (webView?.CoreWebView2 is not { } page || box.IsEmpty) return null;
+        var request = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "jpeg",
+            quality = 92,
+            fromSurface = true,
+            captureBeyondViewport = false,
+            clip = new { x = box.X, y = box.Y, width = box.Width, height = box.Height, scale = 1 },
+        });
+        var reply = await page.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", request);
+        using var json = System.Text.Json.JsonDocument.Parse(reply);
+        return json.RootElement.TryGetProperty("data", out var data) && data.GetString() is { Length: > 0 } base64
+            ? Convert.FromBase64String(base64) : null;
+    }
+
     public void Dispose()
     {
         webView?.Close();

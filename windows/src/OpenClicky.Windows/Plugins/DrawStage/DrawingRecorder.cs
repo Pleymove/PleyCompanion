@@ -3,17 +3,25 @@
 //  OpenClicky (Windows; no Swift twin yet)
 //
 //  Saves the drawing on the stage (IDrawingSaver) to Videos\PleyCompanion: a PNG of it as it is, an
-//  MP4 of it being drawn with its voice, or both. The video is made by drawing it once more on the
-//  stage, its lines started and ended on the clock they were first spoken on, while WebView2's
-//  own captures of the page are taken; each line's audio is laid under the video at the moment
-//  its line starts. Only the drawing's box is kept, on paper (the page puts paper behind it while
-//  it is recorded): never the screen under the stage.
+//  MP4 of it being drawn with its voice, both, or its animation (an HTML page that plays it in any
+//  browser, with its project file). Only the drawing's box is kept, on paper (the page puts paper
+//  behind it while it is recorded): never the screen under the stage.
+//
+//  PleyCompanion: the video is made frame by frame. The drawing is drawn again from the page's
+//  recording of it (no photo or 3D piece is asked for again), on the page's virtual clock: for each
+//  frame, at a steady 30 a second, the lines due by then are started or ended at their times on the
+//  timeline (DrawingTimeline), the page is stepped to the frame's time (frameAt), and once it says
+//  the frame is on screen only the drawing's box is captured and queued for the MP4 writer. How long
+//  a capture takes changes only how long the save takes, never the video: before, the page was
+//  captured whole, on the real clock, as fast as the PC managed (often well under 15 a second, and
+//  unevenly), and the 15 fps video repeated captures to fill the gaps, which made it judder.
 //
 
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Threading.Channels;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Plugins.DrawStage;
 
@@ -21,12 +29,11 @@ namespace OpenClicky.Windows.Plugins.DrawStage;
 
 internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageController stage) : IDrawingSaver
 {
-    /// <summary>Before the first line, the card and anything drawn ahead of the voice appear.</summary>
-    private const double Lead = 0.6;
-    /// <summary>After the last line, the finished drawing stays on for a moment.</summary>
-    private const double Tail = 1.5;
-    private static readonly TimeSpan FrameGap = TimeSpan.FromMilliseconds(55);
-    private static readonly TimeSpan Longest = TimeSpan.FromMinutes(4);
+    /// <summary>The video's steady rate (60 is possible: twice the frames, twice as long to save).</summary>
+    public int FramesPerSecond { get; init; } = 30;
+
+    /// <summary>How long a frame may take to reach the screen before it is captured anyway.</summary>
+    private static readonly TimeSpan FrameWait = TimeSpan.FromSeconds(2);
 
     /// <summary>Where saved drawings go: Videos\PleyCompanion.</summary>
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), AppIdentity.Name);
@@ -34,15 +41,18 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
     /// <summary>Opens Explorer on the saved file (off for the smoke command).</summary>
     public bool RevealWhenSaved { get; init; } = true;
 
-    /// <summary>How much of a video's save is its replay (the rest is writing the MP4).</summary>
-    private const double ReplayShare = 0.85;
+    /// <summary>Whether an exported animation carries the voice (it can be muted in the page).</summary>
+    public bool AnimationWithVoice { get; init; } = true;
 
     public async Task<DrawingSaved> SaveAsync(DrawnAnswer drawing, DrawingSaveKind what, Action<DrawingSaveProgress> progress, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Folder);
         var name = FileNameFor(drawing.Title, DateTime.Now);
+        if (what == DrawingSaveKind.Animation) return await SaveAnimationAsync(drawing, name, progress);
         var picturePath = what == DrawingSaveKind.Video ? null : Path.Combine(Folder, name + ".png");
         var videoPath = what == DrawingSaveKind.Picture ? null : Path.Combine(Folder, name + ".mp4");
+        // What drew it, asked before anything changes on the page: the video draws it again from this.
+        var recording = videoPath is null ? null : await stage.ExportRecordingAsync(TimeSpan.FromSeconds(3));
         stage.SetRecording(true);
         var replayed = false;
         try
@@ -72,18 +82,30 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
 
             progress(new DrawingSaveProgress("Enregistrement de la vidéo…", 0));
             replayed = true;
-            var (frames, voice, length) = await ReplayAsync(drawing,
-                done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done * ReplayShare)), cancellationToken);
-            AppLog.Write($"draw: replayed in {length:0.0} s ({frames.Count} frames, {voice.Count} lines of voice)");
-            progress(new DrawingSaveProgress("Création du fichier vidéo…", ReplayShare));
-            var lastShown = ReplayShare;
-            await Task.Run(() => DrawingVideo.Write(videoPath, frames, crop, voice, length, cancellationToken, written =>
+            var timeline = DrawingTimeline.Of(drawing.Lines);
+            var voice = timeline.Lines.Select((line, k) => (line.Start, drawing.Lines[k].Audio))
+                .Where(each => each.Audio is { Length: > 0 }).Select(each => (each.Start, each.Audio!)).ToList();
+            var video = new DrawingVideoWriter(videoPath, crop, FramesPerSecond, voice, timeline.FrameCount(FramesPerSecond) / (double)FramesPerSecond,
+                cancellationToken);
+            var clock = Stopwatch.StartNew();
+            RecordStats stats;
+            try
             {
-                var fraction = ReplayShare + (1 - ReplayShare) * written;
-                if (fraction - lastShown < 0.01) return;
-                lastShown = fraction;
-                progress(new DrawingSaveProgress("Création du fichier vidéo…", fraction));
-            }), cancellationToken);
+                stats = await RecordFramesAsync(drawing, recording, timeline, bounds, video,
+                    done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done)), cancellationToken);
+            }
+            catch (ChannelClosedException)
+            {
+                // The writer stopped: its own error says why.
+                await video.FinishAsync();
+                throw;
+            }
+            progress(new DrawingSaveProgress("Finalisation de la vidéo…", 1));
+            await video.FinishAsync();
+            AppLog.Write($"draw: video recorded frame by frame in {clock.Elapsed.TotalSeconds:0.0} s: {video.Written} frames at {FramesPerSecond} fps "
+                + $"({timeline.End:0.0} s, {voice.Count} lines of voice), from {(stats.FromRecording ? "the recording" : "the program")}, "
+                + $"{stats.BoxCaptures} box captures, {stats.WholeCaptures} whole, {stats.Repeated} repeated, {stats.Late} late, "
+                + $"capture {stats.CaptureMilliseconds / Math.Max(1, stats.BoxCaptures + stats.WholeCaptures):0} ms on average");
             AppLog.Write($"draw: video saved ({new FileInfo(videoPath).Length / 1024} KB)");
             if (RevealWhenSaved) Reveal(videoPath);
             return new DrawingSaved(picturePath, videoPath);
@@ -109,66 +131,110 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         }
     }
 
-    /// <summary>Draws <paramref name="drawing"/> again on its clock (where it was moved to), capturing the page as it goes: the
-    /// frames (each with its time), each line's audio with when it started, and how long it all took. <paramref name="done"/>
-    /// hears how far through it is (0 to 1).</summary>
-    private async Task<(List<(double At, byte[] Jpeg)> Frames, List<(double At, byte[] Audio)> Voice, double Length)> ReplayAsync(
-        DrawnAnswer drawing, Action<double> done, CancellationToken cancellationToken)
+    private sealed class RecordStats
     {
-        // When each line starts and ends, from the lead.
-        var cues = new List<(double At, int Line, bool Starts)>();
-        var at = Lead;
-        for (var k = 0; k < drawing.Lines.Count; k++)
-        {
-            var line = drawing.Lines[k];
-            at += k == 0 ? Math.Min(line.PauseBefore, 1) : line.PauseBefore;
-            cues.Add((at, k, true));
-            at += line.Seconds;
-            cues.Add((at, k, false));
-        }
-        var end = at + Tail;
-        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Finished() => finished.TrySetResult();
-        stage.Finished += Finished;
-        var frames = new List<(double At, byte[] Jpeg)>();
-        var voice = new List<(double At, byte[] Audio)>();
+        public bool FromRecording;
+        public int BoxCaptures, WholeCaptures, Repeated, Late;
+        public double CaptureMilliseconds;
+    }
+
+    /// <summary>Draws <paramref name="drawing"/> again where it is (from <paramref name="recording"/>, else by running its
+    /// program again) on the page's virtual clock and queues each frame for <paramref name="video"/>. <paramref name="done"/>
+    /// hears how far through it is (0 to 1).</summary>
+    private async Task<RecordStats> RecordFramesAsync(DrawnAnswer drawing, string? recording, DrawingTimeline timeline, DrawStageBounds bounds,
+        DrawingVideoWriter video, Action<double> done, CancellationToken cancellationToken)
+    {
+        var stats = new RecordStats();
+        var ran = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Ran(int lines) => ran.TrySetResult();
+        stage.ProgramRan += Ran;
         try
         {
-            stage.Begin(drawing.Frame, drawing.Scale, drawing.CanvasWidth, drawing.CanvasHeight, DrawStagePace.Speech, keepPlace: true);
-            stage.Feed(drawing.Program, done: true);
-            var clock = Stopwatch.StartNew();
+            stats.FromRecording = recording is not null
+                && stage.PlayRecording(drawing.Frame, drawing.Scale, recording, drawing.Program, keepPlace: true, frames: true);
+            if (!stats.FromRecording)
+            {
+                stage.Begin(drawing.Frame, drawing.Scale, drawing.CanvasWidth, drawing.CanvasHeight, DrawStagePace.Speech, keepPlace: true, frames: true);
+                stage.Feed(drawing.Program, done: true);
+            }
+            // Every statement runs (or every recorded one is laid out) before the first frame: each frame then only draws.
+            await Task.WhenAny(ran.Task, Task.Delay(TimeSpan.FromSeconds(20), cancellationToken));
+            if (!ran.Task.IsCompleted) AppLog.Write("draw: the drawing took long to get ready; recording anyway");
+
+            var count = timeline.FrameCount(FramesPerSecond);
+            var cues = timeline.Cues;
             var next = 0;
-            var lastShown = 0.0;
-            while (true)
+            var boxCapture = true;
+            var lastShown = -1.0;
+            var capture = new Stopwatch();
+            for (var n = 0; n < count; n++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var now = clock.Elapsed.TotalSeconds;
-                if (now - lastShown >= 0.25)
+                var t = n / (double)FramesPerSecond;
+                for (; next < cues.Count && cues[next].At <= t; next++)
                 {
-                    lastShown = now;
-                    done(Math.Min(1, now / end));
+                    var cue = cues[next];
+                    if (cue.Starts) stage.LineStarted(cue.Line, cue.At);
+                    else stage.LineEnded(cue.Line, cue.At);
                 }
-                for (; next < cues.Count && cues[next].At <= now; next++)
+                if (!await stage.FrameAtAsync(t, FrameWait, cancellationToken)) stats.Late++;
+
+                byte[]? image = null;
+                var whole = false;
+                capture.Restart();
+                if (boxCapture)
                 {
-                    var (_, k, starts) = cues[next];
-                    if (starts)
+                    try
                     {
-                        stage.LineStarted(k);
-                        if (drawing.Lines[k].Audio is { } audio) voice.Add((now, audio));
+                        image = await window.CaptureBoxAsync(bounds);
                     }
-                    else stage.LineEnded(k);
+                    catch (Exception error) when (error is not OutOfMemoryException)
+                    {
+                        AppLog.Write($"draw: the box can't be captured alone ({error.GetType().Name}); capturing the whole page");
+                    }
+                    if (image is null) boxCapture = false;
+                    else { whole = true; stats.BoxCaptures++; }
                 }
-                if (await window.CaptureAsync(png: false) is { } frame) frames.Add((clock.Elapsed.TotalSeconds, frame));
-                if (now >= end && (finished.Task.IsCompleted || now >= end + 10)) break;
-                if (clock.Elapsed > Longest) break;
-                await Task.Delay(FrameGap, cancellationToken);
+                if (image is null)
+                {
+                    image = await window.CaptureAsync(png: false);
+                    if (image is not null) stats.WholeCaptures++;
+                }
+                stats.CaptureMilliseconds += capture.Elapsed.TotalMilliseconds;
+                if (image is null) stats.Repeated++;
+                await video.AddAsync(image, whole, cancellationToken);
+                var fraction = (n + 1) / (double)count;
+                if (fraction - lastShown >= 0.01) { lastShown = fraction; done(fraction); }
             }
-            return (frames, voice, clock.Elapsed.TotalSeconds);
+            return stats;
         }
         finally
         {
-            stage.Finished -= Finished;
+            stage.ProgramRan -= Ran;
+            stage.RealClock();
         }
+    }
+
+    /// <summary>The drawing's animation: one HTML page that plays it in any browser, offline (its recording, its timeline,
+    /// its voice, the stage's own code; never the program or the screen), and its project file (.pleydessin), to open it
+    /// again later. Nothing on the stage changes.</summary>
+    private async Task<DrawingSaved> SaveAnimationAsync(DrawnAnswer drawing, string name, Action<DrawingSaveProgress> progress)
+    {
+        var recording = await stage.ExportRecordingAsync(TimeSpan.FromSeconds(5));
+        if (recording is null) return new DrawingSaved(null, null, "the drawing's recording isn't available");
+        var htmlPath = Path.Combine(Folder, name + DrawingAnimationExport.Extension);
+        var projectPath = Path.Combine(Folder, name + DrawingProject.Extension);
+        progress(new DrawingSaveProgress("Création de l’animation…", 0.3));
+        var folder = Path.Combine(AppContext.BaseDirectory, "Assets", "DrawStage");
+        await Task.Run(() =>
+        {
+            var assets = DrawingExportAssets.Load(file => File.ReadAllText(Path.Combine(folder, file.Replace('/', Path.DirectorySeparatorChar))));
+            File.WriteAllText(htmlPath, DrawingAnimationExport.Build(assets, drawing.Title, recording, drawing.Lines, AnimationWithVoice));
+            File.WriteAllText(projectPath, DrawingProject.Of(drawing, recording).ToJson($"{AppIdentity.Name} {AppBundleConfiguration.ShortVersionString}", DateTimeOffset.UtcNow));
+        });
+        AppLog.Write($"draw: animation saved ({new FileInfo(htmlPath).Length / 1024} KB, project {new FileInfo(projectPath).Length / 1024} KB)");
+        if (RevealWhenSaved) Reveal(htmlPath);
+        return new DrawingSaved(null, null, AnimationPath: htmlPath, ProjectPath: projectPath);
     }
 
     /// <summary>The drawing's box (page pixels) in the captured image's pixels, with even sides for the video.</summary>
