@@ -586,7 +586,7 @@ public class TeacherPluginTests
     {
         Assert.False(TeacherPlugin.Component.IsPlugin);
         Assert.Equal(IslandPluginRegistry.TeacherId, TeacherPlugin.Component.Id);
-        Assert.Contains("only the search words are sent", TeacherPlugin.Component.SettingsDetail);
+        Assert.Contains("seuls quelques mots de recherche sont envoyés", TeacherPlugin.Component.SettingsDetail);
         var preferences = Preferences.InMemory();
         var settings = new IslandComponentSettings(preferences);
         Assert.True(settings.IsEnabled(TeacherPlugin.Id, IslandComponentRegistry.All));
