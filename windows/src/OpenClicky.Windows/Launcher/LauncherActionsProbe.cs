@@ -132,7 +132,12 @@ internal static class LauncherActionsProbe
                 await Keys(Enter);
                 Check(!notesStore.Find(courses.Id)!.IsDeleted && noteWindows.Opened.Count == 0, "« Restaurer sans ouvrir » ramène la note depuis la corbeille");
 
+                await Keys(Control, A);
+                await Keys(Back);
+                await Type("courses");
+                await Select("Courses du samedi");
                 await Keys(Control, K);
+                Check(window.ActionMenuOpen, "La note restaurée a de nouveau son menu");
                 await Keys(Escape);
                 Check(window.IsVisible && !window.ActionMenuOpen, "Échap revient d’abord du menu aux résultats");
                 await Keys(Escape);
