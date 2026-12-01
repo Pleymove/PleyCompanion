@@ -59,7 +59,7 @@ Réglages : section « Écran » de Paramètres › Confidentialité et entrée 
 
 | Valeur | Effet |
 |---|---|
-| `auto` (défaut) | Windows.Graphics.Capture seulement s'il fonctionne **sans la bordure jaune** (`IsBorderRequired = false`, Windows 11) ; sinon GDI. |
+| `auto` (défaut) | Windows.Graphics.Capture seulement s'il fonctionne **sans la bordure jaune** : Windows doit répondre « Allowed » à la demande d'accès « sans bordure », puis accepter `IsBorderRequired = false` ; sinon GDI. |
 | `wgc` | Windows.Graphics.Capture, même avec la bordure (diagnostic). |
 | `gdi` | GDI `BitBlt`, comme jusqu'à la 0.13.0. |
 
@@ -67,6 +67,8 @@ Réglages : section « Écran » de Paramètres › Confidentialité et entrée 
 - Tout échec (pas d'appareil, session refusée, aucune image en 500 ms, taille inattendue) repasse en GDI pour cet écran, avec une ligne `capture: windows graphics capture failed (…)` dans le journal. Le moteur choisi est écrit une fois : `capture: windows graphics capture (matériel)` ou `capture: gdi, …`.
 - La projection 19041 du projet ne contient ni `IsBorderRequired` ni `GraphicsCaptureAccess` : ils sont appelés par leurs interfaces COM, sans changer la cible du projet.
 - La sonde `--pley-smoke-pointing` compare les deux moteurs (p50, p95), vérifie qu'une fenêtre `WDA_EXCLUDEFROMCAPTURE` reste absente d'une capture WGC (code 4 sinon) et cherche la bordure jaune sur une capture GDI prise pendant une session WGC, avec et sans bordure (code 5 si `auto` choisirait WGC alors que la bordure reste).
+
+Mesure sur le runner (run [46647747736](https://github.com/Pleymove/PleyCompanion/actions/runs/46647747736)) : la demande d'accès répond « DeniedByUser » ; `IsBorderRequired = false` est accepté, mais la bordure reste (52 % du bord de l'écran en jaune, 0 % sans session). D'où la règle « Allowed » obligatoire : sur le runner, `auto` reste en GDI. WGC coûte 71 ms par écran (p50) contre 16 à 32 ms en GDI ; une fenêtre `WDA_EXCLUDEFROMCAPTURE` reste absente des deux.
 
 ## Mesures
 

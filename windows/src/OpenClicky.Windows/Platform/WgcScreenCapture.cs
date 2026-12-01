@@ -7,8 +7,9 @@
 //  WDA_EXCLUDEFROMCAPTURE (the overlay, the island, the orb) stay out, as with GDI.
 //
 //  The yellow border Windows draws around a captured screen is turned off (IsBorderRequired = false, Windows 11 and
-//  Server 2022 or later, after GraphicsCaptureAccess.RequestAccessAsync(Borderless)). When it cannot be turned off,
-//  « auto » stays on GDI (ScreenCaptureEngineChoice): a yellow frame at every question is not acceptable.
+//  Server 2022 or later) only when GraphicsCaptureAccess.RequestAccessAsync(Borderless) answers « Allowed » (Windows
+//  settings, Confidentialité et sécurité). Otherwise « auto » stays on GDI (ScreenCaptureEngineChoice): a yellow frame at
+//  every question is not acceptable.
 //
 //  The 19041 projection this app compiles against has neither IsBorderRequired nor GraphicsCaptureAccess, so both are
 //  reached through their COM interfaces. Every failure answers null with a reason: the caller falls back to GDI.
@@ -79,8 +80,10 @@ internal static unsafe class WgcScreenCapture
                 AvailabilityNote = "no Direct3D 11 device";
                 return new WgcAvailability(false, false);
             }
+            // Measured on the CI runner (0.13.2): with the access « DeniedByUser », IsBorderRequired = false is accepted
+            // and reads back false, yet the yellow border is still drawn. Only an « Allowed » answer counts.
             var access = BorderlessAccess = RequestBorderlessAccess();
-            var borderless = CanTurnTheBorderOff();
+            var borderless = access == nameof(AppCapabilityAccessStatus.Allowed) && CanTurnTheBorderOff();
             AvailabilityNote = borderless ? $"borderless access: {access}" : $"the border cannot be turned off (access: {access})";
             return new WgcAvailability(true, borderless);
         }
