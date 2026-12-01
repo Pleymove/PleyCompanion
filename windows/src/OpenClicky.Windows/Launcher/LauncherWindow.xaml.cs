@@ -38,6 +38,14 @@ public partial class LauncherWindow : Window
         public string? IconPath { get; init; }
 
         public bool HasPreview => Preview != null || LoadPreview != null;
+
+        /// <summary>The heading it shows under when it is not its own category (« Favoris », « Fréquents », « Alias »).</summary>
+        public string? Group { get; init; }
+
+        /// <summary>Never remembered (LauncherItem.IsPrivate): no frequents, favourites, aliases or shortcuts.</summary>
+        public bool IsPrivate { get; init; }
+
+        public string Section => Group ?? Category;
     }
     private readonly LauncherApplications apps;
     private readonly LauncherFiles files;
@@ -75,11 +83,23 @@ public partial class LauncherWindow : Window
     private string shortcutLabel = "";
     private CancellationTokenSource? previewLoad;
     private const double PreviewWidth = 272;
+    // Gestion du launcher: favourites, frequents, ranking by use, aliases and personal global shortcuts.
+    private readonly LauncherPersonalization memory;
+    private readonly Dictionary<string, int> hotkeyIds = new(StringComparer.Ordinal);
+    private readonly HashSet<LauncherAction> inlineActions = new(ReferenceEqualityComparer.Instance);
+    private int nextHotkeyId = 0x100;
+    private (Row Row, PromptKind Kind)? prompt;
+    private LauncherHotkey? capturedHotkey;
+    private IReadOnlyList<LauncherMenuEntry> menuEntries = [];
+    private const int HomeFrequentCount = 5;
+    private const int HomeFavoriteCount = 20;
+
+    private enum PromptKind { Alias, Hotkey }
     private static readonly (string Name, uint Mod, uint Key)[] Bindings =
         [("Alt + Espace", 1, 32), ("Ctrl + Espace", 2, 32), ("Ctrl + Maj + P", 6, 0x50)];
 
     internal LauncherWindow(IScreens screens, IDesktopActionExecutor desktop, Preferences preferences, LocalToolRegistry registry,
-        LauncherProviderRegistry? providers = null)
+        LauncherProviderRegistry? providers = null, LauncherPersonalization? personalization = null)
     {
         InitializeComponent();
         // Native chrome keeps the rounded, borderless launcher on WPF's normal compositor,
@@ -100,8 +120,23 @@ public partial class LauncherWindow : Window
         apps = new(desktop, preferences);
         files = new(() => new[] { "desktop", "documents", "downloads" }.Select(desktop.KnownFolderPath));
         tools.Register(new("files", "Rechercher des fichiers", () => { filesOnly = true; Query.Clear(); Refresh(); Query.Focus(); }));
+        memory = personalization ?? new LauncherPersonalization(LauncherPersonalization.DefaultFilePath);
+        if (memory.LoadProblem is { } loadProblem) AppLog.Write($"launcher personalization: {loadProblem}");
+        tools.Register(new("launcher.ranking", "Classement des résultats : selon l’usage ou ordre fixe", () =>
+        {
+            memory.SetRankByUsage(!memory.RankByUsage);
+            ShowNotice(memory.RankByUsage
+                ? "Classement selon l’usage activé : vos résultats les plus utilisés passent en premier."
+                : "Classement selon l’usage désactivé : les résultats gardent un ordre fixe.");
+        }));
+        tools.Register(new("launcher.forget", "Effacer l’historique des fréquents du lanceur", () =>
+        {
+            memory.ClearUses();
+            ShowNotice("Historique des fréquents effacé. Les favoris, alias et raccourcis sont conservés.");
+        }));
         handle = new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(handle).AddHook(Messages);
+        RegisterSavedHotkeys();
         Bind(Math.Clamp(preferences.GetInt("launcher.shortcut"), 0, Bindings.Length - 1), false);
         if (!HasShortcut) StartShortcutRetries();
         // After sleep or a session switch another app may have let go of the shortcut.
@@ -133,7 +168,7 @@ public partial class LauncherWindow : Window
         Results.SelectionChanged += (_, _) => SelectionChanged();
         Results.MouseDoubleClick += (_, e) =>
         {
-            if (ItemAt(Results, e.OriginalSource) is { DataContext: Row row }) Run(row, row.Menu[0]);
+            if (ItemAt(Results, e.OriginalSource) is { DataContext: Row row } && prompt == null) Run(row, row.Menu[0]);
         };
         // The mouse reaches every action too: right click on a row, the footer's « Actions » button, a click in the menu.
         Results.PreviewMouseRightButtonUp += (_, e) =>
@@ -155,7 +190,14 @@ public partial class LauncherWindow : Window
         ActionFilter.TextChanged += (_, _) => FilterActions();
         ConfirmCancel.Click += (_, _) => CancelConfirmation();
         ConfirmAccept.Click += (_, _) => AcceptConfirmation();
-        Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; appearanceObservation.Dispose(); Cancel(); UnregisterHotKey(handle, registeredId); };
+        Closed += (_, _) =>
+        {
+            SystemParameters.StaticPropertyChanged -= AppearanceChanged;
+            appearanceObservation.Dispose();
+            Cancel();
+            UnregisterHotKey(handle, registeredId);
+            foreach (var id in hotkeyIds.Values) UnregisterHotKey(handle, id);
+        };
     }
 
     internal async Task Load()
@@ -336,6 +378,11 @@ public partial class LauncherWindow : Window
     private nint Messages(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
         if (msg == 0x312 && registeredId != 0 && wParam == registeredId) { HotkeyMessages++; AppLog.Write($"launcher: WM_HOTKEY hwnd=0x{hwnd:X} id={wParam}"); handled = true; Toggle(); }
+        else if (msg == 0x312 && hotkeyIds.FirstOrDefault(pair => pair.Value == (int)wParam) is { Key: { } itemKey })
+        {
+            handled = true;
+            OnItemHotkey(itemKey);
+        }
         return 0;
     }
 
@@ -400,7 +447,7 @@ public partial class LauncherWindow : Window
         Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, une note, un fichier…";
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
-        var appIcons = new List<(int Index, string Path)>();
+        var appIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var launcherQuery = new LauncherQuery(Query.Text);
         // A provider's own keyword (« pp … ») gives it the whole launcher; the files mode belongs to the file search.
         var claimant = filesOnly ? null : providers.Claimant(launcherQuery, AppLog.Write);
@@ -409,39 +456,42 @@ public partial class LauncherWindow : Window
             : claimant != null ? new List<IAsyncLauncherProvider>() : providers.AsyncProviders.ToList();
         bool builtInFiles = claimant == null && !providers.Has(LauncherProviderIds.Files);
         searchingFiles = builtInFiles && query.Length >= 2 || slow.Any(p => query.Length >= p.MinimumQueryLength);
-        void AddProvided(LauncherItem item)
+        void Add(Row row)
         {
-            var row = WithCachedIcon(ProviderRow(item));
-            if (row.IconPath is { } iconPath && row.Icon == null && !icons.ContainsKey(iconPath)) appIcons.Add((rows.Count, iconPath));
+            row = WithCachedIcon(row);
+            if (row.IconPath is { } iconPath && row.Icon == null && !icons.ContainsKey(iconPath)) appIcons.Add(iconPath);
             rows.Add(row);
         }
         if (claimant != null)
         {
-            foreach (var item in LauncherProviderRegistry.SearchScoped(claimant, launcherQuery, AppLog.Write)) AddProvided(item);
+            foreach (var item in LauncherProviderRegistry.SearchScoped(claimant, launcherQuery, AppLog.Write)) Add(ProviderRow(item));
         }
         else if (!filesOnly)
         {
             // A registered "calculator" provider replaces the built-in row (LauncherProviderIds).
             if (query.Length > 0 && !providers.Has(LauncherProviderIds.Calculator) && Calculator.Evaluate(query) is { } value)
-                rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF",
-                    Actions(value, new LauncherAction("Copier le résultat", invocation => invocation.CopyText(value))), Category: "Calculatrice"));
+                Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF",
+                    Actions(value, new LauncherAction("Copier le résultat", invocation => invocation.CopyText(value))), Category: LauncherRanking.CalculatorCategory));
             foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, query)))
-                if (LauncherSearch.Score(tool.Name, query) > 0)
-                    rows.Add(new(tool.Name, "Commande", "\uE756",
-                        Actions(tool.Name, new LauncherAction("Exécuter", _ => tools.Execute(tool.Id), KeepOpen: tool.Id == "files")), Category: "Commandes"));
+                if (LauncherSearch.Score(tool.Name, query) > 0) Add(ToolRow(tool));
             var applications = apps.Search(query).ToList();
             var bestApplication = applications.Count == 0 ? 0 : LauncherSearch.Score(applications[0].DisplayName, query);
             var (beforeApplications, afterApplications) = LauncherArrangement.Split(
                 providers.Search(launcherQuery, AppLog.Write), launcherQuery, bestApplication);
-            foreach (var item in beforeApplications) AddProvided(item);
-            foreach (var app in applications)
+            foreach (var item in beforeApplications) Add(ProviderRow(item));
+            foreach (var app in applications) Add(AppRow(app));
+            foreach (var item in afterApplications) Add(ProviderRow(item));
+            // The person's own order: ranking by use, then an alias typed exactly, or the favourites and frequents at home.
+            var arranged = LauncherRanking.Arrange(rows, row => row.IsPrivate ? null : row.Id, row => row.Section, row => row.Name, query, memory);
+            var personal = query.Length == 0 ? HomeRows() : AliasRows(query);
+            if (personal.Count > 0 || !ReferenceEquals(arranged, rows))
             {
-                var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
-                if (!icons.TryGetValue(path, out var icon)) appIcons.Add((rows.Count, path));
-                rows.Add(new(app.DisplayName, "Application", icon == null ? "\uECAA" : "",
-                    Actions(app.DisplayName, new LauncherAction("Ouvrir", _ => apps.Launch(app))), icon));
+                var shown = personal.Select(row => row.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+                var rest = arranged.Where(row => row.Id is null || !shown.Contains(row.Id)).ToList();
+                rows.Clear();
+                foreach (var row in personal) Add(row);
+                rows.AddRange(rest);
             }
-            foreach (var item in afterApplications) AddProvided(item);
         }
         // Slow rows (files, then the slow providers in order) always come last, whatever order they arrive in.
         var slowStart = rows.Count;
@@ -487,9 +537,10 @@ public partial class LauncherWindow : Window
             string? category = null;
             for (int i = 0; i < rows.Count; i++)
             {
-                var heading = category != rows[i].Category ? rows[i].Category : "";
+                var group = rows[i].Section;
+                var heading = category != group ? group : "";
                 if (rows[i].Heading != heading) rows[i] = rows[i] with { Heading = heading };
-                category = rows[i].Category;
+                category = group;
             }
         }
 
@@ -505,12 +556,15 @@ public partial class LauncherWindow : Window
 
         async Task LoadIcons()
         {
-            foreach (var (index, path) in appIcons)
+            foreach (var path in appIcons)
             {
                 var image = await Task.Run(() => ShellIcon.Load(path), token);
                 token.ThrowIfCancellationRequested();
                 icons[path] = image;
-                if (image != null) rows[index] = rows[index] with { Icon = image, Glyph = "" };
+                if (image == null) continue;
+                for (int i = 0; i < rows.Count; i++)
+                    if (rows[i].Icon == null && string.Equals(rows[i].IconPath, path, StringComparison.OrdinalIgnoreCase))
+                        rows[i] = rows[i] with { Icon = image, Glyph = "" };
             }
             if (appIcons.Count > 0) UpdateResults();
         }
@@ -521,12 +575,7 @@ public partial class LauncherWindow : Window
             await Task.Delay(140, token);
             var matches = await files.Search(query, token);
             token.ThrowIfCancellationRequested();
-            fileRows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
-                Actions(f.Name,
-                    new LauncherAction("Ouvrir", _ => f.Open()),
-                    new LauncherAction("Afficher l’emplacement", _ => f.Reveal()) { Glyph = "\uE838" },
-                    new LauncherAction("Copier le chemin", invocation => invocation.CopyText(f.Path)) { Shortcut = LauncherShortcut.CopyMore }),
-                Category: "Fichiers et dossiers")));
+            fileRows.AddRange(matches.Select(FileRow));
             RebuildSlowRows();
             UpdateResults();
         }
@@ -556,6 +605,380 @@ public partial class LauncherWindow : Window
     /// <summary>The row with its provider picture when it is already loaded (a local file, never a URL).</summary>
     private Row WithCachedIcon(Row row) =>
         row.IconPath is { } path && icons.TryGetValue(path, out var cached) && cached != null ? row with { Icon = cached, Glyph = "" } : row;
+
+    // MARK: - Rows
+
+    private Row ToolRow(LocalTool tool) =>
+        new(tool.Name, "Commande", "\uE756",
+            Actions(tool.Name, new LauncherAction("Exécuter", _ => tools.Execute(tool.Id),
+                KeepOpen: tool.Id == "files" || tool.Id.StartsWith("launcher.", StringComparison.Ordinal))), Category: "Commandes")
+        { Id = "tools:" + tool.Id };
+
+    private Row AppRow(DesktopAppTarget app)
+    {
+        var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
+        icons.TryGetValue(path, out var icon);
+        return new(app.DisplayName, "Application", icon == null ? "\uECAA" : "",
+            Actions(app.DisplayName, new LauncherAction("Ouvrir", _ => apps.Launch(app))), icon) { Id = "apps:" + path, IconPath = path };
+    }
+
+    private static Row FileRow(LauncherFile f) =>
+        new(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
+            Actions(f.Name,
+                new LauncherAction("Ouvrir", _ => f.Open()),
+                new LauncherAction("Afficher l’emplacement", _ => f.Reveal()) { Glyph = "\uE838" },
+                new LauncherAction("Copier le chemin", invocation => invocation.CopyText(f.Path)) { Shortcut = LauncherShortcut.CopyMore }),
+            Category: "Fichiers et dossiers")
+        { Id = LauncherProviderIds.Files + ":" + f.Path };
+
+    /// <summary>The home view's own rows: the favourites in the order they were added, then the most used rows.</summary>
+    private List<Row> HomeRows()
+    {
+        var home = new List<Row>();
+        foreach (var favorite in memory.Favorites.Take(HomeFavoriteCount))
+            home.Add((Recall(favorite) ?? Missing(favorite)) with { Group = "Favoris" });
+        foreach (var frequent in memory.Frequent(HomeFrequentCount * 2))
+        {
+            if (home.Count(row => row.Group == "Fréquents") >= HomeFrequentCount) break;
+            if (Recall(frequent) is { } row) home.Add(row with { Group = "Fréquents" });
+        }
+        return home;
+    }
+
+    /// <summary>The row whose alias is exactly what was typed, shown first.</summary>
+    private List<Row> AliasRows(string query) =>
+        memory.ByAlias(query) is { } named && Recall(named) is { } row ? new List<Row> { row with { Group = $"Alias « {named.Alias} »" } } : new List<Row>();
+
+    /// <summary>
+    /// A remembered row as it is now, found again through its source: the applications, the commands, the files, or the
+    /// provider named by its id's prefix (searched with the remembered title). A slow provider's row is found when it runs.
+    /// </summary>
+    private Row? Recall(LauncherMemory remembered)
+    {
+        var key = remembered.Key;
+        var prefix = key.Split(':', 2)[0];
+        try
+        {
+            switch (prefix)
+            {
+                case "apps":
+                    return apps.Search(remembered.Title).Select(AppRow).FirstOrDefault(row => row.Id == key);
+                case "tools":
+                    return tools.Tools.FirstOrDefault(tool => "tools:" + tool.Id == key) is { } tool ? ToolRow(tool) : null;
+                case LauncherProviderIds.Files when !providers.Has(LauncherProviderIds.Files):
+                    var path = key[(prefix.Length + 1)..];
+                    if (Directory.Exists(path)) return FileRow(new LauncherFile(path, "Dossier"));
+                    return File.Exists(path) ? FileRow(new LauncherFile(path, Path.GetExtension(path))) : null;
+            }
+            if (providers.AsyncProviders.FirstOrDefault(provider => provider.Id == prefix) is { } slow) return LateRow(remembered, slow);
+            var query = new LauncherQuery(remembered.Title);
+            var named = providers.Providers.Where(provider => provider.Id == prefix).ToList();
+            foreach (var provider in named.Count > 0 ? named : providers.Providers)
+                if (provider.Search(query).FirstOrDefault(item => item.Id == key) is { } item)
+                    return item.IsPrivate ? null : ProviderRow(item);
+        }
+        catch (Exception error) { AppLog.Write($"launcher: recall {prefix} failed: {error.GetType().Name}: {error.Message}"); }
+        return null;
+    }
+
+    /// <summary>A slow provider's remembered row: shown at once from memory, found again only when it is run.</summary>
+    private Row LateRow(LauncherMemory remembered, IAsyncLauncherProvider provider)
+    {
+        var open = new LauncherAction("Ouvrir", invocation => _ = RunLateAsync(provider, remembered, invocation));
+        return new Row(remembered.Title, remembered.Subtitle, remembered.Glyph.Length > 0 ? remembered.Glyph : "\uE8A5",
+            Actions(remembered.Title, open), Category: remembered.Category.Length > 0 ? remembered.Category : "Résultats") { Id = remembered.Key };
+    }
+
+    private static async Task RunLateAsync(IAsyncLauncherProvider provider, LauncherMemory remembered, LauncherInvocation invocation)
+    {
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var found = await Task.Run(() => provider.SearchAsync(new LauncherQuery(remembered.Title), timeout.Token), timeout.Token);
+            if (found.FirstOrDefault(item => item.Id == remembered.Key) is { } item) item.Primary.Run(invocation);
+            else AppLog.Write($"launcher: remembered {provider.Id} row no longer found");
+        }
+        catch (Exception error) { AppLog.Write($"launcher: remembered {provider.Id} row failed: {error.GetType().Name}: {error.Message}"); }
+    }
+
+    /// <summary>A favourite whose source cannot find it now (a module still loading, a deleted file): kept, and explained.</summary>
+    private static Row Missing(LauncherMemory remembered) =>
+        new(remembered.Title, "Introuvable pour le moment · Ctrl + K pour le retirer des favoris", remembered.Glyph.Length > 0 ? remembered.Glyph : "\uE783",
+            Actions(remembered.Title, new LauncherAction("Ouvrir", _ => { }, KeepOpen: true)
+            {
+                Done = $"« {remembered.Title} » est introuvable pour le moment. Ctrl + K pour le retirer des favoris.",
+            }), Category: remembered.Category)
+        { Id = remembered.Key };
+
+    private static LauncherSeen Seen(Row row) => new(row.Id ?? "", row.Name, row.Detail, row.Glyph, row.Category);
+
+    /// <summary>Counts a real use (an action that closed the launcher), never a deletion or a private row.</summary>
+    private void Remember(Row row, LauncherMenuEntry entry)
+    {
+        if (row.Id is null || row.IsPrivate || entry.IsDestructive) return;
+        try { memory.RecordUse(Seen(row)); }
+        catch (Exception error) { AppLog.Write($"launcher: use not recorded: {error.GetType().Name}"); }
+    }
+
+    // MARK: - The launcher's own actions (favourites, alias, shortcut)
+
+    /// <summary>The row's Ctrl + K menu: the module's actions, then the launcher's own, the destructive ones still last.</summary>
+    private IReadOnlyList<LauncherMenuEntry> MenuFor(Row row)
+    {
+        if (row.Id is not { } id || row.IsPrivate) return row.Menu;
+        inlineActions.Clear();
+        var remembered = memory.Find(id);
+        var seen = Seen(row);
+        bool moduleFavorite = row.Menu.Any(entry => entry.Shortcut == LauncherShortcut.Favorite);
+        bool favorite = remembered?.IsFavorite == true;
+        var favoriteTitle = (favorite ? "Retirer des favoris" : "Ajouter aux favoris") + (moduleFavorite ? " du lanceur" : "");
+        var own = new List<LauncherMenuEntry>
+        {
+            Own(new LauncherAction(favoriteTitle, _ => memory.ToggleFavorite(seen), KeepOpen: true)
+                {
+                    Done = favorite ? "Retiré des favoris du lanceur." : "Ajouté aux favoris : il s’affiche à l’ouverture du lanceur.",
+                }, moduleFavorite ? LauncherShortcut.None : LauncherShortcut.Favorite, favorite ? "\uE735" : "\uE734"),
+            Own(Inline(remembered?.Alias is { } alias ? $"Modifier l’alias « {alias} »…" : "Définir un alias…", () => OpenPrompt(row, PromptKind.Alias)),
+                LauncherShortcut.None, "\uE8EC"),
+            Own(Inline(remembered?.Hotkey is { } hotkey
+                    ? $"Modifier le raccourci global ({hotkey.Label}{(hotkeyIds.ContainsKey(id) ? "" : ", indisponible")})…"
+                    : "Attribuer un raccourci global…", () => OpenPrompt(row, PromptKind.Hotkey)),
+                LauncherShortcut.None, "\uE765"),
+        };
+        if (remembered?.Uses > 0)
+            own.Add(Own(new LauncherAction("Retirer des fréquents", _ => memory.ForgetUse(id), KeepOpen: true) { Done = "Retiré des fréquents." },
+                LauncherShortcut.None, "\uE81C"));
+        var menu = row.Menu.ToList();
+        var destructive = menu.FindIndex(entry => entry.IsDestructive);
+        menu.InsertRange(destructive < 0 ? menu.Count : destructive, own);
+        return menu;
+
+        static LauncherMenuEntry Own(LauncherAction action, LauncherShortcut shortcut, string glyph) => new(action, shortcut, glyph, null, false);
+    }
+
+    private LauncherAction Inline(string hint, Action open)
+    {
+        var action = new LauncherAction(hint, _ => open(), KeepOpen: true);
+        inlineActions.Add(action);
+        return action;
+    }
+
+    internal bool PromptOpen => prompt != null;
+
+    internal LauncherPersonalization Personalization => memory;
+
+    /// <summary>The alias or shortcut dialog, in place of the action menu, for the same row.</summary>
+    private void OpenPrompt(Row row, PromptKind kind)
+    {
+        if (row.Id is not { } id) return;
+        var remembered = memory.Find(id);
+        menuRow = row;
+        prompt = (row, kind);
+        ActionList.Visibility = Visibility.Collapsed;
+        ActionMessage.Visibility = Visibility.Visible;
+        ActionMessage.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Text.Secondary");
+        if (kind == PromptKind.Alias)
+        {
+            ActionTitle.Text = $"Alias de « {row.Name} »";
+            ActionFilter.IsReadOnly = false;
+            ActionFilterHint.Text = "Un mot court, par exemple « vs »";
+            ActionFilter.Text = remembered?.Alias ?? "";
+            ActionFilter.SelectAll();
+            ActionMessage.Text = "Tapez cet alias dans le lanceur pour trouver ce résultat en premier. Entrée enregistre, un champ vide retire l’alias.";
+            System.Windows.Automation.AutomationProperties.SetName(ActionFilter, "Alias");
+        }
+        else
+        {
+            ActionTitle.Text = $"Raccourci global de « {row.Name} »";
+            ActionFilter.IsReadOnly = true;
+            ActionFilterHint.Text = "Appuyez sur la combinaison…";
+            capturedHotkey = remembered?.Hotkey;
+            ActionFilter.Text = capturedHotkey?.Label ?? "";
+            ActionMessage.Text = "Il lance l’action principale depuis n’importe quelle application. Ctrl + Alt + une lettre est conseillé. "
+                + "Entrée enregistre, Suppr retire le raccourci.";
+            System.Windows.Automation.AutomationProperties.SetName(ActionFilter, "Raccourci global");
+        }
+        ActionFilterHint.Visibility = ActionFilter.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        ActionPanel.Visibility = Visibility.Visible;
+        ActionFilter.Focus();
+    }
+
+    private void ClosePrompt()
+    {
+        if (prompt == null) return;
+        prompt = null;
+        capturedHotkey = null;
+        ActionList.Visibility = Visibility.Visible;
+        ActionMessage.Visibility = Visibility.Collapsed;
+        ActionFilter.IsReadOnly = false;
+        ActionFilterHint.Text = "Rechercher une action…";
+        System.Windows.Automation.AutomationProperties.SetName(ActionFilter, "Rechercher une action");
+    }
+
+    private void PromptProblem(string text)
+    {
+        ActionMessage.Text = text;
+        ActionMessage.SetResourceReference(TextBlock.ForegroundProperty, "Launcher.Danger");
+        UIElementAutomationPeer.FromElement(ActionMessage)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void OnPromptKey(KeyEventArgs e, Key key, Row row, PromptKind kind)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (key == Key.Escape && modifiers == ModifierKeys.None)
+        {
+            // One level back: the action menu of the same row.
+            e.Handled = true;
+            CloseActionMenu(focusQuery: false);
+            OpenActionMenu();
+            return;
+        }
+        if (kind == PromptKind.Alias)
+        {
+            if (key != Key.Enter || modifiers != ModifierKeys.None) return;
+            e.Handled = true;
+            var typed = ActionFilter.Text;
+            if (memory.SetAlias(Seen(row), typed) is { } problem) { PromptProblem(problem); return; }
+            var alias = LauncherPersonalization.NormalizeAlias(typed);
+            Saved(alias.Length == 0 ? "Alias retiré." : $"Alias « {alias} » enregistré : tapez-le dans le lanceur.");
+            return;
+        }
+
+        // The shortcut dialog takes every key: it records the combination instead of typing.
+        e.Handled = true;
+        if (modifiers == ModifierKeys.None && key == Key.Enter) { SaveHotkey(row); return; }
+        if (modifiers == ModifierKeys.None && key is Key.Delete or Key.Back)
+        {
+            capturedHotkey = null;
+            ActionFilter.Text = "";
+            ActionFilterHint.Visibility = Visibility.Visible;
+            ActionMessage.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Text.Secondary");
+            ActionMessage.Text = memory.Find(row.Id!)?.Hotkey is null ? "Aucun raccourci." : "Entrée retire le raccourci.";
+            return;
+        }
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            // Modifiers alone: show what is held so far (« Ctrl + Alt + … »).
+            var held = ToHotkeyModifiers(modifiers);
+            var label = new LauncherHotkey(held, 0).Label;
+            ActionFilter.Text = held == LauncherHotkeyModifiers.None ? "" : label[..label.LastIndexOf(" + ", StringComparison.Ordinal)] + " + …";
+            ActionFilterHint.Visibility = ActionFilter.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+            return;
+        }
+        if (key == Key.Tab && modifiers == ModifierKeys.None) return;
+        var hotkey = new LauncherHotkey(ToHotkeyModifiers(modifiers), KeyInterop.VirtualKeyFromKey(key));
+        ActionFilter.Text = hotkey.Label;
+        ActionFilterHint.Visibility = Visibility.Hidden;
+        if (LauncherHotkeys.Check(hotkey, memory.HotkeyOwners(row.Id)) is { } refused)
+        {
+            capturedHotkey = null;
+            PromptProblem(refused);
+            return;
+        }
+        capturedHotkey = hotkey;
+        ActionMessage.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Text.Secondary");
+        ActionMessage.Text = $"{hotkey.Label} est libre ici. Entrée l’enregistre.";
+    }
+
+    private void SaveHotkey(Row row)
+    {
+        var id = row.Id!;
+        var current = memory.Find(id)?.Hotkey;
+        var wanted = capturedHotkey;
+        if (wanted == null && ActionFilter.Text.Length > 0) { PromptProblem("Choisissez une autre combinaison, ou Suppr pour n’en mettre aucune."); return; }
+        if (wanted == current && (wanted == null || hotkeyIds.ContainsKey(id))) { Saved(wanted == null ? "Aucun raccourci." : $"Raccourci {wanted.Label} conservé."); return; }
+        // Windows has the last word: the combination is registered before it is saved.
+        UnregisterItemHotkey(id);
+        if (wanted != null && !RegisterItemHotkey(id, wanted))
+        {
+            if (current != null) RegisterItemHotkey(id, current);
+            PromptProblem(LauncherHotkeys.RefusedByWindows(wanted));
+            return;
+        }
+        if (memory.SetHotkey(Seen(row), wanted) is { } problem)
+        {
+            UnregisterItemHotkey(id);
+            if (current != null) RegisterItemHotkey(id, current);
+            PromptProblem(problem);
+            return;
+        }
+        Saved(wanted == null ? "Raccourci global retiré." : $"{wanted.Label} lance maintenant « {row.Name} », partout dans Windows.");
+    }
+
+    /// <summary>Back to the results, on the same row, with the sentence in the status line.</summary>
+    private void Saved(string sentence)
+    {
+        var row = prompt?.Row;
+        CloseActionMenu(focusQuery: true);
+        reselectId = row?.Id;
+        reselectIndex = Math.Max(0, Results.SelectedIndex);
+        notice = sentence;
+        Refresh();
+    }
+
+    private static LauncherHotkeyModifiers ToHotkeyModifiers(ModifierKeys modifiers) =>
+        (modifiers.HasFlag(ModifierKeys.Alt) ? LauncherHotkeyModifiers.Alt : 0)
+        | (modifiers.HasFlag(ModifierKeys.Control) ? LauncherHotkeyModifiers.Control : 0)
+        | (modifiers.HasFlag(ModifierKeys.Shift) ? LauncherHotkeyModifiers.Shift : 0)
+        | (modifiers.HasFlag(ModifierKeys.Windows) ? LauncherHotkeyModifiers.Windows : 0);
+
+    // MARK: - Personal global shortcuts
+
+    private void RegisterSavedHotkeys()
+    {
+        foreach (var remembered in memory.WithHotkeys)
+            if (!RegisterItemHotkey(remembered.Key, remembered.Hotkey!))
+                AppLog.Write($"launcher: personal shortcut {remembered.Hotkey!.Label} refused by Windows ({Marshal.GetLastWin32Error()})");
+    }
+
+    private bool RegisterItemHotkey(string key, LauncherHotkey hotkey)
+    {
+        var id = nextHotkeyId++;
+        if (!RegisterHotKey(handle, id, (uint)hotkey.Modifiers | 0x4000, (uint)hotkey.VirtualKey)) return false;
+        hotkeyIds[key] = id;
+        return true;
+    }
+
+    private void UnregisterItemHotkey(string key)
+    {
+        if (!hotkeyIds.Remove(key, out var id)) return;
+        UnregisterHotKey(handle, id);
+    }
+
+    internal IReadOnlyCollection<string> RegisteredItemHotkeys => hotkeyIds.Keys;
+
+    /// <summary>A personal shortcut pressed anywhere: the row's main action, for the window that is in front.</summary>
+    private void OnItemHotkey(string key)
+    {
+        if (memory.Find(key) is not { } remembered) return;
+        // While the shortcut dialog listens, the key says who already has it instead of running.
+        if (prompt is { Kind: PromptKind.Hotkey })
+        {
+            ActionFilter.Text = remembered.Hotkey?.Label ?? "";
+            capturedHotkey = null;
+            PromptProblem($"{remembered.Hotkey?.Label} est déjà le raccourci de « {remembered.Title} ».");
+            return;
+        }
+        if (Recall(remembered) is not { } row)
+        {
+            AppLog.Write($"launcher: personal shortcut for a row that is not found now");
+            if (!IsVisible) Toggle();
+            ShowNotice($"« {remembered.Title} » est introuvable pour le moment.");
+            return;
+        }
+        var entry = row.Menu[0];
+        if (entry.Action.KeepOpen || entry.Confirm != null)
+        {
+            // An action that needs the launcher (a mode, a question) opens it first.
+            if (!IsVisible) Toggle();
+            Run(row, entry);
+            return;
+        }
+        var target = NativeMethods.GetForegroundWindow();
+        Remember(row, entry);
+        try { entry.Action.Run(new LauncherInvocation(target, new LauncherQuery("")) { CopyText = CopyToClipboard }); }
+        catch (Exception error) { AppLog.Write($"launcher: personal shortcut failed: {error.GetType().Name}: {error.Message}"); }
+    }
 
     // MARK: - Preview
 
@@ -664,6 +1087,7 @@ public partial class LauncherWindow : Window
             Id = item.Id,
             Preview = item.Preview,
             LoadPreview = item.LoadPreview,
+            IsPrivate = item.IsPrivate,
             IconPath = item.IconPath is { Length: > 0 } path && !path.Contains("://", StringComparison.Ordinal) ? path : null,
         };
 
@@ -678,6 +1102,7 @@ public partial class LauncherWindow : Window
         if (shortcutMenu.IsOpen) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (confirmation != null) { OnConfirmationKey(e, key); return; }
+        if (prompt is { } asking) { OnPromptKey(e, key, asking.Row, asking.Kind); return; }
         var modifiers = Keyboard.Modifiers;
         bool control = modifiers.HasFlag(ModifierKeys.Control), shift = modifiers.HasFlag(ModifierKeys.Shift), alt = modifiers.HasFlag(ModifierKeys.Alt);
         var virtualKey = KeyInterop.VirtualKeyFromKey(key);
@@ -704,7 +1129,7 @@ public partial class LauncherWindow : Window
             }
             var (menuCommand, menuShortcut) = LauncherActions.Resolve(virtualKey, control, shift, alt, ActionFilter.SelectionLength > 0);
             if (menuCommand == LauncherKeyCommand.ToggleMenu) { CloseActionMenu(); e.Handled = true; return; }
-            if (menuCommand == LauncherKeyCommand.Shortcut && LauncherActions.Find(openRow.Menu, menuShortcut) is { } direct)
+            if (menuCommand == LauncherKeyCommand.Shortcut && LauncherActions.Find(menuEntries, menuShortcut) is { } direct)
             {
                 e.Handled = true;
                 Run(openRow, direct);
@@ -734,10 +1159,10 @@ public partial class LauncherWindow : Window
         // Enter on the shortcut button opens its own menu.
         if (shortcut is LauncherShortcut.Primary or LauncherShortcut.Secondary && Shortcut.IsKeyboardFocused) return;
         // Ctrl + Y stays the search field's redo on rows without a full preview.
-        if (shortcut == LauncherShortcut.Preview && (Results.SelectedItem is not Row previewed || LauncherActions.Find(previewed.Menu, shortcut) == null)) return;
+        if (shortcut == LauncherShortcut.Preview && (Results.SelectedItem is not Row previewed || LauncherActions.Find(MenuFor(previewed), shortcut) == null)) return;
         e.Handled = true;
         if (Results.SelectedItem is not Row row || closing) return;
-        if (LauncherActions.Find(row.Menu, shortcut) is { } entry) Run(row, entry);
+        if (LauncherActions.Find(MenuFor(row), shortcut) is { } entry) Run(row, entry);
         else if (shortcut is not (LauncherShortcut.Primary or LauncherShortcut.Secondary))
             ShowNotice($"Aucune action {LauncherActions.Label(shortcut)} pour « {row.Name} ». Ctrl + K affiche les actions possibles.");
     }
@@ -781,6 +1206,7 @@ public partial class LauncherWindow : Window
         if (closing || confirmation != null) return;
         if (Results.SelectedItem is not Row row) { ShowNotice("Sélectionnez d’abord un résultat."); return; }
         menuRow = row;
+        menuEntries = MenuFor(row);
         ActionTitle.Text = row.Name;
         ActionFilter.Text = "";
         FilterActions();
@@ -791,8 +1217,8 @@ public partial class LauncherWindow : Window
     private void FilterActions()
     {
         ActionFilterHint.Visibility = ActionFilter.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
-        if (menuRow is null) return;
-        var entries = LauncherActions.Filter(menuRow.Menu, ActionFilter.Text);
+        if (menuRow is null || prompt != null) return;
+        var entries = LauncherActions.Filter(menuEntries, ActionFilter.Text);
         ActionList.ItemsSource = entries;
         ActionList.SelectedIndex = entries.Count > 0 ? 0 : -1;
     }
@@ -802,7 +1228,9 @@ public partial class LauncherWindow : Window
         if (!ActionMenuOpen) return;
         ActionPanel.Visibility = Visibility.Collapsed;
         menuRow = null;
+        menuEntries = [];
         ActionList.ItemsSource = null;
+        ClosePrompt();
         if (focusQuery && IsVisible) Query.Focus();
     }
 
@@ -818,6 +1246,13 @@ public partial class LauncherWindow : Window
     {
         if (closing) return;
         if (entry.Confirm is { } question) { Ask(row, entry, question); return; }
+        // The launcher's own dialogs (alias, shortcut) open in place of the menu.
+        if (inlineActions.Contains(entry.Action))
+        {
+            CloseActionMenu(focusQuery: false);
+            entry.Action.Run(new LauncherInvocation(previous, new LauncherQuery(Query.Text)));
+            return;
+        }
         RunNow(row, entry);
     }
 
@@ -862,13 +1297,15 @@ public partial class LauncherWindow : Window
         {
             if (action.KeepOpen)
             {
+                notice = null;
                 action.Run(invocation);
+                var said = notice;
                 if (row.Id is { } id)
                 {
                     // The item changed (a star, a pin, a deletion): search again, on the same row.
                     reselectId = id;
                     reselectIndex = Math.Max(0, Results.SelectedIndex);
-                    notice = action.Done;
+                    notice = action.Done ?? said;
                     Refresh();
                 }
                 else if (action.Done is { } done) ShowNotice(done);
@@ -878,6 +1315,7 @@ public partial class LauncherWindow : Window
             Cancel();
             Hide();
             SetForegroundWindow(previous);
+            Remember(row, entry);
             action.Run(invocation);
         }
         catch (Exception e) { Show(); Activate(); Status.Text = e.Message; }

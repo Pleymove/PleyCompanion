@@ -131,7 +131,7 @@
       <TextBlock x:Name="PreviewTitle" FontSize="{StaticResource Pley.Type.Body}" FontWeight="SemiBold" Foreground="{DynamicResource Pley.Text}"
        TextTrimming="CharacterEllipsis"/>
       <Border Grid.Row="1" x:Name="PreviewImageFrame" Visibility="Collapsed" Margin="0,10,0,0" CornerRadius="6" BorderThickness="1"
-       BorderBrush="{DynamicResource Pley.Border.Hairline}" HorizontalAlignment="Left">
+       BorderBrush="{DynamicResource Pley.Border}" HorizontalAlignment="Left">
        <Image x:Name="PreviewImage" MaxHeight="150" Stretch="Uniform" AutomationProperties.Name="Image de l’aperçu"/>
       </Border>
       <ScrollViewer Grid.Row="2" x:Name="PreviewScroll" Margin="0,10,0,0" Focusable="False" VerticalScrollBarVisibility="Auto"
@@ -229,6 +229,9 @@
        </ControlTemplate></Setter.Value></Setter>
       </Style></ListBox.ItemContainerStyle>
      </ListBox>
+     <!-- The alias and shortcut dialogs (Ctrl + K) use the panel's field; this line explains, or says what is wrong. -->
+     <TextBlock Grid.Row="1" x:Name="ActionMessage" Visibility="Collapsed" Margin="14,2,14,12" FontSize="12" LineHeight="18" TextWrapping="Wrap"
+      Foreground="{DynamicResource Pley.Text.Secondary}" AutomationProperties.LiveSetting="Polite"/>
      <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}">
       <Grid Margin="14,0">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
