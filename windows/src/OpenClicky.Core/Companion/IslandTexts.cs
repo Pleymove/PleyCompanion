@@ -57,6 +57,7 @@ public static class IslandTexts
     public const string MarkAreaKey = "island.panel.markArea";
     public const string HandsFreeOnKey = "island.panel.handsFreeOn";
     public const string PinnedKey = "island.panel.pinned";
+    public const string ScreenPausedKey = "island.panel.screenPaused";
     public const string PermissionLaterKey = "island.card.later";
     public const string PermissionLaterToolTipKey = "island.card.laterToolTip";
     public const string ConnectKey = "island.card.connect";
@@ -88,6 +89,7 @@ public static class IslandTexts
         [MarkAreaKey] = "Entourer une partie de l’écran pour poser une question",
         [HandsFreeOnKey] = "Écoute continue activée",
         [PinnedKey] = "Encoche épinglée : cliquez ailleurs ou sur la poignée pour la fermer",
+        [ScreenPausedKey] = "Pley ne regarde pas l’écran",
         [PermissionLaterKey] = "plus tard",
         [PermissionLaterToolTipKey] = "Masquer ces cartes jusqu’au prochain démarrage de PleyCompanion",
         [ConnectKey] = "connecter",

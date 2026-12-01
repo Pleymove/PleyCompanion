@@ -9,6 +9,8 @@ Les quatre recommandations de la spécification de mission sont appliquées :
 3. **Pastille d’état** de 6 DIP sur la poignée fermée : violette quand le résultat d’un agent attend (ouvrir le panneau la fait disparaître), ambre quand quelque chose demande Pierre (moteur de dictée bloqué). Rien sinon.
 4. **Ombre portée** (opacité 0,35, flou 18, décalage 4) sous l’encoche ouverte (panneau, saisie, connexion, autorisation, visite), sans ombre sur le verre ni en contraste élevé ; la marge de la fenêtre passe de 16 à 24 DIP pour la contenir. Son coût est mesuré par la sonde (images et CPU au repos).
 
+En plus : un **œil barré** à côté de l’état du panneau ouvert quand Pley ne regarde pas l’écran (préférence `screen.paused` de la confidentialité de l’écran, basculée dans Paramètres > Confidentialité > Écran ou depuis la zone de notification). L’encoche ne fait que la lire.
+
 ## Ce qui change
 
 | Partie | Fichier | Rôle |

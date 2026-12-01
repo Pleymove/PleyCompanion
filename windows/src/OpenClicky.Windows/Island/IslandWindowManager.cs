@@ -81,6 +81,8 @@ public sealed class IslandWindowManager : IDisposable
             IslandLooks.MoveToGraphiteOnce(preferences);
             appearance = new IslandAppearanceSettings(preferences);
             componentSettingsObservations.Add(appearance.Observe(() => dispatcher.BeginInvoke(ApplyAppearance)));
+            // Screen privacy (0.13.2): a closed eye in the open panel while Pley does not look at the screen.
+            componentSettingsObservations.Add(preferences.Observe(IslandModel.ScreenPausedPreferenceKey, () => dispatcher.BeginInvoke(ApplyScreenPaused)));
         }
         // The playing track is a moment of its own (Now playing on and something plays).
         MediaIslandView.Store.Changed += OnMediaChanged;
@@ -233,6 +235,7 @@ public sealed class IslandWindowManager : IDisposable
                 model.PeekDirection = appearance.PeekDirection;
             }
             model.Badge = badgeTracker.Current(hub.EngineWarning is not null || hub.EngineBlockedPillLabel is not null);
+            model.IsScreenPaused = IsScreenPaused;
             model.SetBusy(hub.IsBusy);
             model.SetSpeaking(hub.IsSpeaking);
             model.SetCompactDetailLine(hub.HasCompactDetailLine);
@@ -305,6 +308,14 @@ public sealed class IslandWindowManager : IDisposable
 
     /// <summary>A finished agent's result waits until a panel opens (violet); the dictation engine that cannot run needs
     /// the person (amber).</summary>
+    private bool IsScreenPaused => preferences?.GetBool(IslandModel.ScreenPausedPreferenceKey) ?? false;
+
+    private void ApplyScreenPaused()
+    {
+        var paused = IsScreenPaused;
+        foreach (var instance in instances) instance.Model.IsScreenPaused = paused;
+    }
+
     private void UpdateBadges()
     {
         var isRunning = (hub.IslandContext.AgentActivityText ?? hub.AgentActivityText) is not null;

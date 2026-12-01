@@ -201,6 +201,7 @@ public sealed class IslandWindow : Window
             case nameof(IslandModel.IsSettlingGracefully):
                 break;
             case nameof(IslandModel.Badge):
+            case nameof(IslandModel.IsScreenPaused):
                 currentContent?.Refresh();
                 break;
         }

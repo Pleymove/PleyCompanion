@@ -237,6 +237,13 @@ public sealed partial class IslandModel : ObservableObject
     /// <summary>The handle's status dot (IslandStatusBadge.cs): an agent's result waits, or an action is needed.</summary>
     [ObservableProperty] private IslandBadge badge = IslandBadge.None;
 
+    /// <summary>The preference that pauses Pley's look at the screen (Settings → Privacy → Screen, and « Ne pas regarder
+    /// l’écran » in the tray menu). The same key as ScreenPrivacySettings.PausedKey (0.13.2); the island only reads it.</summary>
+    public const string ScreenPausedPreferenceKey = "screen.paused";
+
+    /// <summary>Pley does not look at the screen: the open panel shows a small closed eye beside its status.</summary>
+    [ObservableProperty] private bool isScreenPaused;
+
     /// <summary>The pointer rested until the gauge filled (true, with hovering), or left (false).</summary>
     public void SetRestOpen(bool open)
     {

@@ -890,6 +890,8 @@ internal sealed class FullPanelView : Grid, IIslandContent
     private readonly IslandEclatMark statusMark = new(12);
     /// <summary>A small violet dot beside the mark while the panel is pinned open (clicked): it stays until a click elsewhere.</summary>
     private readonly Ellipse pinDot = new() { Width = 5, Height = 5, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>A closed eye beside the status while Pley does not look at the screen (screen privacy, 0.13.2).</summary>
+    private readonly TextBlock screenPausedEye = IslandUi.Glyph(Icons.HidePointer, 11, DS.HUD.Text2Brush);
     private readonly TextBlock statusText;
     private readonly Grid voicePillHost = new();
 
@@ -954,6 +956,12 @@ internal sealed class FullPanelView : Grid, IIslandContent
         var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         status.Children.Add(pinDot);
         status.Children.Add(markHolder);
+        screenPausedEye.Margin = new Thickness(0, 0, 6, 0);
+        screenPausedEye.VerticalAlignment = VerticalAlignment.Center;
+        screenPausedEye.ToolTip = IslandTexts.Text(IslandTexts.ScreenPausedKey);
+        System.Windows.Automation.AutomationProperties.SetName(screenPausedEye, IslandTexts.Text(IslandTexts.ScreenPausedKey));
+        screenPausedEye.Visibility = model.IsScreenPaused ? Visibility.Visible : Visibility.Collapsed;
+        status.Children.Add(screenPausedEye);
         status.Children.Add(statusText);
         band.Children.Add(status);
         SetRow(band, 0);
@@ -1118,6 +1126,7 @@ internal sealed class FullPanelView : Grid, IIslandContent
     public void Tick()
     {
         pinDot.Visibility = model.IsPinnedOpen ? Visibility.Visible : Visibility.Collapsed;
+        screenPausedEye.Visibility = model.IsScreenPaused ? Visibility.Visible : Visibility.Collapsed;
         statusMark.Tick();
         slotContent?.Tick();
     }

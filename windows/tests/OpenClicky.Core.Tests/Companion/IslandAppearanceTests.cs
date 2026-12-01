@@ -97,4 +97,12 @@ public class IslandBadgeTests
         tracker.ObserveAgent("", "", isRunning: false);
         Assert.True(tracker.HasUnread);
     }
+
+    [Fact]
+    public void TheIslandReadsTheScreenPauseFromThePrivacySetting()
+    {
+        // The same key as ScreenPrivacySettings.PausedKey (Settings → Privacy → Screen, and the tray menu).
+        Assert.Equal("screen.paused", IslandModel.ScreenPausedPreferenceKey);
+        Assert.Equal("Pley ne regarde pas l’écran", IslandTexts.Text(IslandTexts.ScreenPausedKey));
+    }
 }

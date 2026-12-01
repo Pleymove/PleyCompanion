@@ -200,6 +200,7 @@ Refonte de l’encoche, sans changement de numéro de version ([dossier](docs/pr
 - **Graphite** par défaut, avec migration unique du style Noir hérité ; Verre et Fondu conservés avec une teinte graphite. Jetons `Pley.Island.*` ajoutés à `PleyPremium.xaml`, contraste élevé en couleurs système.
 - **Survol** : plus d’aperçu « click to open ». La poignée porte une jauge violette pendant le délai de la 0.12.9 (inchangé) ; un panneau fermé sous un pointeur immobile ne se rouvre pas tout seul. Avec l’ouverture au survol désactivée, seul un clic ouvre l’encoche.
 - **Pastille d’état** sur la poignée : violette pour un résultat d’agent non vu, ambre pour une action demandée.
+- **Écran en pause** : un œil barré à côté de l’état du panneau ouvert quand Pley ne regarde pas l’écran (préférence `screen.paused`).
 - **Finitions** : ombre portée, marque Éclat avec orbite pendant la réflexion, onde vocale violette, ressort sans rebond, textes en français. La boucle de rendu s’arrête au repos.
 - **Tests.** Core : `IslandAppearanceTests` (style, migration, pastille), `IslandHoverIntentTests`, `IslandTextsTests`, `IslandHomeLayoutTests`. CI : sonde `--pley-smoke-island` sur la 0.12.10 et cette version (artefact `windows-x64-island`, captures à 100, 125, 150 et 200 %, images et CPU au repos, temps d’ouverture, mémoire).
 
