@@ -215,6 +215,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             if (result.Outcome != OpenClicky.Core.ClipHistory.ClipDeliveryOutcome.Pasted) dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(result.Message));
         };
         providers.Register(clipHistory.LauncherProvider);
+        // Calculator: local parser only (no code is ever evaluated); replaces the built-in calculator row.
+        providers.Register(new OpenClicky.Core.Calculation.CalculatorLauncherProvider());
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
