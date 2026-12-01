@@ -1,0 +1,102 @@
+name: Windows x64 - required check
+
+# One stable check, "windows-required", that the protection of main can require on every pull request.
+#
+# windows-release.yml (build, Core tests, installer, upgrade and update tests) starts only when a pull
+# request touches Windows files. A required check that never starts stays "expected" for ever and would
+# block every other pull request, so that workflow cannot be required directly. This one starts on every
+# pull request and:
+#   - when no Windows file changed (same paths as windows-release.yml), succeeds at once: windows-release.yml
+#     does not run either;
+#   - otherwise waits for the windows-release.yml run of the same commit and takes its result: any failed,
+#     cancelled or timed-out job there fails this check. Nothing is retried, skipped or hidden.
+#
+# It never changes windows-release.yml, so the missions that add jobs or steps there are not disturbed, and
+# a new job there counts at once. After re-running windows-release.yml, re-run this check too.
+# Plan and branch protection: docs/gouvernance-github.md.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: windows-required-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  windows-required:
+    runs-on: ubuntu-latest
+    # The Windows jobs last at most 60 minutes each, plus the wait for a Windows runner.
+    timeout-minutes: 150
+    steps:
+      - name: Take the result of the Windows build and tests of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # The files of the pull request (renamed files under both names), as windows-release.yml's
+          # `paths` filter sees them.
+          files=""
+          page=1
+          while :; do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            [ -z "$batch" ] && break
+            files+="$batch"$'\n'
+            page=$((page + 1))
+          done
+          windows=$(printf '%s' "$files" | grep -E '^(windows/|\.github/workflows/windows-release\.yml$|LICENSE$)' || true)
+          if [ -z "$windows" ]; then
+            echo "No Windows file changed: windows-release.yml does not run for this pull request."
+            echo "Aucun fichier Windows modifié : pas de build Windows requis." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Windows files changed:"
+          printf '%s\n' "$windows" | head -20
+
+          # The run is created as soon as the pull request event arrives, even while it waits for a runner.
+          started=$(date +%s)
+          run_id=""
+          while :; do
+            run_id=$(gh api "repos/$REPO/actions/workflows/windows-release.yml/runs?event=pull_request&head_sha=$SHA&per_page=20" \
+              --jq '[.workflow_runs[]] | sort_by(.created_at) | last | .id // empty')
+            [ -n "$run_id" ] && break
+            if [ $(( $(date +%s) - started )) -gt 900 ]; then
+              echo "::error::No windows-release.yml run for $SHA after 15 minutes, although Windows files changed."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "windows-release.yml run: https://github.com/$REPO/actions/runs/$run_id"
+
+          while :; do
+            run=$(gh api "repos/$REPO/actions/runs/$run_id")
+            status=$(jq -r .status <<<"$run")
+            [ "$status" = completed ] && break
+            sleep 60
+          done
+          conclusion=$(jq -r .conclusion <<<"$run")
+          attempt=$(jq -r .run_attempt <<<"$run")
+
+          jobs=$(gh api "repos/$REPO/actions/runs/$run_id/attempts/$attempt/jobs?per_page=100" \
+            --jq '.jobs[] | "\(.name): \(.conclusion)"')
+          {
+            echo "### Build Windows : $conclusion"
+            echo "[Run windows-release.yml](https://github.com/$REPO/actions/runs/$run_id) (tentative $attempt)"
+            printf '%s\n' "$jobs" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$jobs"
+
+          if [ "$conclusion" != success ]; then
+            echo "::error::windows-release.yml ended with '$conclusion' for this commit: https://github.com/$REPO/actions/runs/$run_id"
+            exit 1
+          fi

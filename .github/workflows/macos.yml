@@ -1,0 +1,98 @@
+name: macOS (hérité) - build and unit tests
+
+# The macOS app inherited from OpenClicky (macos/OpenClicky). PleyCompanion is Windows First: this job
+# used to run on every pull request in test.yml and turned most of them red for reasons unrelated to
+# their changes (analysis in docs/gouvernance-github.md):
+#   - the macOS arm64 runners (macos-26) are often saturated: GitHub cancels the job after about
+#     15 minutes with "The job was not acquired by Runner of type hosted even after multiple attempts";
+#   - DictationTakeControllerTests depends on fixed delays and sometimes fails on a loaded runner;
+#   - the Sparkle package download can fail.
+# It now runs by hand (Actions > this workflow > Run workflow) and by itself only when a change touches
+# the macOS app, so that the future macOS support keeps a working build. Nothing is skipped or hidden:
+# a failing build or test still fails the job.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'macos/**'
+      - '.swiftlint.yml'
+      - '.github/workflows/macos.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - '.swiftlint.yml'
+      - '.github/workflows/macos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos-app:
+    # macOS 26's SDK: the offline dictation engine uses SpeechAnalyzer (macOS 26), which the
+    # macos-15 image's Xcode cannot compile. The app still runs on macOS 14.2.
+    runs-on: macos-26
+    # A normal run takes about 6 minutes; the time spent waiting for a runner does not count.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Errors only, matching the TypeScript job. The 85 violations in the current backlog are all
+      # warnings and exit 0; `--strict` would upgrade them to errors and fail every build until the
+      # backlog is cleared, which is not what the linter is here for yet.
+      - name: SwiftLint
+        run: |
+          brew install swiftlint
+          swiftlint lint --quiet
+      # The Swift packages (Sparkle's binary zip in particular) come from GitHub downloads, which
+      # sometimes answer with an error. Only this download is retried; three failures fail the job.
+      - name: Resolve the Swift packages
+        working-directory: macos/OpenClicky
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if xcodebuild -resolvePackageDependencies -project OpenClicky.xcodeproj -scheme OpenClicky \
+                 -derivedDataPath build/DerivedData; then
+              exit 0
+            fi
+            echo "::warning::Swift package resolution failed (attempt $attempt of 3)"
+            sleep $((attempt * 20))
+          done
+          exit 1
+      # RealtimeAudioEngineConcurrencyTests is a CoreAudio race test that needs a real audio graph;
+      # the hosted runner reports an audio device but cannot build one, and the test host dies. It
+      # runs by hand (see its header) and under the Thread Sanitizer, not here.
+      - name: Build the app and run its unit tests (unsigned)
+        working-directory: macos/OpenClicky
+        # Both commands pipe into `tail`, and the default shell (`bash -e`) reports the exit status
+        # of the LAST command in a pipeline — so a failed build showed up as a green check. An
+        # explicit `shell: bash` runs with `-o pipefail`, which fails the step on xcodebuild itself.
+        shell: bash
+        run: |
+          xcodebuild -project OpenClicky.xcodeproj -scheme OpenClicky -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData build-for-testing CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | tail -5
+          xcodebuild -project OpenClicky.xcodeproj -scheme OpenClicky -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData test-without-building -only-testing:OpenClickyTests \
+            -skip-testing:OpenClickyTests/RealtimeAudioEngineConcurrencyTests CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -20
+      - name: Show the errors when the build or the tests failed
+        if: failure()
+        working-directory: macos/OpenClicky
+        run: |
+          # Swift Testing says which check failed in "recorded an issue" / "Expectation failed" lines.
+          grep -E "error:|failed on|recorded an issue|Expectation failed" build.log test.log 2>/dev/null | sort -u | head -60 || true
+      # The grep above can miss why a test failed (no issue line); the whole log says.
+      - name: Keep the test log when the tests failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-log
+          path: |
+            macos/OpenClicky/test.log
+            macos/OpenClicky/build.log
+          retention-days: 7
