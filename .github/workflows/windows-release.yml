@@ -478,6 +478,39 @@ jobs:
           if-no-files-found: warn
 
   # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
+  windows-upgrade-from-beta:
+    # 0.13.0-beta.3: the published 0.13.0-beta.2 installer, then this build's installer over it, with the
+    # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
+    # The real in-app update from beta.2 is checked on GitHub after publication (windows-verify-release.yml).
+    needs: windows-client
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: PleyCompanion-windows-x64
+          path: windows/this-build
+      - name: Upgrade from the published 0.13.0-beta.2
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'beta2'
+          gh release download v0.13.0-beta.2 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
+          $expected = (Get-Content (Join-Path $download 'SHA256SUMS.txt') | Where-Object { $_ -match 'PleyCompanion-Setup\.exe' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
+          $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.2 installer does not match its SHA256SUMS.txt.' }
+          ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
+              -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+          '### Upgrade from the published 0.13.0-beta.2' >> $env:GITHUB_STEP_SUMMARY
+          $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+
   windows-update:
     runs-on: windows-2025
     timeout-minutes: 50
