@@ -151,7 +151,7 @@ public static class LauncherActions
         return line.Length <= 60 ? line : line[..57].TrimEnd() + "…";
     }
 
-    private static string Fold(string text)
+    internal static string Fold(string text)
     {
         var builder = new StringBuilder(text.Length);
         foreach (var letter in text.Trim().Normalize(NormalizationForm.FormD))
