@@ -74,10 +74,22 @@ public sealed class PocketVoice : LocalSpeechVoice
 
     /// <summary>
     /// Audio buffered before a progressive piece starts playing. Pocket pauses its output at each sentence it starts
-    /// inside a piece (measured on the Windows runner: 174 ms short with a 300 ms buffer on a two-sentence piece), so
-    /// the buffer covers that pause; it costs about a quarter of its length in generation time.
+    /// inside a piece (Windows runner, run 46758984172: 174 ms short with 300 ms buffered on a two-sentence piece, none on
+    /// a one-sentence piece), so a piece of several sentences, or a long one Pocket cuts in two, waits for more.
     /// </summary>
-    public static readonly TimeSpan StartBuffer = TimeSpan.FromMilliseconds(600);
+    public static TimeSpan StartBufferFor(string text) => IsOneShortSentence(text) ? ShortStartBuffer : LongStartBuffer;
+
+    public static readonly TimeSpan ShortStartBuffer = TimeSpan.FromMilliseconds(300);
+    public static readonly TimeSpan LongStartBuffer = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>One sentence Pocket generates in one go: no sentence end before its last characters, and short.</summary>
+    public static bool IsOneShortSentence(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.Length > 160) return false;
+        var body = trimmed.TrimEnd('.', '!', '?', '…', ' ', '»', '"');
+        return body.IndexOfAny(['.', '!', '?', '…', ';', '\n']) < 0;
+    }
 
     public const int SampleRate = 24_000;
 
@@ -86,7 +98,7 @@ public sealed class PocketVoice : LocalSpeechVoice
 
     /// <summary>
     /// One answer piece for the speech queue. Progressive (default): the same `generate` process as before, its WAV read
-    /// while it is written, and the piece handed over after <see cref="StartBuffer"/> of audio, so the voice starts while
+    /// while it is written, and the piece handed over after <see cref="StartBufferFor"/> of audio, so the voice starts while
     /// the rest of the sentence is still being generated. The inference turn is held until the process ends. A
     /// progressive start that fails before any sample falls back to the whole-piece path once.
     /// </summary>
@@ -97,7 +109,7 @@ public sealed class PocketVoice : LocalSpeechVoice
         var audio = await StartProgressiveAsync(text, cancellationToken).ConfigureAwait(false);
         try
         {
-            await audio.WaitForAsync((long)(StartBuffer.TotalSeconds * SampleRate * ProgressiveAudio.BytesPerSample), cancellationToken).ConfigureAwait(false);
+            await audio.WaitForAsync((long)(StartBufferFor(text).TotalSeconds * SampleRate * ProgressiveAudio.BytesPerSample), cancellationToken).ConfigureAwait(false);
             return SpokenAudio.Streaming(audio);
         }
         catch (Exception error) when (!cancellationToken.IsCancellationRequested && audio.Length == 0)

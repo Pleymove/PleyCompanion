@@ -191,6 +191,18 @@ public class ProgressiveAudioTests
         Assert.All(fetchTokens, token => Assert.True(token.IsCancellationRequested));
     }
 
+    [Theory]
+    [InlineData("Bonjour Pierre, je regarde ça.", true)]
+    [InlineData("D'accord !", true)]
+    [InlineData("Voici la réponse. Il y a deux étapes.", false)]
+    [InlineData("Première idée ; seconde idée", false)]
+    public void AShortSingleSentenceStartsSooner(string text, bool shortOne)
+    {
+        Assert.Equal(shortOne, PocketVoice.IsOneShortSentence(text));
+        Assert.Equal(shortOne ? PocketVoice.ShortStartBuffer : PocketVoice.LongStartBuffer, PocketVoice.StartBufferFor(text));
+        Assert.False(PocketVoice.IsOneShortSentence(new string('a', 161)));
+    }
+
     private sealed class Turn : IDisposable
     {
         public bool Released;
