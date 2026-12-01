@@ -68,9 +68,15 @@ les tracés suivent l’élément ; s’il disparaît, ils se masquent, et ils r
   étirement pour une flèche entre deux ancres), avec une transition de 90 ms. Les légendes et numéros se déplacent sans
   changer de taille.
 
-Limites connues : un élément qui change d’écran est masqué au lieu d’être suivi ; une application sans UI Automation
-(certains jeux, bureaux à distance) garde des tracés fixes, comme en A1 ; dans Excel, la précision dépend de ce que la
-feuille expose (cellule ou grille entière).
+- **Sans élément à suivre** (lot A2b) : sur une fenêtre qui n’expose ni élément précis ni zone de défilement (jeu,
+  bureau à distance, canevas), les tracés suivent la fenêtre entière, et la première molette, clic ou touche de
+  navigation dans cette fenêtre les masque jusqu’à la fin de l’explication, car son contenu a pu bouger
+  (`BlindInputWatch`, crochets actifs seulement dans ce cas, aucun contenu lu). Une cellule d’une grille virtualisée
+  (Excel, longue page web) qui sort de la vue masque ses tracés au lieu de les retirer. Étude :
+  [suivi-de-secours.md](../../docs/etudes/suivi-de-secours.md).
+
+Limites connues : un élément qui change d’écran est masqué au lieu d’être suivi ; dans Excel, la précision dépend de ce
+que la feuille expose (cellule ou grille entière), à vérifier sur un vrai classeur.
 
 ## Réglage
 

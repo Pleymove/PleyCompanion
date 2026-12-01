@@ -1,6 +1,6 @@
 # Suivi de secours des annotations hors UI Automation
 
-Étude du lot A2b (1er décembre 2026). Elle prépare une mission ; le seul code livré avec elle est la correction des listes virtualisées décrite dans l’existant.
+Étude du lot A2b (1er décembre 2026). L’option A recommandée est livrée avec elle (`windows/src/OpenClicky.Windows/Annotations/BlindInputWatch.cs`), ainsi que la correction des listes virtualisées décrite dans l’existant. L’option B attend l’accord de Pierre.
 
 ## 1. Objectif
 
@@ -28,7 +28,11 @@ Une annotation gardée à l’écran doit suivre son élément, ou se masquer. C
 2. **Proposer B à Pierre comme option**, désactivée par défaut, avec un réglage explicite. Elle permet de faire revenir les tracés quand la zone n’a pas changé (une molette sans effet, par exemple). Elle reste une capture locale ponctuelle, déclenchée par une entrée, jamais continue et jamais envoyée.
 3. Ne pas faire C, sauf si les mesures montrent que A et B masquent trop souvent dans les usages réels.
 
-## 5. Spécification (option A)
+## 5. Spécification (option A, livrée)
+
+Réalisation : tout se passe côté Windows, sans changement du contrat de Core. `UiaAnchorTracker` marque l’ancre comme aveugle (`Entry.Blind` : grand bloc au sens de `AnchorFollow.IsCoarse`, et aucune zone de défilement trouvée). `BlindInputWatch` installe un crochet souris et un crochet clavier bas niveau, seulement tant qu’une ancre aveugle est suivie. Une molette ou un clic gauche dans la fenêtre, ou une touche de navigation (espace, Page préc./suiv., Début, Fin, flèches) quand elle est au premier plan, la marquent comme touchée. Ses ancres aveugles sont alors lues « hors de la vue » jusqu’à la fin de l’explication. La sonde a un cas « fenêtre sans éléments » : déplacement suivi, molette, masquage, fermeture.
+
+Spécification d’origine :
 
 - **Core** : `AnchorHold` gagne `Blind` (vrai quand l’élément gardé est la fenêtre racine et qu’aucune zone de défilement n’a été trouvée). `AnnotationTracking` reçoit les entrées par une nouvelle méthode `InputSeen(nint rootWindow)`. Une ancre `Blind` dont la fenêtre a reçu une entrée passe à l’état `Hidden` et y reste jusqu’à la fin de l’explication. Tests xUnit : entrée sur la bonne fenêtre, sur une autre fenêtre, ancre non aveugle ignorée.
 - **Windows** : `UiaAnchorTracker` remplit `Blind`. Un crochet souris bas niveau (sur le modèle de `GuidedStepInputSource`, qui ne capte aujourd’hui que les clics pendant une étape guidée) écoute aussi la molette, et seulement tant qu’une explication est gardée. Les touches de défilement viennent de `GlobalKeyboardMonitor`. Il publie un évènement « entrée sur la fenêtre X », sans coordonnées ni touches. Cet évènement passe par `CompanionManager` (fichier commun du fil d’intégration).
