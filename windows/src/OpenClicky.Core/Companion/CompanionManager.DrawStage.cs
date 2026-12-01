@@ -327,7 +327,10 @@ public sealed partial class CompanionManager
         if (AnnotationOnStage is not null && (AnnotationNote.IsNoteRequest(request) || DrawStageLesson.SaveRequestKind(request) is not null))
         {
             AppLog.Write("annotation: asked to save the explanation");
-            SaveAnnotationAsNote([]);
+            // La page garde les annotations à l'écran et renvoie la liste des éléments annotés (saveNote) ; sans page, la
+            // note est enregistrée sans cette liste.
+            if (stage.Surface is { } surface) surface.Post(DrawStageMessages.Simple("annotationSave"));
+            else SaveAnnotationAsNote([]);
             return true;
         }
         if (DrawStageLesson.SaveRequestKind(request) is not { } what || stage.Current is null) return false;

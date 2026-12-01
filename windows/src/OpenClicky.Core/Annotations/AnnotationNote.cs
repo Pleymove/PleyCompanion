@@ -56,8 +56,9 @@ public static class AnnotationNote
         var text = DrawStageFrench.Words(request);
         var count = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
         if (count is 0 or > 10) return false;
+        // « Note ça » est une demande ; « une note de bas de page », un mot : « note » ne compte qu'en tête de phrase.
         var saves = ContainsAny(text, " enregistre ", " enregistrer ", " enregistrez ", " garde ", " garder ", " gardez ", " sauvegarde ",
-            " mets ", " mettre ", " ajoute ", " note ", " noter ", " save ", " keep ");
+            " mets ", " mettre ", " ajoute ", " noter ", " save ", " keep ") || text.StartsWith(" note ", StringComparison.Ordinal);
         var notes = ContainsAny(text, " note ", " notes ", " explication ", " explications ", " pley notes ");
         return saves && notes;
     }

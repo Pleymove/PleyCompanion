@@ -25,7 +25,13 @@
   const grip = document.getElementById('grip');
   const gripLeft = document.getElementById('grip-left');
   const pipButton = tools.querySelector('.pip');
+  const keepButton = tools.querySelector('.keep');
+  const closeButton = tools.querySelector('.close');
+  const noteButton = tools.querySelector('.note');
+  noteButton.dataset.title = noteButton.title;
   const saving = document.getElementById('saving');
+  // Anchored annotations on the real screen (annotate.js, loaded before this file): find(), underline(a), circle(a), ...
+  const A = window.PleyAnnotate || null;
 
   const WORDS_PER_SECOND = 2.6;
   const LINE_GAP = 0.25;          // between two estimated lines
@@ -65,6 +71,7 @@
     worker = null;
     restartStream();
     markCount = 0;
+    if (A) A.reset();
     labels = [];
     cards = [];
     strokes = [];
@@ -277,7 +284,10 @@
 
   function addItem(mark) {
     markCount++;
-    if (mark.do === 'text') placeLabel(mark);
+    // An anchor is no mark of its own: the app is asked where it is now, while the line before it is still being said.
+    if (mark.do === 'anchor') { if (A) A.addAnchor(mark); else log('annotations are not loaded; skipped an anchor'); return; }
+    if (A && A.owns(mark)) A.added(mark, lines.length - 1);
+    else if (mark.do === 'text') placeLabel(mark);
     else if (mark.do === 'card') addCard(mark);
     else { followLabels(mark); addStroke(mark); }
     // A 3D piece the app makes: asked for as soon as its statement runs, so it is being made while the voice talks.
@@ -315,6 +325,12 @@
         startAt = Math.max(startAt, line.start + LEAD);
       }
       if (t < startAt) break;
+      // A mark on the real screen waits (a moment at most) for the app to find what it is on.
+      if (A && A.owns(item.mark)) {
+        const gate = A.gate(item.mark, t, finishing);
+        if (gate === 'wait') break;
+        if (gate === 'skip') { released++; continue; }
+      }
       let factor = 1;
       if (finishing) factor = FASTEST;
       else if (line) {
@@ -324,7 +340,7 @@
         factor = available <= 0.05 ? FASTEST : Math.max(FASTEST, Math.min(lineIsOpen(line) ? OPEN_LINE_SLOWEST : SLOWEST, available / rest));
       }
       const seconds = item.seconds * factor;
-      paint(item.mark, seconds, released);
+      paint(item.mark, seconds, released, item.line);
       penFreeAt = t + seconds + 0.04;
       released++;
     }
@@ -352,6 +368,7 @@
     finishedSent = true;
     showCaption(null);
     send({ type: 'finished' });
+    if (A) A.finished();
     showTools();
   }
 
@@ -535,6 +552,7 @@
   const length = pts => pts.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0, 0);
 
   function naturalSeconds(mark) {
+    if (A && A.owns(mark)) return A.seconds(mark);
     switch (mark.do) {
       case 'line': case 'arrow': return clamp(length(mark.pts) / 700, 0.25, 1.2) + (mark.do === 'arrow' ? 0.15 : 0);
       case 'poly': return clamp(length(mark.pts.concat([mark.pts[0]])) / 800, 0.35, 1.4);
@@ -654,10 +672,11 @@
     scriptFace.load().catch(() => log('the script font "' + (choice || 'Noto Nastaliq Urdu') + '" did not load; Windows\' own is used'));
   }
 
-  function paint(m, seconds, index) {
+  function paint(m, seconds, index, line) {
     const group = el('g');
     if (m.do === 'text') labelLayer.appendChild(group); else svg.insertBefore(group, labelLayer);
     const rnd = random(index + 1);
+    if (A && A.owns(m)) { A.paint(m, seconds, group, rnd, line); return; }
     switch (m.do) {
       case 'line': {
         const pts = m.smooth ? m.pts : handPoints(m.pts, rnd, false);
@@ -839,10 +858,22 @@
     const canMove = movable();
     const box = recording ? null : contentBounds();
     // Picture and Video show from the start too, waiting (dimmed) until the drawing has finished and while a save runs.
+    // An explanation drawn over the screen has no picture or video (there is nothing to keep without the screen): it
+    // can be kept up instead of fading away, and saved to Pley Notes.
+    const annotating = !!(A && A.active()) && !canMove;
     for (const button of tools.querySelectorAll('[data-save]')) {
       button.dataset.title = button.dataset.title || button.title;
       button.disabled = !finished || savingBusy;
       button.title = finished ? button.dataset.title : 'Disponible quand le dessin est terminé';
+      button.hidden = annotating;
+    }
+    for (const button of tools.querySelectorAll('[data-annotation]')) button.hidden = !annotating;
+    closeButton.title = annotating ? 'Effacer les annotations (Échap)' : 'Fermer le dessin (Échap)';
+    if (annotating) {
+      keepButton.disabled = A.isKept();
+      keepButton.querySelector('.label').textContent = A.isKept() ? 'Gardé' : 'Garder';
+      noteButton.disabled = !finished;
+      noteButton.title = finished ? noteButton.dataset.title : 'Disponible quand l’explication est terminée';
     }
     pipButton.hidden = !canMove;
     pipButton.title = pip ? 'Ramener le dessin' : 'Réduire le dessin dans le coin de l’écran';
@@ -885,6 +916,8 @@
       if (button.dataset.save) send({ type: 'save', text: button.dataset.save });
       else if (button.dataset.act === 'close') send({ type: 'close' });
       else if (button.dataset.act === 'pip') togglePip();
+      else if (button.dataset.act === 'keep' && A) { A.keep(); showTools(); }
+      else if (button.dataset.act === 'note' && A) { A.saveNote(); showTools(); }
     });
   }
 
@@ -1097,6 +1130,9 @@
       case 'piece': if (window.Figure3D) window.Figure3D.pieceArrived(message); break;
       case 'saving': showSaving(message); break;
       case 'clear': reset(); resetPlace(); hideSaving(); break;
+      case 'anchor': if (A) A.received(message); break;
+      // "Enregistre l'explication": kept on the screen, and its annotated things go with the note.
+      case 'annotationSave': if (A) { A.saveNote(); showTools(); } break;
       default: log('unknown message: ' + message.type);
     }
   }
@@ -1107,6 +1143,7 @@
   window.addEventListener('unhandledrejection', event => send({ type: 'error', text: 'page: ' + (event.reason && event.reason.message || event.reason) }));
   // For a preview in an ordinary browser: window.drawStage.handle({type: 'beginStream', ...}).
   window.drawStage = { handle, reportHits, place };
+  if (A) A.bind({ svg, el, smoothPath, handPoints, send, log, now, size: () => ({ W, H }) });
   useScriptFont(null);
   reset();
   send({ type: 'ready' });
