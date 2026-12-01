@@ -139,12 +139,16 @@ public sealed class PleyNotesService : IAnswerNotes
                 Windows?.Open(note.Id, activate: true);
                 return new(true, $"Note « {note.DisplayTitle} » ouverte.");
             case NoteVoiceCommand.KeepLastAnswer:
-                if (temporaryAnswerId is { } shownId && Store.Find(shownId) is { IsDeleted: false } shown)
+                // The note on screen is reused only when it shows the last answer: after a long answer A then a short
+                // answer B, « garde ta réponse » keeps B (Codex review, PR #21).
+                var hasLast = lastAnswer is { } latest && latest.Answer.Trim().Length > 0;
+                if (temporaryAnswerId is { } shownId && Store.Find(shownId) is { IsDeleted: false } shown
+                    && (!hasLast || shown.Content == lastAnswer!.Value.Answer))
                 {
                     Store.Keep(shown.Id);
                     return new(true, $"Réponse gardée dans la note « {shown.DisplayTitle} ».");
                 }
-                if (lastAnswer is not { } last || last.Answer.Trim().Length == 0)
+                if (lastAnswer is not { } last || !hasLast)
                     return new(false, "Je n’ai pas encore de réponse à garder.");
                 var kept = Keep(AnswerTitle(last.Question), last.Answer);
                 return new(true, $"Réponse gardée dans la note « {kept.DisplayTitle} ».");

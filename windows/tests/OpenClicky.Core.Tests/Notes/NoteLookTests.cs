@@ -106,3 +106,39 @@ public sealed class NoteLookTests : IDisposable
         Assert.Equal(NoteColors.DefaultId, NoteColors.Find("inconnue").Id);
     }
 }
+
+/// <summary>Codex review of PR #21: « garde ta réponse » keeps the last answer, not an older one still on screen.</summary>
+public sealed class KeepLastAnswerTests : IDisposable
+{
+    private readonly string directory = Path.Combine(Path.GetTempPath(), $"pley-keep-answer-tests-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        try { Directory.Delete(directory, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    [Fact]
+    public void AShortAnswerAfterALongOneIsTheOneKept()
+    {
+        var service = new PleyNotesService(new PleyNotesStore(Path.Combine(directory, "notes.json"), null, TimeSpan.FromMilliseconds(20)));
+        var longAnswer = new string('a', 400);
+        var shown = service.ShowAnswer("Longue question", longAnswer);
+        var outcome = service.Execute(new NoteVoiceCommand.KeepLastAnswer(), ("Courte question", "Réponse courte."));
+        Assert.True(outcome.Succeeded);
+        Assert.False(service.Store.Find(shown.Id)!.IsKept);
+        Assert.Contains(service.Store.Notes, note => note.Content == "Réponse courte." && note.IsKept);
+    }
+
+    [Fact]
+    public void TheLongAnswerOnScreenIsKeptInPlaceWhenItIsTheLastOne()
+    {
+        var service = new PleyNotesService(new PleyNotesStore(Path.Combine(directory, "notes.json"), null, TimeSpan.FromMilliseconds(20)));
+        var longAnswer = new string('b', 400);
+        var shown = service.ShowAnswer("Longue question", longAnswer);
+        service.Execute(new NoteVoiceCommand.KeepLastAnswer(), ("Longue question", longAnswer));
+        Assert.True(service.Store.Find(shown.Id)!.IsKept);
+        Assert.Single(service.Store.Notes);
+    }
+}
