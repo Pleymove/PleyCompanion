@@ -428,7 +428,18 @@ internal sealed class NoteWindow : Window
         return item;
     }
 
-    private static Separator Divider() => new() { Margin = new Thickness(6, 3, 6, 3) };
+    /// <summary>
+    /// A line between groups. It carries a style of its own: WPF would otherwise give it the menu's ItemContainerStyle
+    /// (Pley.MenuItem), meant for MenuItem, and throw when the menu opens. That exception is what kept the Texte and «
+    /// … » menus of 0.13.0-beta.3 from opening.
+    /// </summary>
+    private static Separator Divider()
+    {
+        var style = new Style(typeof(Separator));
+        style.Setters.Add(new Setter(MarginProperty, new Thickness(6, 3, 6, 3)));
+        style.Setters.Add(new Setter(Separator.BackgroundProperty, new DynamicResourceExtension("Pley.Border")));
+        return new Separator { Style = style };
+    }
 
     private System.Windows.Threading.DispatcherTimer? noticeTimer;
 

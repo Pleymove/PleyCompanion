@@ -258,8 +258,9 @@ public sealed partial class CompanionManager
         }
         if (isRepeatedQuestion) AppLog.Write("ask: the same question again; answering about what is under the pointer");
         // The text a "rephrase this" would replace: the highlight, or the box the cursor is in.
-        var writingTarget = await WritingTarget.CaptureFromFrontAppAsync(services.WriteInPlace, AppLog.Write);
-        var selectedText = writingTarget is null ? await ReadSelectedTextAsync() : null;
+        // Screen privacy (0.13.2): nothing of the app in front is read when the screen is withheld.
+        var (writingTarget, selectedText) = await ReadFrontAppTextAsync(screenWithheld,
+            () => WritingTarget.CaptureFromFrontAppAsync(services.WriteInPlace, AppLog.Write), ReadSelectedTextAsync, AppLog.Write);
         cancellationToken.ThrowIfCancellationRequested();
 
         var historyForApi = conversationHistory.Select(entry => (entry.UserTranscript, entry.AssistantResponse)).ToList();
