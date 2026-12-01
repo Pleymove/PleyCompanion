@@ -31,13 +31,13 @@ public sealed class SnippetStoreTests : IDisposable
     public void AddedSnippetsSurviveARestart()
     {
         var store = NewStore();
-        var change = store.Add(new SnippetDraft("Signature", "Cordialement,\nPierre", ["mail", "fin"], ";sig", "Travail", IsFavorite: true));
+        var change = store.Add(new SnippetDraft("Signature", "Cordialement,\nCamille", ["mail", "fin"], ";sig", "Travail", IsFavorite: true));
         Assert.True(change.Succeeded);
 
         var reloaded = NewStore().All.Single();
         Assert.Equal(change.Snippet!.Id, reloaded.Id);
         Assert.Equal("Signature", reloaded.Title);
-        Assert.Equal("Cordialement,\nPierre", reloaded.Content);
+        Assert.Equal("Cordialement,\nCamille", reloaded.Content);
         Assert.Equal(["mail", "fin"], reloaded.Keywords);
         Assert.Equal(";sig", reloaded.Abbreviation);
         Assert.Equal("Travail", reloaded.Category);

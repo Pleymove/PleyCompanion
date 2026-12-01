@@ -166,7 +166,7 @@ public class SnippetExchangeTests
     {
         var snippet = new Snippet
         {
-            Id = Guid.NewGuid(), Title = "Signature", Content = "Cordialement,\nPierre", Keywords = ["mail"],
+            Id = Guid.NewGuid(), Title = "Signature", Content = "Cordialement,\nCamille", Keywords = ["mail"],
             Abbreviation = ";sig", Category = "Travail", IsFavorite = true, UseCount = 7, LastUsedAt = DateTimeOffset.Now,
         };
         var bytes = SnippetExchange.Export([snippet]);
@@ -176,7 +176,7 @@ public class SnippetExchangeTests
 
         var file = SnippetExchange.Parse(bytes);
         Assert.Null(file.Error);
-        Assert.Equal(new SnippetDraft("Signature", "Cordialement,\nPierre", file.Drafts[0].Keywords, ";sig", "Travail", true), file.Drafts.Single());
+        Assert.Equal(new SnippetDraft("Signature", "Cordialement,\nCamille", file.Drafts[0].Keywords, ";sig", "Travail", true), file.Drafts.Single());
         Assert.Equal(["mail"], file.Drafts[0].Keywords!);
     }
 
