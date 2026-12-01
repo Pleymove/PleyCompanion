@@ -139,6 +139,40 @@ public sealed class NotesLauncherTests : IDisposable
     }
 
     [Fact]
+    public void TheActionMenuOpensPinsAndBinsTheNoteThenRestoresIt()
+    {
+        var courses = store.Create("Courses", "pain");
+        LauncherItem Find() => provider.Search(new LauncherQuery("courses")).First(item => item.Id == $"notes:{courses.Id}");
+        // The pin action reads the note's real state (new notes may start pinned).
+        var startsPinned = store.Find(courses.Id)!.Window.IsPinned;
+        string PinTitle(bool pinned) => pinned ? "Ne plus épingler" : "Épingler au premier plan";
+        var menu = LauncherActions.Menu(Find());
+        Assert.Equal(["Ouvrir", "Copier le texte", "Modifier", PinTitle(startsPinned), "Mettre à la corbeille"], menu.Select(entry => entry.Title));
+
+        LauncherActions.Find(menu, LauncherShortcut.Edit)!.Action.Run(Invocation);
+        Assert.Equal((courses.Id, true), Assert.Single(windows.Opened));
+
+        LauncherActions.Find(menu, LauncherShortcut.Pin)!.Action.Run(Invocation);
+        Assert.Equal(!startsPinned, store.Find(courses.Id)!.Window.IsPinned);
+        var back = LauncherActions.Find(LauncherActions.Menu(Find()), LauncherShortcut.Pin)!;
+        Assert.Equal(PinTitle(!startsPinned), back.Title);
+        back.Action.Run(Invocation);
+        Assert.Equal(startsPinned, store.Find(courses.Id)!.Window.IsPinned);
+
+        var bin = LauncherActions.Find(LauncherActions.Menu(Find()), LauncherShortcut.Delete)!;
+        Assert.True(bin.IsDestructive);
+        Assert.Equal("Mettre à la corbeille", bin.Confirm!.Accept);
+        Assert.Contains("30 jours", bin.Confirm.Detail);
+        bin.Action.Run(Invocation);
+        Assert.True(store.Find(courses.Id)!.IsDeleted);
+
+        var binned = Assert.Single(provider.Search(new LauncherQuery("corbeille")), item => item.Id == $"notes:bin:{courses.Id}");
+        LauncherActions.Menu(binned).Single(entry => entry.Title == "Restaurer sans ouvrir").Action.Run(Invocation);
+        Assert.False(store.Find(courses.Id)!.IsDeleted);
+        Assert.Single(windows.Opened);
+    }
+
+    [Fact]
     public void LongAnswersAreRecognised()
     {
         Assert.False(AnswerDisplayPolicy.IsLong("Oui, c’est en haut à droite."));

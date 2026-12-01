@@ -183,6 +183,29 @@ public sealed class SnippetDeliveryTests : IDisposable
         store.Add(new SnippetDraft("Adresse", "1 rue de la Paix"));
         Assert.Single(provider.Search(new LauncherQuery("adresse")));
     }
+
+    [Fact]
+    public void TheActionMenuEditsStarsAndDeletesTheSnippet()
+    {
+        var opened = new List<Guid?>();
+        var provider = new SnippetLauncherProvider(store, new SnippetDelivery(store, desktop.Host), opened.Add, () => { });
+        var item = provider.Search(new LauncherQuery("lettre")).First();
+        var id = Guid.Parse(item.Id["snippets:".Length..]);
+        var menu = LauncherActions.Menu(item);
+        Assert.Equal(["Insérer", "Copier", "Modifier", "Ajouter aux favoris", "Supprimer l’extrait"], menu.Select(entry => entry.Title));
+        var invocation = new LauncherInvocation(FakeDesktop.Target, new LauncherQuery("lettre"));
+
+        LauncherActions.Find(menu, LauncherShortcut.Edit)!.Action.Run(invocation);
+        Assert.Equal([id], opened);
+        LauncherActions.Find(menu, LauncherShortcut.Favorite)!.Action.Run(invocation);
+        Assert.True(store.Get(id)!.IsFavorite);
+        var delete = LauncherActions.Find(LauncherActions.Menu(provider.Search(new LauncherQuery("lettre")).First()), LauncherShortcut.Delete)!;
+        Assert.True(delete.IsDestructive);
+        Assert.StartsWith("Supprimer l’extrait « ", delete.Confirm!.Question);
+        delete.Action.Run(invocation);
+        Assert.Null(store.Get(id));
+        Assert.Empty(desktop.Pasted);
+    }
 }
 
 public class AbbreviationMatcherTests

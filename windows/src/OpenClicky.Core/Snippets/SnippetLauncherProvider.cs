@@ -90,11 +90,34 @@ public sealed class SnippetLauncherProvider : ILauncherProvider
         if (snippet.Category is { } category) details.Add(category);
         details.Add(snippet.Preview(70));
         var id = snippet.Id;
+        var title = snippet.Title;
+        // Ctrl + K (Launcher/LauncherActions.cs): Enter inserts, Ctrl + Enter copies, then edit, star, delete.
+        LauncherAction[] actions =
+        [
+            new LauncherAction("Modifier", _ => openManager(id)) { Shortcut = LauncherShortcut.Edit },
+            snippet.IsFavorite
+                ? new LauncherAction("Retirer des favoris", _ => store.SetFavorite(id, false), KeepOpen: true)
+                    { Shortcut = LauncherShortcut.Favorite, Glyph = "\uE8D9", Done = $"« {title} » retiré des favoris." }
+                : new LauncherAction("Ajouter aux favoris", _ => store.SetFavorite(id, true), KeepOpen: true)
+                    { Shortcut = LauncherShortcut.Favorite, Glyph = FavoriteGlyph, Done = $"« {title} » ajouté aux favoris." },
+            new LauncherAction("Supprimer l’extrait", _ => store.Delete(id), KeepOpen: true)
+            {
+                Shortcut = LauncherShortcut.Delete,
+                IsDestructive = true,
+                Confirm = new LauncherConfirmation($"Supprimer l’extrait « {title} » ?",
+                    snippet.Abbreviation is { } typed ? $"Cette action est définitive. L’abréviation « {typed} » ne sera plus remplacée." : "Cette action est définitive."),
+                Done = $"Extrait « {title} » supprimé.",
+            },
+        ];
         return new LauncherItem(
             ItemId(snippet), snippet.Title, string.Join(" · ", details),
             snippet.IsFavorite ? FavoriteGlyph : SnippetGlyph, CategoryName, score,
             new LauncherAction("Insérer", invocation => Deliver(id, invocation.TargetWindow, SnippetDeliveryMode.Insert)),
-            new LauncherAction("Copier", invocation => Deliver(id, invocation.TargetWindow, SnippetDeliveryMode.Copy)));
+            new LauncherAction("Copier", invocation => Deliver(id, invocation.TargetWindow, SnippetDeliveryMode.Copy)))
+        {
+            // A read-only store (a newer format, an unreadable file) cannot be changed from the launcher either.
+            Actions = store.IsReadOnly ? [actions[0]] : actions,
+        };
     }
 
     private IEnumerable<LauncherItem> Commands(LauncherQuery query, bool scoped)

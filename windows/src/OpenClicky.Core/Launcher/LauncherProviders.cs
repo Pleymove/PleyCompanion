@@ -13,6 +13,11 @@
 // - Titles, subtitles and hints are in French. Glyph is a Segoe Fluent Icons code point ("").
 // - Run must never start an arbitrary process or command from user data. Text is inserted only into
 //   LauncherInvocation.TargetWindow, and only if it is still the foreground window.
+//
+// Actions (Ctrl + K, LauncherActions.cs): Primary runs on Enter and Secondary on Ctrl + Enter, as before. Anything
+// else the person can do with a row (edit, copy, favourite, pin, delete) goes in LauncherItem.Actions, each with one
+// of the launcher's fixed shortcuts (LauncherShortcut). The launcher builds the Ctrl + K menu, shows the shortcuts and
+// asks before every destructive action: a module never draws its own menu or binds its own keys.
 
 namespace OpenClicky.Core.Launcher;
 
@@ -32,12 +37,69 @@ public sealed record LauncherQuery(string Text)
 }
 
 /// <summary>Where an action runs from: the window that was in front before the launcher opened.</summary>
-public sealed record LauncherInvocation(nint TargetWindow, LauncherQuery Query);
+public sealed record LauncherInvocation(nint TargetWindow, LauncherQuery Query)
+{
+    /// <summary>Puts text on the clipboard. Set by the launcher; does nothing unless given (tests, tools).</summary>
+    public Action<string> CopyText { get; init; } = _ => { };
+}
+
+/// <summary>
+/// The few keys the launcher gives to item actions. The launcher owns the list, so two modules can never bind
+/// the same keys to different things, and none of them is a text-editing key of the search field.
+/// </summary>
+public enum LauncherShortcut
+{
+    /// <summary>Only in the Ctrl + K menu.</summary>
+    None = 0,
+
+    /// <summary>Entrée: the item's <see cref="LauncherItem.Primary"/>.</summary>
+    Primary,
+
+    /// <summary>Ctrl + Entrée: the item's <see cref="LauncherItem.Secondary"/> (usually « Copier »).</summary>
+    Secondary,
+
+    /// <summary>Ctrl + E: edit the item (or open it where it is edited).</summary>
+    Edit,
+
+    /// <summary>Ctrl + Maj + C: a second copy (an address, a path) when Ctrl + Entrée already does something else.</summary>
+    CopyMore,
+
+    /// <summary>Ctrl + D: add to or remove from the favourites.</summary>
+    Favorite,
+
+    /// <summary>Ctrl + P: keep above other windows, or stop (like Ctrl + P in a note).</summary>
+    Pin,
+
+    /// <summary>Ctrl + Maj + Suppr: delete. Always asked first, never while text is selected in the search field.</summary>
+    Delete,
+}
+
+/// <summary>The question the launcher asks before a destructive action.</summary>
+/// <param name="Question">« Supprimer le lien rapide « Météo » ? »</param>
+/// <param name="Detail">What happens next, in one sentence (« Cette action est définitive. »).</param>
+/// <param name="Accept">The confirming button (« Supprimer »).</param>
+public sealed record LauncherConfirmation(string Question, string Detail = "", string Accept = "Supprimer");
 
 /// <summary>One thing the launcher can do with an item.</summary>
-/// <param name="Hint">Shown at the bottom of the launcher, after the key ("Ouvrir", "Coller", "Copier").</param>
-/// <param name="KeepOpen">True keeps the launcher open and focused (for actions that change the query).</param>
-public sealed record LauncherAction(string Hint, Action<LauncherInvocation> Run, bool KeepOpen = false);
+/// <param name="Hint">Its name: shown at the bottom of the launcher after the key, and in the Ctrl + K menu ("Ouvrir", "Copier").</param>
+/// <param name="KeepOpen">True keeps the launcher open and focused (for actions that change the query or the item).</param>
+public sealed record LauncherAction(string Hint, Action<LauncherInvocation> Run, bool KeepOpen = false)
+{
+    /// <summary>Segoe Fluent Icons code point shown in the Ctrl + K menu; a default is chosen from the shortcut when null.</summary>
+    public string? Glyph { get; init; }
+
+    /// <summary>The key that runs it without opening the menu. Ignored on Primary and Secondary, which keep Enter and Ctrl + Enter.</summary>
+    public LauncherShortcut Shortcut { get; init; }
+
+    /// <summary>Deletes or loses something: shown last and in the danger colour, and always confirmed first.</summary>
+    public bool IsDestructive { get; init; }
+
+    /// <summary>The question asked first. A destructive action without one gets « Supprimer « titre » ? ».</summary>
+    public LauncherConfirmation? Confirm { get; init; }
+
+    /// <summary>Shown in the launcher's status line after a <see cref="KeepOpen"/> action (« Ajouté aux favoris. »).</summary>
+    public string? Done { get; init; }
+}
 
 /// <summary>One row in the launcher.</summary>
 /// <param name="Id">Stable and unique across providers, prefixed by the provider ("notes:3f2a…").</param>
@@ -56,6 +118,9 @@ public sealed record LauncherItem(
 {
     /// <summary>Optional picture shown instead of the glyph: a local file path (an .ico, .png or .exe), never a URL.</summary>
     public string? IconPath { get; init; }
+
+    /// <summary>Everything else the person can do with this row, in the Ctrl + K menu after Primary and Secondary.</summary>
+    public IReadOnlyList<LauncherAction> Actions { get; init; } = [];
 }
 
 /// <summary>A source of launcher rows, registered once in AppComposition.</summary>
