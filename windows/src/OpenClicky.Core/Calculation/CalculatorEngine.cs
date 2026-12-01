@@ -181,7 +181,13 @@ public static class CalculatorEngine
 
         private Token Current => tokens[position];
 
-        private Token Next() => tokens[position++];
+        /// <summary>The current token, moving past it; the end token is never passed.</summary>
+        private Token Next()
+        {
+            var token = tokens[position];
+            if (token.Kind != TokenKind.End) position++;
+            return token;
+        }
 
         public Value Expression()
         {

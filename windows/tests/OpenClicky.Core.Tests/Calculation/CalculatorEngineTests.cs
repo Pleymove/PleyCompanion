@@ -177,6 +177,24 @@ public class CalculatorEngineTests
         finally { Thread.CurrentThread.CurrentCulture = saved; }
     }
 
+    [Fact]
+    public void RandomTextNeverThrowsAndStaysFast()
+    {
+        // Whatever is typed, Evaluate answers or returns null: it never throws into the launcher.
+        const string alphabet = "0123456789 ,.+-*/^%!()°²√;xeEπ kmenGoCF°sinlogmod=>→";
+        var random = new Random(20261201);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var round = 0; round < 20000; round++)
+        {
+            var length = random.Next(1, 40);
+            var text = new string(Enumerable.Range(0, length).Select(_ => alphabet[random.Next(alphabet.Length)]).ToArray());
+            var result = CalculatorEngine.Evaluate(text);
+            if (result != null) Assert.True(double.IsFinite(result.Value), text);
+        }
+        // About a microsecond each; the bound only catches a pathological slowdown.
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"20 000 evaluations took {watch.Elapsed}.");
+    }
+
     [Theory]
     [InlineData("2^60", "1,15292150461E+18")]
     [InlineData("1 / 10^12", "1E-12")]
