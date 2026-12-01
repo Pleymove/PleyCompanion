@@ -179,6 +179,44 @@ public class ScreenPrivacyPolicyTests
 public class NoScreenPromptTests
 {
     [Fact]
+    public async Task AWithheldScreenReadsNothingOfTheAppInFront()
+    {
+        var reads = new List<string>();
+        Task<OpenClicky.Core.Answers.WritingTarget?> ReadTarget()
+        {
+            reads.Add("target");
+            return Task.FromResult<OpenClicky.Core.Answers.WritingTarget?>(null);
+        }
+        Task<string?> ReadSelection()
+        {
+            reads.Add("selection");
+            return Task.FromResult<string?>("mot de passe copié");
+        }
+
+        foreach (var reason in Enum.GetValues<ScreenWithheldReason>())
+        {
+            var (target, selection) = await OpenClicky.Core.Companion.CompanionManager.ReadFrontAppTextAsync(reason, ReadTarget, ReadSelection);
+            Assert.Null(target);
+            Assert.Null(selection);
+        }
+        Assert.Empty(reads);
+
+        var (_, shared) = await OpenClicky.Core.Companion.CompanionManager.ReadFrontAppTextAsync(null, ReadTarget, ReadSelection);
+        Assert.Equal("mot de passe copié", shared);
+        Assert.Equal(["target", "selection"], reads);
+    }
+
+    [Fact]
+    public void TheFastVoiceIsToldNotToUseEarlierScreenshots()
+    {
+        var notice = OpenClicky.Core.Companion.CompanionManager.RealtimeNoScreenNotice(ScreenWithheldReason.PrivateBrowsing);
+        Assert.StartsWith("L'utilisateur n'a pas partagé son écran pour cette question.", notice);
+        Assert.Contains("earlier screenshots no longer show what is on screen", notice);
+        Assert.Contains("never click", notice);
+        Assert.Contains("\"Je ne regarde pas cette application.\"", notice);
+    }
+
+    [Fact]
     public void TheQuestionSaysTheScreenWasNotSharedAndHowToStart()
     {
         var lines = OpenClicky.Core.Companion.CompanionManager.NoScreenPromptLines(ScreenWithheldReason.ExcludedApp);
