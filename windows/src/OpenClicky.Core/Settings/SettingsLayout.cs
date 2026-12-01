@@ -53,9 +53,9 @@ public static class SettingsLayout
             { Intro = "Talking back instantly, and listening without the keys." },
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "The pointer that flies to what Clicky means." },
-        new(DictationSettingsPage.Clicky, "Drawings",
+        new(DictationSettingsPage.Clicky, "Dessins",
             ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "clicky.markerShortcut"])
-            { Intro = "Answers drawn on your screen while Clicky explains them, in 2D and 3D." },
+            { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
             { Intro = "Models you run yourself, on this PC or another one on your network." },
         new(DictationSettingsPage.Clicky, "More",

@@ -112,7 +112,7 @@ internal sealed partial class SettingsRowFactory
                     }
                 });
                 ShellSettingsRevision.NoteChanged();
-                selfHosted.Status[source] = $"Connected: {served.Count} model{(served.Count == 1 ? "" : "s")}. Pick it under “Answers come from” or “Drawings come from”.";
+                selfHosted.Status[source] = $"Connected: {served.Count} model{(served.Count == 1 ? "" : "s")}. Pick it under “Answers come from” or “Dessins réalisés par”.";
             }
             catch (LocalModelsException failure)
             {

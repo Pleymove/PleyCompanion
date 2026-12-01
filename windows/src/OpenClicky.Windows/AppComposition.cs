@@ -174,6 +174,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
+        providers.Register(Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences).Provider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
