@@ -245,8 +245,8 @@ public class IslandCompanionModelTests
         hub.LastTranscript = "where is the save button";
         Assert.Contains(nameof(IslandCompanionModel.CompactStatusText), changed);
         Assert.Contains(nameof(IslandCompanionModel.DetailLine), changed);
-        Assert.Equal("speaking", hub.CompactStatusText);
-        Assert.Equal("“where is the save button”", hub.DetailLine);
+        Assert.Equal("Pley répond", hub.CompactStatusText);
+        Assert.Equal("« where is the save button »", hub.DetailLine);
         Assert.True(hub.IsBusy);
         Assert.True(hub.IsSpeaking);
     }

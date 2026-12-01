@@ -109,13 +109,8 @@ public sealed partial class IslandModel : ObservableObject
     /// <summary>The open panel's style (Settings → Island); the window draws it.</summary>
     [ObservableProperty] private IslandLook look = IslandLooks.DefaultLook;
 
-    /// <summary>Which way the hovered island grows (Settings → Island).</summary>
+    /// <summary>The old peek's direction (Settings → Island before 0.13.1): kept so a stored choice reads back, unused.</summary>
     [ObservableProperty] private IslandPeekDirection peekDirection = IslandPeekDirections.DefaultDirection;
-
-    partial void OnPeekDirectionChanged(IslandPeekDirection value)
-    {
-        if (Expansion == IslandExpansion.Peek) LayoutChanged?.Invoke();
-    }
 
     public void SetContext(IslandContext newContext)
     {
@@ -176,8 +171,7 @@ public sealed partial class IslandModel : ObservableObject
         TourHasMicrophoneName: TourCard?.MicrophoneName is not null,
         TourHasField: TourCard?.Field is not null,
         SlotHeight: SlotHeight,
-        SlotWidth: SlotWidth,
-        PeekGrowsSideways: PeekDirection == IslandPeekDirection.Sideways);
+        SlotWidth: SlotWidth);
 
     /// <summary>Home shows its dashboard row only under the top edge and with a column on; a side drawer and an empty
     /// home show the shortcuts row instead.</summary>
@@ -228,8 +222,20 @@ public sealed partial class IslandModel : ObservableObject
     /// <summary>How full the handle's gauge is while the pointer rests on it, 0 to 1 (IslandHoverIntent).</summary>
     public double RestProgress => restProgress;
 
-    /// <summary>The gauge moved (the handle redraws it every frame; no other change).</summary>
-    public void SetRestProgress(double progress) => restProgress = Math.Clamp(progress, 0, 1);
+    /// <summary>The gauge moved: the window wakes its frame loop to draw it (0.13.1, nothing is drawn at rest).</summary>
+    public void SetRestProgress(double progress)
+    {
+        progress = Math.Clamp(progress, 0, 1);
+        if (progress == restProgress) return;
+        restProgress = progress;
+        RestProgressChanged?.Invoke();
+    }
+
+    /// <summary>Raised when <see cref="RestProgress"/> changes.</summary>
+    public event Action? RestProgressChanged;
+
+    /// <summary>The handle's status dot (IslandStatusBadge.cs): an agent's result waits, or an action is needed.</summary>
+    [ObservableProperty] private IslandBadge badge = IslandBadge.None;
 
     /// <summary>The pointer rested until the gauge filled (true, with hovering), or left (false).</summary>
     public void SetRestOpen(bool open)
