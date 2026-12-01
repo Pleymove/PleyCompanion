@@ -238,8 +238,8 @@ public sealed partial class IslandModel : ObservableObject
     [ObservableProperty] private IslandBadge badge = IslandBadge.None;
 
     /// <summary>The preference that pauses Pley's look at the screen (Settings → Privacy → Screen, and « Ne pas regarder
-    /// l’écran » in the tray menu). The same key as ScreenPrivacySettings.PausedKey (0.13.2); the island only reads it.</summary>
-    public const string ScreenPausedPreferenceKey = "screen.paused";
+    /// l’écran » in the tray menu); the island only reads it.</summary>
+    public const string ScreenPausedPreferenceKey = OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey;
 
     /// <summary>Pley does not look at the screen: the open panel shows a small closed eye beside its status.</summary>
     [ObservableProperty] private bool isScreenPaused;

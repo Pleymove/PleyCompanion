@@ -101,8 +101,8 @@ public class IslandBadgeTests
     [Fact]
     public void TheIslandReadsTheScreenPauseFromThePrivacySetting()
     {
-        // The same key as ScreenPrivacySettings.PausedKey (Settings → Privacy → Screen, and the tray menu).
-        Assert.Equal("screen.paused", IslandModel.ScreenPausedPreferenceKey);
+        // Settings → Privacy → Screen, and the tray menu.
+        Assert.Equal(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, IslandModel.ScreenPausedPreferenceKey);
         Assert.Equal("Pley ne regarde pas l’écran", IslandTexts.Text(IslandTexts.ScreenPausedKey));
     }
 }
