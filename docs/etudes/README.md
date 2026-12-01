@@ -6,7 +6,7 @@ Une étude prépare une future mission de développement sans modifier le code. 
 
 | Étude | Document | État |
 |---|---|---|
-| Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 📝 spécification rendue, mission 0.13.0 |
+| Curseur animé façon HeyClicky | [curseur-anime.md](curseur-anime.md) | 🚧 mission 0.13.0 lancée le 30/11/2026, première préversion 0.13.0-beta.1 |
 | Compréhension de l’écran et guidage visuel | [comprehension-ecran.md](comprehension-ecran.md) | 📝 spécification rendue, mission 0.13.2 |
 | Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 💤 suspendue, conservée pour plus tard |
 

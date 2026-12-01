@@ -22,10 +22,11 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 
 ## État actuel
 
-- Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8) et **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- Publiées sur les GitHub Releases du dépôt le 30 novembre 2026, avec l’autorisation de Pierre : **0.12.8**, puis **0.12.9** (stabilisation et nettoyage, PR #11), première vraie mise à jour distribuée depuis l’application. La mise à jour 0.12.8 → 0.12.9 par le vrai flux a été vérifiée. Pierre teste la 0.12.9.
-- En cours : **0.12.10**, canaux de mise à jour Stable et Bêta (PR #14).
-- Ensuite : 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
+- Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8), **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10), **0.12.9** (stabilisation et nettoyage, PR #11) et **0.12.10** (canaux de mise à jour Stable et Bêta, PR #14, 7 vérifications sur 7 réussies sur le PC de Pierre). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
+- Publiées sur les GitHub Releases du dépôt le 30 novembre 2026, avec l’autorisation de Pierre : **0.12.8**, **0.12.9** (première vraie mise à jour distribuée depuis l’application) et **0.12.10**.
+- En cours : **0.13.0**, livrée en bêtas sur le canal Bêta. `0.13.0-beta.2` (curseur Éclat), `0.13.0-beta.3` (Pley Notes, liens rapides, extraits, dessins explicatifs) et `0.13.0-beta.4` (guidage précis, annotations, confidentialité de l’écran, curseur affiné) publiées le 1er décembre 2026. Les missions sont intégrées dans la branche commune de la PR #21, seule PR de la 0.13.0 vers `main`. Aucune publication stable sans la validation de Pierre.
+- Méthode depuis le 1er décembre 2026 : fonctionnalités opérationnelles et itérations rapides en bêta, design amélioré progressivement sans bloquer les livraisons (backlog design dans la [feuille de route](docs/ROADMAP.md)), développements indépendants parallélisés. Aucune mission secondaire ne change un numéro de version ni ne publie de release de sa propre initiative.
+- Ensuite : encoche premium (0.13.1, déjà intégrée dans la branche commune), suite de la compréhension de l’écran et du guidage (0.13.2), 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
 - PleyCompanion est entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 - L’installateur est non signé. Chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
@@ -121,6 +122,7 @@ Chaque version livrée suit cette liste. Une case non vérifiée est signalée c
 7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
 8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
 9. Écrire les nouveautés de la version dans `windows/release-notes/X.Y.Z.md` (obligatoire à partir de la 0.12.8) : elles s’affichent dans l’application et sur la GitHub Release.
+10. Tenir à jour la page GitHub du dépôt : le [README](README.md) (fonctions, version en cours, feuille de route résumée) et, si besoin, la description « About », le lien et les sujets du dépôt, modifiés seulement avec l’accord de Pierre. La page présente PleyCompanion, jamais OpenClicky, et garde les crédits d’OpenClicky et la licence MIT.
 
 ### Publier une version (à partir de la 0.12.8)
 
@@ -130,6 +132,22 @@ Procédure détaillée : `windows/docs/updates.md` (PR #10).
 2. Pierre relit le brouillon (nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`).
 3. Publication **uniquement à la main et avec l’accord explicite de Pierre** : workflow `windows-publish.yml`, action `publier-brouillon`, confirmation `PUBLIER X.Y.Z`. Une version déjà publiée n’est jamais remplacée.
 4. Ensuite, `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub Releases, pas seulement le serveur local de test. Le résultat réel est rapporté à Pierre.
+
+### Publier une bêta (à partir de la 0.12.10)
+
+Procédure détaillée : `windows/docs/updates.md`, section « Canaux Stable et Bêta » (PR #14, fusionnée). Une bêta permet à Pierre de tester une version depuis l’application avant sa publication stable.
+
+1. Sur la branche de la PR, `windows/Directory.Build.props` porte déjà la version visée `X.Y.Z`. Nouveautés dans `windows/release-notes/X.Y.Z-beta.N.md`, sinon `X.Y.Z.md`.
+2. Préparation : workflow `windows-publish.yml` lancé **depuis la branche de la PR**, action `preparer-beta`, version `X.Y.Z-beta.N`. Le workflow refuse une version qui n’est pas plus récente que toutes les publications, bêtas comprises. Il compile, lance les tests Core, vérifie chaque SHA-256, crée le **brouillon de préversion** `vX.Y.Z-beta.N`, puis le retélécharge et le revérifie.
+3. Publication **uniquement avec l’accord explicite de Pierre** : même workflow lancé **depuis `main`**, action `publier-beta`, confirmation `PUBLIER BETA X.Y.Z-beta.N`. La bêta est publiée comme préversion GitHub, jamais « Latest ».
+4. `windows-verify-release.yml` (canal `beta`) vérifie que le canal Stable ignore la bêta et que le canal Bêta la télécharge, l’installe et redémarre. Le résultat réel est rapporté à Pierre.
+5. Une fois la PR validée et fusionnée, la stable `X.Y.Z` suit la procédure habituelle et remplace la bêta chez tout le monde.
+
+Règles des canaux :
+
+- Un seul canal Velopack, `pleycompanion-win-x64`. Le canal Stable, par défaut, ne reçoit jamais de bêta (filtre de Velopack, filtre de l’application, contrôles du workflow). Les actions stables refusent toute version avec suffixe.
+- Revenir au canal Stable ne rétrograde rien : la bêta reste installée jusqu’à la stable suivante, et les données de `%LOCALAPPDATA%\PleyCompanion` ne sont jamais touchées.
+- Velopack ne lit que les 10 dernières publications : le workflow refuse une 9e bêta après la dernière stable. Supprimer d’anciennes bêtas reste manuel et soumis à l’accord de Pierre.
 
 Règles permanentes :
 
