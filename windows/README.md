@@ -193,6 +193,16 @@ Version dédiée au curseur ([notes](release-notes/0.13.0.md), notes des bêtas 
 - **Performance** : la boucle `CompositionTarget.Rendering` de l’overlay s’arrête quand rien ne bouge et que la souris est immobile depuis 0,5 s (après la respiration de l’Éclat) ; un minuteur de 100 ms ou un changement du modèle la relance. Interface `ICursorRenderer` pour comparer plus tard un rendu Composition.
 - **Tests.** Core : `PointerLookDefaultsTests`, `CursorChoreographyTests`, `TargetPresentationTests`, `OverlayTextsTests`, `PointerLookTests`, `OverlayModelTests`. CI : sonde `--pley-smoke-cursor` sur la 0.12.10 et la 0.13.0 (artefact `windows-x64-cursor`, `scripts/compare-cursor.ps1` vérifie les budgets), démonstrations animées du rendu réel (`scripts/cursor-demos.py`, artefact `windows-x64-cursor-demos`), mise à niveau 0.12.10 → 0.13.0 avec un profil sans choix (Éclat violet), un profil Bleu/Anneau (conservé) et une installation neuve (Éclat violet).
 
+### Encoche premium · 0.13.1 (en cours, prochaine bêta)
+
+Refonte de l’encoche, sans changement de numéro de version ([dossier](docs/premium-island.md)).
+
+- **Graphite** par défaut, avec migration unique du style Noir hérité ; Verre et Fondu conservés avec une teinte graphite. Jetons `Pley.Island.*` ajoutés à `PleyPremium.xaml`, contraste élevé en couleurs système.
+- **Survol** : plus d’aperçu « click to open ». La poignée porte une jauge violette pendant le délai de la 0.12.9 (inchangé) ; un panneau fermé sous un pointeur immobile ne se rouvre pas tout seul. Avec l’ouverture au survol désactivée, seul un clic ouvre l’encoche.
+- **Pastille d’état** sur la poignée : violette pour un résultat d’agent non vu, ambre pour une action demandée.
+- **Finitions** : ombre portée, marque Éclat avec orbite pendant la réflexion, onde vocale violette, ressort sans rebond, textes en français. La boucle de rendu s’arrête au repos.
+- **Tests.** Core : `IslandAppearanceTests` (style, migration, pastille), `IslandHoverIntentTests`, `IslandTextsTests`, `IslandHomeLayoutTests`. CI : sonde `--pley-smoke-island` sur la 0.12.10 et cette version (artefact `windows-x64-island`, captures à 100, 125, 150 et 200 %, images et CPU au repos, temps d’ouverture, mémoire).
+
 ### Pley Notes · en cours (prochaine bêta)
 
 Mission « Pley Notes », sans changement de numéro de version ([dossier](docs/pley-notes.md)).
