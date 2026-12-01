@@ -275,9 +275,10 @@ public sealed partial class CompanionManager
             // Windows only: with no fast voice (a free account), "click the first link" is answered here.
             .. offersQuickActions ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
+            .. WrittenAnswerToolDefinitions(),
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
-            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn));
+            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines());
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
@@ -328,9 +329,16 @@ public sealed partial class CompanionManager
         }
 
         var toolOutcomes = new List<string>();
+        WrittenAnswer? writtenAnswer = null;
         foreach (var call in toolCalls.Take(2))
         {
             if (cancellationToken.IsCancellationRequested) break;
+            // The answer to read: shown once the reply is complete, beside the short spoken summary.
+            if (call.Name == WrittenAnswer.ToolName)
+            {
+                writtenAnswer ??= WrittenAnswer.FromArguments(call.Arguments);
+                continue;
+            }
             // The drawing is the answer's picture, not something to say: nothing is added to the spoken reply.
             if (TeacherPlugin.ToolNames.Contains(call.Name))
             {
@@ -391,7 +399,7 @@ public sealed partial class CompanionManager
             ShowAskIslandStatus(UnsureMarker.IslandStatus, 10);
         }
 
-        if (spokenText.Length == 0)
+        if (spokenText.Length == 0 && writtenAnswer is null)
         {
             // Nothing to say (an empty answer, or a bare tag): "thinking…" would stay up in silence.
             AppLog.Write($"ask: empty answer ({(pointedCoordinate is null ? "no point" : "point only")})");
@@ -404,9 +412,9 @@ public sealed partial class CompanionManager
         }
         else
         {
-            RememberExchange(transcript, spokenText);
-            TeacherPlugin.WriteAnswerIfTheyCannotHear(spokenText, lastQuestionWasTyped, cursorCapture);
-            ShowLongAnswerInNote(transcript, spokenText);
+            if (spokenText.Length == 0) Overlay.DismissCursorCaption();
+            RememberExchange(transcript, spokenText.Length > 0 ? spokenText : writtenAnswer!.Markdown);
+            ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
         }
 

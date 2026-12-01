@@ -34,7 +34,7 @@ public static class AnswerNotes
     public static IAnswerNotes? Current { get; set; }
 }
 
-/// <summary>Which answers go to a floating note instead of the caption beside the pointer.</summary>
+/// <summary>Which spoken answers are also shown written, in a floating answer note.</summary>
 public static class AnswerDisplayPolicy
 {
     public const string PreferenceKey = "notes.longAnswersInNote";
@@ -46,6 +46,10 @@ public static class AnswerDisplayPolicy
         var trimmed = answer.Trim();
         return trimmed.Length >= LongAnswerCharacters || trimmed.Split('\n').Count(line => line.Trim().Length > 0) >= LongAnswerLines;
     }
+
+    /// <summary>Long, or meant to be read: a heading, a list, a table or code (written answers, Mission 1 of 1 December 2026).</summary>
+    public static bool ShouldFloat(string answer) =>
+        answer.Trim().Length > 0 && (IsLong(answer) || OpenClicky.Core.Markdown.MarkdownDocument.Parse(answer).HasStructure);
 }
 
 /// <summary>What a spoken note command did, in French, for the caption beside the pointer.</summary>
