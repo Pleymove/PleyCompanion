@@ -229,6 +229,9 @@
        </ControlTemplate></Setter.Value></Setter>
       </Style></ListBox.ItemContainerStyle>
      </ListBox>
+     <!-- The alias and shortcut dialogs (Ctrl + K) use the panel's field; this line explains, or says what is wrong. -->
+     <TextBlock Grid.Row="1" x:Name="ActionMessage" Visibility="Collapsed" Margin="14,2,14,12" FontSize="12" LineHeight="18" TextWrapping="Wrap"
+      Foreground="{DynamicResource Pley.Text.Secondary}" AutomationProperties.LiveSetting="Polite"/>
      <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}">
       <Grid Margin="14,0">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
