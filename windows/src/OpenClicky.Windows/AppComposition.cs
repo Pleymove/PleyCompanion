@@ -205,6 +205,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
         snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
         providers.Register(snippets.LauncherProvider);
+        // File search through the Windows index (replaces the launcher's built-in file search).
+        providers.Register(FileSearch.FileSearchModule.Create(platform.DesktopActions, preferences));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>

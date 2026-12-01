@@ -33,6 +33,7 @@ public static class Program
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
         if (args is ["--pley-smoke-snippets", var snippetsFolder]) return Snippets.SnippetProbe.Run(snippetsFolder);
         if (args is [Launcher.LauncherActionsProbe.Argument, var actionsFolder]) return Launcher.LauncherActionsProbe.Run(actionsFolder);
+        if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 

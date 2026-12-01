@@ -265,6 +265,37 @@ jobs:
           path: ${{ runner.temp }}/launcher-actions-probe/**
           if-no-files-found: warn
 
+      - name: Measure and check the file search in the launcher
+        id: files-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # A throwaway tree of about 5 000 files: fallback scan, search latency, the runner's own Windows index when it
+          # answers (measured only), then the real launcher with real keys (preview, copy, Ctrl + K, script confirmation).
+          $folder = Join-Path $env:RUNNER_TEMP 'files-probe'
+          Get-Service WSearch -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType | Out-String | Write-Host
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-files', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The file search probe timed out.' }
+          Get-Content "$folder/results.txt" -ErrorAction Continue
+          Get-Content "$folder/metrics.json" -ErrorAction Continue
+          '### Recherche de fichiers' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          '```json' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/metrics.json" -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The file search probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.files-probe.outcome == 'success' || steps.files-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-file-search
+          path: |
+            ${{ runner.temp }}/files-probe/*.png
+            ${{ runner.temp }}/files-probe/results.txt
+            ${{ runner.temp }}/files-probe/metrics.json
+            ${{ runner.temp }}/files-probe/error.txt
+          if-no-files-found: warn
+
       - name: Capture and measure the 0.12.10 and 0.13.0 pointers
         id: cursor-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
