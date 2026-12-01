@@ -60,7 +60,7 @@ La sonde `--pley-smoke-cursor <dossier>` crée seulement un `OverlayModel` et se
 | CPU du curseur au repos : processus souris immobile depuis 6 s, curseur visible, moins le même processus sans fenêtre de curseur (p50) | ≤ 0,2 % d’un cœur, boucle arrêtée |
 | CPU, souris en mouvement continu (`SetCursorPos` ~60 Hz, p50) | ≤ 0.12.10 + 10 % (+ 0,5 point de bruit) |
 | Travail CPU du thread UI par image pendant 50 vols (p95, compteur de cycles du thread entre deux images) | ≤ 4 ms |
-| Mémoire privée après 50 vols | ≤ croissance de la 0.12.10 + 5 Mo |
+| Mémoire privée après 50 vols (après 12 vols de chauffe non mesurés, qui remplissent les caches du premier usage) | ≤ croissance de la 0.12.10 + 5 Mo |
 | Départ du vol après `PointAt` | ≤ 1 image (le vol est armé dans l’appel) |
 
 Le CPU est lu avec les compteurs de cycles de Windows (`QueryProcessCycleTime`, `QueryThreadCycleTime`), étalonnés au début de la sonde : `TotalProcessorTime` n’avance que par pas de 15,6 ms, trop gros pour mesurer 0,2 %. Le processus garde un fond d’activité qui n’est pas le curseur (environnement .NET, minuteries) : la sonde le mesure fenêtres du curseur fermées et le soustrait. Les deux valeurs brutes restent dans `metrics.json`. Le temps « mur » d’une image ne convient pas non plus : sur le runner, il vaut environ 16 ms (p50) pour les deux versions, car il comprend l’attente de la présentation de la fenêtre.

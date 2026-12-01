@@ -42,6 +42,7 @@ internal static class CursorProbe
     private const int Samples = 25;
     private const int SampleMilliseconds = 200;
     private const int Flights = 50;
+    private const int WarmupFlights = 12;
 
     internal static int Run(string folder)
     {
@@ -181,6 +182,16 @@ internal static class CursorProbe
                 mover.Stop();
                 await Follow(window, 0);
                 await Task.Delay(1000);
+
+                // Warm-up flights first, not measured: the first flights fill one-time caches (JIT, glyphs, brushes, the render
+                // thread's resources), which the memory budget read as growth and which varied from run to run by several MB.
+                for (var flight = 0; flight < WarmupFlights; flight++)
+                {
+                    model.PointAt(flight % 2 == 0 ? new ScreenPoint(center.X - 360, center.Y - 100) : new ScreenPoint(center.X + 300, center.Y + 120), frame, "Ici");
+                    await WaitForMode(window, "PointingAtTarget", 4000);
+                }
+                await WaitForMode(window, "FollowingCursor", 10000);
+                await Task.Delay(500);
 
                 // 50 flights between two targets, retargeted on arrival; the render operations' duration on the UI thread.
                 ForceCollection();
