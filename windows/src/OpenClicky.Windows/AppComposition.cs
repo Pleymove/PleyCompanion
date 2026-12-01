@@ -61,6 +61,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly PleyNotesService notes;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
+    private readonly ClipHistory.ClipHistoryModule clipHistory;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -205,6 +206,13 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
         snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
         providers.Register(snippets.LauncherProvider);
+        // Clipboard history: local and encrypted, never the password managers' copies; listed in the launcher only after « pp ».
+        clipHistory = ClipHistory.ClipHistoryModule.Create(platform, preferences, dispatcher);
+        clipHistory.LauncherProvider.Delivered += result =>
+        {
+            if (result.Outcome != OpenClicky.Core.ClipHistory.ClipDeliveryOutcome.Pasted) dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(result.Message));
+        };
+        providers.Register(clipHistory.LauncherProvider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -459,6 +467,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         AnswerNotes.Current = null;
         try { snippets.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
+        try { clipHistory.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

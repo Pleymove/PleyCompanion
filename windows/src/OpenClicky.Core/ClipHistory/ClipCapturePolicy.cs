@@ -65,12 +65,8 @@ public static class ClipCapturePolicy
     public static ClipSkipReason Decide(ClipCapture capture, ClipCaptureContext context, ClipHistorySettings settings,
                                         IReadOnlyList<string>? screenExcludedApps = null)
     {
-        if (!settings.Enabled) return ClipSkipReason.Disabled;
-        if (context.IsMarkedPrivate) return ClipSkipReason.MarkedPrivate;
-        if (context.SinceOwnPaste >= TimeSpan.Zero && context.SinceOwnPaste < OwnPasteWindow) return ClipSkipReason.OwnPaste;
-        if (IsExcluded(context.SourceApp, settings, screenExcludedApps) || IsExcluded(context.ForegroundApp, settings, screenExcludedApps))
-            return ClipSkipReason.ExcludedApp;
-        if (settings.SkipPrivateBrowsing && IsPrivateBrowsing(context.ForegroundApp, context.ForegroundTitle)) return ClipSkipReason.PrivateBrowsing;
+        var source = DecideSource(context, settings, screenExcludedApps);
+        if (source != ClipSkipReason.None) return source;
         switch (capture.Kind)
         {
             case ClipKind.Text or ClipKind.Link:
@@ -88,6 +84,21 @@ public static class ClipCapturePolicy
                 if (capture.Png.LongLength > MaxImageBytes) return ClipSkipReason.TooLarge;
                 break;
         }
+        return ClipSkipReason.None;
+    }
+
+    /// <summary>
+    /// Steps 1 to 5, which need no content: checked before the clipboard's content is even read, so nothing copied in
+    /// a password manager or a private window is ever read into PleyCompanion's memory.
+    /// </summary>
+    public static ClipSkipReason DecideSource(ClipCaptureContext context, ClipHistorySettings settings, IReadOnlyList<string>? screenExcludedApps = null)
+    {
+        if (!settings.Enabled) return ClipSkipReason.Disabled;
+        if (context.IsMarkedPrivate) return ClipSkipReason.MarkedPrivate;
+        if (context.SinceOwnPaste >= TimeSpan.Zero && context.SinceOwnPaste < OwnPasteWindow) return ClipSkipReason.OwnPaste;
+        if (IsExcluded(context.SourceApp, settings, screenExcludedApps) || IsExcluded(context.ForegroundApp, settings, screenExcludedApps))
+            return ClipSkipReason.ExcludedApp;
+        if (settings.SkipPrivateBrowsing && IsPrivateBrowsing(context.ForegroundApp, context.ForegroundTitle)) return ClipSkipReason.PrivateBrowsing;
         return ClipSkipReason.None;
     }
 

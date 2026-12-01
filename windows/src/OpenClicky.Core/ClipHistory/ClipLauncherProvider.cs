@@ -40,7 +40,7 @@ public sealed class ClipLauncherProvider : ILauncherProvider
     private readonly Action<Guid?> openWindow;
     private readonly Func<DateTimeOffset> now;
     private readonly object indexLock = new();
-    private IReadOnlyList<(ClipItem Item, string Title, string Words)>? index;
+    private IReadOnlyList<ClipSearch.Entry>? index;
 
     /// <param name="openWindow">Opens the history window, on a copy when an id is given (any thread).</param>
     public ClipLauncherProvider(ClipHistoryStore store, ClipDelivery delivery, Action<Guid?> openWindow, Func<DateTimeOffset>? now = null)
@@ -73,16 +73,10 @@ public sealed class ClipLauncherProvider : ILauncherProvider
 
     private List<LauncherItem> Scoped(string text)
     {
-        var term = SnippetRules.Fold(text.Trim());
         var rows = new List<LauncherItem>();
         // Pinned first, then newest first; the registry's sort by score is stable, so equal scores keep this order.
-        foreach (var (item, title, words) in Index())
-        {
-            var score = term.Length == 0 ? 90 : Match(title, words, term);
-            if (score <= 0) continue;
+        foreach (var (item, score) in ClipSearch.Search(Index(), text, MaxRows))
             rows.Add(Row(item, score));
-            if (rows.Count >= MaxRows) break;
-        }
         if (rows.Count == 0)
         {
             rows.Add(new LauncherItem($"{ProviderId}:empty",
@@ -93,31 +87,10 @@ public sealed class ClipLauncherProvider : ILauncherProvider
         return rows;
     }
 
-    /// <summary>Word starts and contained text only: a scattered-letters match would find any query in a long copy.</summary>
-    internal static int Match(string title, string words, string term)
+    private IReadOnlyList<ClipSearch.Entry> Index()
     {
-        if (title == term) return 100;
-        if (title.StartsWith(term, StringComparison.Ordinal)) return 85;
-        if (words.StartsWith(term, StringComparison.Ordinal) || words.Contains(" " + term, StringComparison.Ordinal)) return 75;
-        if (words.Contains(term, StringComparison.Ordinal)) return 65;
-        // Several words typed: all present.
-        var parts = term.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length > 1 && parts.All(part => words.Contains(part, StringComparison.Ordinal)) ? 55 : 0;
+        lock (indexLock) return index ??= ClipSearch.Index(store.Items);
     }
-
-    private IReadOnlyList<(ClipItem Item, string Title, string Words)> Index()
-    {
-        lock (indexLock)
-        {
-            return index ??= store.Items
-                .OrderByDescending(item => item.Pinned)
-                .ThenByDescending(item => item.CopiedAt)
-                .Select(item => (item, SnippetRules.Fold(item.Title), Collapse(SnippetRules.Fold(item.SearchText))))
-                .ToArray();
-        }
-    }
-
-    private static string Collapse(string text) => string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private LauncherItem Row(ClipItem item, int score)
     {
@@ -223,4 +196,47 @@ public sealed class ClipLauncherProvider : ILauncherProvider
             AppLog.Write($"clipboard history: launcher action failed ({error.GetType().Name})");
         }
     }
+}
+
+/// <summary>The history's search, shared by the launcher and the history window.</summary>
+public static class ClipSearch
+{
+    /// <summary>One copy with its folded title and words (accents and case removed), built once per change.</summary>
+    public sealed record Entry(ClipItem Item, string Title, string Words);
+
+    /// <summary>Pinned first, then newest first.</summary>
+    public static IReadOnlyList<Entry> Index(IEnumerable<ClipItem> items) => items
+        .OrderByDescending(item => item.Pinned)
+        .ThenByDescending(item => item.CopiedAt)
+        .Select(item => new Entry(item, SnippetRules.Fold(item.Title), Collapse(SnippetRules.Fold(item.SearchText))))
+        .ToArray();
+
+    /// <summary>The matching copies in index order with their score (90 for all when nothing is typed).</summary>
+    public static IEnumerable<(ClipItem Item, int Score)> Search(IReadOnlyList<Entry> index, string text, int max = int.MaxValue)
+    {
+        var term = Collapse(SnippetRules.Fold(text.Trim()));
+        var count = 0;
+        foreach (var entry in index)
+        {
+            if (count >= max) yield break;
+            var score = term.Length == 0 ? 90 : Match(entry.Title, entry.Words, term);
+            if (score <= 0) continue;
+            count++;
+            yield return (entry.Item, score);
+        }
+    }
+
+    /// <summary>Word starts and contained text only: a scattered-letters match would find any query in a long copy.</summary>
+    public static int Match(string title, string words, string term)
+    {
+        if (title == term) return 100;
+        if (title.StartsWith(term, StringComparison.Ordinal)) return 85;
+        if (words.StartsWith(term, StringComparison.Ordinal) || words.Contains(" " + term, StringComparison.Ordinal)) return 75;
+        if (words.Contains(term, StringComparison.Ordinal)) return 65;
+        // Several words typed: all present.
+        var parts = term.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length > 1 && parts.All(part => words.Contains(part, StringComparison.Ordinal)) ? 55 : 0;
+    }
+
+    private static string Collapse(string text) => string.Join(" ", text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

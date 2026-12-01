@@ -78,7 +78,7 @@ public sealed class ClipLauncherAndDeliveryTests
         var none = Assert.Single(Provider().Search(new LauncherQuery("pp zzz")));
         Assert.Equal("Aucune copie ne correspond", none.Title);
         // Scattered letters do not match a long copy.
-        Assert.Equal(0, ClipLauncherProvider.Match("ABCDEF", "ABCDEF GHIJ", "AEJ"));
+        Assert.Equal(0, ClipSearch.Match("ABCDEF", "ABCDEF GHIJ", "AEJ"));
     }
 
     [Fact]
