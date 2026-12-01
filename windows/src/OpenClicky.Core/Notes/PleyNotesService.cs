@@ -34,7 +34,7 @@ public static class AnswerNotes
     public static IAnswerNotes? Current { get; set; }
 }
 
-/// <summary>Which answers go to a floating note instead of the caption beside the pointer.</summary>
+/// <summary>Which spoken answers are also shown written, in a floating answer note.</summary>
 public static class AnswerDisplayPolicy
 {
     public const string PreferenceKey = "notes.longAnswersInNote";
@@ -46,6 +46,10 @@ public static class AnswerDisplayPolicy
         var trimmed = answer.Trim();
         return trimmed.Length >= LongAnswerCharacters || trimmed.Split('\n').Count(line => line.Trim().Length > 0) >= LongAnswerLines;
     }
+
+    /// <summary>Long, or meant to be read: a heading, a list, a table or code (written answers, Mission 1 of 1 December 2026).</summary>
+    public static bool ShouldFloat(string answer) =>
+        answer.Trim().Length > 0 && (IsLong(answer) || OpenClicky.Core.Markdown.MarkdownDocument.Parse(answer).HasStructure);
 }
 
 /// <summary>What a spoken note command did, in French, for the caption beside the pointer.</summary>
@@ -88,7 +92,7 @@ public sealed class PleyNotesService : IAnswerNotes
             Windows?.Open(previousId, activate: false);
             return Store.Find(previousId)!;
         }
-        var note = Store.Create(title, answer, NoteOrigin.Assistant, isKept: false, Store.NewWindow(true));
+        var note = Store.Create(title, answer, NoteOrigin.Assistant, isKept: false, AnswerWindow(true));
         temporaryAnswerId = note.Id;
         Windows?.Open(note.Id, activate: false);
         return note;
@@ -96,9 +100,19 @@ public sealed class PleyNotesService : IAnswerNotes
 
     public PleyNote Keep(string title, string content, bool open = true)
     {
-        var note = Store.Create(title, content, NoteOrigin.Assistant, isKept: true, Store.NewWindow(open));
+        var note = Store.Create(title, content, NoteOrigin.Assistant, isKept: true, AnswerWindow(open));
         if (open) Windows?.Open(note.Id, activate: false);
         return note;
+    }
+
+    /// <summary>
+    /// An answer's window: the look saved for new notes, or, while none was saved, the default look with Inter
+    /// (NoteFonts.AnswerDefaultId). A look the person saved is always followed.
+    /// </summary>
+    public NoteWindowState AnswerWindow(bool open)
+    {
+        var window = Store.NewWindow(open);
+        return Store.NewNoteLook == NoteLook.Default ? window with { Font = NoteFonts.AnswerDefaultId } : window;
     }
 
     /// <summary>A temporary answer note's window was closed: to the bin, unless the person kept it.</summary>

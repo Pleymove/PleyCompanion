@@ -957,7 +957,7 @@
     };
     const framed = svg.querySelectorAll('[data-kind="card"], [data-kind="photo"]');
     if (framed.length) framed.forEach(node => add(node.getBoundingClientRect()));
-    else for (const node of svg.children) if (node.tagName !== 'defs') add(node.getBoundingClientRect());
+    else for (const node of svg.children) if (node.tagName !== 'defs' && node.style.opacity !== '0') add(node.getBoundingClientRect()); // a mark hidden while its thing is away (annotate.js) doesn't count
     if (window.Figure3D) for (const f of window.Figure3D.rects()) add({ left: f.x, top: f.y, width: f.w, height: f.h });
     for (const node of document.getElementById('labels3d').children) add(node.getBoundingClientRect());
     if (!isFinite(l)) return null;
@@ -1311,6 +1311,7 @@
       case 'saving': showSaving(message); break;
       case 'clear': leaveVirtualTime(); reset(); resetPlace(); hideSaving(); break;
       case 'anchor': if (A) A.received(message); break;
+      case 'anchorsMoved': if (A) A.moved(message); break;
       // "Enregistre l'explication": kept on the screen, and its annotated things go with the note.
       case 'annotationSave': if (A) { A.saveNote(); showTools(); } break;
       default: log('unknown message: ' + message.type);

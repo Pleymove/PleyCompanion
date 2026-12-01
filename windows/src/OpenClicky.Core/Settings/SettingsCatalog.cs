@@ -305,6 +305,9 @@ public sealed class SettingsCatalog
             Item("annotations.onScreen", "Annoter l’écran pendant les explications",
                 "Quand l’assistant explique ce qui est à l’écran, il entoure et souligne les éléments au moment où il en parle. Nécessite les réponses dessinées.",
                 ["annoter", "annotations", "entourer", "souligner", "voix", "explication", "annotate", "highlight", "screen", "dessin"]),
+            Item(OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey, "Les annotations suivent les éléments",
+                "Une annotation reste accrochée à son élément quand la fenêtre défile ou se déplace, et disparaît quand l’élément n’est plus identifiable. Utilise l’Automatisation de l’interface Windows, sur ce PC.",
+                ["annotations", "suivre", "défilement", "accrocher", "élément", "follow", "scroll", "anchor", "track"]),
             Item("clicky.markerShortcut", "Entourer l’écran avec", "Touches pour entourer une partie de l’écran et poser une question dessus, quand les réponses dessinées sont activées. Word utilise Ctrl+Alt+M pour les commentaires.",
                 ["entourer", "marquer", "raccourci", "marker", "mark", "circle", "highlight", "shortcut", "hotkey", "keys", "ctrl+alt+m", "screen", "ask about"]),
         ];

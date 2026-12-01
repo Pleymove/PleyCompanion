@@ -30,6 +30,8 @@ Claude assure la direction technique de PleyCompanion depuis le 30 novembre 2026
 - `gh` n’accepte que l’API REST (`gh api ...`). Pour relire un run : `gh api repos/Pleymove/PleyCompanion/actions/runs/<id>` puis `.../jobs` et `.../artifacts`.
 - Ne lancer un run supplémentaire que s’il apporte une information nouvelle. Une PR qui ne touche que la documentation ne déclenche pas le workflow Windows.
 - Le workflow `tests` (TypeScript et Linux) tourne sur chaque PR. L’app macOS héritée a son propre workflow `macos.yml`, lancé à la main ou quand `macos/` change : un échec macOS n’est donc plus un bruit de fond, il se lit comme un vrai signal ([docs/gouvernance-github.md](docs/gouvernance-github.md)).
+- Après chaque push sur une PR Windows, vérifier qu’un run a démarré. Une PR en conflit avec sa base ne lance aucun run `pull_request`, et `windows-required` reste muet : lire `mergeable_state` et fusionner la base dans la branche.
+- Un nouveau contrôle fonctionnel ou de sécurité va dans le job `windows-client`. Une capture ou une démonstration coûteuse va dans `windows-visual`, avec la condition de son composant ([docs/gouvernance-github.md](docs/gouvernance-github.md), section 6).
 - Donner à Pierre les liens directs vers le run et les artefacts (`https://github.com/Pleymove/PleyCompanion/actions/runs/<id>`).
 
 ## Revue Codex

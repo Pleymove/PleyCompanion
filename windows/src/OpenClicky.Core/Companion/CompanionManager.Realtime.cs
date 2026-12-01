@@ -87,8 +87,8 @@ public sealed partial class CompanionManager
             else
             {
                 AppLog.Write($"talk: openclicky said ({text.Length} chars)");
-                TeacherPlugin.WriteAnswerIfTheyCannotHear(text, lastQuestionWasTyped, client.LastScreenCapture);
                 RememberExchange(LastTranscript ?? "", text);
+                ShowWrittenAnswer(LastTranscript ?? "", text, null, client.LastScreenCapture, longAnswersToo: false);
             }
         };
         client.OnResponseStarted = () =>

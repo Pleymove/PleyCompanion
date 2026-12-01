@@ -39,6 +39,9 @@
     <Content Include="Assets\Models\**\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- The drawing stage's page (Plugins/DrawStage), loaded by WebView2 from the app's folder. -->
     <Content Include="Assets\DrawStage\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Inter (SIL OFL 1.1, Assets/Fonts/OFL.txt): the written answers' and notes' font, compiled in (Theme/PleyFonts.cs). -->
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Content Include="Assets\Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
