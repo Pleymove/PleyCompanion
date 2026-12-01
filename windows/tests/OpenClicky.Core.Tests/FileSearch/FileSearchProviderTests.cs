@@ -166,6 +166,23 @@ public sealed class FileSearchProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task ARememberedFileIsFoundAgainByItsIdWhileItExists()
+    {
+        var path = Path.Combine(root, "favori.txt");
+        await File.WriteAllTextAsync(path, "x");
+        var (provider, _, store) = Make(new Index(_ => null));
+        store.Saved = [root];
+        var found = await provider.FindAsync(FileSearchProvider.IdPrefix + path, CancellationToken.None);
+        Assert.Equal(FileSearchProvider.IdPrefix + path, found!.Id);
+        Assert.Equal("favori.txt", found.Title);
+
+        File.Delete(path);
+        Assert.Null(await provider.FindAsync(FileSearchProvider.IdPrefix + path, CancellationToken.None));
+        Assert.Null(await provider.FindAsync("notes:" + path, CancellationToken.None));
+        Assert.Null(await provider.FindAsync(FileSearchProvider.IdPrefix + "relatif.txt", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task CancellationIsPassedThrough()
     {
         using var cancelled = new CancellationTokenSource();

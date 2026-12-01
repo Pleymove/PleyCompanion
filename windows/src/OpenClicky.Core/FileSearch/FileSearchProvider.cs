@@ -51,6 +51,9 @@ public sealed record FileSearchMeasure(string Query, FileSearchSource Source, Ti
 public sealed class FileSearchProvider : IAsyncLauncherProvider
 {
     public const string Category = "Fichiers et dossiers";
+
+    /// <summary>Row ids are this prefix and the full path: stable, so the launcher can remember them.</summary>
+    public const string IdPrefix = "files:";
     public static readonly TimeSpan IndexRetryDelay = TimeSpan.FromMinutes(1);
 
     private readonly IFileIndex index;
@@ -147,6 +150,35 @@ public sealed class FileSearchProvider : IAsyncLauncherProvider
         return ranked.Select(entry => Item(entry.Hit, entry.Score, now)).ToList();
     }
 
+    /// <summary>
+    /// A remembered row (a favourite, a file with a shortcut) as it is now: "files:&lt;full path&gt;" when that file or
+    /// folder still exists, null otherwise. The person chose it, so the exclusions don't hide it; the search switch does.
+    /// </summary>
+    public Task<LauncherItem?> FindAsync(string id, CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (!enabled() || !id.StartsWith(IdPrefix, StringComparison.Ordinal)) return Task.FromResult<LauncherItem?>(null);
+        var hit = OnDisk(id[IdPrefix.Length..]);
+        return Task.FromResult(hit is null ? null : (LauncherItem?)Item(hit, 50, clock()));
+    }
+
+    /// <summary>The file or folder at <paramref name="path"/> read from the disk, or null when it is gone or unreadable.</summary>
+    public static FileHit? OnDisk(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return null;
+        try
+        {
+            FileSystemInfo info = Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            if (!info.Exists) return null;
+            return new FileHit(info.FullName, "", info is FileInfo file ? file.Length : null,
+                new DateTimeOffset(info.LastWriteTimeUtc, TimeSpan.Zero), (uint)info.Attributes);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     private DateTimeOffset IndexRetryAt
     {
         get { lock (gate) return indexRetryAt; }
@@ -184,7 +216,7 @@ public sealed class FileSearchProvider : IAsyncLauncherProvider
                 Done = $"« {Shorten(folderName)} » n’apparaîtra plus dans la recherche de fichiers. Paramètres pour annuler.",
             });
         }
-        return new LauncherItem("files:" + path, name, FileFacts.Subtitle(hit, home, now), FileFacts.Glyph(hit), Category, score, open, reveal)
+        return new LauncherItem(IdPrefix + path, name, FileFacts.Subtitle(hit, home, now), FileFacts.Glyph(hit), Category, score, open, reveal)
         {
             Actions = more,
             // Read only when the row is selected, on a worker thread (the launcher cancels it when the selection moves).
