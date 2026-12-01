@@ -66,6 +66,21 @@ public class OverlayModelTests
     }
 
     [Fact]
+    public void APointingTargetCarriesItsZoneUntilTheNextPoint()
+    {
+        var (model, _, _) = Make();
+        model.PointAt(new PointingTarget(new ScreenPoint(100, 200), Primary, "Envoyer", ZoneRadius: 60));
+        Assert.Equal(60, model.TargetZoneRadius);
+        Assert.Equal(new ScreenPoint(100, 200), model.DetectedElementScreenLocation);
+        Assert.Equal("Envoyer", model.DetectedElementBubbleText);
+
+        model.PointAt(new ScreenPoint(10, 10), Primary, null);
+        Assert.Equal(0, model.TargetZoneRadius);
+        model.PointAt(new PointingTarget(new ScreenPoint(1, 1), Primary, ZoneRadius: -3));
+        Assert.Equal(0, model.TargetZoneRadius);
+    }
+
+    [Fact]
     public void NotFoundAndAppearanceAreForTheOverlay()
     {
         var (model, _, _) = Make();

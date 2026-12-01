@@ -1,7 +1,11 @@
-// The Éclat's motion (0.13.0), in one testable place: how long each gesture lasts and how far it goes. The overlay reads
-// these numbers instead of hard-coding them, and "Reduce motion" (the app's setting or Windows' animation preference)
-// swaps in a variant where nothing travels, trails, breathes or shakes: the pointer appears where it is going and every
-// state is shown by something that stays still.
+// The Éclat's motion (0.13.0-beta.2), in one testable place: how long each gesture lasts and how far it goes. The
+// overlay reads these numbers instead of hard-coding them, and "Reduce motion" (the app's setting or Windows' animation
+// preference) swaps in a variant where nothing travels, trails, breathes or sways: the pointer appears where it is going
+// and every state is shown by something that stays still.
+//
+// beta.2 follows the 30 November mock-up, made calmer after Pierre's review of beta.1: no bounce anywhere (the pointer
+// settles from slightly larger, without overshoot), a slight stretch in flight, a soft streak instead of ghost copies,
+// a slow sway instead of a shake, and frames traced with an ease rather than at a constant speed.
 
 namespace OpenClicky.Core.Pointing;
 
@@ -12,26 +16,26 @@ public sealed record CursorChoreography
     /// <summary>The fade used in place of a flight under reduced motion, in seconds.</summary>
     public double ReducedFlightFadeSeconds { get; init; } = 0.12;
 
-    /// <summary>Comet trail behind a flight: echoes, the gap between them and their opacity range.</summary>
-    public int TrailEchoes { get; init; } = 5;
-    public double TrailSpacingSeconds { get; init; } = 0.04;
-    public double TrailFirstOpacity { get; init; } = 0.35;
-    public double TrailLastOpacity { get; init; } = 0.05;
+    /// <summary>The streak behind a flight: how much of the path it covers (seconds of travel) and its strongest opacity.
+    /// 0 seconds: no streak.</summary>
+    public double StreakSeconds { get; init; } = 0.14;
+    public double StreakOpacity { get; init; } = 0.45;
 
-    /// <summary>Stretch along the direction of travel at full speed (replaces the old 1.3× swell for the Éclat).</summary>
-    public double FlightStretch { get; init; } = 0.12;
+    /// <summary>Stretch along the direction of travel at full speed (1 + this, halfway through the flight).</summary>
+    public double FlightStretch { get; init; } = 0.06;
 
-    /// <summary>The landing bounce: starts this big and springs back to 1 over the duration.</summary>
-    public double LandingScale { get; init; } = 1.18;
-    public double LandingSeconds { get; init; } = 0.35;
+    /// <summary>The arrival: the pointer lands this much larger and settles to 1 over the duration, easing out, never
+    /// below 1 (no bounce).</summary>
+    public double LandingScale { get; init; } = 1.07;
+    public double LandingSeconds { get; init; } = 0.32;
 
-    /// <summary>Breathing while the mouse rests: 1 → 1 + amplitude and back over the period. 0 = still.</summary>
-    public double BreathAmplitude { get; init; } = 0.04;
+    /// <summary>Breathing once the mouse rests: 1 → 1 + amplitude and back over the period. 0 = still.</summary>
+    public double BreathAmplitude { get; init; } = 0.03;
     public double BreathPeriodSeconds { get; init; } = 2.8;
     /// <summary>The mouse must rest this long before the pointer breathes and the frame loop may stop.</summary>
     public double RestAfterSeconds { get; init; } = 1.5;
 
-    /// <summary>The sparkle twinkles every so often while resting (seconds between twinkles; 0 = never).</summary>
+    /// <summary>The sparkle twinkles at most this often while resting (seconds between twinkles; 0 = never).</summary>
     public double SparkleIntervalSeconds { get; init; } = 7.0;
 
     /// <summary>Listening halo: radius follows the microphone between these (DIPs).</summary>
@@ -39,36 +43,42 @@ public sealed record CursorChoreography
     public double HaloMaxRadius { get; init; } = 22;
     /// <summary>The halo's radius follows the level (false: a still halo whose opacity follows it).</summary>
     public bool HaloGrows { get; init; } = true;
+    /// <summary>How fast the halo follows the microphone (seconds to cover most of a change): smooth, never jittery.</summary>
+    public double HaloSmoothingSeconds { get; init; } = 0.09;
 
     /// <summary>Thinking: two dots orbiting once per period (false: three still dots lit in turn).</summary>
     public bool OrbitMoves { get; init; } = true;
-    public double OrbitPeriodSeconds { get; init; } = 1.1;
-    public double OrbitRadius { get; init; } = 15;
+    public double OrbitPeriodSeconds { get; init; } = 1.2;
+    public double OrbitRadius { get; init; } = 17;
 
-    /// <summary>Speaking: the glow pulses at this rate when no audio level is known (0 = a steady glow).</summary>
-    public double SpeakingPulseHertz { get; init; } = 1.2;
+    /// <summary>Speaking: the glow swells and fades at this rate (0 = a steady glow).</summary>
+    public double SpeakingPulseHertz { get; init; } = 1.0;
 
-    /// <summary>"Not found": a side-to-side shake of this many DIPs, this many times, over the duration (0 = none).</summary>
-    public double ShakeAmplitude { get; init; } = 5;
-    public int ShakeCycles { get; init; } = 3;
-    public double ShakeSeconds { get; init; } = 0.3;
+    /// <summary>"Not found": a soft side-to-side sway of this many DIPs, this many times, fading over the duration.</summary>
+    public double ShakeAmplitude { get; init; } = 4;
+    public int ShakeCycles { get; init; } = 2;
+    public double ShakeSeconds { get; init; } = 0.45;
 
-    /// <summary>The click ripple: two rings that grow (false: one ring that fades where it is).</summary>
+    /// <summary>The demonstrated click: rings that grow from the tip (false: one ring that fades where it is).</summary>
     public bool RippleGrows { get; init; } = true;
     public int RippleRings { get; init; } = 2;
+    public double RippleSeconds { get; init; } = 0.55;
+    public double RippleRingGapSeconds { get; init; } = 0.16;
 
-    /// <summary>The target frame is drawn round its rectangle over this long (0 = drawn at once), then held, then faded.</summary>
-    public double FrameDrawSeconds { get; init; } = 0.25;
-    /// <summary>The search ring turns once in this many seconds (0 = still).</summary>
-    public double SearchRingTurnSeconds { get; init; } = 4.0;
+    /// <summary>The target frame is traced round its rectangle over this long (0 = drawn at once), held, then faded.</summary>
+    public double FrameDrawSeconds { get; init; } = 0.45;
+    /// <summary>The dashed zone of an estimate turns once in this many seconds (0 = still).</summary>
+    public double ZoneTurnSeconds { get; init; } = 9.0;
+    /// <summary>The ring under a bare point settles in over this long (0 = at once).</summary>
+    public double PointMarkSeconds { get; init; } = 0.4;
 
     public static CursorChoreography Default { get; } = new();
 
-    /// <summary>The variant for "Reduce motion": nothing travels, trails, breathes, orbits, grows or shakes.</summary>
+    /// <summary>The variant for "Reduce motion": nothing travels, trails, breathes, orbits, grows or sways.</summary>
     public static CursorChoreography Reduced { get; } = new()
     {
         AnimatesFlights = false,
-        TrailEchoes = 0,
+        StreakSeconds = 0,
         FlightStretch = 0,
         LandingScale = 1,
         LandingSeconds = 0,
@@ -83,29 +93,46 @@ public sealed record CursorChoreography
         RippleGrows = false,
         RippleRings = 1,
         FrameDrawSeconds = 0,
-        SearchRingTurnSeconds = 0,
+        ZoneTurnSeconds = 0,
+        PointMarkSeconds = 0,
     };
 
     public static CursorChoreography For(bool reduceMotion) => reduceMotion ? Reduced : Default;
+
+    /// <summary>Cubic ease-out, 0…1 → 0…1.</summary>
+    public static double EaseOut(double progress)
+    {
+        var clamped = Math.Clamp(progress, 0, 1);
+        var inverse = 1 - clamped;
+        return 1 - inverse * inverse * inverse;
+    }
+
+    /// <summary>Cubic ease-in-out, 0…1 → 0…1.</summary>
+    public static double EaseInOut(double progress)
+    {
+        var clamped = Math.Clamp(progress, 0, 1);
+        return clamped < 0.5 ? 4 * clamped * clamped * clamped : 1 - Math.Pow(-2 * clamped + 2, 3) / 2;
+    }
 
     /// <summary>The breathing scale at <paramref name="seconds"/>, 1 when the choreography does not breathe.</summary>
     public double BreathScale(double seconds) =>
         BreathAmplitude <= 0 || BreathPeriodSeconds <= 0 ? 1 : 1 + BreathAmplitude * (0.5 - 0.5 * Math.Cos(2 * Math.PI * seconds / BreathPeriodSeconds));
 
-    /// <summary>The landing bounce <paramref name="seconds"/> after arriving: LandingScale at 0, settling to 1.</summary>
-    public double LandingBounce(double seconds)
+    /// <summary>The arrival's scale <paramref name="seconds"/> after landing: LandingScale at 0, easing out to exactly 1,
+    /// never below it.</summary>
+    public double LandingSettle(double seconds)
     {
         if (LandingSeconds <= 0 || LandingScale == 1 || seconds >= LandingSeconds || seconds < 0) return 1;
-        var progress = seconds / LandingSeconds;
-        return 1 + (LandingScale - 1) * Math.Exp(-4 * progress) * Math.Cos(2.5 * Math.PI * progress) * (1 - progress);
+        return LandingScale + (1 - LandingScale) * EaseOut(seconds / LandingSeconds);
     }
 
-    /// <summary>The shake's horizontal offset <paramref name="seconds"/> after it started; 0 outside it.</summary>
+    /// <summary>The sway's horizontal offset <paramref name="seconds"/> after it started; 0 outside it. A sine whose
+    /// amplitude fades with an ease, so it starts and ends at rest.</summary>
     public double ShakeOffset(double seconds)
     {
         if (ShakeAmplitude <= 0 || ShakeSeconds <= 0 || seconds < 0 || seconds >= ShakeSeconds) return 0;
         var progress = seconds / ShakeSeconds;
-        return ShakeAmplitude * Math.Sin(2 * Math.PI * ShakeCycles * progress) * (1 - progress);
+        return ShakeAmplitude * Math.Sin(2 * Math.PI * ShakeCycles * progress) * (1 - EaseInOut(progress));
     }
 
     /// <summary>The listening halo's radius for a 0…1 level.</summary>
@@ -115,11 +142,32 @@ public sealed record CursorChoreography
     /// <summary>The listening halo's opacity for a 0…1 level.</summary>
     public static double HaloOpacity(double level) => 0.25 + 0.35 * Math.Clamp(level, 0, 1);
 
-    /// <summary>Opacity of the trail echo number <paramref name="index"/> (1 = nearest the pointer).</summary>
-    public double TrailOpacity(int index)
+    /// <summary>Moves <paramref name="current"/> toward <paramref name="target"/> over <paramref name="deltaSeconds"/>
+    /// with the halo's smoothing (an exponential follow: no step, no overshoot).</summary>
+    public double SmoothLevel(double current, double target, double deltaSeconds)
     {
-        if (TrailEchoes <= 0 || index < 1 || index > TrailEchoes) return 0;
-        if (TrailEchoes == 1) return TrailFirstOpacity;
-        return TrailFirstOpacity + (TrailLastOpacity - TrailFirstOpacity) * (index - 1) / (TrailEchoes - 1);
+        if (HaloSmoothingSeconds <= 0 || deltaSeconds <= 0) return target;
+        var follow = 1 - Math.Exp(-deltaSeconds / HaloSmoothingSeconds);
+        return current + (target - current) * follow;
     }
+
+    /// <summary>How much of a frame is traced <paramref name="seconds"/> after it started, 0…1, eased.</summary>
+    public double FrameProgress(double seconds) =>
+        FrameDrawSeconds <= 0 ? 1 : seconds <= 0 ? 0 : EaseInOut(seconds / FrameDrawSeconds);
+
+    /// <summary>Ring number <paramref name="ring"/> (0-based) of the click, <paramref name="seconds"/> after it:
+    /// (scale, opacity), or null when that ring is not showing.</summary>
+    public (double Scale, double Opacity)? RippleRing(int ring, double seconds)
+    {
+        if (ring < 0 || ring >= RippleRings) return null;
+        var local = seconds - ring * RippleRingGapSeconds;
+        if (local < 0 || local >= RippleSeconds) return null;
+        var progress = local / RippleSeconds;
+        var scale = RippleGrows ? 0.35 + 0.85 * EaseOut(progress) : 1;
+        var opacity = (ring == 0 ? 0.85 : 0.5) * (1 - EaseInOut(progress));
+        return (scale, opacity);
+    }
+
+    /// <summary>Whether a click that started <paramref name="seconds"/> ago is still drawing.</summary>
+    public bool RippleIsActive(double seconds) => seconds >= 0 && seconds < RippleSeconds + Math.Max(0, RippleRings - 1) * RippleRingGapSeconds;
 }

@@ -98,9 +98,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         void ApplyMouseTalk() => mouseTalk.Button = MouseTalkButtons.FromRawValue(preferences.GetString(MouseTalkButtons.PreferenceKey));
         ApplyMouseTalk();
         mouseTalkObservation = preferences.Observe(MouseTalkButtons.PreferenceKey, () => platform.MainThread.Post(ApplyMouseTalk));
-        // 0.13.0: a profile from before the Éclat keeps the pointer it had (written once: red triangle unless chosen);
-        // new profiles were given the Éclat by InitializeNewWindowsProfile.
-        if (PointerLookDefaults.MigrateExistingProfile(preferences)) AppLog.Write("pointer: existing profile keeps its pointer look");
+        // 0.13.0: a profile still showing the original red triangle moves to the Éclat, any other chosen look is kept
+        // (decided once); new profiles were given the Éclat by InitializeNewWindowsProfile.
+        if (PointerLookDefaults.MigrateExistingProfile(preferences))
+            AppLog.Write($"pointer: existing profile decided, look {preferences.GetString(PointerLook.ColorPreferenceKey)}/{preferences.GetString(PointerLook.StylePreferenceKey)}");
         // The pointer's colour and shape (Settings → Clicky → Pointer), applied now and whenever they change.
         void ApplyPointerLook() => Overlay.PointerTriangleView.ApplyLook(
             Theme.DS.Hex(PointerLook.HexFor(preferences.GetString(PointerLook.ColorPreferenceKey))),

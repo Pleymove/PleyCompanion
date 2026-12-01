@@ -46,6 +46,8 @@ public sealed partial class OverlayModel : ObservableObject
     [ObservableProperty] private ScreenRect? targetBounds;
     /// <summary>How sure the pointing is; null = unknown (drawn as pointing always was).</summary>
     [ObservableProperty] private PointingConfidence? targetConfidence;
+    /// <summary>An estimate's reach round the point, in physical pixels (0: none given). See PointingTarget.</summary>
+    [ObservableProperty] private double targetZoneRadius;
     /// <summary>Bumped when the pointing found nothing: the cursor shakes and says so where it is.</summary>
     [ObservableProperty] private int targetNotFoundToken;
 
@@ -214,8 +216,16 @@ public sealed partial class OverlayModel : ObservableObject
 
     /// <summary>Points with what is known about the target: its rectangle and how sure the pointing is (0.13.0). Without
     /// them it is the plain point above.</summary>
-    public void PointAt(ScreenPoint location, ScreenRect displayFrame, string? label, ScreenRect? bounds, PointingConfidence? confidence)
+    public void PointAt(ScreenPoint location, ScreenRect displayFrame, string? label, ScreenRect? bounds, PointingConfidence? confidence) =>
+        PointAt(new PointingTarget(location, displayFrame, label, bounds, confidence));
+
+    /// <summary>Points at <paramref name="target"/> (0.13.0-beta.2): the contract every finder uses (the answer's point,
+    /// the screen understanding, Draw &amp; Explain, the tours). The cursor frames an element whose rectangle is given,
+    /// touches a bare point with its tip and shows an estimate as a zone, never as a precise target (TargetPresentation).</summary>
+    public void PointAt(PointingTarget target)
     {
+        var (location, displayFrame, label, bounds, confidence) = (target.Location, target.DisplayFrame, target.Label, target.Bounds, target.Confidence);
+        TargetZoneRadius = Math.Max(0, target.ZoneRadius);
         // The spinner (processing) hides the triangle, so the flight would be invisible.
         if (VoiceState == CompanionVoiceState.Processing) VoiceState = CompanionVoiceState.Idle;
         var trimmedLabel = label?.Trim();
@@ -235,6 +245,7 @@ public sealed partial class OverlayModel : ObservableObject
         DetectedElementBubbleText = null;
         TargetBounds = null;
         TargetConfidence = null;
+        TargetZoneRadius = 0;
     }
 
     /// <summary>The pointing found nothing: the cursor shakes where it is and says so (0.13.0).</summary>
@@ -259,6 +270,7 @@ public sealed partial class OverlayModel : ObservableObject
         var displayFrame = ScreenFrameAt(screenLocation);
         TargetBounds = null;
         TargetConfidence = null;
+        TargetZoneRadius = 0;
         if (!IsOverlayVisible) ShowOverlayOnAllScreens();
         DetectedElementBubbleText = string.IsNullOrEmpty(bubble) ? null : bubble;
         DetectedElementDisplayFrame = displayFrame;
