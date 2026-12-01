@@ -35,7 +35,8 @@ public sealed class NotesLauncherProvider : ILauncherProvider
         {
             yield return NewNote("", 6);
             var rank = 5;
-            foreach (var note in all.Take(3)) yield return Row(note, rank--);
+            // Favourites first, then the most recent notes.
+            foreach (var note in all.OrderByDescending(note => note.Favorite).Take(3)) yield return Row(note, rank--);
             yield break;
         }
 
@@ -65,14 +66,27 @@ public sealed class NotesLauncherProvider : ILauncherProvider
         if (keyword is "notes" or "note" && query.Argument.Length == 0)
         {
             yield return NewNote("", 100);
+            if (notes.Windows is { OpenCount: > 1 } windows) foreach (var command in OpenNotesCommands(windows, 98)) yield return command;
+            var rank = 95;
+            foreach (var note in all.OrderByDescending(note => note.Favorite)) yield return Row(note, Math.Max(1, rank--));
+            yield break;
+        }
+        if (keyword is "favoris" or "favori" && query.Argument.Length == 0)
+        {
             var rank = 99;
-            foreach (var note in all) yield return Row(note, Math.Max(1, rank--));
+            foreach (var note in all.Where(note => note.Favorite)) yield return Row(note, Math.Max(1, rank--));
             yield break;
         }
 
         var newNoteScore = LauncherSearch.Score("Nouvelle note", query.Trimmed);
         if (newNoteScore >= 70) yield return NewNote("", newNoteScore);
-        foreach (var (note, score) in NoteSearch.Find(all, query.Trimmed)) yield return Row(note, score);
+        if (notes.Windows is { OpenCount: > 0 } openWindows)
+            foreach (var command in OpenNotesCommands(openWindows, 0))
+            {
+                var score = LauncherSearch.Score(NoteSearch.Fold(command.Title), NoteSearch.Fold(query.Trimmed));
+                if (score >= 60) yield return command with { Score = score };
+            }
+        foreach (var (note, score) in NoteSearch.Find(all, query.Trimmed)) yield return Row(note, score, query.Trimmed);
         // Anything typed can become a note, below the real matches.
         yield return NewNote(query.Trimmed, 20);
     }
@@ -87,16 +101,31 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             text.Length == 0 ? null : new LauncherAction("Créer sans ouvrir", _ => notes.Create(text, open: false)));
     }
 
-    private LauncherItem Row(PleyNote note, int score)
+    /// <summary>« Ranger les notes ouvertes » and « Fermer toutes les notes », for the open windows.</summary>
+    private static IEnumerable<LauncherItem> OpenNotesCommands(INoteWindows windows, int score)
+    {
+        var count = windows.OpenCount;
+        yield return new LauncherItem("notes:arrange", "Ranger les notes ouvertes",
+            $"{count} {(count == 1 ? "note" : "notes")} côte à côte, à droite de l’écran", "\uF0E2", Category, score,
+            new LauncherAction("Ranger", _ => windows.ArrangeOpen()));
+        yield return new LauncherItem("notes:close-all", "Fermer toutes les notes",
+            "Les fenêtres se ferment, les notes restent", "\uE8BB", Category, Math.Max(0, score - 1),
+            new LauncherAction("Fermer", _ => windows.CloseAll()));
+    }
+
+    private LauncherItem Row(PleyNote note, int score, string? query = null)
     {
         var id = note.Id;
         var title = note.DisplayTitle;
         var pinned = note.Window.IsPinned;
+        var favorite = note.Favorite;
+        var kind = note.Origin == NoteOrigin.Assistant ? "Réponse de Pley" : "Note";
+        var matched = query is null ? null : NoteSearch.MatchedLine(note, query);
         // Ctrl + K (Launcher/LauncherActions.cs). A note is edited in its own window, so Ctrl + E opens it there.
         return new LauncherItem(
             $"notes:{id}",
             title,
-            (note.Origin == NoteOrigin.Assistant ? "Réponse de Pley · " : "Note · ") + NoteSearch.Preview(note),
+            (favorite ? "★ " : "") + kind + " · " + (matched ?? NoteSearch.Preview(note)),
             note.Origin == NoteOrigin.Assistant ? AnswerGlyph : NoteGlyph,
             Category,
             score,
@@ -106,12 +135,20 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             Actions =
             [
                 new LauncherAction("Modifier", _ => notes.Open(id)) { Shortcut = LauncherShortcut.Edit },
+                new LauncherAction(favorite ? "Retirer des favoris" : "Ajouter aux favoris", _ => notes.Store.SetFavorite(id, !favorite), KeepOpen: true)
+                {
+                    Shortcut = LauncherShortcut.Favorite,
+                    Glyph = favorite ? "\uE8D9" : "\uE734",
+                    Done = favorite ? $"« {title} » n’est plus dans les favoris." : $"« {title} » est dans les favoris.",
+                },
                 new LauncherAction(pinned ? "Ne plus épingler" : "Épingler au premier plan", _ => SetPinned(id, !pinned), KeepOpen: true)
                 {
                     Shortcut = LauncherShortcut.Pin,
                     Glyph = pinned ? "\uE77A" : "\uE718",
                     Done = pinned ? $"« {title} » n’est plus au premier plan." : $"« {title} » reste au premier plan.",
                 },
+                new LauncherAction("Exporter en Markdown (.md)…", _ => notes.Windows?.Export(id, NoteExportFormat.Markdown)) { Glyph = "\uEDE1" },
+                new LauncherAction("Exporter en texte (.txt)…", _ => notes.Windows?.Export(id, NoteExportFormat.Text)) { Glyph = "\uE8A5" },
                 new LauncherAction("Mettre à la corbeille", _ => notes.Store.MoveToBin(id), KeepOpen: true)
                 {
                     Shortcut = LauncherShortcut.Delete,
