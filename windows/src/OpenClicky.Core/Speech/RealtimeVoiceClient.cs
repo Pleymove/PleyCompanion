@@ -50,17 +50,19 @@ public sealed record RealtimeToolResult(string SpokenSentence, bool WasRejected 
 /// The `point_at` resolution steps after the OCR snap (which the client does itself through
 /// IScreenTextRecognizer + ScreenTextLocator). Every point is in the capture's screenshot pixels.
 /// Wired (CompanionManager.Realtime.cs / AppComposition): wire LocateBrowserTab to BrowserTabLocator.Locate over IBrowserTabSource,
-/// LocateAccessibleElement to AccessibleElementLocator.BestMatch over IFocusedElementReader's
-/// captioned controls (mapped into screenshot pixels), and GroundWithClaude to
+/// ReadAccessibleControls to IFocusedElementReader's captioned controls (mapped into screenshot pixels,
+/// ranked by ScreenUnderstanding.ElementLocator), and GroundWithClaude to
 /// ScreenElementGrounder.LocateAsync with the Answers port's image call.
 /// </summary>
 public sealed record RealtimePointingServices
 {
-    /// <summary>(label, text, userRequest, capture) → the tab's point and title, when the request is about a visible browser tab.</summary>
-    public Func<string, string, string?, CompanionScreenCapture, Task<(ScreenPoint Point, string Title)?>>? LocateBrowserTab { get; init; }
+    /// <summary>(label, text, userRequest, capture) → the tab's (or caption button's) point, title and, when known, rectangle,
+    /// when the request is about a visible browser tab or a window's close / minimize / maximize button.</summary>
+    public Func<string, string, string?, CompanionScreenCapture, Task<(ScreenPoint Point, string Title, ScreenRect? Bounds)?>>? LocateBrowserTab { get; init; }
 
-    /// <summary>(label, text, userRequest, guess, capture, maxDistance, ambiguityMargin) → the control UI Automation says it is.</summary>
-    public Func<string, string, string?, ScreenPoint, CompanionScreenCapture, double, double, Task<AccessibleElementCandidate?>>? LocateAccessibleElement { get; init; }
+    /// <summary>capture → the foreground window's captioned controls, mapped into the capture's pixels with their bounds
+    /// (ScreenUnderstanding.ElementLocator ranks them with AccessibleElementLocator).</summary>
+    public Func<CompanionScreenCapture, Task<IReadOnlyList<AccessibleElementCandidate>>>? ReadAccessibleControls { get; init; }
 
     /// <summary>(label, text, userRequest, capture) → where Claude says the element is (2–4 s).</summary>
     public Func<string, string, string?, CompanionScreenCapture, Task<ScreenElementGrounder.Located?>>? GroundWithClaude { get; init; }
@@ -284,6 +286,10 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
     public WritingTarget? LastWritingTarget { get; private set; }
     /// <summary>A `point_at` call resolved: screenshot pixels, the model's label, and the capture they refer to.</summary>
     public Action<ScreenPoint, string, CompanionScreenCapture>? OnPointAt { get; set; }
+
+    /// <summary>When set (0.13.2), point_at and click hand the cursor what the locator measured (rectangle, confidence)
+    /// instead of the bare point given to <see cref="OnPointAt"/>.</summary>
+    public Action<ScreenUnderstanding.FoundElement, string>? OnPointAtFound { get; set; }
     /// <summary>The `click` tool's left click at a physical virtual-desktop pixel, and whether they asked for a new tab
     /// (IDesktopActionExecutor.ClickAsync: a web link is followed in its own tab); null → nothing is clicked.</summary>
     public Func<PixelPoint, bool, Task<Actions.ScreenClickResult>>? OnClick { get; set; }
@@ -1693,8 +1699,8 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         var target = await LocateElementAsync(guess, label, elementText, userRequest, capture, screenText);
         if (cancellationToken.IsCancellationRequested) return;
         var location = capture.GlobalPoint(target.Point.X, target.Point.Y);
-        Log($"point_at ({Formatted(guess.X)}, {Formatted(guess.Y)}) \"{label}\" {target.Resolution} → screen ({location.X}, {location.Y}){(OnPointAt is null ? " (no handler)" : "")}");
-        OnPointAt?.Invoke(target.Point, label, capture);
+        Log($"point_at ({Formatted(guess.X)}, {Formatted(guess.Y)}) \"{label}\" {target.Resolution} → screen ({location.X}, {location.Y}){(OnPointAt is null && OnPointAtFound is null ? " (no handler)" : "")}");
+        PointAtTarget(target, label, capture);
     }
 
     /// <summary>
@@ -1756,13 +1762,13 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
             if (Actions.ScreenNavigation.ClickIsRisky(label, elementText))
             {
                 // Pointed at, never pressed: a misheard "click send" must not send.
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 clickLog = "refused, it could commit something";
                 clickOutput = $"Not clicked: {label} could send, buy, delete or confirm something, so the person clicks it themselves. The pointer is on it; tell them in a few words.";
             }
             else if (!target.IsLocated)
             {
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 clickLog = "refused, not found precisely";
                 clickOutput = $"Not clicked: {label} could not be found precisely enough to click safely. The pointer is at the best guess; ask them to click it or to say it differently.";
             }
@@ -1774,7 +1780,7 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
             }
             else
             {
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 var clickResult = OnClick is { } click ? await click(location, wantsNewTab) : Actions.ScreenClickResult.NotAllowed;
                 switch (clickResult)
                 {
@@ -1829,114 +1835,73 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
 
     private static string Formatted(double value) => value.ToString("0", CultureInfo.InvariantCulture);
 
+    /// <summary>The cursor goes to what the locator found, with its rectangle and confidence when someone listens for
+    /// them; otherwise the bare point, as before 0.13.2.</summary>
+    private void PointAtTarget(LocatedElement target, string label, CompanionScreenCapture capture)
+    {
+        if (target.Found is { } found && OnPointAtFound is { } pointAtFound) pointAtFound(found, label);
+        else OnPointAt?.Invoke(target.Point, label, capture);
+    }
+
     /// <summary>Where an element the model named really is, and how that was found. IsLocated is false
     /// only when nothing found it and the model's guess is all there is.</summary>
-    private sealed record LocatedElement(ScreenPoint Point, string Resolution, bool IsLocated);
+    private sealed record LocatedElement(ScreenPoint Point, string Resolution, bool IsLocated)
+    {
+        /// <summary>The same answer with its rectangle and confidence (0.13.2), for the cursor.</summary>
+        public ScreenUnderstanding.FoundElement? Found { get; init; }
+    }
 
     /// <summary>
     /// Where an element the model named really is in <paramref name="capture"/> (the Mac's
     /// locateElement, shared by `point_at` and `click`). The model's guess is coarse (30–100 px off
     /// for captions, hundreds for icons): the window's caption buttons and the browser's tab strip
     /// first, then a snap to the element's visible text (OCR of the screenshot it saw), then UI
-    /// Automation, then Claude on the same screenshot (2–4 s).
+    /// Automation, then Claude on the same screenshot (2–4 s). Since 0.13.2 the chain itself is
+    /// ScreenUnderstanding.ElementLocator, shared with the ask lane and the annotations; its log
+    /// sentences are the ones this lane always wrote.
     /// </summary>
     private async Task<LocatedElement> LocateElementAsync(ScreenPoint guess, string label, string elementText, string? userRequest,
                                                           CompanionScreenCapture capture, Task<IReadOnlyList<ScreenTextLine>>? screenText)
     {
-        static string Prefix(string text, int length) => text.Length <= length ? text : text[..length];
-        var point = guess;
-        var resolution = "using the guess";
-        var resolved = false;
+        var found = await LocateFoundElementAsync(guess, label, elementText, userRequest, capture, screenText);
+        return new LocatedElement(found.PointInScreenshot, found.Resolution, found.IsLocated) { Found = found };
+    }
+
+    private async Task<ScreenUnderstanding.FoundElement> LocateFoundElementAsync(ScreenPoint guess, string label, string elementText, string? userRequest,
+                                                                                 CompanionScreenCapture capture, Task<IReadOnlyList<ScreenTextLine>>? screenText)
+    {
         // A video or picture is the image itself, not its caption: snapping "first video" to the title
         // under the thumbnail clicked words at the window's bottom edge (2026-10-29).
         var aimsAtPicture = Actions.ScreenNavigation.NamesAPicture(label);
-        // A browser tab is a favicon plus a truncated title, which no screenshot model reads reliably;
-        // the browser's own tab strip does.
-        if (Pointing.LocateBrowserTab is { } locateBrowserTab)
-        {
-            try
+        var pointing = Pointing;
+        // Read lazily, as before: the OCR only when the model named a text, UI Automation only when the OCR did not find it.
+        var snapshot = new ScreenUnderstanding.ScreenElementsSnapshot(
+            capture,
+            screenText is null ? null : () => screenText,
+            pointing.ReadAccessibleControls is { } readControls ? async () =>
             {
-                if (await locateBrowserTab(label, elementText, userRequest, capture) is { } tab)
+                try { return await readControls(capture); }
+                catch (Exception error)
                 {
-                    point = tab.Point;
-                    resolved = true;
-                    resolution = $"browser tab \"{Prefix(tab.Title, 40)}\" ({Formatted(point.X)}, {Formatted(point.Y)})";
+                    Log($"point_at: accessibility unreadable ({error.GetType().Name})");
+                    return [];
                 }
-            }
-            catch (Exception error)
-            {
-                Log($"point_at: browser tabs unreadable ({error.GetType().Name})");
-            }
-        }
-        var radius = capture.ScreenshotWidthInPixels * 0.3;
-        // Repeated captions ("Edit" on every row) are the case snapping gets wrong: two candidates
-        // closer together than the model's own error cannot be told apart by distance.
-        var ambiguityMargin = capture.ScreenshotWidthInPixels * 0.1;
-        IReadOnlyList<ScreenTextLine> lines = [];
-        if (!resolved && !aimsAtPicture && elementText.Length > 0 && screenText is not null)
+            } : null,
+            startNow: false);
+        var services = new ScreenUnderstanding.ElementLocatorServices
         {
-            lines = await screenText;
-            if (lines.Count > 0 && ScreenTextLocator.Locate(elementText, guess, lines, radius, ambiguityMargin) is { } match)
-            {
-                point = match.Center;
-                resolved = true;
-                resolution = $"snapped to \"{match.Text}\" ({Formatted(point.X)}, {Formatted(point.Y)}, {Formatted(match.Distance)} px away)";
-            }
-        }
-        // UI Automation knows what the pixels cannot: the control's role, and the title of the row
-        // it sits in. It costs nothing, so it runs before paying for a Claude round trip.
-        if (!resolved && !aimsAtPicture && Pointing.LocateAccessibleElement is { } locateAccessibleElement)
-        {
-            try
-            {
-                if (await locateAccessibleElement(label, elementText, userRequest, guess, capture, radius, ambiguityMargin) is { } element)
-                {
-                    point = element.Center;
-                    resolved = true;
-                    var container = element.ContainerTitles.Count > 0 ? $" in \"{Prefix(element.ContainerTitles[0], 30)}\"" : "";
-                    resolution = $"accessibility \"{Prefix(element.Title, 40)}\"{container} ({Formatted(point.X)}, {Formatted(point.Y)})";
-                }
-            }
-            catch (Exception error)
-            {
-                Log($"point_at: accessibility unreadable ({error.GetType().Name})");
-            }
-        }
-        if (!resolved)
-        {
-            var started = now();
-            ScreenElementGrounder.Located? located = null;
-            if (Pointing.GroundWithClaude is { } groundWithClaude)
-            {
-                try { located = await groundWithClaude(label, elementText, userRequest, capture); }
-                catch (Exception) { located = null; }
-            }
-            if (located is not null)
-            {
-                point = located.Point;
-                // Located, as on the Mac since 5602681: Claude found the element on the same screenshot,
-                // and leaving this unresolved refused every click it found ("click on the video", 2026-10-29).
-                resolved = true;
-                resolution = $"located by Claude ({Formatted(point.X)}, {Formatted(point.Y)}) in {(int)(now() - started).TotalMilliseconds} ms";
-                // Claude picks the right element and misplaces it by up to ~150 px; the text it named
-                // has an exact box in the OCR of the same screenshot, with a tighter margin. Not for a
-                // picture, whose caption is not the thing to click.
-                if (!aimsAtPicture && located.VisibleText is { } visibleText && screenText is not null)
-                {
-                    if (lines.Count == 0) lines = await screenText;
-                    if (lines.Count > 0 && ScreenTextLocator.Locate(visibleText, located.Point, lines, radius * 0.6, ambiguityMargin * 0.5) is { } match)
-                    {
-                        point = match.Center;
-                        resolution += $", snapped to \"{match.Text}\" ({Formatted(point.X)}, {Formatted(point.Y)}, {Formatted(match.Distance)} px from Claude's)";
-                    }
-                }
-            }
-            else
-            {
-                resolution = "Claude could not locate it; using the guess";
-            }
-        }
-        return new LocatedElement(point, resolution, resolved);
+            LocateWindowControlOrTab = pointing.LocateBrowserTab is { } locateBrowserTab
+                ? async (l, t, request, c) => await locateBrowserTab(l, t, request, c) is { } tab
+                    ? new ScreenUnderstanding.FixedElement(tab.Point, tab.Title, ScreenUnderstanding.ElementSource.BrowserTab, tab.Bounds)
+                    : null
+                : null,
+            GroundWithClaude = pointing.GroundWithClaude,
+            Now = now,
+        };
+        var query = new ScreenUnderstanding.ElementQuery(elementText, Near: guess, Label: label, UserRequest: userRequest,
+                                                         AllowGrounding: true, TargetsPicture: aimsAtPicture);
+        return await ScreenUnderstanding.ElementLocator.LocateAsync(query, snapshot, services, Log)
+               ?? ScreenUnderstanding.FoundElement.Estimate(capture, guess);
     }
 
     /// <summary>

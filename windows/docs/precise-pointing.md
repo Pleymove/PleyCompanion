@@ -1,0 +1,81 @@
+# Compréhension de l'écran et guidage précis
+
+> Mission « 0.13.2 · Guidage précis et écran privé », première étape (PR #24). Spécification d'origine : `missions/0.13.2-guidage-precis.md` du projet, issue de l'étude [Compréhension de l'écran](../../docs/etudes/comprehension-ecran.md).
+
+## Principe
+
+Claude voit une capture et donne un point approximatif (souvent à 30 à 150 px de l'élément). PleyCompanion lit lui-même l'écran, sur le PC, et retrouve l'élément que Claude a nommé. Le curseur ne montre **jamais plus de précision que ce qui a été mesuré** :
+
+| Ce qui a trouvé l'élément | Source | Confiance | Ce que montre le curseur |
+|---|---|---|---|
+| Contrôle UI Automation (nom, rôle, ligne qui le contient) | `Accessibility` | Haute | Cadre autour du contrôle |
+| Texte lu par l'OCR Windows | `Ocr` | Haute (texte entier) ou moyenne (un mot du texte) | Cadre autour du contrôle qui contient le texte, sinon autour du texte |
+| Bouton de fenêtre, onglet du navigateur | `WindowControl`, `BrowserTab` | Haute | La pointe touche le point (pas de rectangle mesuré) |
+| Claude sur la même capture (clic seulement) | `Grounding` | Moyenne | La pointe touche le point |
+| Claude, recalé sur le texte qu'il a nommé | `GroundingSnappedToOcr` | Moyenne | Cadre autour du texte |
+| Rien n'a confirmé l'estimation | `ModelGuess` | Basse | Zone « je pense que c'est ici », **jamais de clic** |
+
+## Contrat partagé
+
+`windows/src/OpenClicky.Core/ScreenUnderstanding/ScreenElementContracts.cs`, utilisé par la voie « question », la voie temps réel et les annotations contextuelles.
+
+```csharp
+IScreenElementSession session = companion.ScreenElements.Begin(capture);   // lance l'OCR et UI Automation, une fois
+FoundElement? found = await session.FindAsync(new ElementQuery("Joindre un fichier", Near: estimate, Label: "joindre"));
+// found.Target : PointingTarget pour le curseur (pixels écran globaux, précision réelle)
+// found.BoundsInScreenshot : rectangle dans la capture, ou null
+```
+
+- `ElementQuery(Text, Role, Near, Within, Nth, Label, UserRequest, AllowGrounding, TargetsPicture)`. `Nth` compte à partir de 1 dans l'ordre de lecture. `AllowGrounding` (appel à Claude, payant) est faux par défaut.
+- Résultat `null` : rien n'est confirmé et aucune estimation n'a été donnée. Avec une estimation et rien de trouvé : `FoundElement.Estimate`, une zone en confiance basse.
+- La chaîne (`ElementLocator`) : bouton de fenêtre ou onglet, puis OCR, puis UI Automation, puis Claude si la requête l'autorise. Ce sont les étapes de la voie temps réel, sorties de `RealtimeVoiceClient` sans changer ses lignes de journal `point_at`.
+
+## Voie « question » (Parakeet, Claude, Estelle)
+
+1. Juste après la capture, PleyCompanion lit les écrans envoyés (deux au plus, celui du curseur d'abord) pendant que Claude écrit. `[POINT:none]` arrête la lecture.
+2. Claude écrit `[POINT:x,y:libellé|texte visible:screenN]` : le libellé, dans la langue de la réponse, va dans la bulle ; le texte visible, copié de l'écran, sert à retrouver l'élément. L'ancien format reste lu.
+3. Le curseur part tout de suite vers l'estimation, puis se pose sur l'élément trouvé, avec son cadre et sa confiance.
+4. Clic : seulement sur un élément confirmé. Sans confirmation locale, Claude est consulté 4 s au plus ; sinon Pley pointe la zone et dit « Je ne suis pas sûr de l'endroit exact, je te laisse cliquer. »
+5. Guide pas à pas : quand un rectangle a été mesuré, le clic qui termine l'étape est « sur la cible » s'il tombe dans ce rectangle agrandi de 12 points ; sinon la règle des 120 points reste.
+
+## Mesures
+
+### Banc synthétique (tests Core, déterministe, sans écran ni réseau)
+
+`tests/OpenClicky.Core.Tests/ScreenUnderstanding/PointingBenchTests.cs` : cinq écrans (barre de commandes, liste de « Modifier » identiques, icônes nommées et sans nom, bannière de cookies, page de paramètres accentuée), estimation simulée à 30 à 150 px, graine fixe. Le test échoue sous 90 % de points dans l'élément pour les éléments à texte, ou au-dessus de 2 % de confiance haute hors de l'élément.
+
+| Type | Avant (point brut de Claude) | Après | Confiance haute hors de l'élément |
+|---|---|---|---|
+| Texte | 11 % | 100 % | 0 % |
+| Libellé répété | 0 % | 100 % | 0 % |
+| Icône (dont 2 sans nom sur 5) | 0 % | 60 % (les icônes nommées) | 0 % |
+
+Ce banc est optimiste : l'OCR y est presque parfait. La mesure qui compte est la suivante.
+
+### Sur un vrai bureau Windows (CI)
+
+`--pley-smoke-pointing <dossier>` affiche sa propre fenêtre de test, prend les rectangles réels dans WPF, puis mesure avec la vraie capture GDI, le vrai OCR Windows et le vrai arbre UI Automation : OCR seul, UI Automation seule, les deux. Il mesure aussi les latences (p50, p95). Rapport dans l'artefact `windows-x64-pointing` et dans le résumé du run.
+
+Première mesure, run [46635459751](https://github.com/Pleymove/PleyCompanion/actions/runs/46635459751) (windows-2025, écran 1024×768, échelle 1, OCR en anglais du runner) :
+
+| Type | Avant (point brut) | OCR seul | UI Automation seule | OCR + UI Automation | Confiance haute hors de l'élément |
+|---|---|---|---|---|---|
+| Texte (10 éléments × 5) | 2 % | 50 % | 68 % | **100 %** | 0 % |
+| Libellé répété (« Modifier » × 4) | 0 % | 0 % | 100 % | **100 %** | 0 % |
+| Icône nommée | 0 % | 0 % | 100 % | **100 %** | 0 % |
+| Icône sans nom | 0 % | 0 % | 0 % | 0 % (zone, jamais confirmée) | 0 % |
+
+| Latence | p50 | p95 |
+|---|---|---|
+| Capture GDI | 32 ms | 48 ms |
+| OCR | 116 ms | 925 ms (premier passage à froid) |
+| UI Automation | 154 ms | 265 ms |
+| Recherche dans une lecture faite | 0,1 ms | 0,2 ms |
+
+Constats : l'OCR seul ne lit pas les légendes des boutons WPF gris de la barre d'outils et confond parfois les accents (« Arriére-plan », « Thémes »), ce que la comparaison sans accents absorbe ; « Obtenir de l'aide » est lu « Obtenir de raide ». UI Automation rattrape ces cas. Le premier OCR est lent (chargement du moteur) : la lecture démarre dès la capture, pendant que Claude écrit, ce qui le cache en pratique.
+
+## Reste à faire (suite de la mission)
+
+- Capture Windows.Graphics.Capture avec repli GDI (L4).
+- Confidentialité de l'écran : pause, applications exclues, navigation privée, champs mot de passe (L5). La page de réglages appartient au fil d'intégration.
+- Compteur quotidien des recalages par Claude dans le journal (L8).

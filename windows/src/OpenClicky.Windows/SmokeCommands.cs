@@ -48,6 +48,10 @@ internal static class SmokeCommands
             return Companion.UpdateSmoke.Run(updateReport, retry: args.Contains("--retry"), apply: args.Contains("--apply"),
                 channel: OpenClicky.Core.Updates.UpdateChannels.Parse(Argument("--channel")));
         }
+        if (Argument(ScreenUnderstanding.PointingProbe.Flag) is { } pointingFolder)
+        {
+            return ScreenUnderstanding.PointingProbe.Run(pointingFolder);
+        }
         if (Argument("--pley-smoke-clipboard") is { } clipboardReport)
         {
             return ClipboardSmoke(clipboardReport);
