@@ -9,7 +9,7 @@ public sealed class LauncherPersonalizationTests : IDisposable
 
     private string FilePath => Path.Combine(folder, "launcher.json");
 
-    private LauncherPersonalization Open() => new(FilePath, () => now);
+    private LauncherPersonalization Open() => new(FilePath, () => now, TimeSpan.Zero);
 
     private static LauncherSeen Seen(string key, string title = "", string category = "Applications") =>
         new(key, title.Length > 0 ? title : key, "", "", category);
@@ -158,6 +158,33 @@ public sealed class LauncherPersonalizationTests : IDisposable
         memory.ToggleFavorite(Seen("apps:a"));
         Assert.True(memory.IsFavorite("apps:a"));
         Assert.Equal("{ pas du json", File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public async Task ChangesApplyAtOnceAndAreWrittenLaterInOneGo()
+    {
+        var memory = new LauncherPersonalization(FilePath, () => now, TimeSpan.FromHours(1));
+        memory.RecordUse(Seen("apps:a"));
+        memory.ToggleFavorite(Seen("apps:b"));
+        // In memory at once, nothing on disk yet: the launcher's thread never waits for the file.
+        Assert.Equal(1, memory.Find("apps:a")!.Uses);
+        Assert.True(memory.IsFavorite("apps:b"));
+        Assert.False(File.Exists(FilePath));
+        memory.Flush();
+        Assert.True(Open().IsFavorite("apps:b"));
+        Assert.Equal(1, Open().Find("apps:a")!.Uses);
+        memory.Flush(); // nothing pending: no second write
+        Assert.Equal(1, Open().Find("apps:a")!.Uses);
+
+        // Without Flush, the worker writes both uses at once after the pause (the file is not opened while waiting).
+        var written = File.GetLastWriteTimeUtc(FilePath);
+        var quick = new LauncherPersonalization(FilePath, () => now, TimeSpan.FromMilliseconds(20));
+        quick.RecordUse(Seen("apps:a"));
+        quick.RecordUse(Seen("apps:a"));
+        for (int i = 0; i < 200 && File.GetLastWriteTimeUtc(FilePath) == written; i++) await Task.Delay(25);
+        await Task.Delay(100);
+        Assert.Equal(3, Open().Find("apps:a")!.Uses);
+        Assert.Null(quick.SaveProblem);
     }
 
     [Fact]

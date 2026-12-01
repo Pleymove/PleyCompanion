@@ -2,7 +2,8 @@
 // favourites shown on the home view, frequently used rows, ranking by use (on by default, can be turned off),
 // personal aliases (« vs » → Visual Studio Code) and personal global shortcuts.
 //
-// Stored in %LOCALAPPDATA%\PleyCompanion\launcher.json, on this PC only. Rows are remembered by the provider's stable
+// Stored in %LOCALAPPDATA%\PleyCompanion\launcher.json, on this PC only, written on a worker thread a moment after the
+// last change (never on the launcher's thread); the window flushes it when it closes and when the app exits. Rows are remembered by the provider's stable
 // id ("notes:…", "apps:…", "files:…"), with their title so the launcher can find them again. A row marked
 // LauncherItem.IsPrivate (clipboard contents) is never remembered.
 
@@ -66,17 +67,28 @@ public sealed class LauncherPersonalization
     }
 
     private readonly object gate = new();
+    private readonly object writeGate = new();
+    private readonly TimeSpan saveDelay;
     private readonly string? filePath;
     private readonly Func<DateTimeOffset> now;
     private readonly Dictionary<string, LauncherMemory> items = new(StringComparer.Ordinal);
     private bool rankByUsage = true;
     private bool canSave = true;
+    private bool savePending, saveScheduled;
+
+    /// <summary>How long changes are grouped before launcher.json is written, off the calling thread.</summary>
+    public static readonly TimeSpan DefaultSaveDelay = TimeSpan.FromMilliseconds(400);
 
     /// <param name="filePath">Null keeps everything in memory (tests, probes).</param>
-    public LauncherPersonalization(string? filePath, Func<DateTimeOffset>? now = null)
+    /// <param name="saveDelay">
+    /// Changes apply in memory at once; the file is written on a worker thread after this pause, so a burst of
+    /// changes is one write and the launcher never waits for the disk. Zero writes synchronously (tests).
+    /// </param>
+    public LauncherPersonalization(string? filePath, Func<DateTimeOffset>? now = null, TimeSpan? saveDelay = null)
     {
         this.filePath = filePath;
         this.now = now ?? (() => DateTimeOffset.Now);
+        this.saveDelay = saveDelay ?? DefaultSaveDelay;
         Load();
     }
 
@@ -273,13 +285,54 @@ public sealed class LauncherPersonalization
 
     private void Change(Action change)
     {
+        bool schedule = false;
         lock (gate)
         {
             change();
             Prune();
-            Save();
+            if (filePath is not null && canSave)
+            {
+                savePending = true;
+                schedule = saveDelay > TimeSpan.Zero && !saveScheduled;
+                if (schedule) saveScheduled = true;
+            }
         }
+        if (saveDelay <= TimeSpan.Zero) Flush();
+        else if (schedule) _ = SaveLaterAsync();
         Changed?.Invoke();
+    }
+
+    private async Task SaveLaterAsync()
+    {
+        try
+        {
+            await Task.Delay(saveDelay).ConfigureAwait(false);
+            lock (gate) saveScheduled = false;
+            Flush();
+        }
+        catch (Exception error)
+        {
+            AppLog.Write($"launcher personalization: deferred save failed ({error.GetType().Name})");
+        }
+    }
+
+    /// <summary>
+    /// Writes the pending changes now, on the calling thread (when the launcher closes or the app exits).
+    /// Writes are serialized; does nothing when there is nothing to write.
+    /// </summary>
+    public void Flush()
+    {
+        lock (writeGate)
+        {
+            FileShape shape;
+            lock (gate)
+            {
+                if (!savePending || filePath is null || !canSave) return;
+                savePending = false;
+                shape = new FileShape { RankByUsage = rankByUsage, Items = items.Values.OrderBy(memory => memory.Key, StringComparer.Ordinal).ToList() };
+            }
+            Save(shape);
+        }
     }
 
     private void Prune()
@@ -314,18 +367,17 @@ public sealed class LauncherPersonalization
         }
     }
 
-    private void Save()
+    private void Save(FileShape shape)
     {
-        if (filePath is null || !canSave) return;
         try
         {
-            var shape = new FileShape { RankByUsage = rankByUsage, Items = items.Values.OrderBy(memory => memory.Key, StringComparer.Ordinal).ToList() };
-            AtomicFile.WriteAllBytes(filePath, JsonSerializer.SerializeToUtf8Bytes(shape, JsonOptions));
+            AtomicFile.WriteAllBytes(filePath!, JsonSerializer.SerializeToUtf8Bytes(shape, JsonOptions));
             SaveProblem = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             SaveProblem = "Les préférences du lanceur n’ont pas pu être enregistrées.";
+            lock (gate) savePending = true; // tried again on the next change or when the launcher closes
             AppLog.Write($"launcher personalization: save failed ({error.GetType().Name})");
         }
     }

@@ -27,6 +27,12 @@ public interface IAsyncLauncherProvider
 
     /// <summary>The rows for this query. Runs on a worker thread; throw OperationCanceledException or return early when cancelled.</summary>
     Task<IReadOnlyList<LauncherItem>> SearchAsync(LauncherQuery query, CancellationToken cancellation);
+
+    /// <summary>
+    /// The row with this stable id as it is now (a remembered file that still exists), or null. Runs on a worker thread
+    /// when a remembered row is run. Without it, the launcher searches the remembered title and keeps the same id and title.
+    /// </summary>
+    Task<LauncherItem?> FindAsync(string id, CancellationToken cancellation) => Task.FromResult<LauncherItem?>(null);
 }
 
 public static class AsyncLauncherSearch
@@ -53,6 +59,32 @@ public static class AsyncLauncherSearch
         {
             log?.Invoke($"launcher provider {provider.Id} failed: {error.GetType().Name}: {error.Message}");
             return [];
+        }
+    }
+
+    /// <summary>
+    /// A remembered row of a slow provider found again, on a worker thread: <see cref="IAsyncLauncherProvider.FindAsync"/>
+    /// first, then a search of the remembered title keeping the same id and the same title. Never a private row.
+    /// </summary>
+    public static async Task<LauncherItem?> RecallAsync(IAsyncLauncherProvider provider, string id, string title,
+        CancellationToken cancellation, Action<string>? log = null)
+    {
+        try
+        {
+            return await Task.Run(async () =>
+            {
+                if (await provider.FindAsync(id, cancellation).ConfigureAwait(false) is { } found)
+                    return found.Id == id && !found.IsPrivate ? found : null;
+                if (title.Trim().Length == 0) return null;
+                var items = await provider.SearchAsync(new LauncherQuery(title), cancellation).ConfigureAwait(false);
+                return (items ?? []).FirstOrDefault(item => item?.Id == id) is { } item && !item.IsPrivate && item.Title == title ? item : null;
+            }, cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+        catch (Exception error)
+        {
+            log?.Invoke($"launcher provider {provider.Id} failed to find a row: {error.GetType().Name}: {error.Message}");
+            return null;
         }
     }
 }
