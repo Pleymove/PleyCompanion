@@ -4,7 +4,7 @@
 // 0.13.0-beta.4, after Pierre's "les déplacements doivent devenir plus naturels et fluides": a reach's pace and length,
 // a bow to the side of the straight line, a turn eased in and out.
 //
-// 0.13.0-beta.6, "affiner les mouvements du curseur":
+// Refined after "affiner les mouvements du curseur":
 //
 // - Pace: a minimum-jerk reach. Speed and acceleration are both zero at take-off and on landing, so nothing jolts at
 //   either end (beta.4's cubic-bezier(0.4, 0, 0.2, 1) left off with a jump in acceleration); the time is warped so the
@@ -13,8 +13,8 @@
 //   endless: 0.32 s to 1.15 s.
 // - Shape: a short hop goes straight; past that, a bow to the upper side of the straight line that grows with the
 //   distance (15 % of it), at most 56 DIPs, so long flights are relatively flatter.
-// - Landing: past a short distance, the tip runs on by a couple of DIPs (at most 2.5) along its arrival, then settles
-//   back onto the target, once, without oscillation. It ends exactly on the target.
+// - Landing: the tip slows down softly and stops exactly on the target, never past it (no bounce, as Pierre asked after
+//   beta.1): the path's progress only ever grows toward 1.
 // - A new target mid-flight: the next flight starts from where the pointer is, with the speed, the heading and the turn
 //   it has; the carried speed fades out over at most 0.4 s, so neither the position, nor the speed, nor the angle jumps.
 // - Turn: the arrow turns into its direction of travel over the first 30 % of the flight (beta.4: 20 %, a whip on long
@@ -44,14 +44,6 @@ public static class NaturalFlight
     public const double FullTurnFrom = 160;
     /// <summary>The arrow turns at most this far from its resting angle, in degrees.</summary>
     public const double MaximumTurn = 120;
-
-    /// <summary>How far the tip may run past its target before settling back, in DIPs.</summary>
-    public const double MaximumOvershoot = 2.5;
-    /// <summary>The run-on grows by this much per DIP of flight beyond <see cref="OvershootFrom"/>.</summary>
-    public const double OvershootShare = 0.02;
-    public const double OvershootFrom = 40;
-    /// <summary>The share of the flight spent settling back after running on.</summary>
-    public const double SettleShare = 0.16;
 
     /// <summary>How much earlier than mid-flight the speed peaks (a time warp u + k·u·(1 − u)).</summary>
     public const double PeakShift = 0.3;
@@ -96,9 +88,9 @@ public static class NaturalFlight
         return new ScreenPoint(middle.X + nx * bow, middle.Y + ny * bow);
     }
 
-    /// <summary>How far along its path the flight is at <paramref name="time"/> (0…1 of its duration), without the
-    /// run-on: a minimum-jerk curve on warped time, monotone, 0 at 0 and 1 at 1, never beyond; its speed and its
-    /// acceleration are zero at both ends.</summary>
+    /// <summary>How far along its path the flight is at <paramref name="time"/> (0…1 of its duration): a minimum-jerk
+    /// curve on warped time, monotone, 0 at 0 and 1 at 1, never beyond; its speed and its acceleration are zero at both
+    /// ends.</summary>
     public static double Progress(double time)
     {
         if (double.IsNaN(time)) return 0;
@@ -149,11 +141,6 @@ public static class NaturalFlight
     public static double TurnAmount(double distance) =>
         double.IsNaN(distance) ? 0 : Smoothstep((distance - TurnFrom) / (FullTurnFrom - TurnFrom));
 
-    /// <summary>How far the tip runs past the target, in DIPs, for a flight of <paramref name="distance"/>: none up to
-    /// <see cref="OvershootFrom"/>, then growing, at most <see cref="MaximumOvershoot"/>.</summary>
-    public static double OvershootFor(double distance) =>
-        !(distance > OvershootFrom) ? 0 : Math.Min(MaximumOvershoot, OvershootShare * (distance - OvershootFrom));
-
     /// <summary>The angle <paramref name="weight"/> of the way from <paramref name="from"/> to <paramref name="to"/>
     /// (degrees), the short way round.</summary>
     public static double BlendDegrees(double from, double to, double weight)
@@ -174,7 +161,7 @@ public static class NaturalFlight
 /// <param name="VelocityX">Its speed along x, in DIPs per second.</param>
 /// <param name="VelocityY">Its speed along y, in DIPs per second.</param>
 /// <param name="TravelDegrees">The direction of travel, in the overlay's terms: 0 when heading up, 90 heading right
-/// (atan2 + 90°). It follows the path, so it never flips round while the tip settles back after running on, and it is
+/// (atan2 + 90°). It follows the path plus the carried speed, and it is
 /// unwound over the flight (it may go past ±180°), so it never jumps by a full turn either.</param>
 /// <param name="TurnWeight">How much the arrow follows <paramref name="TravelDegrees"/> rather than its resting angle.</param>
 /// <param name="TurnDegrees">The arrow's angle: its resting angle turned <paramref name="TurnWeight"/> of the way toward
@@ -188,7 +175,7 @@ public readonly record struct FlightSample(ScreenPoint Position, double Velocity
 }
 
 /// <summary>One planned flight of the Éclat (see NaturalFlight): a quadratic Bézier from where the pointer is to its
-/// target, walked at a minimum-jerk pace, with a small run-on past the target and, for a flight sent on mid-flight, the
+/// target, walked at a minimum-jerk pace that stops exactly on the target and, for a flight sent on mid-flight, the
 /// speed it already had fading out early on. Immutable; <see cref="Sample"/> reads any moment of it.</summary>
 public sealed class NaturalFlightPath
 {
@@ -201,10 +188,6 @@ public sealed class NaturalFlightPath
     private readonly double carriedY;
     /// <summary>How long the carried speed takes to fade out, in seconds.</summary>
     private readonly double carryFade;
-    /// <summary>How far past 1 the path's progress runs (the run-on, in progress units).</summary>
-    private readonly double runOn;
-    /// <summary>The share of the flight at which the run-on peaks (1 without one).</summary>
-    private readonly double arrivalShare;
     private readonly double startTurnWeight;
     private readonly double fullTurnWeight;
     private readonly double restDegrees;
@@ -217,33 +200,40 @@ public sealed class NaturalFlightPath
     public ScreenPoint Control { get; }
     public ScreenPoint End { get; }
     public double DurationSeconds { get; }
-    /// <summary>How far the tip runs past the target, in DIPs (0: it stops on it).</summary>
-    public double OvershootDips { get; }
     /// <summary>No travel: reduced motion, or nothing to fly. The pointer is at the end from the start.</summary>
     public bool IsDirect { get; }
+
+    /// <summary>The largest value of h(x) = x(1 − x)⁴, the carried speed's fading displacement (at x = 0.2).</summary>
+    private const double CarryReach = 0.08192;
+    /// <summary>The carried speed fades out over at least this long (a harder brake would look like a jolt).</summary>
+    private const double MinimumCarryFadeSeconds = 0.05;
 
     private NaturalFlightPath(ScreenPoint end, double restDegrees)
     {
         Start = Control = End = end;
         IsDirect = true;
-        arrivalShare = 1;
         this.restDegrees = restDegrees;
         headings = [restDegrees];
     }
 
-    private NaturalFlightPath(ScreenPoint start, ScreenPoint control, ScreenPoint end, double durationSeconds, double overshootDips,
-        double runOn, double carriedX, double carriedY, double startTurnWeight, double fullTurnWeight, double restDegrees, double startTravelDegrees)
+    private NaturalFlightPath(ScreenPoint start, ScreenPoint control, ScreenPoint end, double durationSeconds,
+        double carriedX, double carriedY, double startTurnWeight, double fullTurnWeight, double restDegrees, double startTravelDegrees)
     {
         Start = start;
         Control = control;
         End = end;
         DurationSeconds = durationSeconds;
-        OvershootDips = overshootDips;
-        this.runOn = runOn;
-        arrivalShare = runOn > 0 ? 1 - NaturalFlight.SettleShare : 1;
         this.carriedX = carriedX;
         this.carriedY = carriedY;
         carryFade = Math.Min(durationSeconds, NaturalFlight.CarryFadeSeconds);
+        // Moving toward a near target, the carried speed fades sooner, so it carries the pointer at most half the way and
+        // never past the target (the path itself covers the distance along the line as progress × distance).
+        var distance = start.DistanceTo(end);
+        var along = distance > 1e-9 ? (carriedX * (end.X - start.X) + carriedY * (end.Y - start.Y)) / distance : 0;
+        if (along > 0)
+        {
+            carryFade = Math.Max(MinimumCarryFadeSeconds, Math.Min(carryFade, 0.5 * distance / (CarryReach * along)));
+        }
         this.startTurnWeight = startTurnWeight;
         this.fullTurnWeight = fullTurnWeight;
         this.restDegrees = restDegrees;
@@ -282,12 +272,7 @@ public sealed class NaturalFlightPath
             startVelocityX *= limit;
             startVelocityY *= limit;
         }
-        var control = NaturalFlight.ControlPoint(start, end);
-        // The run-on goes along the arrival tangent B'(1) = 2 (end − control): progress 1 + ε is ε·|B'(1)| DIPs past the end.
-        var arrivalTangent = 2 * end.DistanceTo(control);
-        var overshoot = arrivalTangent > 1e-6 ? NaturalFlight.OvershootFor(distance) : 0;
-        var runOn = overshoot > 0 ? overshoot / arrivalTangent : 0;
-        return new NaturalFlightPath(start, control, end, NaturalFlight.DurationSeconds(distance), overshoot, runOn, startVelocityX, startVelocityY,
+        return new NaturalFlightPath(start, NaturalFlight.ControlPoint(start, end), end, NaturalFlight.DurationSeconds(distance), startVelocityX, startVelocityY,
             Math.Clamp(double.IsNaN(startTurnWeight) ? 0 : startTurnWeight, 0, 1), NaturalFlight.TurnAmount(distance), restDegrees,
             double.IsFinite(startTravelDegrees) ? startTravelDegrees : double.NaN);
     }
@@ -306,7 +291,7 @@ public sealed class NaturalFlightPath
         }
         var elapsed = Math.Max(seconds, 0);
         var u = elapsed / DurationSeconds;
-        var (progress, rate) = Pace(u);
+        var (progress, rate) = (NaturalFlight.Progress(u), NaturalFlight.ProgressRate(u));
         var position = BezierPoint(progress);
         var tangent = BezierTangent(progress);
         var (carry, carryRate) = Carry(elapsed);
@@ -317,8 +302,7 @@ public sealed class NaturalFlightPath
         var index = Math.Min((int)step, HeadingSteps - 1);
         var near = headings[index] + (headings[index + 1] - headings[index]) * (step - index);
         var travel = near + Wrap(RawHeading(u) - near);
-        // Sent on mid-flight: exactly the heading the pointer had, eased into this flight's over the turn-in (while it
-        // settled back after running on, its velocity pointed backward, but it was facing forward).
+        // Sent on mid-flight: exactly the heading the pointer had, eased into this flight's over the turn-in.
         if (!double.IsNaN(startTravelDegrees))
         {
             travel = startTravelDegrees + CursorChoreography.EaseInOut(u / NaturalFlight.TurnInShare) * (travel - startTravelDegrees);
@@ -341,14 +325,14 @@ public sealed class NaturalFlightPath
     }
 
     /// <summary>The direction of travel at <paramref name="u"/> (0…1 of the flight), between −90° and 270°: the path
-    /// forward (never the settling back after the run-on) plus the carried speed, so at take-off it is exactly the
-    /// velocity. A steady pull along the path grows in over the first half, so the last of the carried speed cannot swing
-    /// the arrow round as it slows down onto the target.</summary>
+    /// forward plus the carried speed, so at take-off it is exactly the velocity. A steady pull along the path grows in
+    /// over the first half, so the last of the carried speed cannot swing the arrow round as it slows down onto the
+    /// target.</summary>
     private double RawHeading(double u)
     {
-        var (progress, rate) = Pace(u);
+        var (progress, rate) = (NaturalFlight.Progress(u), NaturalFlight.ProgressRate(u));
         var (_, carryRate) = Carry(u * DurationSeconds);
-        var forward = BezierTangent(Math.Min(progress, 1));
+        var forward = BezierTangent(progress);
         var forwardLength = Math.Sqrt(forward.X * forward.X + forward.Y * forward.Y);
         var growIn = Math.Clamp(u / 0.5, 0, 1);
         var pull = forwardLength > 1e-9
@@ -363,22 +347,7 @@ public sealed class NaturalFlightPath
         return Math.Atan2(headingY, headingX) * (180.0 / Math.PI) + 90.0;
     }
 
-    /// <summary>The path's progress and its rate (per unit of flight time) at <paramref name="u"/>: up to 1 + run-on by
-    /// <see cref="arrivalShare"/>, then back to exactly 1, both legs minimum-jerk, so the speed is continuous (zero at
-    /// the turn-back) and the acceleration too.</summary>
-    private (double Progress, double Rate) Pace(double u)
-    {
-        if (arrivalShare >= 1) return (NaturalFlight.Progress(u), NaturalFlight.ProgressRate(u));
-        if (u <= arrivalShare)
-        {
-            var reach = u / arrivalShare;
-            return ((1 + runOn) * NaturalFlight.Progress(reach), (1 + runOn) * NaturalFlight.ProgressRate(reach) / arrivalShare);
-        }
-        var settle = (u - arrivalShare) / (1 - arrivalShare);
-        return (1 + runOn * (1 - NaturalFlight.MinimumJerk(settle)), -runOn * NaturalFlight.MinimumJerkRate(settle) / (1 - arrivalShare));
-    }
-
-    /// <summary>B(t) = (1−t)²·P0 + 2(1−t)t·P1 + t²·P2, also past t = 1 (the run-on continues along the arrival).</summary>
+    /// <summary>B(t) = (1−t)²·P0 + 2(1−t)t·P1 + t²·P2.</summary>
     private ScreenPoint BezierPoint(double t)
     {
         var inverse = 1 - t;

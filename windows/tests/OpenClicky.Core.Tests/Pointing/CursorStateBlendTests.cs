@@ -1,4 +1,4 @@
-// 0.13.0-beta.6: the Éclat's changes between listening, thinking, speaking and pointing (CursorLayers,
+// The Éclat's changes between listening, thinking, speaking and pointing (CursorLayers,
 // CursorStateBlend): eased, 150 to 300 ms, never two looks at once in full, never a blink, at once under reduced motion.
 
 using OpenClicky.Core.Companion;

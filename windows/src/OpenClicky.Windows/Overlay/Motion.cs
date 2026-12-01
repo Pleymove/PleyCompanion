@@ -39,7 +39,7 @@ internal sealed class Spring
 
     public bool IsSettled => Math.Abs(Value - Target) < 0.01 && Math.Abs(velocity) < 0.01;
 
-    /// <summary>How fast the value moves, per second (0.13.0-beta.6: a flight that starts while following carries it).</summary>
+    /// <summary>How fast the value moves, per second (a flight that starts while following carries it).</summary>
     public double Velocity => velocity;
 
     /// <summary>New (response, dampingFraction), keeping the value and its velocity.</summary>

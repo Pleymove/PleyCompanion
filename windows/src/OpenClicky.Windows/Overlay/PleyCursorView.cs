@@ -181,7 +181,7 @@ public sealed class PleyCursorView : Canvas, ICursorRenderer
     /// <summary>The thinking orbit: two dots turning at <paramref name="angleRadians"/> round the arrow's middle, or,
     /// when <paramref name="litIndex"/> is 0…2 (reduced motion), three still dots under the arrow lit in turn. While they
     /// appear or go (<paramref name="opacity"/> below 1), the turning dots come out of the arrow's middle and go back
-    /// into it (CursorChoreography.OrbitReach, 0.13.0-beta.6) instead of only fading in place.</summary>
+    /// into it (CursorChoreography.OrbitReach) instead of only fading in place.</summary>
     public void SetOrbit(double opacity, double angleRadians, double radius, int litIndex = -1)
     {
         if (opacity <= 0.001)

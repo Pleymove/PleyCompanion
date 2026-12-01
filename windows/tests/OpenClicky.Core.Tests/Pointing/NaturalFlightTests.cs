@@ -1,4 +1,4 @@
-// The Éclat's flights: beta.4's natural flight (bow upward, turn eased in and out), refined in beta.6 (minimum-jerk
+// The Éclat's flights: beta.4's natural flight (bow upward, turn eased in and out), refined later (minimum-jerk
 // pace with an early peak, a straight short hop, a bow that grows with the distance, a turn that depends on it).
 
 using OpenClicky.Core.Platform;
@@ -189,17 +189,6 @@ public class NaturalFlightTests
         Assert.InRange(NaturalFlight.TurnAmount(50), 0.01, 0.99);
         Assert.Equal(1, NaturalFlight.TurnAmount(NaturalFlight.FullTurnFrom));
         Assert.Equal(1, NaturalFlight.TurnAmount(900));
-    }
-
-    [Fact]
-    public void TheRunOnIsAFewDipsAtMost()
-    {
-        Assert.Equal(0, NaturalFlight.OvershootFor(0));
-        Assert.Equal(0, NaturalFlight.OvershootFor(NaturalFlight.OvershootFrom));
-        Assert.Equal(0, NaturalFlight.OvershootFor(double.NaN));
-        Assert.InRange(NaturalFlight.OvershootFor(80), 0.1, NaturalFlight.MaximumOvershoot);
-        Assert.Equal(NaturalFlight.MaximumOvershoot, NaturalFlight.OvershootFor(5000));
-        Assert.True(NaturalFlight.MaximumOvershoot <= 3);
     }
 
     [Theory]

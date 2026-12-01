@@ -7,7 +7,7 @@
 // settles from slightly larger, without overshoot), a slight stretch in flight, a soft streak instead of ghost copies,
 // a slow sway instead of a shake, and frames traced with an ease rather than at a constant speed.
 //
-// 0.13.0-beta.6, "améliorer les transitions entre écoute, réflexion, parole et pointage": what the Éclat shows in each
+// Then, "améliorer les transitions entre écoute, réflexion, parole et pointage": what the Éclat shows in each
 // activity (CursorLayers) and how it goes from one to the next (CursorStateBlend). The arrow and the voice bars always
 // add up to one, so the two never show at once in full and the pointer never blinks out between them; the bars flatten
 // into the arrow's middle as it grows back, the thinking dots come out of it and go back in, the speaking glow fades in

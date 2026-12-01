@@ -1,6 +1,5 @@
-// 0.13.0-beta.6: a planned Éclat flight (NaturalFlightPath). No jump in position, speed or angle, also when a new
-// target arrives mid-flight; a run-on of a few DIPs at most; exactly on the target at the end; direct under reduced
-// motion.
+// A planned Éclat flight (NaturalFlightPath). No jump in position, speed or angle, also when a new target arrives
+// mid-flight; never past the target (no overshoot, no bounce) and exactly on it at the end; direct under reduced motion.
 
 using OpenClicky.Core.Pointing;
 
@@ -119,34 +118,50 @@ public class NaturalFlightPathTests
 
     [Theory]
     [MemberData(nameof(Flights))]
-    public void TheRunOnIsAFewDipsAndSettlesOnce(double x0, double y0, double x1, double y1)
+    public void TheTipNeverPassesTheTargetAndClosesInSteadily(double x0, double y0, double x1, double y1)
     {
         var start = new ScreenPoint(x0, y0);
         var end = new ScreenPoint(x1, y1);
-        var flight = NaturalFlightPath.Plan(start, end);
-        Assert.Equal(NaturalFlight.OvershootFor(start.DistanceTo(end)), flight.OvershootDips);
-        // The arrival direction: from the control point to the end.
+        AssertNeverPasses(NaturalFlightPath.Plan(start, end), start, end);
+    }
+
+    /// <summary>No overshoot: along the line to the target the tip never goes beyond it, nor beyond it along its
+    /// arrival; over the last 40 % of the flight its distance to the target only shrinks; it ends exactly on it.</summary>
+    private static void AssertNeverPasses(NaturalFlightPath flight, ScreenPoint start, ScreenPoint end)
+    {
+        var (lx, ly) = (end.X - start.X, end.Y - start.Y);
+        var lineLength = Math.Sqrt(lx * lx + ly * ly);
         var (ax, ay) = (end.X - flight.Control.X, end.Y - flight.Control.Y);
-        var length = Math.Sqrt(ax * ax + ay * ay);
-        (ax, ay) = (ax / length, ay / length);
-        var furthest = double.NegativeInfinity;
-        var turnsBack = 0;
-        var previousPast = double.NegativeInfinity;
-        var growing = true;
-        for (var time = 0.0; time <= flight.DurationSeconds; time += Frame)
+        var arrivalLength = Math.Sqrt(ax * ax + ay * ay);
+        var previousDistance = double.PositiveInfinity;
+        for (var time = 0.0; time <= flight.DurationSeconds + Frame; time += Frame)
         {
             var position = flight.Sample(time).Position;
-            var past = (position.X - end.X) * ax + (position.Y - end.Y) * ay;
-            furthest = Math.Max(furthest, past);
-            if (growing && past < previousPast - 1e-9) { growing = false; turnsBack++; }
-            else if (!growing && past > previousPast + 1e-9) { growing = true; }
-            previousPast = past;
+            var (dx, dy) = (position.X - end.X, position.Y - end.Y);
+            if (lineLength > 1e-9) Assert.True((dx * lx + dy * ly) / lineLength <= 1e-9, $"{(dx * lx + dy * ly) / lineLength:F4} DIPs past the target along the line at {time:F3} s");
+            if (arrivalLength > 1e-9) Assert.True((dx * ax + dy * ay) / arrivalLength <= 1e-9, $"past the target along the arrival at {time:F3} s");
+            var distance = Math.Sqrt(dx * dx + dy * dy);
+            if (time >= 0.6 * flight.DurationSeconds)
+            {
+                Assert.True(distance <= previousDistance + 1e-9, $"moved away from the target at {time:F3} s ({previousDistance:F4} → {distance:F4})");
+            }
+            previousDistance = distance;
         }
-        Assert.True(furthest <= flight.OvershootDips + 0.05, $"ran {furthest:F2} DIPs past the target");
-        Assert.True(furthest <= NaturalFlight.MaximumOvershoot + 0.05);
-        // Long enough flights do run on visibly, then come back once: no oscillation.
-        if (start.DistanceTo(end) >= 200) Assert.True(furthest >= 1.5, $"only {furthest:F2} DIPs of run-on");
-        Assert.True(turnsBack <= 1, $"{turnsBack} turn-backs");
+        Assert.Equal(end, flight.Sample(flight.DurationSeconds).Position);
+    }
+
+    [Fact]
+    public void SentOnTowardANearTargetItBrakesBeforeIt()
+    {
+        // Flying right at 1500 DIPs/s, a new target 60 DIPs ahead: the carried speed fades in time, the tip stops on it.
+        var start = new ScreenPoint(500, 400);
+        var end = new ScreenPoint(560, 400);
+        var flight = NaturalFlightPath.Plan(start, end, startVelocityX: 1500, startVelocityY: 0);
+        Assert.Equal(1500, flight.Sample(0).VelocityX, 6);
+        AssertNeverPasses(flight, start, end);
+        // Slightly to the side too.
+        var aside = NaturalFlightPath.Plan(start, new ScreenPoint(620, 440), startVelocityX: 900, startVelocityY: 300);
+        AssertNeverPasses(aside, start, new ScreenPoint(620, 440));
     }
 
     [Fact]
@@ -237,13 +252,13 @@ public class NaturalFlightPathTests
     }
 
     [Fact]
-    public void AVeryShortHopGoesStraightWithoutTurningOrRunningOn()
+    public void AVeryShortHopGoesStraightWithoutTurningOrPassingTheTarget()
     {
         var start = new ScreenPoint(200, 200);
         var end = new ScreenPoint(206, 203);
         var flight = NaturalFlightPath.Plan(start, end);
         Assert.False(flight.IsDirect);
-        Assert.Equal(0, flight.OvershootDips);
+        AssertNeverPasses(flight, start, end);
         Assert.InRange(flight.DurationSeconds, NaturalFlight.MinimumSeconds, 0.35);
         for (var time = 0.0; time <= flight.DurationSeconds; time += Frame)
         {
@@ -278,13 +293,13 @@ public class NaturalFlightPathTests
     }
 
     [Fact]
-    public void TheArrowFacesItsWayAndNeverFlipsWhileSettling()
+    public void TheArrowFacesItsWayUntilItLands()
     {
         // Rightward along the bottom: the travel angle is about 90° (heading right) through the middle.
         var flight = NaturalFlightPath.Plan(new ScreenPoint(100, 500), new ScreenPoint(1100, 500));
         Assert.InRange(flight.Sample(flight.DurationSeconds / 2).TravelDegrees, 80, 100);
-        // While it settles back after running on, the direction of travel still points forward.
-        for (var time = flight.DurationSeconds * (1 - NaturalFlight.SettleShare); time < flight.DurationSeconds; time += Frame)
+        // As it slows down onto the target, the direction of travel still points forward.
+        for (var time = flight.DurationSeconds * 0.8; time < flight.DurationSeconds; time += Frame)
         {
             Assert.InRange(flight.Sample(time).TravelDegrees, 60, 120);
         }
