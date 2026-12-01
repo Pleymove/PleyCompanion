@@ -285,3 +285,47 @@ body.pip #tools button { padding: 5px 7px; }
   #tools button .icon, #tools button.close .icon { color: CanvasText; }
   #tools button:hover, #tools button:focus-visible { outline: 2px solid Highlight; }
 }
+
+/* Anchored annotations on the real screen (annotate.js): violet ink over a graphite halo, notes in graphite bubbles
+   (Pley.Bubble.Surface #211F2B, Pley.Bubble.Border #454050, Pley.Accent #C5ACFF, Pley.Cursor.Deep #8E6BF2). */
+#stage .a-halo, #stage .a-pen {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#stage .a-note-text, #stage .a-badge-text {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-weight: 600;
+  paint-order: normal;
+  stroke: none;
+}
+
+#stage .a-badge-text {
+  font-weight: 700;
+}
+
+/* The annotations fade out a few seconds after the explication, unless they are kept. */
+#stage {
+  transition: opacity 0.6s ease;
+}
+
+#stage.a-fading {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #stage { transition: none; }
+}
+
+/* Windows high contrast: the system's highlight colour for the ink, its own colours for the notes. */
+@media (forced-colors: active) {
+  #stage .a-pen { stroke: Highlight; }
+  #stage .a-halo { stroke: Canvas; stroke-opacity: 1; }
+  #stage .a-sweep { fill: Highlight; fill-opacity: 0.35; }
+  #stage .a-note rect { fill: Canvas; fill-opacity: 1; stroke: CanvasText; }
+  #stage .a-note .a-note-accent { fill: Highlight; }
+  #stage .a-note-text { fill: CanvasText; }
+  #stage .a-badge circle, #stage .a-dot { fill: Highlight; stroke: Canvas; }
+  #stage .a-badge-text { fill: HighlightText; }
+}

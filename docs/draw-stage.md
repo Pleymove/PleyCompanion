@@ -149,6 +149,21 @@ board.
 Options `o`: `color` (`ink, blue, red, green, orange, purple, pink, yellow, teal, brown, grey, white` or `#hex`),
 `width`, `fill`, `fillOpacity`, `dashed`, `size`, `align` (`start`, `middle`, `end`), `bold`.
 
+### Annotating the real screen (PleyCompanion)
+
+A question about what is on the screen ("explique-moi ce tableau") is answered over the screen itself: the model names
+what it talks about and the app finds it on the PC (`Core/Annotations`, OCR for now, OCR + UI Automation from 0.13.2).
+Marks on an anchor wait (1 s at most) for the app's reply and are drawn by hand in violet (`annotate.js`), never with
+more precision than was found: an element gets its outline, a point a small ring, an estimate a dashed loop
+"environ ici", and a thing not found nothing. Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
+
+| Call | Draws |
+|---|---|
+| `find(text, {near: [x, y], role, within, nth})` | an anchor: visible text, near where the model sees it |
+| `area(x, y, w, h)`, `words(a, text)` | an anchor on a part with no text (a zone), words inside another anchor |
+| `underline(a)`, `circle(a)`, `highlight(a)` | a wobbly underline, a loose loop, a marker sweep on the anchor |
+| `arrowTo(a, {from})`, `note(a, words, {side})`, `badge(a, n)`, `cursorTo(a)` | a curved arrow, a note in a graphite bubble, a numbered dot, the pointer |
+
 ### Graphs and timelines
 
 `chart()` and `timeline()` are drawn with the marks above, but take values instead of canvas units, so the scale is

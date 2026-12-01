@@ -34,6 +34,12 @@
 //                                           b.point(part), b.label(part, words)
 //   mitosis(x, y, w, h, {pairs})            a cell dividing, phase by phase: m.next() or m.to('anaphase') plays it on →
 //                                           m.phase, m.point(part), m.label(part, words)
+// Annotating the real screen (PleyCompanion, annotate.js; the app finds each anchor on the screen, nothing is drawn where
+// it isn't found):
+//   find(text, {near: [x, y], role, within: a, nth}) → an anchor: visible text on the screen, near where the model sees it
+//   area(x, y, w, h) → an anchor on a part with no text (shown as an approximate zone) / words(a, text) → words inside a
+//   underline(a) / circle(a) / highlight(a)  hand-drawn on the anchor (circle() and highlight() take an anchor or numbers)
+//   arrowTo(a, {from: b | [x, y]}) / note(a, words, {side}) / badge(a, n) / cursorTo(a)
 'use strict';
 
 const LIMIT_MARKS = 2000;
@@ -103,6 +109,67 @@ const api = {
     return figure;
   },
 };
+
+// Anchors on the real screen. An anchor is a mark of its own (do: 'anchor', counted like any mark, so a say() keeps its
+// place among them): the page asks the app to find it as soon as it is made, while the line before is still being said.
+const LIMIT_ANCHORS = 40, LONGEST_FIND = 80;
+let anchorCount = 0;
+const isAnchor = a => !!a && typeof a === 'object' && typeof a.__anchor === 'string';
+const ROLES = ['button', 'link', 'text', 'header', 'cell', 'tab', 'menu', 'field', 'image', 'title', 'icon', 'checkbox', 'list', 'item'];
+
+function anchor(name, fields) {
+  if (anchorCount >= LIMIT_ANCHORS) { warn(name + '(): more than ' + LIMIT_ANCHORS + ' anchors; skipped'); return null; }
+  const id = 'a' + (++anchorCount);
+  push(Object.assign({ do: 'anchor', id }, fields));
+  return Object.freeze({ __anchor: id });
+}
+
+function find(text, o) {
+  const words = typeof text === 'string' || finite(text) ? String(text).trim() : '';
+  if (!words) { warn('find() needs the visible text to look for; skipped'); return null; }
+  const opts = options(o), fields = { text: words.slice(0, LONGEST_FIND) };
+  if (point(opts.near)) fields.near = [opts.near[0], opts.near[1]];
+  if (typeof opts.role === 'string' && ROLES.includes(opts.role.toLowerCase())) fields.role = opts.role.toLowerCase();
+  if (isAnchor(opts.within)) fields.within = opts.within.__anchor;
+  if (finite(opts.nth) && opts.nth > 0) fields.nth = Math.min(50, Math.floor(opts.nth));
+  return anchor('find', fields);
+}
+
+function area(x, y, w, h) {
+  if (![x, y, w, h].every(finite) || w <= 0 || h <= 0) { warn('area() needs x, y, width and height; skipped'); return null; }
+  const left = Math.max(0, Math.min(W - 1, x)), top = Math.max(0, Math.min(H - 1, y));
+  return anchor('area', { text: '', zone: [left, top, Math.max(1, Math.min(W - left, w)), Math.max(1, Math.min(H - top, h))] });
+}
+
+// A mark on an anchor: drawn when its line is said, once the app has found the anchor.
+function onAnchor(name, a, mark) {
+  if (!isAnchor(a)) { warn(name + '() needs an anchor from find() or area(); skipped'); return null; }
+  return push(Object.assign({ anchor: a.__anchor }, mark));
+}
+
+Object.assign(api, {
+  find, area,
+  words: (a, text) => isAnchor(a) ? find(text, { within: a }) : find(text),
+  underline: a => onAnchor('underline', a, { do: 'a.underline' }),
+  arrowTo: (a, o) => {
+    const from = options(o).from, mark = { do: 'a.arrow' };
+    if (isAnchor(from)) mark.from = from.__anchor;
+    else if (point(from)) mark.fromAt = [from[0], from[1]];
+    return onAnchor('arrowTo', a, mark);
+  },
+  note: (a, words, o) => {
+    const text = String(words == null ? '' : words).trim();
+    if (!text) { warn('note() needs a few words; skipped'); return null; }
+    const side = options(o).side;
+    return onAnchor('note', a, { do: 'a.note', text: text.slice(0, 48), side: ['left', 'right', 'above', 'below'].includes(side) ? side : undefined });
+  },
+  badge: (a, n) => onAnchor('badge', a, { do: 'a.badge', label: String(n == null ? '' : n).slice(0, 3) }),
+  cursorTo: a => onAnchor('cursorTo', a, { do: 'a.cursor' }),
+});
+// circle() and highlight() take an anchor too: circle(a) is a loose loop round the thing, highlight(a) a marker sweep.
+const drawCircle = api.circle, drawHighlight = api.highlight;
+api.circle = (x, ...rest) => isAnchor(x) ? onAnchor('circle', x, { do: 'a.circle' }) : drawCircle(x, ...rest);
+api.highlight = (x, ...rest) => isAnchor(x) ? onAnchor('highlight', x, { do: 'a.highlight' }) : drawHighlight(x, ...rest);
 
 // Graphs and timelines, drawn with the marks above. They place things by value, not by canvas units, so a model gets
 // the scale right without working out every coordinate, and they put their own labels where nothing else is.
