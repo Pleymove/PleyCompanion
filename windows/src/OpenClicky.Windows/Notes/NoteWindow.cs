@@ -4,7 +4,14 @@
 // The menus preview a choice while it is hovered or selected with the keyboard. The text is a normal text box: select,
 // edit and copy as anywhere else. Every change is saved a moment later (PleyNotesStore); closing keeps the note,
 // deleting asks first and sends it to the bin for 30 days.
+//
+// Written answers (Mission 1 of 1 December 2026): a note can show its text rendered from Markdown (NoteMarkdownView,
+// on by default for the assistant's answers); a double-click, Entrée or the pencil edits the raw text, Échap or leaving
+// the window shows the rendering again. An answer opened without the focus stays non-activating (WS_EX_NOACTIVATE)
+// until the person types in it: moving, resizing, pinning, copying or keeping it never takes the keyboard from the app
+// in front.
 
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -12,9 +19,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Interop;
 using System.Windows.Shell;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Markdown;
 using OpenClicky.Core.Notes;
 using OpenClicky.Windows.Theme;
 
@@ -31,6 +40,10 @@ internal sealed class NoteWindow : Window
     private readonly TextBox contentBox;
     private readonly TextBlock contentPlaceholder;
     private readonly Button keepButton;
+    private readonly Button copyButton;
+    private readonly Button editButton;
+    private readonly TextBlock editGlyph;
+    private readonly NoteMarkdownView markdownView;
     private readonly Button pinButton;
     private readonly TextBlock pinGlyph;
     private readonly Border confirmBar;
@@ -48,8 +61,28 @@ internal sealed class NoteWindow : Window
     /// <summary>The automatic text is dark because the backdrop around the note is light (no background only).</summary>
     private bool autoDarkText;
     private System.Windows.Threading.DispatcherTimer? backdropTimer;
+    private NoteOrigin origin;
+    /// <summary>The raw text is being edited (the rendered view is hidden).</summary>
+    private bool editing;
+    /// <summary>WS_EX_NOACTIVATE is on: clicks never take the keyboard from the app in front.</summary>
+    private bool withoutActivation;
 
     public string NoteId { get; }
+
+    /// <summary>Set before Show for an answer opened without the focus: the window stays non-activating until typed in.</summary>
+    internal bool OpensWithoutActivation { get; set; }
+
+    /// <summary>The rendered view (Windows probe).</summary>
+    internal NoteMarkdownView ReadView => markdownView;
+
+    /// <summary>Whether the rendered Markdown is on screen (Windows probe).</summary>
+    internal bool IsReading => markdownView.Visibility == Visibility.Visible;
+
+    /// <summary>Whether a click leaves the keyboard where it is (Windows probe).</summary>
+    internal bool IsWithoutActivation => withoutActivation;
+
+    /// <summary>The note's text is shown rendered from Markdown until the person edits it.</summary>
+    private bool RendersMarkdown => state.RenderMarkdown ?? origin == NoteOrigin.Assistant;
 
     /// <summary>The menu opened last by a header button (the Windows probe clicks its items).</summary>
     internal ContextMenu? LastMenu { get; private set; }
@@ -83,6 +116,7 @@ internal sealed class NoteWindow : Window
         this.preferences = preferences;
         NoteId = note.Id;
         state = note.Window;
+        origin = note.Origin;
 
         var assembly = typeof(NoteWindow).Assembly.GetName().Name;
         theme = new ResourceDictionary { Source = new Uri($"pack://application:,,,/{assembly};component/Theme/PleyPremium.xaml") };
@@ -125,6 +159,9 @@ internal sealed class NoteWindow : Window
         titleGrid.Children.Add(titlePlaceholder);
 
         keepButton = IconButton("", "Garder cette réponse dans vos notes", (_, _) => { store.Keep(NoteId); UpdateChrome(); });
+        copyButton = IconButton("\uE8C8", "Copier avec la mise en forme", (_, _) => CopyFormatted());
+        editGlyph = new TextBlock();
+        editButton = IconButton("\uE70F", "Modifier le texte", (_, _) => { if (editing) EndEditing(); else BeginEditing(); }, editGlyph);
         pinGlyph = new TextBlock();
         pinButton = IconButton("", "Épingler au-dessus des autres applications", (_, _) => TogglePin(), pinGlyph);
         var backgroundButton = IconButton("", "Fond de la note", (sender, _) => ShowBackgroundMenu((Button)sender));
@@ -132,10 +169,10 @@ internal sealed class NoteWindow : Window
         var moreButton = IconButton("", "Plus d’actions", (sender, _) => ShowMoreMenu((Button)sender));
         var closeButton = IconButton("", "Fermer (la note est gardée)", (_, _) => CloseNote());
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        foreach (var button in new[] { keepButton, pinButton, backgroundButton, fontButton, moreButton, closeButton }) buttons.Children.Add(button);
+        foreach (var button in new[] { keepButton, copyButton, editButton, pinButton, backgroundButton, fontButton, moreButton, closeButton }) buttons.Children.Add(button);
         HeaderButtons = new Dictionary<string, Button>
         {
-            ["keep"] = keepButton, ["pin"] = pinButton, ["background"] = backgroundButton,
+            ["keep"] = keepButton, ["copy"] = copyButton, ["edit"] = editButton, ["pin"] = pinButton, ["background"] = backgroundButton,
             ["font"] = fontButton, ["more"] = moreButton, ["close"] = closeButton,
         };
         var headerDock = new DockPanel();
@@ -164,8 +201,18 @@ internal sealed class NoteWindow : Window
         contentPlaceholder = Placeholder("Écrivez ici…", NoteWindowState.DefaultFontSize);
         contentPlaceholder.VerticalAlignment = VerticalAlignment.Top;
         contentPlaceholder.Margin = new Thickness(16, 5, 16, 0);
+        markdownView = new NoteMarkdownView { Visibility = Visibility.Collapsed };
+        markdownView.TaskToggled += ToggleTask;
+        markdownView.MouseDoubleClick += (_, eventArgs) =>
+        {
+            // A double-click on a link or a box is theirs; anywhere else it edits the raw text.
+            if (eventArgs.OriginalSource is DependencyObject source && (IsInside<System.Windows.Documents.Hyperlink>(source) || source is TextBlock)) return;
+            eventArgs.Handled = true;
+            BeginEditing();
+        };
         contentGrid = new Grid();
         contentGrid.Children.Add(contentBox);
+        contentGrid.Children.Add(markdownView);
         contentGrid.Children.Add(contentPlaceholder);
 
         // MARK: Bars
@@ -215,14 +262,35 @@ internal sealed class NoteWindow : Window
         // MARK: Behaviour
 
         titleBox.TextChanged += (_, _) => { UpdatePlaceholders(); SaveText(); };
-        contentBox.TextChanged += (_, _) => { UpdatePlaceholders(); SaveText(); };
+        contentBox.TextChanged += (_, _) => { UpdatePlaceholders(); SaveText(); if (!editing) UpdateView(); };
         LocationChanged += (_, _) => { SaveBounds(); BackdropSoon(); };
         SizeChanged += (_, _) => { SaveBounds(); BackdropSoon(); };
         MouseEnter += (_, _) => UpdateChrome();
         MouseLeave += (_, _) => UpdateChrome();
         PreviewKeyDown += OnKey;
         Closing += (_, _) => { backdropTimer?.Stop(); manager.WindowClosing(this, closingFromButton); };
-        Deactivated += (_, _) => store.SaveNow();
+        Deactivated += (_, _) =>
+        {
+            store.SaveNow();
+            // Leaving the window shows the rendering again (study docs/etudes/notes-markdown.md).
+            if (editing && RendersMarkdown) EndEditing();
+        };
+        SourceInitialized += (_, _) =>
+        {
+            if (OpensWithoutActivation) SetWithoutActivation(true);
+            // A click on a non-activating answer must not take the keyboard, whatever the click lands on.
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook((nint _, int message, nint _, nint _, ref bool handled) =>
+            {
+                if (message != WmMouseActivate || !withoutActivation) return 0;
+                handled = true;
+                return MaNoActivate;
+            });
+        };
+        // Typing needs the keyboard: a click in a text box of a non-activating answer takes it, as asked.
+        PreviewMouseLeftButtonDown += (_, eventArgs) =>
+        {
+            if (withoutActivation && eventArgs.OriginalSource is DependencyObject source && IsInside<TextBox>(source)) TakeKeyboard();
+        };
 
         Width = state.Width;
         Height = state.Height;
@@ -255,6 +323,7 @@ internal sealed class NoteWindow : Window
         finally { applying = false; }
         Title = note.DisplayTitle;
         state = note.Window;
+        origin = note.Origin;
         UpdatePlaceholders();
         ShowLook(state.Look);
     }
@@ -268,17 +337,144 @@ internal sealed class NoteWindow : Window
         if (appliedFont != font.Id)
         {
             appliedFont = font.Id;
-            contentBox.FontFamily = new FontFamily(font.Families);
+            contentBox.FontFamily = PleyFonts.Family(font);
             contentPlaceholder.FontFamily = contentBox.FontFamily;
         }
         contentBox.FontSize = look.FontSize;
         contentPlaceholder.FontSize = look.FontSize;
         UpdateChrome();
+        UpdateView();
+    }
+
+    // MARK: - Rendered view and editing
+
+    /// <summary>The rendered Markdown, or the text box while editing, for an empty note, or when rendering is off.</summary>
+    private void UpdateView()
+    {
+        var reading = RendersMarkdown && !editing && contentBox.Text.Trim().Length > 0;
+        if (reading)
+        {
+            markdownView.Show(contentBox.Text, NoteFonts.Find(ShownLook.Font), ShownLook.FontSize);
+            markdownView.Visibility = Visibility.Visible;
+            contentBox.Visibility = Visibility.Hidden;
+        }
+        else
+        {
+            markdownView.Visibility = Visibility.Collapsed;
+            contentBox.Visibility = Visibility.Visible;
+        }
+        UpdatePlaceholders();
+        UpdateEditButton();
+    }
+
+    private void UpdateEditButton()
+    {
+        var renders = RendersMarkdown;
+        editButton.Visibility = renders ? Visibility.Visible : Visibility.Collapsed;
+        copyButton.Visibility = renders && contentBox.Text.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        editGlyph.Text = editing ? "\uE890" : "\uE70F";
+        editGlyph.SetResourceReference(TextBlock.ForegroundProperty, editing ? "Pley.Accent" : "Pley.Text.Secondary");
+        var label = editing ? "Afficher la mise en forme (Échap)" : "Modifier le texte (double-clic ou Entrée)";
+        ToolTipService.SetToolTip(editButton, label);
+        AutomationProperties.SetName(editButton, label);
+    }
+
+    /// <summary>Shows the raw text to edit, with the keyboard.</summary>
+    internal void BeginEditing()
+    {
+        if (editing) return;
+        editing = true;
+        TakeKeyboard();
+        UpdateView();
+        contentBox.Focus();
+        contentBox.CaretIndex = contentBox.Text.Length;
+    }
+
+    /// <summary>Shows the rendering again.</summary>
+    internal void EndEditing()
+    {
+        if (!editing) return;
+        editing = false;
+        store.SaveNow();
+        UpdateView();
+        if (IsActive && markdownView.IsVisible) markdownView.Focus();
+    }
+
+    private void ToggleRendering()
+    {
+        editing = false;
+        SaveState(state with { RenderMarkdown = !RendersMarkdown });
+    }
+
+    private void ToggleTask(int offset)
+    {
+        var updated = MarkdownParser.ToggleTask(contentBox.Text, offset);
+        if (updated != contentBox.Text) contentBox.Text = updated;
+    }
+
+    /// <summary>Copies the text with its formatting (pastes formatted in a mail or a document) and without its Markdown
+    /// syntax as plain text.</summary>
+    internal void CopyFormatted()
+    {
+        var text = contentBox.Text;
+        if (text.Trim().Length == 0) return;
+        var data = new DataObject();
+        data.SetText(MarkdownDocument.Parse(text).ToPlainText(), TextDataFormat.UnicodeText);
+        if (NoteMarkdownView.RichTextForClipboard(text, NoteFonts.Find(ShownLook.Font)) is { } rtf) data.SetData(DataFormats.Rtf, rtf);
+        try
+        {
+            Clipboard.SetDataObject(data, copy: true);
+            ShowNotice("Copié avec la mise en forme.", TimeSpan.FromSeconds(2));
+        }
+        catch (ExternalException error) { AppLog.Write($"notes: copy failed: {error.Message}"); }
+    }
+
+    // MARK: - Focus
+
+    private const int GwlExStyle = -20;
+    private const long WsExNoActivate = 0x08000000;
+    private const int WmMouseActivate = 0x0021;
+    private const nint MaNoActivate = 3;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint window, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern nint SetWindowLongPtr(nint window, int index, nint value);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint window);
+
+    /// <summary>
+    /// Non-activating or not. While on, the header's buttons do not take the keyboard focus either, since a focused
+    /// control would make Windows activate the window.
+    /// </summary>
+    private void SetWithoutActivation(bool on)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == 0) return;
+        var style = (long)GetWindowLongPtr(handle, GwlExStyle);
+        style = on ? style | WsExNoActivate : style & ~WsExNoActivate;
+        SetWindowLongPtr(handle, GwlExStyle, (nint)style);
+        withoutActivation = on;
+        foreach (var button in HeaderButtons.Values) button.Focusable = !on;
+    }
+
+    /// <summary>The person is about to type here: the window becomes a normal one and takes the keyboard.</summary>
+    private void TakeKeyboard()
+    {
+        if (withoutActivation) SetWithoutActivation(false);
+        if (IsActive) return;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != 0) SetForegroundWindow(handle);
+        Activate();
     }
 
     public void FocusText()
     {
         if (titleBox.Text.Length == 0 && contentBox.Text.Length == 0) { contentBox.Focus(); return; }
+        if (IsReading) { markdownView.Focus(); return; }
         contentBox.Focus();
         contentBox.CaretIndex = contentBox.Text.Length;
     }
@@ -336,10 +532,16 @@ internal sealed class NoteWindow : Window
 
     private void OnKey(object sender, KeyEventArgs eventArgs)
     {
+        if (Keyboard.Modifiers == ModifierKeys.None && RendersMarkdown)
+        {
+            if (eventArgs.Key == Key.Escape && editing) { EndEditing(); eventArgs.Handled = true; return; }
+            if (eventArgs.Key == Key.Enter && IsReading && markdownView.IsKeyboardFocusWithin) { BeginEditing(); eventArgs.Handled = true; return; }
+        }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (eventArgs.Key)
         {
             case Key.W: CloseNote(); break;
+            case Key.E when RendersMarkdown: if (editing) EndEditing(); else BeginEditing(); break;
             case Key.N: manager.CreateAndOpen(); break;
             case Key.P: TogglePin(); break;
             case Key.OemPlus or Key.Add: ChangeFontSize(1); break;
@@ -376,7 +578,7 @@ internal sealed class NoteWindow : Window
         {
             var choice = font;
             var item = LookItem(menu, font.Label, state.Font == font.Id, look => look with { Font = choice.Id });
-            item.FontFamily = new FontFamily(font.Families);
+            item.FontFamily = PleyFonts.Family(font);
             menu.Items.Add(item);
         }
         menu.Items.Add(Divider());
@@ -397,12 +599,14 @@ internal sealed class NoteWindow : Window
     {
         var menu = Menu();
         menu.Items.Add(MenuItem("Nouvelle note", () => manager.CreateAndOpen(), "Ctrl + N"));
-        menu.Items.Add(MenuItem("Copier tout le texte", () =>
+        if (RendersMarkdown) menu.Items.Add(MenuItem("Copier avec la mise en forme", CopyFormatted));
+        menu.Items.Add(MenuItem(RendersMarkdown ? "Copier le texte Markdown" : "Copier tout le texte", () =>
         {
             try { Clipboard.SetText(contentBox.Text.Length == 0 ? titleBox.Text : contentBox.Text); }
             catch (System.Runtime.InteropServices.ExternalException error) { AppLog.Write($"notes: copy failed: {error.Message}"); }
         }));
         menu.Items.Add(Divider());
+        menu.Items.Add(MenuItem("Afficher la mise en forme (Markdown)", ToggleRendering, "Ctrl + E", isChecked: RendersMarkdown));
         menu.Items.Add(MenuItem("Toujours au premier plan", TogglePin, "Ctrl + P", isChecked: state.IsPinned));
         menu.Items.Add(MenuItem("Afficher le contour", ToggleBorder, isChecked: state.ShowBorder));
         menu.Items.Add(MenuItem("Utiliser cette apparence pour les nouvelles notes", UseLookForNewNotes));
@@ -474,7 +678,7 @@ internal sealed class NoteWindow : Window
     private void UpdatePlaceholders()
     {
         titlePlaceholder.Visibility = titleBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        contentPlaceholder.Visibility = contentBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        contentPlaceholder.Visibility = contentBox.Text.Length == 0 && !IsReading ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateChrome()
@@ -529,6 +733,8 @@ internal sealed class NoteWindow : Window
             contentBox.Foreground = textBrush;
             titleBox.Foreground = textBrush;
         }
+        var accent = (FindResource("Pley.Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0xB3, 0x9D, 0xFF);
+        markdownView.SetColors(textColor, accent, highContrast);
         if (transparent)
         {
             var hex = $"#{textColor.R:X2}{textColor.G:X2}{textColor.B:X2}";
@@ -537,6 +743,7 @@ internal sealed class NoteWindow : Window
             if (contentBox.Effect is not DropShadowEffect inner || inner.Color != halo)
             {
                 contentBox.Effect = Halo(halo, 2.5, 1.0);
+                markdownView.Effect = Halo(halo, 2.5, 1.0);
                 titleBox.Effect = Halo(halo, 2.5, 1.0);
                 contentGrid.Effect = Halo(halo, 9, 0.85);
                 titleBox.Parent.SetValue(EffectProperty, Halo(halo, 9, 0.85));
@@ -545,6 +752,7 @@ internal sealed class NoteWindow : Window
         else if (contentBox.Effect is not null)
         {
             contentBox.Effect = null;
+            markdownView.Effect = null;
             titleBox.Effect = null;
             contentGrid.Effect = null;
             titleBox.Parent.SetValue(EffectProperty, null);
