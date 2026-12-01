@@ -21,6 +21,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Plugins.DrawStage;
@@ -94,17 +95,20 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 stats = await RecordFramesAsync(drawing, recording, timeline, bounds, video,
                     done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done)), cancellationToken);
             }
-            catch (ChannelClosedException)
+            catch (Exception error)
             {
-                // The writer stopped: its own error says why.
-                await video.FinishAsync();
+                // Whatever stopped the recording, the writer's queue is closed and its thread ends (the MP4 is let go).
+                var writerError = await CloseAsync(video);
+                if (error is OperationCanceledException) TryDelete(videoPath);
+                // The writer stopped first: its own error says why.
+                if (error is ChannelClosedException && writerError is not null) ExceptionDispatchInfo.Throw(writerError);
                 throw;
             }
             progress(new DrawingSaveProgress("Finalisation de la vidéo…", 1));
             await video.FinishAsync();
             AppLog.Write($"draw: video recorded frame by frame in {clock.Elapsed.TotalSeconds:0.0} s: {video.Written} frames at {FramesPerSecond} fps "
                 + $"({timeline.End:0.0} s, {voice.Count} lines of voice), from {(stats.FromRecording ? "the recording" : "the program")}, "
-                + $"{stats.BoxCaptures} box captures, {stats.WholeCaptures} whole, {stats.Repeated} repeated, {stats.Late} late, "
+                + $"{stats.BoxCaptures} box captures, {stats.WholeCaptures} whole, {stats.Repeated} repeated, {stats.Late} late, {stats.Extra} after the timeline, "
                 + $"capture {stats.CaptureMilliseconds / Math.Max(1, stats.BoxCaptures + stats.WholeCaptures):0} ms on average");
             AppLog.Write($"draw: video saved ({new FileInfo(videoPath).Length / 1024} KB)");
             if (RevealWhenSaved) Reveal(videoPath);
@@ -131,10 +135,29 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         }
     }
 
+    /// <summary>Closes the writer's queue and waits for its thread; its error, if it had one.</summary>
+    private static async Task<Exception?> CloseAsync(DrawingVideoWriter video)
+    {
+        try
+        {
+            await video.FinishAsync();
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error;
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
     private sealed class RecordStats
     {
         public bool FromRecording;
-        public int BoxCaptures, WholeCaptures, Repeated, Late;
+        public int BoxCaptures, WholeCaptures, Repeated, Late, Extra;
         public double CaptureMilliseconds;
     }
 
@@ -147,7 +170,10 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         var stats = new RecordStats();
         var ran = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Ran(int lines) => ran.TrySetResult();
+        var finished = false;
+        void Finished() => finished = true;
         stage.ProgramRan += Ran;
+        stage.Finished += Finished;
         try
         {
             stats.FromRecording = recording is not null
@@ -167,8 +193,14 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
             var boxCapture = true;
             var lastShown = -1.0;
             var capture = new Stopwatch();
-            for (var n = 0; n < count; n++)
+            // The timeline ends with the last line and its tail, but the pen may still be drawing then (a short line with
+            // many marks): the video goes on until the page says the drawing is finished, then the tail, at most 10 s more.
+            var tail = (int)Math.Ceiling(DrawingTimeline.Tail * FramesPerSecond);
+            var most = count + 10 * FramesPerSecond;
+            int? finishedAt = null;
+            for (var n = 0; ; n++)
             {
+                if (n >= count && (finishedAt is { } at ? n >= at + tail : n >= most)) break;
                 cancellationToken.ThrowIfCancellationRequested();
                 var t = n / (double)FramesPerSecond;
                 for (; next < cues.Count && cues[next].At <= t; next++)
@@ -178,6 +210,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                     else stage.LineEnded(cue.Line, cue.At);
                 }
                 if (!await stage.FrameAtAsync(t, FrameWait, cancellationToken)) stats.Late++;
+                if (finished && finishedAt is null) finishedAt = n;
 
                 byte[]? image = null;
                 var whole = false;
@@ -203,14 +236,17 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 stats.CaptureMilliseconds += capture.Elapsed.TotalMilliseconds;
                 if (image is null) stats.Repeated++;
                 await video.AddAsync(image, whole, cancellationToken);
-                var fraction = (n + 1) / (double)count;
+                var fraction = Math.Min(1, (n + 1) / (double)count);
                 if (fraction - lastShown >= 0.01) { lastShown = fraction; done(fraction); }
             }
+            stats.Extra = Math.Max(0, video.Queued - count);
+            if (finishedAt is null) AppLog.Write("draw: the drawing didn't say it had finished; the video stops 10 s after its last line");
             return stats;
         }
         finally
         {
             stage.ProgramRan -= Ran;
+            stage.Finished -= Finished;
             stage.RealClock();
         }
     }

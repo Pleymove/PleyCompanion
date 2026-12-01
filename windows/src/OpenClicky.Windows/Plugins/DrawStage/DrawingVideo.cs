@@ -64,7 +64,11 @@ internal sealed class DrawingVideoWriter
         // A writer that stopped (an error) says so here, not after every frame is captured.
         if (writing.IsCompleted) await writing;
         await frames.Writer.WriteAsync(new Frame(image, whole), cancellationToken);
+        Queued++;
     }
+
+    /// <summary>Frames queued so far.</summary>
+    public int Queued { get; private set; }
 
     /// <summary>The last frame queued; the file is complete once this has finished.</summary>
     public Task FinishAsync()
