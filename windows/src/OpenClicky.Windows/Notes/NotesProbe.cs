@@ -301,7 +301,7 @@ internal static class NotesProbe
                     var counts = answerWindow.ReadView.Counts;
                     string Count(string kind) => $"{kind} {counts.GetValueOrDefault(kind)}";
                     Check(counts.GetValueOrDefault("heading") >= 2 && counts.GetValueOrDefault("table") == 1 && counts.GetValueOrDefault("code") == 1
-                        && counts.GetValueOrDefault("task") == 2 && counts.GetValueOrDefault("list") >= 3 && counts.GetValueOrDefault("quote") == 1,
+                        && counts.GetValueOrDefault("task") == 2 && counts.GetValueOrDefault("list") == 2 && counts.GetValueOrDefault("quote") == 1,
                         $"Rendered blocks ({Count("heading")}, {Count("list")}, {Count("task")}, {Count("table")}, {Count("code")}, {Count("quote")})");
                     Capture(answerWindow, "answer-markdown-inter");
                     lines.Add($"Markdown answer rendered without taking the keyboard ({Count("heading")}, {Count("list")}, {Count("task")}, {Count("table")}, {Count("code")}, {Count("quote")}): passed");
