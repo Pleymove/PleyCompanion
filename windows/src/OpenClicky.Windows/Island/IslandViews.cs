@@ -3,7 +3,8 @@
 //  OpenClicky (Windows port of the views in NotchHUD.swift, NotchHUDPanels.swift,
 //  PermissionPrompt.swift, AppConnectPrompt.swift and FirstRunTour.swift)
 //
-//  What the island shows in each state, drawn with the HUD tokens: the collapsed handle, the busy
+//  What the island shows in each state, drawn with the HUD tokens (Pley's graphite and violet since
+//  0.13.1, PleyIslandPalette): the collapsed handle and its rest gauge, the busy
 //  strip and the caption strip, the composer, the connect / permission / tour cards and the open
 //  panel (the band with the pointer's status, the voice pill, the tools, Settings and quit; the
 //  body with (i) and the 2 × 2 shortcut grid or the engine warning, or the component the island
@@ -34,51 +35,82 @@ internal interface IIslandContent
     void Tick();
 }
 
+/// <summary>Content that can tell the window it has nothing left to draw: the collapsed island then stops rendering
+/// (0.13.1, "0 frames at rest").</summary>
+internal interface IIslandAnimating
+{
+    bool IsAnimating { get; }
+}
+
 // MARK: - Collapsed
 
-/// <summary>The thin handle at the top edge (or a vertical one against a drawer's edge): a 44 × 6 dark capsule with a
-/// 36 × 2 light line, so there is something to hover. Since 0.12.9 the line is also the rest gauge: while the pointer
-/// rests on the handle it fills with Pley's violet from the centre out, and the capsule widens to 64 (IslandHoverIntent).</summary>
-internal sealed class CollapsedHandleView : Grid, IIslandContent
+/// <summary>The thin handle at the top edge (or a vertical one against a drawer's edge). Since 0.13.1 a graphite pill
+/// 40 × 5 with Pley's hairline and a 30 × 2 violet line at 55 %. The line is the rest gauge (0.12.9): while the pointer
+/// rests on the handle it fills light to deep violet from the centre out and the pill widens to 64, then flashes 80 ms
+/// when full (IslandHoverIntent). Hovered with "open on rest" off, the handle lights up and takes the click that opens
+/// the panel (no more "click to open" band). A 6-DIP dot beside it says something waits: violet an agent's result,
+/// amber an action needed.</summary>
+internal sealed class CollapsedHandleView : Grid, IIslandContent, IIslandAnimating
 {
-    private const double RestingLength = 44;
+    private const double RestingLength = 40;
+    private const double LitLength = 52;
     private const double ChargingLength = 64;
-    private const double LineInset = 8;
-    private static readonly Color PleyAccent = Color.FromRgb(0xC5, 0xAC, 0xFF);
+    private const double PillThickness = 5;
+    private const double LineInset = 10;
+    private const double FlashSeconds = 0.08;
 
     private readonly Func<double> restProgress;
     private readonly Func<bool> reducesMotion;
+    private readonly Func<IslandBadge> badge;
     private readonly bool isVertical;
+    private readonly bool isLit;
     private readonly Border? outer;
     private readonly Border? track;
     private readonly Border? fill;
+    private readonly Ellipse? badgeDot;
     private double shownProgress;
     private double shownLength = RestingLength;
+    private double flashUntil;
+    private IslandBadge? shownBadge;
 
-    public CollapsedHandleView(HUDPlacement placement, Func<double>? restProgress = null, Func<bool>? reducesMotion = null)
+    public CollapsedHandleView(HUDPlacement placement, Func<double>? restProgress = null, Func<bool>? reducesMotion = null,
+        bool isLit = false, Func<IslandBadge>? badge = null)
     {
         this.restProgress = restProgress ?? (() => 0);
         this.reducesMotion = reducesMotion ?? (() => false);
-        IsHitTestVisible = false;
+        this.badge = badge ?? (() => IslandBadge.None);
+        this.isLit = isLit;
+        // Lit (hovered, click to open): the whole handle strip takes the click; at rest nothing here is a target.
+        IsHitTestVisible = isLit;
+        if (isLit)
+        {
+            Background = DS.Brush(Colors.Black, 1 / 255.0);
+            Cursor = Cursors.Hand;
+            ToolTip = IslandTexts.Text(IslandTexts.HandleKey);
+        }
+        System.Windows.Automation.AutomationProperties.SetName(this, IslandTexts.Text(IslandTexts.HandleKey));
         if (placement == HUDPlacement.Hidden) return;
         isVertical = placement.IsSideDrawer();
-        var highContrast = SystemParameters.HighContrast;
+        shownLength = isLit ? LitLength : RestingLength;
+        var highContrast = PleyIslandPalette.HighContrast;
         outer = new Border
         {
-            Width = isVertical ? 6 : RestingLength,
-            Height = isVertical ? RestingLength : 6,
-            CornerRadius = new CornerRadius(3),
-            Background = DS.Brush(Colors.Black, 0.7),
+            Width = isVertical ? PillThickness : shownLength,
+            Height = isVertical ? shownLength : PillThickness,
+            CornerRadius = new CornerRadius(PleyIslandPalette.RadiusHandle),
+            Background = DS.HUD.IslandBrush,
+            BorderBrush = DS.HUD.EdgeBrush,
+            BorderThickness = new Thickness(highContrast ? 1.5 : 1),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = isVertical ? VerticalAlignment.Center : VerticalAlignment.Top,
             Margin = new Thickness(0, isVertical ? 0 : 3, 0, 0),
         };
         track = new Border
         {
-            Width = isVertical ? 2 : RestingLength - LineInset,
-            Height = isVertical ? RestingLength - LineInset : 2,
+            Width = isVertical ? 2 : shownLength - LineInset,
+            Height = isVertical ? shownLength - LineInset : 2,
             CornerRadius = new CornerRadius(1),
-            Background = highContrast ? SystemColors.WindowTextBrush : DS.Brush(Colors.White, 0.75),
+            Background = RestingLineBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -87,7 +119,7 @@ internal sealed class CollapsedHandleView : Grid, IIslandContent
             Width = isVertical ? 2 : 0,
             Height = isVertical ? 0 : 2,
             CornerRadius = new CornerRadius(1),
-            Background = highContrast ? SystemColors.HighlightBrush : new SolidColorBrush(PleyAccent),
+            Background = PleyIslandPalette.ProgressFill(isVertical),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -96,164 +128,142 @@ internal sealed class CollapsedHandleView : Grid, IIslandContent
         line.Children.Add(fill);
         outer.Child = line;
         Children.Add(outer);
+        badgeDot = new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = isVertical ? VerticalAlignment.Center : VerticalAlignment.Top,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+        };
+        Children.Add(badgeDot);
+        UpdateBadge();
+        Tick();
     }
 
-    public void Refresh() { }
+    /// <summary>The line at rest: violet at 55 %, full violet when lit; the system text colour under high contrast.</summary>
+    private Brush RestingLineBrush =>
+        PleyIslandPalette.HighContrast ? SystemColors.WindowTextBrush : PleyIslandPalette.For(PleyIslandPalette.Accent, SystemColors.WindowTextBrush, isLit ? 1 : 0.55);
+
+    public void Refresh() => UpdateBadge();
+
+    private void UpdateBadge()
+    {
+        if (badgeDot is null) return;
+        var current = badge();
+        if (current == shownBadge) return;
+        shownBadge = current;
+        badgeDot.Visibility = current == IslandBadge.None ? Visibility.Collapsed : Visibility.Visible;
+        badgeDot.Fill = current == IslandBadge.Attention ? DS.HUD.WarnBrush : DS.HUD.PointerBrush;
+        var text = current switch
+        {
+            IslandBadge.Attention => IslandTexts.Text(IslandTexts.AttentionBadgeKey),
+            IslandBadge.Unread => IslandTexts.Text(IslandTexts.UnreadBadgeKey),
+            _ => "",
+        };
+        System.Windows.Automation.AutomationProperties.SetHelpText(this, text);
+    }
+
+    /// <summary>Something still moves: the gauge fills or empties, the pill changes length, or the flash runs.</summary>
+    public bool IsAnimating =>
+        restProgress() > 0 || shownProgress > 0 || Math.Abs(shownLength - TargetLength(0)) > 0.01 || MotionClock.Now < flashUntil;
+
+    private double TargetLength(double progress)
+    {
+        var baseLength = isLit ? LitLength : RestingLength;
+        if (reducesMotion() || progress <= 0) return baseLength;
+        return baseLength + (ChargingLength - baseLength) * Math.Min(1, progress * 3);
+    }
 
     /// <summary>Each frame: the gauge follows the rest's progress (it fills linearly, and empties in about 120 ms).</summary>
     public void Tick()
     {
+        UpdateBadge();
         if (outer is null || track is null || fill is null) return;
         var target = restProgress();
         // Rising follows the model as it is (already linear in time); falling eases out quickly.
+        var wasFull = shownProgress >= 0.999;
         shownProgress = target >= shownProgress ? target : Math.Max(target, shownProgress - 0.14);
+        if (shownProgress < 0.001) shownProgress = 0;
         var calm = reducesMotion();
-        var targetLength = calm || shownProgress <= 0 ? RestingLength : RestingLength + (ChargingLength - RestingLength) * Math.Min(1, shownProgress * 3);
-        shownLength += (targetLength - shownLength) * 0.3;
+        if (!wasFull && shownProgress >= 0.999 && !calm) flashUntil = MotionClock.Now + FlashSeconds;
+        var targetLength = TargetLength(shownProgress);
+        shownLength += (targetLength - shownLength) * (calm ? 1 : 0.3);
         if (Math.Abs(shownLength - targetLength) < 0.2) shownLength = targetLength;
         var lineLength = shownLength - LineInset;
+        var highContrast = PleyIslandPalette.HighContrast;
+        outer.BorderBrush = MotionClock.Now < flashUntil && !highContrast ? PleyIslandPalette.For(PleyIslandPalette.Glow, SystemColors.HighlightBrush) : DS.HUD.EdgeBrush;
+        // Charging: the violet line steps back to a faint track the gradient fills.
+        track.Background = shownProgress > 0 && !highContrast ? PleyIslandPalette.ProgressTrack : RestingLineBrush;
         if (isVertical)
         {
             outer.Height = shownLength;
             track.Height = lineLength;
             fill.Height = lineLength * shownProgress;
-            track.Opacity = shownProgress > 0 ? 0.4 : 1;
         }
         else
         {
             outer.Width = shownLength;
             track.Width = lineLength;
             fill.Width = lineLength * shownProgress;
-            track.Opacity = shownProgress > 0 ? 0.4 : 1;
         }
-    }
-}
-
-// MARK: - Peek
-
-/// <summary>The hover tease (NotchPeekLine): the pointer's mark and status (or the playing track, with Now playing on),
-/// then "· click to open", on one line under the band. Growing sideways (the default), the line is split at the island's
-/// middle: the status runs up to it from the left, "click to open" starts after it.</summary>
-internal sealed class PeekLineView : Grid, IIslandContent
-{
-    private readonly IslandCompanionModel hub;
-    private readonly PointerTriangleView mark = new(10, DS.HUD.Pointer, 3);
-    private readonly TextBlock statusText;
-
-    public PeekLineView(IslandCompanionModel hub, double topInset, bool isSideways = false)
-    {
-        this.hub = hub;
-        // The whole line is the island's click target: a click opens the panel.
-        IsHitTestVisible = false;
-        Loaded += (_, _) => Plugins.Media.MediaIslandView.Store.Changed += OnPluginLineChanged;
-        Unloaded += (_, _) => Plugins.Media.MediaIslandView.Store.Changed -= OnPluginLineChanged;
-        var markHolder = new Grid { Width = 12, Height = 12, Margin = new Thickness(0, 0, 6, 0) };
-        markHolder.Children.Add(mark);
-        // A long track name is cut, so "click to open" always fits.
-        statusText = Text("", 11, DS.HUD.Text2Brush, trimming: TextTrimming.CharacterEllipsis);
-        statusText.MaxWidth = 170;
-        if (isSideways)
+        if (badgeDot is not null)
         {
-            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Margin = new Thickness(0, topInset, 0, 0);
-            var status = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 8, 0) };
-            status.Children.Add(markHolder);
-            status.Children.Add(statusText);
-            Children.Add(status);
-            var dot = Text("·", 11, DS.HUD.Text3Brush);
-            SetColumn(dot, 1);
-            Children.Add(dot);
-            var open = Text("click to open", 11, DS.HUD.Text3Brush);
-            open.HorizontalAlignment = HorizontalAlignment.Left;
-            open.Margin = new Thickness(8, 0, 12, 0);
-            SetColumn(open, 2);
-            Children.Add(open);
+            // Beside the pill (below it for a drawer).
+            badgeDot.Margin = isVertical
+                ? new Thickness(0, shownLength + 10, 0, 0)
+                : new Thickness(shownLength + 14, 2.5, 0, 0);
         }
-        else
-        {
-            var row = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(10, topInset, 10, 0),
-            };
-            row.Children.Add(markHolder);
-            row.Children.Add(statusText);
-            row.Children.Add(Text(" · click to open", 11, DS.HUD.Text3Brush));
-            Children.Add(row);
-        }
-        // A coding session starting or stopping changes the line while it shows.
-        Loaded += (_, _) => Plugins.CodingAgents.AgentsIslandView.Sessions.Changed += OnPluginLineChanged;
-        Unloaded += (_, _) => Plugins.CodingAgents.AgentsIslandView.Sessions.Changed -= OnPluginLineChanged;
-        Refresh();
     }
-
-    /// <summary>A coding session or the track changed: the line follows while it shows.</summary>
-    private void OnPluginLineChanged()
-    {
-        if (Dispatcher.CheckAccess()) Refresh();
-        else Dispatcher.BeginInvoke(Refresh);
-    }
-
-    public void Refresh()
-    {
-        var sessions = Plugins.CodingAgents.AgentsIslandView.Sessions;
-        // The watcher only runs while the Coding agents plugin is on, so its line is null otherwise.
-        var agentLine = sessions.IsEnabled ? sessions.PeekLine : null;
-        statusText.Text = IslandTexts.PeekText(IslandTexts.PeekStatus(hub.IsClickyCursorEnabled, hub.PointerPresence, hub.IsPointerAwake),
-            agentLine, mediaLine: Plugins.Media.MediaIslandView.Store.NowPlayingLine);
-    }
-
-    public void Tick() { }
 }
 
 // MARK: - Badge
 
-/// <summary>The voice-state indicator (NotchBuddyBadge): level bars while listening, a spinner while thinking, the
-/// pointer otherwise.</summary>
+/// <summary>The voice-state indicator (NotchBuddyBadge), in Pley's vocabulary since 0.13.1: violet level bars while
+/// listening, the Éclat's mark with two dots orbiting while thinking, the mark alone otherwise.</summary>
 internal sealed class BuddyBadgeView : Grid
 {
     private readonly IslandCompanionModel hub;
-    private readonly WaveformView waveform = new();
-    private readonly SpinnerView spinner = new();
-    private readonly PointerTriangleView pointerMark = new(12, DS.HUD.Pointer, 4);
-    private readonly Grid markHolder = new() { Width = 14, Height = 14 };
+    private readonly WaveformView waveform = new(PleyIslandPalette.HighContrast ? SystemColors.HighlightColor : PleyIslandPalette.Glow);
+    private readonly IslandEclatMark mark;
+    private readonly Func<bool> reducesMotion;
 
-    public BuddyBadgeView(IslandCompanionModel hub)
+    public BuddyBadgeView(IslandCompanionModel hub, Func<bool>? reducesMotion = null)
     {
         this.hub = hub;
-        markHolder.Children.Add(pointerMark);
-        markHolder.HorizontalAlignment = HorizontalAlignment.Center;
-        markHolder.VerticalAlignment = VerticalAlignment.Center;
+        this.reducesMotion = reducesMotion ?? (() => false);
+        mark = new IslandEclatMark(12, this.reducesMotion)
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         waveform.HorizontalAlignment = HorizontalAlignment.Center;
         waveform.VerticalAlignment = VerticalAlignment.Center;
-        spinner.HorizontalAlignment = HorizontalAlignment.Center;
-        spinner.VerticalAlignment = VerticalAlignment.Center;
+        // High contrast and reduced motion: no glow round the bars.
+        if (PleyIslandPalette.HighContrast) waveform.Effect = null;
         Children.Add(waveform);
-        Children.Add(spinner);
-        Children.Add(markHolder);
+        Children.Add(mark);
         Refresh();
     }
 
     public void Refresh()
     {
-        waveform.Visibility = hub.VoiceState == CompanionVoiceState.Listening ? Visibility.Visible : Visibility.Collapsed;
-        spinner.Visibility = hub.VoiceState == CompanionVoiceState.Processing ? Visibility.Visible : Visibility.Collapsed;
-        var showsMark = hub.VoiceState is CompanionVoiceState.Idle or CompanionVoiceState.Responding;
-        markHolder.Visibility = showsMark ? Visibility.Visible : Visibility.Collapsed;
+        var isListening = hub.VoiceState == CompanionVoiceState.Listening;
+        waveform.Visibility = isListening ? Visibility.Visible : Visibility.Collapsed;
+        mark.Visibility = isListening ? Visibility.Collapsed : Visibility.Visible;
+        mark.IsThinking = hub.VoiceState == CompanionVoiceState.Processing;
     }
 
     public void Tick()
     {
         if (waveform.Visibility == Visibility.Visible)
         {
+            // Reduced motion: the bars still follow the voice, without the idle sway.
             waveform.AudioPowerLevel = hub.CurrentAudioPowerLevel;
-            waveform.Tick();
+            if (!reducesMotion() || hub.CurrentAudioPowerLevel > 0.01) waveform.Tick();
         }
-        if (spinner.Visibility == Visibility.Visible) spinner.Tick();
+        mark.Tick();
     }
 }
 
@@ -265,21 +275,26 @@ internal sealed class CompactStatusView : Grid, IIslandContent
 {
     private readonly IslandCompanionModel hub;
     private readonly BuddyBadgeView badge;
+    private readonly Func<bool> reducesMotion;
+    /// <summary>An agent at work: a thin deep-violet line sweeps along the strip's bottom every 1.6 s.</summary>
+    private readonly Canvas sweep = new() { Height = 2, ClipToBounds = true, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+    private readonly Border sweepLine = new() { Height = 2, CornerRadius = new CornerRadius(1) };
     private readonly TextBlock statusText;
     private readonly Grid stopIcon;
     private readonly TextBlock detailText;
     private readonly Border stopOverlay;
 
-    public CompactStatusView(IslandCompanionModel hub)
+    public CompactStatusView(IslandCompanionModel hub, Func<bool>? reducesMotion = null)
     {
         this.hub = hub;
+        this.reducesMotion = reducesMotion ?? (() => false);
         Margin = new Thickness(14, 0, 14, 0);
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(DS.HUD.StripHeight) });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         var topRow = new DockPanel { LastChildFill = true };
-        badge = new BuddyBadgeView(hub) { Width = 20, Height = 18, Margin = new Thickness(0, 0, 12, 0) };
+        badge = new BuddyBadgeView(hub, this.reducesMotion) { Width = 20, Height = 18, Margin = new Thickness(0, 0, 12, 0) };
         DockPanel.SetDock(badge, Dock.Left);
         topRow.Children.Add(badge);
         stopIcon = new Grid { Width = 15, Height = 15, Margin = new Thickness(12, 0, 0, 0) };
@@ -309,6 +324,11 @@ internal sealed class CompactStatusView : Grid, IIslandContent
         SetRowSpan(stopOverlay, 3);
         stopOverlay.Margin = new Thickness(-14, 0, -14, 0);
         Children.Add(stopOverlay);
+        sweepLine.Background = PleyIslandPalette.For(PleyIslandPalette.ProgressDeep, SystemColors.HighlightBrush);
+        sweep.Children.Add(sweepLine);
+        SetRowSpan(sweep, 3);
+        sweep.Margin = new Thickness(0, 0, 0, 1);
+        Children.Add(sweep);
         Refresh();
     }
 
@@ -323,9 +343,18 @@ internal sealed class CompactStatusView : Grid, IIslandContent
         var detailLine = hub.DetailLine;
         detailText.Text = detailLine ?? "";
         detailText.Visibility = detailLine is null ? Visibility.Collapsed : Visibility.Visible;
+        sweep.Visibility = hub.AgentActivityText is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public void Tick() => badge.Tick();
+    public void Tick()
+    {
+        badge.Tick();
+        if (sweep.Visibility != Visibility.Visible || sweep.ActualWidth <= 0) return;
+        sweepLine.Width = sweep.ActualWidth * 0.28;
+        // Reduced motion: the line stays still in the middle.
+        var phase = reducesMotion() ? 0.5 : MotionClock.Now / 1.6 % 1;
+        Canvas.SetLeft(sweepLine, -sweepLine.Width + phase * (sweep.ActualWidth + sweepLine.Width));
+    }
 }
 
 /// <summary>The caption strip (the goodbye): the badge with the text typing out.</summary>
@@ -393,10 +422,12 @@ internal sealed class ComposerView : DockPanel, IIslandContent
         SetDock(cursorGlyph, Dock.Left);
         Children.Add(cursorGlyph);
 
-        hint = Text(IslandTexts.ComposerEscapeHint, 9.5, DS.Brush(Colors.White, 0.5), FontWeights.Medium, DS.Fonts.Mono);
+        hint = Text(IslandTexts.ComposerEscapeHint, 9.5, DS.HUD.Text2Brush, FontWeights.Medium, DS.Fonts.Mono);
         var hintBadge = new Border
         {
-            Background = DS.Brush(Colors.White, 0.12),
+            Background = DS.HUD.SurfaceRaisedBrush,
+            BorderBrush = DS.HUD.EdgeBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(5, 2, 5, 2),
             Child = hint,
@@ -407,7 +438,7 @@ internal sealed class ComposerView : DockPanel, IIslandContent
         Children.Add(hintBadge);
 
         var fieldHost = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        placeholder = Text(IslandTexts.ComposerPlaceholder, 13, DS.Brush(Colors.White, 0.45));
+        placeholder = Text(IslandTexts.ComposerPlaceholder, 13, DS.HUD.Text3Brush);
         placeholder.Margin = new Thickness(2, 0, 0, 0);
         field = MakeField(13);
         field.TextChanged += (_, _) => Refresh();
@@ -431,13 +462,13 @@ internal sealed class ComposerView : DockPanel, IIslandContent
         Refresh();
     }
 
-    /// <summary>A borderless one-line field in the island's white type.</summary>
+    /// <summary>A borderless one-line field in the island's light type, a violet caret and selection.</summary>
     public static TextBox MakeField(double fontSize) => new()
     {
         Background = Brushes.Transparent,
         BorderThickness = new Thickness(0),
-        Foreground = Brushes.White,
-        CaretBrush = Brushes.White,
+        Foreground = DS.HUD.TextBrush,
+        CaretBrush = DS.HUD.PointerBrush,
         SelectionBrush = DS.HUD.PointerBrush,
         FontFamily = DS.Fonts.Ui,
         FontSize = fontSize,
@@ -514,7 +545,7 @@ internal sealed class PermissionCardView : Grid, IIslandContent
 
         var buttons = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
         buttons.Children.Add(PrimaryButton(prompt.ButtonTitle, () => hub.GrantPermissionCommand.Execute(null)));
-        var later = QuietButton("later", () => hub.PermissionLaterCommand.Execute(null), IslandTexts.PermissionLaterToolTip);
+        var later = QuietButton(IslandTexts.Text(IslandTexts.PermissionLaterKey), () => hub.PermissionLaterCommand.Execute(null), IslandTexts.PermissionLaterToolTip);
         later.Margin = new Thickness(0, 6, 0, 0);
         buttons.Children.Add(later);
         SetColumn(buttons, 2);
@@ -568,9 +599,11 @@ internal sealed class ConnectCardView : StackPanel, IIslandContent
                 var chip = new Border
                 {
                     Background = DS.HUD.BandControlBrush,
+                    BorderBrush = DS.HUD.EdgeBrush,
+                    BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(9, 5, 9, 5),
-                    Child = Text($"“{example}”", 12, DS.HUD.ChipTextBrush),
+                    Child = Text($"« {example} »", 12, DS.HUD.ChipTextBrush),
                     Margin = new Thickness(0, 0, 6, 0),
                 };
                 chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -589,20 +622,20 @@ internal sealed class ConnectCardView : StackPanel, IIslandContent
             never.Padding = new Thickness(10, 0, 10, 0);
             DockPanel.SetDock(never, Dock.Left);
             buttons.Children.Add(never);
-            var connect = AnswerButton("connect", isPrimary: true, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.Yes));
+            var connect = AnswerButton(IslandTexts.Text(IslandTexts.ConnectKey), isPrimary: true, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.Yes));
             DockPanel.SetDock(connect, Dock.Right);
             buttons.Children.Add(connect);
-            var notNow = AnswerButton("not now", isPrimary: false, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.NotNow));
+            var notNow = AnswerButton(IslandTexts.Text(IslandTexts.NotNowKey), isPrimary: false, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.NotNow));
             notNow.Margin = new Thickness(0, 0, 8, 0);
             DockPanel.SetDock(notNow, Dock.Right);
             buttons.Children.Add(notNow);
         }
         else
         {
-            var openSettings = AnswerButton("open shell.json", isPrimary: true, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.OpenSettings));
+            var openSettings = AnswerButton(IslandTexts.Text(IslandTexts.OpenShellJsonKey), isPrimary: true, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.OpenSettings));
             DockPanel.SetDock(openSettings, Dock.Right);
             buttons.Children.Add(openSettings);
-            var ok = AnswerButton("ok", isPrimary: false, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.DismissNotice));
+            var ok = AnswerButton(IslandTexts.Text(IslandTexts.OkKey), isPrimary: false, () => hub.AnswerConnectCommand.Execute(AppConnectAnswer.DismissNotice));
             ok.Margin = new Thickness(0, 0, 8, 0);
             DockPanel.SetDock(ok, Dock.Right);
             buttons.Children.Add(ok);
@@ -612,9 +645,14 @@ internal sealed class ConnectCardView : StackPanel, IIslandContent
 
     private static Border AnswerButton(string title, bool isPrimary, Action onClick)
     {
-        var label = Text(title, 13, isPrimary ? Brushes.Black : DS.HUD.TextBrush, isPrimary ? FontWeights.SemiBold : FontWeights.Normal);
+        var label = Text(title, 13, isPrimary ? DS.HUD.OnAccentBrush : DS.HUD.TextBrush, isPrimary ? FontWeights.SemiBold : FontWeights.Normal);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        var button = Clickable(label, onClick, background: isPrimary ? DS.HUD.TextBrush : DS.HUD.SurfaceRaisedBrush, cornerRadius: new CornerRadius(9));
+        var button = Clickable(label, onClick, background: isPrimary ? DS.HUD.PointerBrush : DS.HUD.SurfaceRaisedBrush, cornerRadius: new CornerRadius(9));
+        if (!isPrimary)
+        {
+            button.BorderBrush = DS.HUD.EdgeBrush;
+            button.BorderThickness = new Thickness(1);
+        }
         button.Height = 30;
         button.Padding = new Thickness(14, 0, 14, 0);
         return button;
@@ -676,12 +714,12 @@ internal sealed class TourKeycapsView : StackPanel
                 Height = 36,
                 CornerRadius = new CornerRadius(8),
                 Background = DS.HUD.SurfaceRaisedBrush,
-                BorderBrush = DS.Brush(Colors.White, 0.18),
+                BorderBrush = DS.HUD.EdgeBrush,
                 BorderThickness = new Thickness(1),
                 Child = label,
             };
             // The hard shadow under the key that the press closes (shadow radius 0, y (1 − press) · 3).
-            var edge = new Border { Width = width, Height = 36, CornerRadius = new CornerRadius(8), Background = DS.Brush(Colors.Black, 0.5) };
+            var edge = new Border { Width = width, Height = 36, CornerRadius = new CornerRadius(8), Background = PleyIslandPalette.For(PleyIslandPalette.Shadow, SystemColors.WindowTextBrush, 0.5) };
             var offset = new TranslateTransform();
             var holder = new Grid { Width = width, Height = 42, Margin = new Thickness(0, 0, 5, 0), RenderTransform = offset };
             edge.VerticalAlignment = VerticalAlignment.Top;
@@ -700,7 +738,7 @@ internal sealed class TourKeycapsView : StackPanel
         {
             var isDown = press > 0.5;
             face.Background = isDown ? DS.HUD.PointerBrush : DS.HUD.SurfaceRaisedBrush;
-            label.Foreground = isDown ? Brushes.Black : DS.HUD.TextBrush;
+            label.Foreground = isDown ? DS.HUD.OnAccentBrush : DS.HUD.TextBrush;
             edge.Margin = new Thickness(0, (1 - press) * 3, 0, 0);
             offset.Y = press * 3;
         }
@@ -753,7 +791,7 @@ internal sealed class TourCardView : Grid, IIslandContent
         if (card.Field is { } fieldKind)
         {
             var fieldHost = new Grid();
-            var placeholder = Text(fieldKind == FirstRunTourFieldKind.Email ? "you@example.com" : "6-digit code", 13, DS.Brush(Colors.White, 0.45));
+            var placeholder = Text(fieldKind == FirstRunTourFieldKind.Email ? "vous@exemple.fr" : "code à 6 chiffres", 13, DS.HUD.Text3Brush);
             field = ComposerView.MakeField(13);
             field.Text = hub.TourFieldText;
             placeholder.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
@@ -773,6 +811,8 @@ internal sealed class TourCardView : Grid, IIslandContent
             copy.Children.Add(new Border
             {
                 Background = DS.HUD.SurfaceRaisedBrush,
+                BorderBrush = DS.HUD.EdgeBrush,
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(10, 4, 10, 4),
                 Height = 30,
@@ -782,7 +822,7 @@ internal sealed class TourCardView : Grid, IIslandContent
         }
         if (card.Status is { } status)
         {
-            var statusLine = Text(status, 12, card.StatusIsGood ? DS.HUD.GoodBrush : DS.HUD.PointerBrush, FontWeights.Medium, wrapping: TextWrapping.Wrap);
+            var statusLine = Text(status, 12, card.StatusIsGood ? DS.HUD.GoodBrush : DS.HUD.WarnBrush, FontWeights.Medium, wrapping: TextWrapping.Wrap);
             statusLine.Margin = new Thickness(0, 2, 0, 0);
             statusLine.MaxHeight = 34;
             copy.Children.Add(statusLine);
@@ -795,10 +835,10 @@ internal sealed class TourCardView : Grid, IIslandContent
             var micGlyph = Glyph(Icons.Microphone, 10, brush);
             micGlyph.Margin = new Thickness(0, 0, 4, 0);
             line.Children.Add(micGlyph);
-            var name = Text($"listening through {microphoneName} · ", 12, brush, weight, trimming: TextTrimming.CharacterEllipsis);
+            var name = Text(IslandTexts.MicrophoneLine(microphoneName), 12, brush, weight, trimming: TextTrimming.CharacterEllipsis);
             name.MaxWidth = 230;
             line.Children.Add(name);
-            var change = Text("change", 12, brush, weight);
+            var change = Text(IslandTexts.Text(IslandTexts.ChangeKey), 12, brush, weight);
             change.TextDecorations = TextDecorations.Underline;
             line.Children.Add(change);
             var button = Clickable(line, () => hub.TourChangeMicrophoneCommand.Execute(null));
@@ -847,7 +887,9 @@ internal sealed class FullPanelView : Grid, IIslandContent
 {
     private readonly IslandCompanionModel hub;
     private readonly IslandModel model;
-    private readonly PointerTriangleView statusMark = new(12, DS.HUD.Pointer, 4);
+    private readonly IslandEclatMark statusMark = new(12);
+    /// <summary>A small violet dot beside the mark while the panel is pinned open (clicked): it stays until a click elsewhere.</summary>
+    private readonly Ellipse pinDot = new() { Width = 5, Height = 5, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock statusText;
     private readonly Grid voicePillHost = new();
 
@@ -878,7 +920,7 @@ internal sealed class FullPanelView : Grid, IIslandContent
         controls.Children.Add(gear);
         // Quick action: hide the pointer, or bring it back.
         var eye = new IslandIconButton(hub.IsClickyCursorEnabled ? Icons.HidePointer : Icons.ShowPointer, 12,
-            hub.IsClickyCursorEnabled ? "Hide the pointer" : "Show the pointer", () =>
+            IslandTexts.Text(hub.IsClickyCursorEnabled ? IslandTexts.HidePointerKey : IslandTexts.ShowPointerKey), () =>
             {
                 model.Dismiss();
                 hub.TogglePointerCommand.Execute(null);
@@ -889,7 +931,7 @@ internal sealed class FullPanelView : Grid, IIslandContent
         var markKeys = MarkerShortcuts.Wanted(OpenClicky.Core.Configuration.OpenClickyConfiguration.Settings.MarkerShortcut,
             OpenClicky.Core.Plugins.DrawStage.DrawStageLesson.IsEnabled(OpenClicky.Core.Configuration.Preferences.Shared, OpenClicky.Core.Plugins.Teacher.TeacherPlugin.IsEnabled));
         var marker = new IslandIconButton(Icons.Marker, 12,
-            "Mark part of the screen to ask about" + (markKeys is { } keys ? $" ({MarkerShortcuts.Title(keys)})" : ""), () =>
+            IslandTexts.Text(IslandTexts.MarkAreaKey) + (markKeys is { } keys ? $" ({MarkerShortcuts.Title(keys)})" : ""), () =>
         {
             model.Dismiss();
             hub.MarkAreaCommand.Execute(null);
@@ -902,9 +944,15 @@ internal sealed class FullPanelView : Grid, IIslandContent
         DockPanel.SetDock(controls, Dock.Right);
         band.Children.Add(controls);
         var markHolder = new Grid { Width = 14, Height = 14, Margin = new Thickness(0, 0, 8, 0) };
+        statusMark.HorizontalAlignment = HorizontalAlignment.Center;
+        statusMark.VerticalAlignment = VerticalAlignment.Center;
         markHolder.Children.Add(statusMark);
+        pinDot.Fill = DS.HUD.PointerBrush;
+        pinDot.ToolTip = IslandTexts.Text(IslandTexts.PinnedKey);
+        System.Windows.Automation.AutomationProperties.SetName(pinDot, IslandTexts.Text(IslandTexts.PinnedKey));
         statusText = Text("", 12, DS.HUD.Text2Brush, trimming: TextTrimming.CharacterEllipsis);
         var status = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        status.Children.Add(pinDot);
         status.Children.Add(markHolder);
         status.Children.Add(statusText);
         band.Children.Add(status);
@@ -982,13 +1030,19 @@ internal sealed class FullPanelView : Grid, IIslandContent
     private Border VoicePill()
     {
         var isBlocked = hub.EngineBlockedPillLabel is not null;
-        var glyph = isBlocked ? Text("!", 11, Brushes.Black, FontWeights.Bold) : Glyph(Icons.Microphone, 10, DS.HUD.LiveBrush);
+        var glyph = isBlocked ? Text("!", 11, DS.HUD.OnAccentBrush, FontWeights.Bold) : Glyph(Icons.Microphone, 10, DS.HUD.LiveBrush);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        // Blocked: amber (an action is needed), no longer the inherited red.
         var pill = Clickable(glyph, () => hub.OpenEngineSetupCommand.Execute(null), hub.VoicePillToolTip,
-            isBlocked ? DS.HUD.PointerBrush : DS.HUD.BandControlBrush, new CornerRadius(DS.HUD.PillHeight / 2));
+            isBlocked ? DS.HUD.WarnBrush : DS.HUD.BandControlBrush, new CornerRadius(DS.HUD.PillHeight / 2));
         pill.MinWidth = DS.HUD.PillHeight;
         pill.Height = DS.HUD.PillHeight;
-        System.Windows.Automation.AutomationProperties.SetName(pill, hub.EngineBlockedPillLabel ?? $"dictation is heard by {hub.DictationEngineName}");
+        if (!isBlocked)
+        {
+            pill.BorderBrush = DS.HUD.EdgeBrush;
+            pill.BorderThickness = new Thickness(1);
+        }
+        System.Windows.Automation.AutomationProperties.SetName(pill, hub.EngineBlockedPillLabel ?? IslandTexts.VoicePillName(hub.DictationEngineName));
         return pill;
     }
 
@@ -996,7 +1050,7 @@ internal sealed class FullPanelView : Grid, IIslandContent
     private Grid ShortcutGrid()
     {
         var grid = new Grid { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
-        // The left column takes what talk / dictate need, the right one the rest: "R Ctrl" + "Ctrl" make hands-free the
+        // The left column takes what talk / dictate need, the right one the rest: "R Ctrl" + "Ctrl" make "mains libres" the
         // widest cell, where the Mac's single-glyph keys left two equal columns room enough.
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
@@ -1023,7 +1077,7 @@ internal sealed class FullPanelView : Grid, IIslandContent
         cell.Children.Add(title);
         if (shortcut.IsLive)
         {
-            var dot = new Ellipse { Width = 6, Height = 6, Fill = DS.HUD.LiveBrush, Margin = new Thickness(4, 0, 0, 0), ToolTip = "hands-free is on" };
+            var dot = new Ellipse { Width = 6, Height = 6, Fill = DS.HUD.LiveBrush, Margin = new Thickness(4, 0, 0, 0), ToolTip = IslandTexts.Text(IslandTexts.HandsFreeOnKey) };
             DockPanel.SetDock(dot, Dock.Left);
             cell.Children.Add(dot);
         }
@@ -1061,5 +1115,10 @@ internal sealed class FullPanelView : Grid, IIslandContent
         return row;
     }
 
-    public void Tick() => slotContent?.Tick();
+    public void Tick()
+    {
+        pinDot.Visibility = model.IsPinnedOpen ? Visibility.Visible : Visibility.Collapsed;
+        statusMark.Tick();
+        slotContent?.Tick();
+    }
 }

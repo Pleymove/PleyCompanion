@@ -76,8 +76,9 @@ public sealed class IslandWindowManager : IDisposable
                     SyncPluginStores();
                 })));
             }
-            // The style and the hover's direction (Settings → Island).
+            // The style (Settings → Island): graphite by default since 0.13.1, a profile still on black moves to it once.
             IslandLooks.ResetToBlackOnce(preferences);
+            IslandLooks.MoveToGraphiteOnce(preferences);
             appearance = new IslandAppearanceSettings(preferences);
             componentSettingsObservations.Add(appearance.Observe(() => dispatcher.BeginInvoke(ApplyAppearance)));
         }
@@ -231,6 +232,7 @@ public sealed class IslandWindowManager : IDisposable
                 model.Look = appearance.Look;
                 model.PeekDirection = appearance.PeekDirection;
             }
+            model.Badge = badgeTracker.Current(hub.EngineWarning is not null || hub.EngineBlockedPillLabel is not null);
             model.SetBusy(hub.IsBusy);
             model.SetSpeaking(hub.IsSpeaking);
             model.SetCompactDetailLine(hub.HasCompactDetailLine);
@@ -240,7 +242,16 @@ public sealed class IslandWindowManager : IDisposable
             model.SetCaption(hub.CaptionText);
             model.SetContext(CurrentContext());
             var window = new IslandWindow(model, hub, screen);
-            instances.Add(new Instance(screen.DeviceName, model, window));
+            var instance = new Instance(screen.DeviceName, model, window);
+            instances.Add(instance);
+            var lastExpansion = model.Expansion;
+            model.PropertyChanged += (_, eventArgs) =>
+            {
+                if (eventArgs.PropertyName != nameof(IslandModel.Expansion) || model.Expansion == lastExpansion) return;
+                var before = lastExpansion;
+                lastExpansion = model.Expansion;
+                OnIslandExpansionChanged(instance, before, lastExpansion);
+            };
             if (isShown) window.Show();
         }
     }
@@ -279,6 +290,41 @@ public sealed class IslandWindowManager : IDisposable
             case nameof(IslandCompanionModel.IsSayingGoodbye):
                 if (hub.IsSayingGoodbye) foreach (var instance in instances) instance.Model.BeginGoodbye();
                 break;
+        }
+        if (eventArgs.PropertyName is nameof(IslandCompanionModel.AgentCardStatus) or nameof(IslandCompanionModel.AgentCardThreadId)
+            or nameof(IslandCompanionModel.AgentActivityText) or nameof(IslandCompanionModel.EngineWarning)
+            or nameof(IslandCompanionModel.EngineBlockedPillLabel) or nameof(IslandCompanionModel.IslandContext))
+        {
+            UpdateBadges();
+        }
+    }
+
+    // MARK: - The handle's status dot (0.13.1)
+
+    private readonly IslandBadgeTracker badgeTracker = new();
+
+    /// <summary>A finished agent's result waits until a panel opens (violet); the dictation engine that cannot run needs
+    /// the person (amber).</summary>
+    private void UpdateBadges()
+    {
+        var isRunning = (hub.IslandContext.AgentActivityText ?? hub.AgentActivityText) is not null;
+        badgeTracker.ObserveAgent(hub.AgentCardThreadId, hub.AgentCardStatus, isRunning);
+        if (instances.Any(instance => instance.Model.Expansion == IslandExpansion.Full)) badgeTracker.MarkSeen();
+        var needsAction = hub.EngineWarning is not null || hub.EngineBlockedPillLabel is not null;
+        var badge = badgeTracker.Current(needsAction);
+        foreach (var instance in instances) instance.Model.Badge = badge;
+    }
+
+    /// <summary>A panel opened (the result has been seen) or closed under the pointer (it must not open again by itself
+    /// until the pointer has left the handle: the hysteresis of 0.13.1).</summary>
+    private void OnIslandExpansionChanged(Instance instance, IslandExpansion before, IslandExpansion after)
+    {
+        if (after == IslandExpansion.Full && badgeTracker.HasUnread) UpdateBadges();
+        if (before == IslandExpansion.Full && after is IslandExpansion.Collapsed or IslandExpansion.Peek
+            && restIntents.TryGetValue(instance.Model, out var intent))
+        {
+            intent.HoldUntilExit();
+            instance.Model.SetRestOpen(false);
         }
     }
 
