@@ -21,6 +21,15 @@ public sealed record WrittenAnswer(string Title, string Markdown)
 
     public const int MaximumTitleCharacters = 80;
 
+    /// <summary>
+    /// The output budget of a question that may call the tool: a written answer of steps, code or a comparison does not fit
+    /// in the 1 024 tokens a spoken answer needs. Only the tokens produced are spent.
+    /// </summary>
+    public const int MaximumOutputTokens = 4096;
+
+    /// <summary>Set by <see cref="SalvageArguments"/> on arguments cut off by the output budget.</summary>
+    public const string TruncatedArgument = "_truncated";
+
     public static JsonObject AnthropicToolDefinition() => new()
     {
         ["name"] = ToolName,
@@ -63,9 +72,96 @@ public sealed record WrittenAnswer(string Title, string Markdown)
         if (markdown.Length == 0) return null;
         if (markdown.Length > MaximumCharacters)
             markdown = markdown[..MaximumCharacters].TrimEnd() + "\n\n*(Réponse tronquée : elle dépassait la taille d’une fenêtre.)*";
+        else if (arguments.GetValueOrDefault(TruncatedArgument) == "true")
+            markdown = markdown.TrimEnd() + "\n\n*(Réponse incomplète : elle dépassait la longueur maximale d’une réponse. Demandez la suite.)*";
         var title = (arguments.GetValueOrDefault("title") ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
         if (title.Length > MaximumTitleCharacters) title = title[..(MaximumTitleCharacters - 1)].TrimEnd() + "…";
         return new WrittenAnswer(title, markdown);
+    }
+
+    /// <summary>
+    /// The string fields of the tool's arguments when their JSON was cut off (the answer reached the output budget), so the
+    /// part already written is still shown. Null when nothing usable was written. Only for <see cref="ToolName"/>: other
+    /// tools act on their arguments and must not run on half of them.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string>? SalvageArguments(string partialJson)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        var position = 0;
+        SkipSpace(partialJson, ref position);
+        if (position >= partialJson.Length || partialJson[position] != '{') return null;
+        position++;
+        while (true)
+        {
+            SkipSpace(partialJson, ref position);
+            if (position >= partialJson.Length || partialJson[position] != '"') break;
+            var (key, keyClosed) = ReadString(partialJson, ref position);
+            if (!keyClosed) break;
+            SkipSpace(partialJson, ref position);
+            if (position >= partialJson.Length || partialJson[position] != ':') break;
+            position++;
+            SkipSpace(partialJson, ref position);
+            if (position >= partialJson.Length) break;
+            if (partialJson[position] == '"')
+            {
+                var (value, closed) = ReadString(partialJson, ref position);
+                fields[key] = value;
+                if (!closed) break;
+            }
+            else
+            {
+                // A number, a boolean or null: not a field this tool reads.
+                while (position < partialJson.Length && partialJson[position] is not (',' or '}')) position++;
+            }
+            SkipSpace(partialJson, ref position);
+            if (position >= partialJson.Length || partialJson[position] != ',') break;
+            position++;
+        }
+        if (fields.Count == 0) return null;
+        fields[TruncatedArgument] = "true";
+        return fields;
+
+        static void SkipSpace(string text, ref int index)
+        {
+            while (index < text.Length && char.IsWhiteSpace(text[index])) index++;
+        }
+
+        static (string Value, bool Closed) ReadString(string text, ref int index)
+        {
+            var value = new System.Text.StringBuilder();
+            index++; // the opening quote
+            while (index < text.Length)
+            {
+                var character = text[index];
+                if (character == '"') { index++; return (value.ToString(), true); }
+                if (character != '\\') { value.Append(character); index++; continue; }
+                if (index + 1 >= text.Length) break;
+                var escaped = text[index + 1];
+                if (escaped == 'u')
+                {
+                    if (index + 6 > text.Length
+                        || !int.TryParse(text.AsSpan(index + 2, 4), System.Globalization.NumberStyles.HexNumber, null, out var code)) break;
+                    value.Append((char)code);
+                    index += 6;
+                    continue;
+                }
+                value.Append(escaped switch { 'n' => '\n', 't' => '\t', 'r' => '\r', 'b' => '\b', 'f' => '\f', _ => escaped });
+                index += 2;
+            }
+            index = text.Length;
+            return (value.ToString(), false);
+        }
+    }
+
+    /// <summary>
+    /// What the conversation remembers of an answer: the spoken words and, when one was shown, the written answer, so a
+    /// follow-up (« explique la troisième étape ») knows the steps the person is reading.
+    /// </summary>
+    public static string ForHistory(string spoken, WrittenAnswer? written)
+    {
+        if (written is null) return spoken;
+        var shown = $"[Written answer shown on the screen: {written.Title}]\n{written.Markdown}";
+        return spoken.Trim().Length == 0 ? shown : $"{spoken.Trim()}\n\n{shown}";
     }
 }
 

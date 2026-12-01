@@ -73,4 +73,50 @@ public sealed class WrittenAnswerTests
         Assert.True(AnswerDisplayPolicy.ShouldFloat("| a | b |\n|---|---|\n| 1 | 2 |"));
         Assert.True(AnswerDisplayPolicy.ShouldFloat(new string('a', AnswerDisplayPolicy.LongAnswerCharacters)));
     }
+    [Fact]
+    public void ArgumentsCutOffByTheOutputBudgetStillShowWhatWasWritten()
+    {
+        var arguments = WrittenAnswer.SalvageArguments("{\"title\": \"Étapes\", \"markdown\": \"## Un\\n- pain\\n- \\u00e9t\\\"é\\\"\\n- la");
+        Assert.NotNull(arguments);
+        Assert.Equal("Étapes", arguments!["title"]);
+        Assert.Equal("## Un\n- pain\n- ét\"é\"\n- la", arguments["markdown"]);
+        var answer = WrittenAnswer.FromArguments(arguments)!;
+        Assert.StartsWith("## Un", answer.Markdown, StringComparison.Ordinal);
+        Assert.EndsWith("Demandez la suite.)*", answer.Markdown, StringComparison.Ordinal);
+        // A half escape at the very end is dropped, not shown as a backslash.
+        Assert.Equal("ab", WrittenAnswer.SalvageArguments("{\"markdown\": \"ab\\")!["markdown"]);
+        Assert.Null(WrittenAnswer.SalvageArguments(""));
+        Assert.Null(WrittenAnswer.SalvageArguments("{\"tit"));
+        Assert.Equal(4096, WrittenAnswer.MaximumOutputTokens);
+    }
+
+    [Fact]
+    public void TheParsedStreamKeepsACutOffWrittenAnswerButNoOtherCutOffTool()
+    {
+        string Event(string json) => "data: " + json;
+        var lines = new[]
+        {
+            Event("{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"show_written_answer\"}}"),
+            Event("{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"title\\\":\\\"Code\\\",\\\"markdown\\\":\\\"```\\\\nprint(1)\"}}"),
+            Event("{\"type\":\"content_block_stop\",\"index\":0}"),
+            Event("{\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"t2\",\"name\":\"run_action\"}}"),
+            Event("{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"command\\\":\\\"del\"}}"),
+            Event("{\"type\":\"content_block_stop\",\"index\":1}"),
+        };
+        var call = Assert.Single(ClaudeAPI.ParseToolCalls(lines));
+        Assert.Equal(WrittenAnswer.ToolName, call.Name);
+        Assert.Equal("```\nprint(1)", call.Arguments["markdown"]);
+        Assert.Equal("true", call.Arguments[WrittenAnswer.TruncatedArgument]);
+    }
+
+    [Fact]
+    public void TheConversationRemembersTheWrittenAnswer()
+    {
+        var written = new WrittenAnswer("Installer Python", "1. Télécharger\n2. Installer\n3. Vérifier");
+        var remembered = WrittenAnswer.ForHistory("Voici les étapes, elles sont à l’écran.", written);
+        Assert.StartsWith("Voici les étapes", remembered, StringComparison.Ordinal);
+        Assert.Contains("3. Vérifier", remembered, StringComparison.Ordinal);
+        Assert.StartsWith("[Written answer shown on the screen: Installer Python]", WrittenAnswer.ForHistory("", written), StringComparison.Ordinal);
+        Assert.Equal("Il est midi.", WrittenAnswer.ForHistory("Il est midi.", null));
+    }
 }

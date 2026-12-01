@@ -310,7 +310,8 @@ public sealed partial class CompanionManager
                 AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
                 askTools,
                 accumulatedAnswer => services.MainThread.Post(() => answerSpeaker.Receive(accumulatedAnswer)),
-                cancellationToken);
+                cancellationToken,
+                maxTokens: Answers.WrittenAnswer.MaximumOutputTokens);
         }
         catch
         {
@@ -413,7 +414,7 @@ public sealed partial class CompanionManager
         else
         {
             if (spokenText.Length == 0) Overlay.DismissCursorCaption();
-            RememberExchange(transcript, spokenText.Length > 0 ? spokenText : writtenAnswer!.Markdown);
+            RememberExchange(transcript, Answers.WrittenAnswer.ForHistory(spokenText, writtenAnswer));
             ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
         }
