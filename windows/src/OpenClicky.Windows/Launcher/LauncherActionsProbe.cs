@@ -178,6 +178,7 @@ internal static class LauncherActionsProbe
                 var shortcutMenu = (ContextMenu)typeof(LauncherWindow).GetField("shortcutMenu", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!;
                 Check(shortcutMenu.IsOpen && !window.ActionMenuOpen, "Le bouton du raccourci global ouvre toujours son propre menu");
                 shortcutMenu.IsOpen = false;
+                window.Query.Focus();
                 await Idle();
 
                 await Keys(Control, A);
