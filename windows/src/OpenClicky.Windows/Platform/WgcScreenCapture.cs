@@ -50,6 +50,9 @@ internal static unsafe class WgcScreenCapture
     /// <summary>Why WGC is unavailable or bordered, for the log and the probe (null when all is well).</summary>
     public static string? AvailabilityNote { get; private set; }
 
+    /// <summary>The answer of GraphicsCaptureAccess.RequestAccessAsync(Borderless), for the log and the probe.</summary>
+    public static string? BorderlessAccess { get; private set; }
+
     /// <summary>The Direct3D driver in use: "matériel" or "WARP" (software, as on the CI runner).</summary>
     public static string? DeviceKind { get; private set; }
 
@@ -76,9 +79,9 @@ internal static unsafe class WgcScreenCapture
                 AvailabilityNote = "no Direct3D 11 device";
                 return new WgcAvailability(false, false);
             }
-            var access = RequestBorderlessAccess();
+            var access = BorderlessAccess = RequestBorderlessAccess();
             var borderless = CanTurnTheBorderOff();
-            AvailabilityNote = borderless ? null : $"the border cannot be turned off (access: {access})";
+            AvailabilityNote = borderless ? $"borderless access: {access}" : $"the border cannot be turned off (access: {access})";
             return new WgcAvailability(true, borderless);
         }
         catch (Exception error)

@@ -336,24 +336,39 @@ internal static class PointingProbe
         engineReport["exclusion"] = new { usedWgc, visibleWhenIncluded, excluded, visibleWhenExcluded };
         if (usedWgc && excluded && visibleWhenExcluded) exitCode = 4;
 
-        // The yellow border: a GDI capture taken while a WGC session runs, with and without the border.
+        // The yellow border: GDI captures of the screen's outer ring, first with no session (the baseline: anything
+        // yellow there is not the border), then during a session without the border, then with it.
         var screen = screens.All().FirstOrDefault(each => each.Bounds.Contains(windowCenter.X, windowCenter.Y)) ?? screens.All()[0];
-        var borders = new Dictionary<bool, (double Yellow, string? Failure)>();
-        foreach (var required in new[] { true, false })
+        var baseline = await Task.Run(() =>
         {
+            using var shot = ScreenCapture.CaptureRegion(screen.Bounds);
+            if (shot is not null) shot.Save(Path.Combine(folder, "border-baseline.png"), System.Drawing.Imaging.ImageFormat.Png);
+            return shot is null ? -1 : YellowEdgeShare(shot);
+        });
+        var borders = new Dictionary<bool, (double Yellow, string? Failure)>();
+        foreach (var required in new[] { false, true })
+        {
+            await Task.Delay(800); // the previous session's border, if any, is gone
             string? failure = null;
             var share = await Task.Run(() => WgcScreenCapture.WhileCapturing(screen, required, () =>
             {
                 using var shot = ScreenCapture.CaptureRegion(screen.Bounds);
+                if (shot is not null) shot.Save(Path.Combine(folder, $"border-{(required ? "required" : "off")}.png"), System.Drawing.Imaging.ImageFormat.Png);
                 return shot is null ? (double?)null : YellowEdgeShare(shot);
             }, out failure));
             borders[required] = (share ?? -1, failure);
         }
-        var borderSeenWhenRequired = borders[true].Yellow > 0.3;
-        var borderSeenWhenOff = borders[false].Yellow > 0.3;
-        markdown.AppendLine($"Bordure jaune (capture GDI pendant une session WGC, part jaune du bord de l'écran) : bordure demandée {Share(borders[true])} ; bordure retirée {Share(borders[false])}."
-                            + (borderSeenWhenRequired ? "" : " La bordure n'est pas visible par GDI ici : mesure non concluante."));
-        engineReport["border"] = new { requiredYellowShare = borders[true].Yellow, requiredFailure = borders[true].Failure, offYellowShare = borders[false].Yellow, offFailure = borders[false].Failure };
+        var conclusive = baseline is >= 0 and < 0.05 && borders[true].Yellow > 0.3;
+        var borderSeenWhenOff = conclusive && borders[false].Yellow > 0.3;
+        markdown.AppendLine($"Bordure jaune (part jaune du bord de l'écran sur une capture GDI) : sans session {Share((baseline, null))} ; session sans bordure {Share(borders[false])} ; session avec bordure {Share(borders[true])}. "
+                            + $"Accès « sans bordure » : {WgcScreenCapture.BorderlessAccess ?? "non demandé"}. "
+                            + (conclusive ? (borderSeenWhenOff ? "La bordure reste visible : « auto » ne doit pas prendre WGC." : "La bordure est bien retirée.") : "Mesure non concluante."));
+        engineReport["border"] = new
+        {
+            baselineYellowShare = baseline, access = WgcScreenCapture.BorderlessAccess, conclusive,
+            requiredYellowShare = borders[true].Yellow, requiredFailure = borders[true].Failure,
+            offYellowShare = borders[false].Yellow, offFailure = borders[false].Failure,
+        };
         if (availability is { Supported: true, Borderless: true } && borderSeenWhenOff) exitCode = 5;
         report["engines"] = engineReport;
         return exitCode;
