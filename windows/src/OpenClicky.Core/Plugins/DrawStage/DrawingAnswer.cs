@@ -64,6 +64,14 @@ public static class DrawingAnswer
     /// <summary>Said when the first line of the drawing hasn't come after <see cref="HoldLineAfter"/>.</summary>
     public const string HoldLine = "One moment, let me draw that for you.";
 
+    /// <summary>The hold line in French, PleyCompanion's language.</summary>
+    public const string HoldLineFrench = "Un instant, je vous le dessine.";
+
+    /// <summary>The hold line in the language of <paramref name="question"/>: French when it reads as French or Clicky answers in
+    /// French (<paramref name="languageCode"/>), English otherwise.</summary>
+    public static string HoldLineFor(string question, string languageCode) =>
+        languageCode == "fr" || DrawStageFrench.LooksFrench(question) ? HoldLineFrench : HoldLine;
+
     public static readonly TimeSpan HoldLineAfter = TimeSpan.FromSeconds(2);
 
     /// <summary>The longest the page may still take to load once the program is written; past it the question is answered

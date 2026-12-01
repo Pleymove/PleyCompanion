@@ -2047,16 +2047,26 @@ api.cell = cell;
 // a Blob URL) would have a fresh global with fetch in it. Each name is fixed to undefined for good; if any can't be, no
 // program runs at all. The app also serves this script with its own CSP (no network, no scripts, no workers), which
 // covers what no name can: import() of an address.
+// PleyCompanion also fences what would let a program outlive its statement or speak for the worker: timers (code that
+// runs after its 2 seconds are over), its own message channel to the page (a forged result), storage (navigator.storage,
+// the origin's file system), notifications and WebAssembly. The worker keeps its own reply below, taken first.
+const reply = self.postMessage.bind(self);
 const FENCED = ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'importScripts', 'indexedDB', 'caches',
-  'BroadcastChannel', 'Worker', 'SharedWorker', 'Blob', 'File', 'FileReader', 'Request', 'Response'];
+  'BroadcastChannel', 'Worker', 'SharedWorker', 'Blob', 'File', 'FileReader', 'Request', 'Response',
+  'postMessage', 'setTimeout', 'setInterval', 'queueMicrotask', 'requestAnimationFrame', 'navigator', 'Notification', 'WebAssembly',
+  'addEventListener', 'removeEventListener', 'MessageChannel', 'close', 'FileSystemHandle', 'FileSystemDirectoryHandle',
+  'FileSystemFileHandle', 'StorageManager', 'CookieStore', 'cookieStore', 'Lock', 'LockManager', 'PushManager'];
 for (const name of FENCED) {
   try { Object.defineProperty(self, name, { value: undefined, writable: false, configurable: false }); } catch (_) { /* checked below */ }
 }
 try { Object.defineProperty(URL, 'createObjectURL', { value: undefined, writable: false, configurable: false }); } catch (_) { /* checked below */ }
 const fenced = FENCED.every(name => self[name] === undefined) && URL.createObjectURL === undefined;
 
-self.onmessage = event => {
+function onMessage(event) {
   const message = event.data || {};
+  // The page asks, once the program is idle, whether the worker still answers: one that doesn't is stuck in code the
+  // program left running (a loop in a promise), and the page ends it.
+  if (message.type === 'ping') { reply({ type: 'pong', seq: message.seq }); return; }
   if (message.type === 'begin') {
     W = finite(message.w) ? message.w : W;
     H = finite(message.h) ? message.h : H;
@@ -2075,5 +2085,8 @@ self.onmessage = event => {
   } catch (e) {
     error = (e && e.message) || String(e);
   }
-  self.postMessage({ type: 'ran', seq: message.seq, marks, says, warnings, error });
-};
+  reply({ type: 'ran', seq: message.seq, marks, says, warnings, error });
+}
+self.onmessage = onMessage;
+// The program can't swap the worker's handler for its own: the handler stays registered, its property is fixed.
+try { Object.defineProperty(self, 'onmessage', { value: onMessage, writable: false, configurable: false }); } catch (_) { /* the fences above still hold */ }
