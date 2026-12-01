@@ -411,6 +411,49 @@ jobs:
             ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn
 
+  drawstage-sandbox:
+    # Draw & Explain: programs written by the AI run in the drawing stage's worker. This job serves
+    # Assets/DrawStage as DrawStageWindow does and runs, in headless Chromium, programs that try to reach the
+    # network, the page or the system (windows/scripts/drawstage-probe.mjs). Any request that gets out fails it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Playwright's Chromium
+        run: |
+          npm install --no-save --no-package-lock --prefix scripts playwright@1.49.1
+          npx --prefix scripts playwright install --with-deps chromium
+      - name: Try to escape the drawing sandbox
+        run: |
+          mkdir -p "$RUNNER_TEMP/drawstage"
+          node scripts/drawstage-probe.mjs src/OpenClicky.Windows/Assets/DrawStage "$RUNNER_TEMP/drawstage" probe > "$RUNNER_TEMP/drawstage/probe.json"
+          node -e '
+            const fs = require("fs");
+            const text = fs.readFileSync(process.argv[1], "utf8");
+            const results = JSON.parse(text.slice(text.indexOf("{")));
+            const names = Object.keys(results);
+            const leaks = names.filter(name => (results[name].leaked || []).length > 0);
+            const lines = ["### Draw & Explain · confinement", "", `${names.length} tentatives de sortie, ${leaks.length} réussie(s).`];
+            for (const name of leaks) lines.push(`- **${name}** : ${results[name].leaked.join(", ")}`);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            console.log(lines.join("\n"));
+            if (names.length === 0 || leaks.length > 0) process.exit(1);
+          ' "$RUNNER_TEMP/drawstage/probe.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: drawstage-sandbox
+          path: ${{ runner.temp }}/drawstage/probe.json
+          if-no-files-found: warn
+
   pocket-french-probe:
     runs-on: windows-2025
     timeout-minutes: 15
