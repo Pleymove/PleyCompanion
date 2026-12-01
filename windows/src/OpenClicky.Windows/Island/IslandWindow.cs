@@ -348,10 +348,13 @@ public sealed class IslandWindow : Window
     {
         var isOpen = model.Expansion is IslandExpansion.Full or IslandExpansion.Connect or IslandExpansion.Permission
             or IslandExpansion.Tour or IslandExpansion.Composer;
-        var showsGlass = model.Expansion == IslandExpansion.Full && model.Look.HasGlass();
-        var wanted = isOpen && !showsGlass && !PleyIslandPalette.HighContrast;
+        var wanted = isOpen && !ShowsGlass && !PleyIslandPalette.HighContrast;
         islandShape.Effect = wanted ? shadow : null;
     }
+
+    /// <summary>The open panel in a see-through style (glass or blend). Never under high contrast: the system's text colour
+    /// needs the system's opaque window colour behind it (Codex review of PR #25).</summary>
+    private bool ShowsGlass => model.Expansion == IslandExpansion.Full && model.Look.HasGlass() && !PleyIslandPalette.HighContrast;
 
     /// <summary>The surface for the style: Pley's graphite, or the inherited black.</summary>
     private Brush SurfaceBrush => model.Look == IslandLook.Black && !PleyIslandPalette.HighContrast ? BlackSurface : DS.HUD.IslandBrush;
@@ -418,7 +421,7 @@ public sealed class IslandWindow : Window
         if (calm) bottomRadius.Snap(targetRadius);
         else bottomRadius.AnimateTo(targetRadius, 0.3, Easing.EaseInOut);
         // The open panel in a see-through style: the surface fades away over the tint (IslandAppearance.cs).
-        var showsGlass = model.Expansion == IslandExpansion.Full && model.Look.HasGlass();
+        var showsGlass = ShowsGlass;
         if (glassShape.Fill != GlassBrush(model.Look)) glassShape.Fill = GlassBrush(model.Look);
         var surface = SurfaceBrush;
         if (islandShape.Fill != surface) islandShape.Fill = surface;

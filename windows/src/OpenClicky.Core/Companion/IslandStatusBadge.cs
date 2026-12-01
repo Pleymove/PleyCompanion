@@ -19,10 +19,16 @@ public sealed class IslandBadgeTracker
     private string? seenKey;
 
     /// <summary>The agent card as the island mirrors it. A finished run (a thread, a status, nothing running) becomes
-    /// unread once; the same thread and status seen again stays read.</summary>
+    /// unread once; the same thread and status republished stays read. A new run forgets what was seen, so its result is
+    /// new even when the thread is reused and the status is the same (follow-ups; Codex review of PR #25).</summary>
     public void ObserveAgent(string? threadId, string? status, bool isRunning)
     {
-        if (isRunning || string.IsNullOrEmpty(threadId) || string.IsNullOrEmpty(status)) return;
+        if (isRunning)
+        {
+            seenKey = null;
+            return;
+        }
+        if (string.IsNullOrEmpty(threadId) || string.IsNullOrEmpty(status)) return;
         var key = threadId + "\n" + status;
         if (key == seenKey || key == pendingKey) return;
         pendingKey = key;

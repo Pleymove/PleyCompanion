@@ -88,6 +88,21 @@ public class IslandBadgeTests
     }
 
     [Fact]
+    public void AFollowUpInTheSameThreadWithTheSameStatusIsUnreadAgain()
+    {
+        var tracker = new IslandBadgeTracker();
+        tracker.ObserveAgent("t1", "completed", isRunning: false);
+        tracker.MarkSeen();
+        tracker.ObserveAgent("t1", "completed", isRunning: false);
+        Assert.Equal(IslandBadge.None, tracker.Current(false));
+        // A follow-up reuses the thread: it runs, then finishes with the same status.
+        tracker.ObserveAgent("t1", "completed", isRunning: true);
+        Assert.Equal(IslandBadge.None, tracker.Current(false));
+        tracker.ObserveAgent("t1", "completed", isRunning: false);
+        Assert.Equal(IslandBadge.Unread, tracker.Current(false));
+    }
+
+    [Fact]
     public void AnActionNeededOutranksAWaitingResult()
     {
         var tracker = new IslandBadgeTracker();
