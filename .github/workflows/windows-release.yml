@@ -485,6 +485,8 @@ jobs:
             ${{ runner.temp }}/kokoro-fr.wav
             ${{ runner.temp }}/piper-fr.wav
             ${{ runner.temp }}/pocket-estelle-fr.wav
+            ${{ runner.temp }}/pocket-avant-*.wav
+            ${{ runner.temp }}/pocket-apres-*.wav
             ${{ runner.temp }}/windows-x64-clipboard.txt
           if-no-files-found: warn
 

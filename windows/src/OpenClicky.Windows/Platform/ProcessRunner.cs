@@ -69,6 +69,7 @@ public sealed partial class ProcessRunner : IProcessRunner
             process.Dispose();
             throw new ProcessRunnerException($"{request.Command} could not start: {exception.Message}", exception);
         }
+        if (request.EndsWithApp) AppProcessJob.TryAdd(process);
         return new RunningProcess(process, cancellationToken);
     }
 

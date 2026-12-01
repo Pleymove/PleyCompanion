@@ -145,7 +145,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         await inference.WaitAsync().ConfigureAwait(false);
         try
         {
-            await helper.UnloadAsync().ConfigureAwait(false);
+            await UnloadEnginesAsync().ConfigureAwait(false);
             if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -190,7 +190,10 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
     }
 
     // The helper exits after 180 seconds without a request. A later request restarts it on demand.
-    public Task UnloadAsync() => helper.UnloadAsync();
+    public Task UnloadAsync() => UnloadEnginesAsync();
+
+    /// <summary>Ends whatever keeps the model in memory (the helper; Pocket's kept-ready server too).</summary>
+    protected virtual Task UnloadEnginesAsync() => helper.UnloadAsync();
 
     public void UnloadForMemoryPressure() => _ = UnloadAsync();
 
