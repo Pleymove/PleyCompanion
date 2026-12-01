@@ -122,6 +122,8 @@ public partial class LauncherWindow : Window
         tools.Register(new("files", "Rechercher des fichiers", () => { filesOnly = true; Query.Clear(); Refresh(); Query.Focus(); }));
         memory = personalization ?? new LauncherPersonalization(LauncherPersonalization.DefaultFilePath);
         if (memory.LoadProblem is { } loadProblem) AppLog.Write($"launcher personalization: {loadProblem}");
+        // launcher.json is written on a worker thread a moment after each change; anything still pending is written on exit.
+        AppDomain.CurrentDomain.ProcessExit += FlushPersonalization;
         tools.Register(new("launcher.ranking", "Classement des résultats : selon l’usage ou ordre fixe", () =>
         {
             memory.SetRankByUsage(!memory.RankByUsage);
@@ -197,8 +199,12 @@ public partial class LauncherWindow : Window
             Cancel();
             UnregisterHotKey(handle, registeredId);
             foreach (var id in hotkeyIds.Values) UnregisterHotKey(handle, id);
+            AppDomain.CurrentDomain.ProcessExit -= FlushPersonalization;
+            memory.Flush();
         };
     }
+
+    private void FlushPersonalization(object? sender, EventArgs e) => memory.Flush();
 
     internal async Task Load()
     {
