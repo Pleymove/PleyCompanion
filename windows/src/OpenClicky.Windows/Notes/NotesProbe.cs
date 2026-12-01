@@ -181,8 +181,12 @@ internal static class NotesProbe
                 results.Add("Long answer shown in a temporary floating note, then kept: passed");
 
                 // 3b. Written answers (Mission 1): Markdown rendered, shown and used without taking the keyboard.
+                // The kept answer opened at the same place as the next one: hidden meanwhile, so the real clicks land on the new one.
+                Window(answer.Id).Hide();
                 var written = await WrittenAnswers();
                 results.AddRange(written.Lines);
+                Window(answer.Id).Show();
+                await Idle();
 
                 // 4. Closing keeps the note; quitting keeps open notes marked open.
                 await Click(Window(answer.Id).HeaderButtons["close"]);
@@ -315,11 +319,20 @@ internal static class NotesProbe
 
                     // Real clicks on a non-activating window: pin, copy, a task's box.
                     var pinned = store.Find(shownAnswer.Id)!.Window.IsPinned;
+                    var answerHandle = new System.Windows.Interop.WindowInteropHelper(answerWindow).Handle;
+                    foreach (var buttonName in new[] { "pin", "copy" })
+                    {
+                        var button = answerWindow.HeaderButtons[buttonName];
+                        var center = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                        var under = GetAncestor(WindowFromPoint(new ScreenPoint((int)Math.Round(center.X), (int)Math.Round(center.Y))), 2);
+                        Check(under == answerHandle, $"Nothing covers the answer's {buttonName} button");
+                    }
                     Check(GetForegroundWindow() == frontHandle, $"The app in front still has the keyboard before the clicks (now {ForegroundTitle()})");
                     await Click(answerWindow.HeaderButtons["pin"]);
                     Check(store.Find(shownAnswer.Id)!.Window.IsPinned != pinned, "The pin button works on the answer");
                     Check(GetForegroundWindow() == frontHandle, $"Unpinning the answer leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     await Click(answerWindow.HeaderButtons["pin"]);
+                    Check(store.Find(shownAnswer.Id)!.Window.IsPinned == pinned, "A second click on the pin button pins the answer again");
                     Check(GetForegroundWindow() == frontHandle, $"Pinning the answer leaves the keyboard to the app in front (now {ForegroundTitle()})");
                     Clipboard.Clear();
                     await Click(answerWindow.HeaderButtons["copy"]);
@@ -465,6 +478,9 @@ internal static class NotesProbe
     }
 
     [System.Runtime.InteropServices.DllImport("user32")] private static extern nint GetForegroundWindow();
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private readonly record struct ScreenPoint(int X, int Y);
+    [System.Runtime.InteropServices.DllImport("user32")] private static extern nint WindowFromPoint(ScreenPoint point);
+    [System.Runtime.InteropServices.DllImport("user32")] private static extern nint GetAncestor(nint window, uint flags);
     [System.Runtime.InteropServices.DllImport("user32", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetWindowText(nint window, System.Text.StringBuilder text, int length);
 
     /// <summary>The window that has the keyboard, by its title, to say what took it when a check fails.</summary>
