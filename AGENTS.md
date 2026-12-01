@@ -22,10 +22,11 @@ Objectif de langue : toute l’application en français. Chaque nouvelle interfa
 
 ## État actuel
 
-- Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8) et **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
-- Publiées sur les GitHub Releases du dépôt le 30 novembre 2026, avec l’autorisation de Pierre : **0.12.8**, puis **0.12.9** (stabilisation et nettoyage, PR #11), première vraie mise à jour distribuée depuis l’application. La mise à jour 0.12.8 → 0.12.9 par le vrai flux a été vérifiée. Pierre teste la 0.12.9.
-- En cours : **0.12.10**, canaux de mise à jour Stable et Bêta (PR #14).
-- Ensuite : 0.13.0 curseur Éclat, 0.13.1 encoche premium et interactions, 0.13.2 compréhension de l’écran et guidage, 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
+- Versions Windows validées par Pierre et fusionnées : **0.12.7** (paramètres et gestionnaire de modèles vocaux premium, PR #8), **0.12.8** (mises à jour intégrées par Velopack et GitHub Releases, PR #10), **0.12.9** (stabilisation et nettoyage, PR #11) et **0.12.10** (canaux de mise à jour Stable et Bêta, PR #14, 7 vérifications sur 7 réussies sur le PC de Pierre). Version dans [windows/Directory.Build.props](windows/Directory.Build.props).
+- Publiées sur les GitHub Releases du dépôt le 30 novembre 2026, avec l’autorisation de Pierre : **0.12.8**, **0.12.9** (première vraie mise à jour distribuée depuis l’application) et **0.12.10**.
+- En cours : **0.13.0**, livrée en bêtas sur le canal Bêta. `0.13.0-beta.2` (curseur Éclat), `0.13.0-beta.3` (Pley Notes, liens rapides, extraits, dessins explicatifs) et `0.13.0-beta.4` (guidage précis, annotations, confidentialité de l’écran, curseur affiné) publiées le 1er décembre 2026. Les missions sont intégrées dans la branche commune de la PR #21, seule PR de la 0.13.0 vers `main`. Aucune publication stable sans la validation de Pierre.
+- Méthode depuis le 1er décembre 2026 : fonctionnalités opérationnelles et itérations rapides en bêta, design amélioré progressivement sans bloquer les livraisons (backlog design dans la [feuille de route](docs/ROADMAP.md)), développements indépendants parallélisés. Aucune mission secondaire ne change un numéro de version ni ne publie de release de sa propre initiative.
+- Ensuite : encoche premium (0.13.1, déjà intégrée dans la branche commune), suite de la compréhension de l’écran et du guidage (0.13.2), 0.13.3 simplification complète des paramètres, 0.13.4 optimisation. Hermes reste suspendu. Voir la [feuille de route](docs/ROADMAP.md).
 - PleyCompanion est entièrement gratuit, sans compte ni abonnement obligatoire. Les fournisseurs IA externes restent facultatifs. Les crédits d’OpenClicky et la licence MIT restent dans la documentation et dans la fenêtre « À propos ».
 - L’installateur est non signé. Chaque version validée est distribuée par les GitHub Releases de ce dépôt (canal `pleycompanion-win-x64`, workflow manuel `windows-publish.yml` depuis `main`), d’abord en brouillon. Aucune release n’est publiée sans l’autorisation explicite de Pierre.
 
@@ -49,6 +50,8 @@ Aucune PR n’est fusionnée sans l’autorisation explicite de Pierre.
 | `windows/tests/OpenClicky.Core.Tests` | Tests xUnit de Core | Actif |
 | `windows/installer`, `windows/scripts` | Packaging Velopack, tests de mise à niveau, sondes | Actif |
 | `.github/workflows/windows-release.yml` | Build, tests, installateur, mise à niveau, captures et mesures sur `windows-2025` | Actif |
+| `.github/workflows/windows-required.yml` | Vérification `windows-required` sur chaque PR, qui reprend le résultat de `windows-release.yml` | Actif |
+| `.github/workflows/test.yml`, `.github/workflows/macos.yml` | Contrôles TypeScript et Linux sur chaque PR ; app macOS héritée à la main ou si `macos/` change ([gouvernance GitHub](docs/gouvernance-github.md)) | Actif |
 | `docs/ROADMAP.md`, `docs/etudes/` | Feuille de route et études préparatoires | Actif |
 | `macos/`, `linux/`, `agent/`, `backend/` | Code hérité d’OpenClicky | Hérité, ne pas modifier sans besoin explicite |
 | `skills/`, `app-skills/`, `draw-stage/` | Skills et stage de dessin partagés | Hérité, partagé |
@@ -98,6 +101,7 @@ Documentation technique Windows :
 4. **Conventions C#** de [windows/PORTING.md](windows/PORTING.md). Noms de champs JSON compatibles. Pas de nouveau paquet NuGet sans justification dans la PR. SDK .NET et CLI Velopack épinglés, CLI et référence NuGet Velopack mis à jour ensemble. Restauration en mode verrouillé (`packages.lock.json`).
 5. **Identité distincte d’OpenClicky** : package `PleyCompanion.Windows`, données `%LOCALAPPDATA%\PleyCompanion`, canal `pleycompanion-win-x64`.
 6. **Préserver** la licence MIT, les crédits d’OpenClicky et des contributeurs amont, ainsi que les instructions locales comme [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md).
+7. **Revue indépendante par Codex, non bloquante.** Codex relit chaque PR selon la section « Code Review Rules » ci-dessous, sur une seule demande par PR prête à intégrer (règle d’économie dans [CLAUDE.md](CLAUDE.md)). L’agent auteur lit et traite chacune de ses remarques (corrigée, refusée avec une raison, ou reportée) avant de demander la fusion, et le résume dans la PR. Un test n’est jamais désactivé pour satisfaire une remarque. Détails : [docs/gouvernance-github.md](docs/gouvernance-github.md).
 
 ## Livrer une version Windows
 
@@ -118,6 +122,7 @@ Chaque version livrée suit cette liste. Une case non vérifiée est signalée c
 7. Dans la PR : liens directs vers le run Actions et vers chaque artefact, commandes lancées et résultat réel, liste des vérifications manuelles restant à faire par Pierre sur son PC.
 8. Mettre à jour `windows/README.md` (section de la version) et [docs/ROADMAP.md](docs/ROADMAP.md).
 9. Écrire les nouveautés de la version dans `windows/release-notes/X.Y.Z.md` (obligatoire à partir de la 0.12.8) : elles s’affichent dans l’application et sur la GitHub Release.
+10. Tenir à jour la page GitHub du dépôt : le [README](README.md) (fonctions, version en cours, feuille de route résumée) et, si besoin, la description « About », le lien et les sujets du dépôt, modifiés seulement avec l’accord de Pierre. La page présente PleyCompanion, jamais OpenClicky, et garde les crédits d’OpenClicky et la licence MIT.
 
 ### Publier une version (à partir de la 0.12.8)
 
@@ -127,6 +132,22 @@ Procédure détaillée : `windows/docs/updates.md` (PR #10).
 2. Pierre relit le brouillon (nouveautés, installateur, paquets, flux du canal, `SHA256SUMS.txt`).
 3. Publication **uniquement à la main et avec l’accord explicite de Pierre** : workflow `windows-publish.yml`, action `publier-brouillon`, confirmation `PUBLIER X.Y.Z`. Une version déjà publiée n’est jamais remplacée.
 4. Ensuite, `windows-verify-release.yml` vérifie une vraie mise à jour à travers GitHub Releases, pas seulement le serveur local de test. Le résultat réel est rapporté à Pierre.
+
+### Publier une bêta (à partir de la 0.12.10)
+
+Procédure détaillée : `windows/docs/updates.md`, section « Canaux Stable et Bêta » (PR #14, fusionnée). Une bêta permet à Pierre de tester une version depuis l’application avant sa publication stable.
+
+1. Sur la branche de la PR, `windows/Directory.Build.props` porte déjà la version visée `X.Y.Z`. Nouveautés dans `windows/release-notes/X.Y.Z-beta.N.md`, sinon `X.Y.Z.md`.
+2. Préparation : workflow `windows-publish.yml` lancé **depuis la branche de la PR**, action `preparer-beta`, version `X.Y.Z-beta.N`. Le workflow refuse une version qui n’est pas plus récente que toutes les publications, bêtas comprises. Il compile, lance les tests Core, vérifie chaque SHA-256, crée le **brouillon de préversion** `vX.Y.Z-beta.N`, puis le retélécharge et le revérifie.
+3. Publication **uniquement avec l’accord explicite de Pierre** : même workflow lancé **depuis `main`**, action `publier-beta`, confirmation `PUBLIER BETA X.Y.Z-beta.N`. La bêta est publiée comme préversion GitHub, jamais « Latest ».
+4. `windows-verify-release.yml` (canal `beta`) vérifie que le canal Stable ignore la bêta et que le canal Bêta la télécharge, l’installe et redémarre. Le résultat réel est rapporté à Pierre.
+5. Une fois la PR validée et fusionnée, la stable `X.Y.Z` suit la procédure habituelle et remplace la bêta chez tout le monde.
+
+Règles des canaux :
+
+- Un seul canal Velopack, `pleycompanion-win-x64`. Le canal Stable, par défaut, ne reçoit jamais de bêta (filtre de Velopack, filtre de l’application, contrôles du workflow). Les actions stables refusent toute version avec suffixe.
+- Revenir au canal Stable ne rétrograde rien : la bêta reste installée jusqu’à la stable suivante, et les données de `%LOCALAPPDATA%\PleyCompanion` ne sont jamais touchées.
+- Velopack ne lit que les 10 dernières publications : le workflow refuse une 9e bêta après la dernière stable. Supprimer d’anciennes bêtas reste manuel et soumis à l’accord de Pierre.
 
 Règles permanentes :
 
@@ -142,3 +163,67 @@ Règles permanentes :
 - Ne jamais fusionner une PR sans autorisation explicite de Pierre.
 - Ne déclencher aucune dépense supplémentaire (service payant, runner plus grand, secret, abonnement) sans son accord.
 - Garder les clés API, jetons, réglages personnels et journaux locaux hors du dépôt et des artefacts.
+
+## Code Review Rules
+
+Règles destinées à Codex (OpenAI Codex Code Review) et à tout relecteur des PR. Codex est un relecteur indépendant et **consultatif** : ses remarques ne bloquent pas la fusion, que seul Pierre décide. Elles complètent la CI sans la remplacer. Les fichiers `AGENTS.md` plus proches du code (par exemple [macos/OpenClicky/AGENTS.md](macos/OpenClicky/AGENTS.md)) s’ajoutent pour leur dossier.
+
+### Portée et format
+
+- Écrire les remarques en français. Pour chacune : fichier et ligne, scénario concret qui casse (entrée, état, résultat faux), correction proposée.
+- Relire en priorité `windows/**` et `.github/workflows/**`. Le code hérité (`macos/`, `linux/`, `agent/`, `backend/`) seulement quand la PR le modifie.
+- Ne pas signaler le style, la mise en forme ou ce que le lint vérifie déjà.
+- Tout manquement aux règles ci-dessous qui peut atteindre un utilisateur, ses données ou une release est au moins P1.
+
+### Régressions
+
+- Une fonction validée (dictée, voix, Alt + Espace, modèles vocaux, paramètres, mises à jour, curseur, encoche) ne disparaît pas et ne change pas de comportement sans que la PR l’annonce.
+- Un test supprimé, ignoré (`Skip`, filtre, `continue-on-error`, `|| true`, exclusion de projet) ou affaibli pour rendre la CI verte est un P1.
+- Une logique nouvelle dans `OpenClicky.Core` vient avec ses tests xUnit. `OpenClicky.Core` ne référence ni WPF, ni WinForms, ni WinRT, ni P/Invoke.
+
+### Sécurité
+
+- Aucun secret, jeton, clé API, adresse privée ou réglage personnel dans le code, les journaux, les artefacts ou les releases.
+- Workflows : permissions minimales ; une valeur venant d’une PR, d’une branche ou d’un champ libre passe par `env:` et n’est jamais interpolée avec `${{ }}` dans un script `run` ; aucun nouveau secret ni service payant.
+- Une version publique lit uniquement les GitHub Releases de ce dépôt : `PLEY_UPDATE_FEED` et `-UpdateTestFeed` restent réservés aux versions de test de la CI.
+- Commandes, chemins et URL venant d’une IA ou de l’utilisateur : validés, jamais exécutés avec élévation ; UAC, champs sécurisés et fenêtres élevées respectés.
+- Pas de nouveau paquet NuGet ou npm sans justification ; `packages.lock.json` cohérent.
+
+### Confidentialité
+
+- Audio, captures d’écran, texte dicté et presse-papiers restent sur le PC, sauf choix explicite d’un service distant par l’utilisateur.
+- Aucune transcription, aucun contenu d’écran, aucune clé ni aucun jeton dans les journaux.
+- Les champs de mot de passe et les fenêtres protégées ne sont jamais capturés ni envoyés. Pas de télémétrie.
+
+### Fuites de mémoire et ressources
+
+- Chaque abonnement à un événement (surtout statique), minuteur (`DispatcherTimer`, `Timer`), `CancellationTokenSource`, processus auxiliaire Sherpa, hook clavier ou souris, flux audio, handle natif et fenêtre d’overlay a une libération claire (`Dispose`, désabonnement, `Close`).
+- Animations et storyboards arrêtés à la fermeture ; caches, historiques et listes bornés.
+
+### Performances
+
+- Rien de long sur le thread d’interface : fichiers, réseau, chargement de modèle, inférence, capture, attente de processus.
+- Pas de travail lourd ni d’allocation répétée dans les boucles de rendu (`CompositionTarget.Rendering`, minuteurs rapides).
+- Pas de nouveau travail synchrone au démarrage ni à l’ouverture d’Alt + Espace.
+
+### Threading WPF
+
+- Tout accès à un objet WPF se fait sur son dispatcher (`Dispatcher.InvokeAsync`, `CheckAccess`).
+- Pas de `.Result`, `.Wait()` ni `GetAwaiter().GetResult()` sur le thread d’interface ; pas d’`async void` hors gestionnaires d’événements ; exceptions des tâches observées.
+- Une exception dans un gestionnaire ne laisse pas l’interface dans un état incohérent (cause du gel de menu de la 0.12.8).
+
+### Conservation des données
+
+- `%LOCALAPPDATA%\PleyCompanion` (préférences, `shell.json`, modèles, identifiants, historiques) n’est jamais effacé ni écrasé par une mise à jour, une migration ou un changement de canal.
+- Noms de champs JSON compatibles ; une valeur absente ou inconnue garde le comportement précédent ; une préférence existante n’est jamais réinitialisée.
+- Identité inchangée : package `PleyCompanion.Windows`, canal `pleycompanion-win-x64`.
+
+### Qualité des mises à jour
+
+- Un changement de `<Version>` dans `windows/Directory.Build.props` s’accompagne de `windows/release-notes/X.Y.Z.md` et de la version de référence du test de mise à niveau dans `windows-release.yml`.
+- Le canal Stable ne reçoit jamais de préversion. Aucune action ne publie ni ne remplace une release sans confirmation manuelle. Chaque paquet est vérifié par SHA-256.
+- CLI et référence NuGet Velopack mis à jour ensemble ; SDK .NET épinglé.
+
+### Interface
+
+- Textes visibles en français. Ressources `Pley.*` jamais renommées, supprimées ni changées de sens. Contraste élevé et « Réduire les animations » respectés.
