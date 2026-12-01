@@ -26,13 +26,16 @@ public enum PointingPrecision
 /// <param name="Confidence">How sure the finder is; null when it does not say (a plain point).</param>
 /// <param name="ZoneRadius">For an estimate: how far the target may be from <paramref name="Location"/>, in physical
 /// pixels (0: the cursor's default zone).</param>
+/// <param name="Accompany">Following speech (an annotated explanation, 0.13.0-beta.4): the cursor goes there and pauses
+/// briefly, without a bubble, frame, zone or ring, then returns unless it is sent on. False: the usual pointing.</param>
 public sealed record PointingTarget(
     ScreenPoint Location,
     ScreenRect DisplayFrame,
     string? Label = null,
     ScreenRect? Bounds = null,
     PointingConfidence? Confidence = null,
-    double ZoneRadius = 0)
+    double ZoneRadius = 0,
+    bool Accompany = false)
 {
     /// <summary>Element when a rectangle came with at least medium confidence; Zone for a low confidence or a given zone
     /// radius; Point otherwise.</summary>

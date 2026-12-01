@@ -282,7 +282,7 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
           python -I -X utf8 scripts/cursor-demos.py --out (Join-Path $env:RUNNER_TEMP 'cursor-demos') `
             --run "before=$folder/before/demos" --label 'before=Avant · 0.12.10' `
-            --run "after=$folder/after/demos" --label 'after=Après · 0.13.0-beta.2'
+            --run "after=$folder/after/demos" --label 'after=Après · nouveau curseur' --log-strips after
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.cursor-demos.outcome == 'success' || steps.cursor-demos.outcome == 'failure') }}
