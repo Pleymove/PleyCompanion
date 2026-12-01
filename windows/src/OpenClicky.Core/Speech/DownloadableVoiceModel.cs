@@ -189,6 +189,28 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         finally { inference.Release(); }
     }
 
+    /// <summary>
+    /// The model's inference turn for work that outlives the call (a piece still generating while it plays): the turn is
+    /// held until the returned handle is disposed, so removal and the next piece wait for it.
+    /// </summary>
+    protected async Task<IDisposable> HoldInstalledModelAsync(CancellationToken cancellationToken)
+    {
+        await inference.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (IsModelInstalled) return new InferenceTurn(inference);
+        inference.Release();
+        throw new InvalidOperationException("Téléchargez " + Info.Name + " dans les paramètres de synthèse vocale.");
+    }
+
+    private sealed class InferenceTurn(SemaphoreSlim inference) : IDisposable
+    {
+        private int released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0) inference.Release();
+        }
+    }
+
     // The helper exits after 180 seconds without a request. A later request restarts it on demand.
     public Task UnloadAsync() => UnloadEnginesAsync();
 

@@ -117,6 +117,10 @@ public sealed class OpenClickyShellSettings
     /// piece, "listening" loads it when the person starts talking and frees it after a quiet spell, "always" keeps it.</summary>
     [JsonPropertyName("localVoiceKeepReady")] public string? LocalVoiceKeepReady { get; set; }
 
+    /// <summary>Whether Estelle's answers start playing while each piece is still being generated (LocalVoiceProgressiveChoice):
+    /// null plays progressively, "off" waits for each whole piece as 0.12.5 to 0.13.0-beta.5 did.</summary>
+    [JsonPropertyName("localVoiceProgressive")] public string? LocalVoiceProgressive { get; set; }
+
     /// <summary>Voice-only keys: ElevenLabs, Google Cloud TTS, Amazon Polly ("accessKeyId:secretKey[:region]").</summary>
     [JsonPropertyName("elevenLabsApiKey")] public string? ElevenLabsApiKey { get; set; }
     [JsonPropertyName("googleCloudApiKey")] public string? GoogleCloudApiKey { get; set; }

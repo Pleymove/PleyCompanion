@@ -39,6 +39,19 @@ internal static class VoiceLatencyProbe
             foreach (var (name, text) in Answer)
                 before.Add(await MeasureAsync(pocket, name, text, Path.Combine(folder, $"pocket-avant-{name}.wav"), cancellationToken));
 
+            // Progressive (the new default): the same process, its samples played from the first 300 ms.
+            var progressive = new List<(TimeSpan FirstPlayable, TimeSpan Total, int Underruns, TimeSpan WorstWait, bool Identical, TimeSpan Duration)>();
+            for (var i = 0; i < Answer.Length; i++)
+                progressive.Add(await MeasureProgressiveAsync(pocket, Answer[i].Text, Path.Combine(folder, $"pocket-avant-{Answer[i].Name}.wav"), cancellationToken));
+            // Same binary, arguments and fixed seed: the samples should match the whole-piece run exactly. Should the
+            // engine not be bit-for-bit repeatable, the pieces must still last about as long (a cut would not).
+            for (var i = 0; i < Answer.Length; i++)
+            {
+                var ratio = progressive[i].Duration.TotalSeconds / before[i].Audio.TotalSeconds;
+                if (!progressive[i].Identical && ratio is < 0.6 or > 1.6)
+                    throw new InvalidOperationException(FormattableString.Invariant($"Progressive Pocket {Answer[i].Name} lasts {progressive[i].Duration.TotalSeconds:F2} s against {before[i].Audio.TotalSeconds:F2} s whole."));
+            }
+
             // After: kept ready. The start is what preloading hides while the person talks.
             pocket.KeepReady = () => LocalVoiceKeepReady.WhileTalking;
             var start = Stopwatch.StartNew();
@@ -88,6 +101,10 @@ internal static class VoiceLatencyProbe
                 report.WriteLine(FormattableString.Invariant(
                     $"  piece {i + 1} ({before[i].Audio.TotalSeconds:F2} s audio): before {Ms(before[i].Generation)}, after {Ms(after[i].Generation)} ({after[i].Audio.TotalSeconds:F2} s audio, RMS {before[i].Rms:F3} / {after[i].Rms:F3})."));
             report.WriteLine(FormattableString.Invariant($"  First sound, local part: before {Ms(before[0].Generation)}; after, preloaded while talking {Ms(after[0].Generation)}; after, not preloaded {Ms(cold.Generation)}."));
+            for (var i = 0; i < Answer.Length; i++)
+                report.WriteLine(FormattableString.Invariant(
+                    $"  Progressive piece {i + 1}: playable after {Ms(progressive[i].FirstPlayable)} (whole piece {Ms(progressive[i].Total)}), same samples as before: {(progressive[i].Identical ? "yes" : "no")} ({progressive[i].Duration.TotalSeconds:F2} s), waits while playing: {progressive[i].Underruns} (worst {Ms(progressive[i].WorstWait)})."));
+            report.WriteLine(FormattableString.Invariant($"  First sound, local part, progressive (default): {Ms(progressive[0].FirstPlayable)} against {Ms(before[0].Generation)} before."));
             report.WriteLine(FormattableString.Invariant($"  Kept-ready start (model and voice loaded, hidden by preloading): {Ms(startTime)}."));
             report.WriteLine(FormattableString.Invariant($"  Silence between pieces of the 3-piece answer: before {Ms(Gaps(before))}, after {Ms(Gaps(after))}; whole answer ends {Ms(End(before))} vs {Ms(End(after))} after the first request."));
             report.WriteLine(FormattableString.Invariant($"  Streaming: the first samples of piece 3 arrive after {Ms(firstBytes ?? streamedTotal)} of {Ms(streamedTotal)}."));
@@ -97,6 +114,52 @@ internal static class VoiceLatencyProbe
         {
             pocket.KeepReady = keepReady;
         }
+    }
+
+    /// <summary>
+    /// One progressive piece: when its start buffer is there, when it ends, whether a player starting then would ever
+    /// have caught up with the generation (a wait), and whether its samples are exactly the whole-piece ones.
+    /// </summary>
+    private static async Task<(TimeSpan FirstPlayable, TimeSpan Total, int Underruns, TimeSpan WorstWait, bool Identical, TimeSpan Duration)> MeasureProgressiveAsync(
+        PocketVoice pocket, string text, string wholeWav, CancellationToken cancellationToken)
+    {
+        var bytesPerSecond = PocketVoice.SampleRate * ProgressiveAudio.BytesPerSample;
+        var startBytes = (long)(PocketVoice.StartBuffer.TotalSeconds * bytesPerSecond);
+        var timer = Stopwatch.StartNew();
+        var audio = await pocket.StartProgressiveAsync(text, cancellationToken);
+        var arrivals = new List<(TimeSpan At, long Length)>();
+        while (!audio.IsComplete)
+        {
+            arrivals.Add((timer.Elapsed, audio.Length));
+            await Task.Delay(10, cancellationToken);
+        }
+        await audio.Completion;
+        var total = timer.Elapsed;
+        arrivals.Add((total, audio.Length));
+        var firstPlayable = arrivals.FirstOrDefault(arrival => arrival.Length >= startBytes).At;
+        if (firstPlayable == TimeSpan.Zero) firstPlayable = total;
+        var underruns = 0;
+        var worst = TimeSpan.Zero;
+        var waiting = false;
+        foreach (var (at, length) in arrivals)
+        {
+            if (at < firstPlayable || length >= audio.Length) continue;
+            // What a player that started at firstPlayable would have needed by now.
+            var needed = (long)((at - firstPlayable).TotalSeconds * bytesPerSecond);
+            var deficit = needed - length;
+            if (deficit > 0)
+            {
+                if (!waiting) underruns++;
+                waiting = true;
+                var wait = TimeSpan.FromSeconds(deficit / (double)bytesPerSecond);
+                if (wait > worst) worst = wait;
+            }
+            else waiting = false;
+        }
+        var whole = await File.ReadAllBytesAsync(wholeWav, cancellationToken);
+        var streamed = await audio.ToWavAsync(cancellationToken);
+        var identical = whole.Length == streamed.Length && whole.AsSpan(44).SequenceEqual(streamed.AsSpan(44));
+        return (firstPlayable, total, underruns, worst, identical, audio.Duration);
     }
 
     private static async Task<Piece> MeasureAsync(PocketVoice pocket, string name, string text, string? save, CancellationToken cancellationToken)

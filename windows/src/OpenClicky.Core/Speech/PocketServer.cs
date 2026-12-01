@@ -55,6 +55,15 @@ public static class LocalVoiceKeepReadyChoices
     public static LocalVoiceKeepReady Current() => FromStored(OpenClickyConfiguration.Settings.LocalVoiceKeepReady);
 }
 
+/// <summary>Whether Estelle's answers play while `generate` is still writing them (shell.json "localVoiceProgressive":
+/// unset or anything but "off" plays progressively).</summary>
+public static class LocalVoiceProgressiveChoice
+{
+    public static bool FromStored(string? stored) => !string.Equals(stored?.Trim(), "off", StringComparison.OrdinalIgnoreCase);
+
+    public static bool Current() => FromStored(OpenClickyConfiguration.Settings.LocalVoiceProgressive);
+}
+
 public sealed class PocketServerException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>One running Pocket TTS server and the requests it answers, one at a time.</summary>
