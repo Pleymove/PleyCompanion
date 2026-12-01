@@ -10,6 +10,7 @@ using OpenClicky.Core.Plugins;
 using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Speech;
+using OpenClicky.Core.ScreenUnderstanding;
 
 namespace OpenClicky.Core.Settings;
 
@@ -610,6 +611,16 @@ public sealed class SettingsCatalog
         return
         [
             Item("privacy.microphone", "Permissions", "Microphone", MicrophonePermissionDetail, ["permission", "mic", "audio", "grant", "allow"]),
+            // 0.13.2: what PleyCompanion never looks at (ScreenPrivacySettings, applied before every capture).
+            Item(ScreenPrivacySettings.PausedKey, "Écran", "Ne pas regarder l’écran",
+                "Aucune capture n’est prise, même quand vous posez une question. Aussi dans le menu de la zone de notification.",
+                ["écran", "ecran", "pause", "capture", "screenshot", "screen", "confidentialité", "privacy"]),
+            Item(ScreenPrivacySettings.ExcludedAppsKey, "Écran", "Applications jamais regardées",
+                "Au premier plan, rien n’est capturé ; derrière, elles sont masquées. Noms des programmes, séparés par des virgules.",
+                ["applications", "apps", "exclure", "mots de passe", "password", "1password", "bitwarden", "keepass", "masquer"]),
+            Item(ScreenPrivacySettings.HidePrivateBrowsingKey, "Écran", "Masquer la navigation privée",
+                "Les fenêtres InPrivate et de navigation privée ne sont jamais envoyées.",
+                ["inprivate", "incognito", "navigation privée", "private", "navigateur", "browser", "masquer"]),
             Item("privacy.readNearbyText", "Permissions", "Read nearby text", "Helps spell names and terms on screen right.",
                 ["context", "screen", "spelling", "names", "ui automation", "accessibility"]),
             Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause before sending my screen", "A moment to press esc before Clicky sends your screen.",
