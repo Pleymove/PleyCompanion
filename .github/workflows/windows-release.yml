@@ -440,7 +440,7 @@ jobs:
     # Assets/DrawStage as DrawStageWindow does and runs, in headless Chromium, programs that try to reach the
     # network, the page or the system (windows/scripts/drawstage-probe.mjs). Any request that gets out fails it.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: windows
@@ -471,11 +471,20 @@ jobs:
             console.log(lines.join("\n"));
             if (names.length === 0 || leaks.length > 0) process.exit(1);
           ' "$RUNNER_TEMP/drawstage/probe.json"
+      - name: Annotate a sample screen in time with the voice
+        timeout-minutes: 4
+        run: |
+          mkdir -p "$RUNNER_TEMP/drawstage/annotate"
+          node scripts/drawstage-probe.mjs src/OpenClicky.Windows/Assets/DrawStage "$RUNNER_TEMP/drawstage/annotate" annotate > "$RUNNER_TEMP/drawstage/annotate.json"
+          node scripts/check-annotate.mjs "$RUNNER_TEMP/drawstage/annotate.json"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: drawstage-sandbox
-          path: ${{ runner.temp }}/drawstage/probe.json
+          path: |
+            ${{ runner.temp }}/drawstage/probe.json
+            ${{ runner.temp }}/drawstage/annotate.json
+            ${{ runner.temp }}/drawstage/annotate
           if-no-files-found: warn
 
   pocket-french-probe:
