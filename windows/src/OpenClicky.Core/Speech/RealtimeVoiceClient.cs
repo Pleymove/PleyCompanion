@@ -286,6 +286,10 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
     public WritingTarget? LastWritingTarget { get; private set; }
     /// <summary>A `point_at` call resolved: screenshot pixels, the model's label, and the capture they refer to.</summary>
     public Action<ScreenPoint, string, CompanionScreenCapture>? OnPointAt { get; set; }
+
+    /// <summary>When set (0.13.2), point_at and click hand the cursor what the locator measured (rectangle, confidence)
+    /// instead of the bare point given to <see cref="OnPointAt"/>.</summary>
+    public Action<ScreenUnderstanding.FoundElement, string>? OnPointAtFound { get; set; }
     /// <summary>The `click` tool's left click at a physical virtual-desktop pixel, and whether they asked for a new tab
     /// (IDesktopActionExecutor.ClickAsync: a web link is followed in its own tab); null → nothing is clicked.</summary>
     public Func<PixelPoint, bool, Task<Actions.ScreenClickResult>>? OnClick { get; set; }
@@ -1695,8 +1699,8 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         var target = await LocateElementAsync(guess, label, elementText, userRequest, capture, screenText);
         if (cancellationToken.IsCancellationRequested) return;
         var location = capture.GlobalPoint(target.Point.X, target.Point.Y);
-        Log($"point_at ({Formatted(guess.X)}, {Formatted(guess.Y)}) \"{label}\" {target.Resolution} → screen ({location.X}, {location.Y}){(OnPointAt is null ? " (no handler)" : "")}");
-        OnPointAt?.Invoke(target.Point, label, capture);
+        Log($"point_at ({Formatted(guess.X)}, {Formatted(guess.Y)}) \"{label}\" {target.Resolution} → screen ({location.X}, {location.Y}){(OnPointAt is null && OnPointAtFound is null ? " (no handler)" : "")}");
+        PointAtTarget(target, label, capture);
     }
 
     /// <summary>
@@ -1758,13 +1762,13 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
             if (Actions.ScreenNavigation.ClickIsRisky(label, elementText))
             {
                 // Pointed at, never pressed: a misheard "click send" must not send.
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 clickLog = "refused, it could commit something";
                 clickOutput = $"Not clicked: {label} could send, buy, delete or confirm something, so the person clicks it themselves. The pointer is on it; tell them in a few words.";
             }
             else if (!target.IsLocated)
             {
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 clickLog = "refused, not found precisely";
                 clickOutput = $"Not clicked: {label} could not be found precisely enough to click safely. The pointer is at the best guess; ask them to click it or to say it differently.";
             }
@@ -1776,7 +1780,7 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
             }
             else
             {
-                OnPointAt?.Invoke(target.Point, label, capture);
+                PointAtTarget(target, label, capture);
                 var clickResult = OnClick is { } click ? await click(location, wantsNewTab) : Actions.ScreenClickResult.NotAllowed;
                 switch (clickResult)
                 {
@@ -1830,6 +1834,14 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
     }
 
     private static string Formatted(double value) => value.ToString("0", CultureInfo.InvariantCulture);
+
+    /// <summary>The cursor goes to what the locator found, with its rectangle and confidence when someone listens for
+    /// them; otherwise the bare point, as before 0.13.2.</summary>
+    private void PointAtTarget(LocatedElement target, string label, CompanionScreenCapture capture)
+    {
+        if (target.Found is { } found && OnPointAtFound is { } pointAtFound) pointAtFound(found, label);
+        else OnPointAt?.Invoke(target.Point, label, capture);
+    }
 
     /// <summary>Where an element the model named really is, and how that was found. IsLocated is false
     /// only when nothing found it and the model's guess is all there is.</summary>

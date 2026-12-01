@@ -139,6 +139,8 @@ public sealed partial class CompanionManager
             ? DrawOnTheStageInstead(toolName, capture)
             : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture));
         client.OnPointAt = (screenshotPoint, label, capture) => PointAt(screenshotPoint, label, capture);
+        // 0.13.2: the cursor frames what was measured and shows an unconfirmed guess as a zone.
+        client.OnPointAtFound = (found, label) => ShowFoundElement(found, label);
         client.OnClick = async (point, inNewTab) =>
         {
             var result = await services.DesktopActions.ClickAsync(point, inNewTab);
