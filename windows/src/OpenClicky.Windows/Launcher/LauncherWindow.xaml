@@ -190,6 +190,10 @@
           <Setter TargetName="Row" Property="Background" Value="{DynamicResource Pley.Selection}"/>
           <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border.Selected}"/>
           <Setter TargetName="Key" Property="Background" Value="{DynamicResource Pley.Selection}"/>
+          <!-- After the destructive trigger, so a selected « Supprimer » stays readable (high contrast draws the selection in the danger colour). -->
+          <Setter TargetName="GlyphText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
+          <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
+          <Setter TargetName="KeyText" Property="Foreground" Value="{DynamicResource Pley.SelectedText}"/>
          </Trigger>
         </ControlTemplate.Triggers>
        </ControlTemplate></Setter.Value></Setter>
