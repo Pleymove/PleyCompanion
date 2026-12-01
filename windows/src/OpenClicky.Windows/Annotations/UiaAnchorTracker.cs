@@ -36,6 +36,9 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private readonly Thread thread;
     private readonly ConcurrentDictionary<int, Entry> entries = new();
     private readonly ConcurrentDictionary<int, string?> imageNames = new();
+    private readonly ConcurrentDictionary<int, DateTime> unavailableSince = new();
+    /// <summary>Un élément introuvable dans une fenêtre encore ouverte est masqué, puis tenu pour perdu après ce délai.</summary>
+    private static readonly TimeSpan UnavailableFor = TimeSpan.FromSeconds(20);
     private readonly bool allowOwnProcess;
     private readonly CacheRequest geometry = new();
     private readonly CacheRequest navigation = new();
@@ -160,10 +163,17 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
                 result[handle] = offscreen || bounds is null
                     ? new ElementSighting(SightingState.Offscreen, null, scroll)
                     : new ElementSighting(SightingState.Shown, bounds, scroll);
+                unavailableSince.TryRemove(handle, out _);
             }
             catch (ElementNotAvailableException)
             {
-                result[handle] = new ElementSighting(SightingState.Gone, null);
+                // Les grilles et listes virtualisées (Excel, pages web longues, listes WinUI) libèrent l'élément d'une cellule
+                // qui sort de la vue : tant que sa fenêtre vit, les tracés se masquent au lieu d'être retirés, et ne sont
+                // retirés qu'après un moment sans élément (une page qui a changé, un dialogue refermé).
+                var since = unavailableSince.GetOrAdd(handle, _ => DateTime.UtcNow);
+                result[handle] = DateTime.UtcNow - since > UnavailableFor
+                    ? new ElementSighting(SightingState.Gone, null)
+                    : new ElementSighting(SightingState.Offscreen, null);
             }
             catch (Exception error) when (UiaSupport.IsUiaFailure(error))
             {
@@ -194,7 +204,11 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         return false;
     }
 
-    public void Release(int handle) => entries.TryRemove(handle, out _);
+    public void Release(int handle)
+    {
+        entries.TryRemove(handle, out _);
+        unavailableSince.TryRemove(handle, out _);
+    }
 
     public void Dispose()
     {
