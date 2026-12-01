@@ -28,7 +28,7 @@ internal sealed class WeatherTile : Border, IIslandContent
     public static WeatherStore Store { get; } = new(Preferences.Shared, new WindowsWeatherLocation());
 
     private const string LocationGlyph = "";
-    private static readonly SolidColorBrush DimText = DS.Brush(Colors.White, 0.7);
+    private static Brush DimText => DS.HUD.Text2Brush;
 
     private readonly Border tile;
     private WeatherTileState? shownState;

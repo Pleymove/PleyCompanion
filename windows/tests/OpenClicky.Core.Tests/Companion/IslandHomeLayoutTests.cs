@@ -53,25 +53,26 @@ public class IslandHomeLayoutTests
     }
 
     [Fact]
-    public void AnEarlierStyleIsPutBackToBlackOnceAndALaterChoiceIsKept()
+    public void AnEarlierStyleIsPutBackToTheDefaultOnceAndALaterChoiceIsKept()
     {
         var preferences = Preferences.InMemory();
         var appearance = new IslandAppearanceSettings(preferences);
         appearance.Look = IslandLook.Glass;
         preferences.Set(IslandLooks.LegacyGlassLevelKey, 0.6);
         IslandLooks.ResetToBlackOnce(preferences);
-        Assert.Equal(IslandLook.Black, appearance.Look);
+        // The reset forgets the choice: the default, graphite since 0.13.1.
+        Assert.Equal(IslandLook.Graphite, appearance.Look);
         appearance.Look = IslandLook.Blend;
         IslandLooks.ResetToBlackOnce(preferences);
         Assert.Equal(IslandLook.Blend, appearance.Look);
     }
 
     [Fact]
-    public void TheStyleDefaultsToBlackAndHonoursTheOldSlider()
+    public void TheStyleDefaultsToGraphiteAndHonoursTheOldSlider()
     {
         var preferences = Preferences.InMemory();
         var appearance = new IslandAppearanceSettings(preferences);
-        Assert.Equal(IslandLook.Black, appearance.Look);
+        Assert.Equal(IslandLook.Graphite, appearance.Look);
         preferences.Set(IslandLooks.LegacyGlassLevelKey, 0.6);
         Assert.Equal(IslandLook.Blend, appearance.Look);
         preferences.Set(IslandLooks.LegacyGlassLevelKey, 0.0);
@@ -81,10 +82,11 @@ public class IslandHomeLayoutTests
         Assert.Equal(IslandLook.Glass, appearance.Look);
         Assert.True(IslandLook.Blend.HasGlass());
         Assert.False(IslandLook.Black.HasGlass());
+        Assert.False(IslandLook.Graphite.HasGlass());
     }
 
     [Fact]
-    public void TheHoverGrowsSidewaysByDefaultAndDownwardsOnRequest()
+    public void TheOldPeekDirectionIsStillReadButTheHoverKeepsTheHandlesSize()
     {
         var preferences = Preferences.InMemory();
         var appearance = new IslandAppearanceSettings(preferences);
@@ -92,30 +94,20 @@ public class IslandHomeLayoutTests
         var changes = 0;
         using var observation = appearance.Observe(() => changes++);
         appearance.PeekDirection = IslandPeekDirection.Down;
+        // A stored choice reads back and is never erased (0.13.1 only stopped using it).
         Assert.Equal("down", preferences.GetString(IslandPeekDirections.DefaultsKey));
         Assert.Equal(IslandPeekDirection.Down, appearance.PeekDirection);
         Assert.Equal(1, changes);
 
+        // The "click to open" band is gone: hovered, the island keeps the handle's own size at the top edge.
         var geometry = IslandGeometry.VirtualNotch(new ScreenRect(0, 0, 1920, 1080), new ScreenRect(0, 0, 1920, 1040));
-        var sideways = new IslandLayout(geometry, HUDPlacement.Notch, new IslandContentState(IslandExpansion.Peek, PeekGrowsSideways: true));
-        var down = new IslandLayout(geometry, HUDPlacement.Notch, new IslandContentState(IslandExpansion.Peek));
-        // Sideways: wider and thinner, along the top edge.
-        Assert.Equal(190 + 170 * 2, sideways.Width);
-        Assert.Equal(22, sideways.Height);
-        Assert.Equal(280, down.Width);
-        Assert.Equal(30, down.Height);
-        // A side drawer's handle never peeks, whichever way.
-        var drawer = new IslandLayout(geometry, HUDPlacement.Left, new IslandContentState(IslandExpansion.Peek, PeekGrowsSideways: true));
+        var hovered = new IslandLayout(geometry, HUDPlacement.Notch, new IslandContentState(IslandExpansion.Peek));
+        var collapsed = new IslandLayout(geometry, HUDPlacement.Notch);
+        Assert.Equal(collapsed.Width, hovered.Width);
+        Assert.Equal(collapsed.Height, hovered.Height);
+        Assert.Equal(190, hovered.Width);
+        Assert.Equal(IslandLayout.HandleStripHeight, hovered.Height);
+        var drawer = new IslandLayout(geometry, HUDPlacement.Left, new IslandContentState(IslandExpansion.Peek));
         Assert.Equal(drawer.CollapsedWidth, drawer.Width);
-    }
-
-    [Fact]
-    public void TheModelPeeksTheWayItIsTold()
-    {
-        var geometry = IslandGeometry.VirtualNotch(new ScreenRect(0, 0, 1920, 1080), new ScreenRect(0, 0, 1920, 1040));
-        var model = new IslandModel(geometry);
-        Assert.True(model.Layout.State.PeekGrowsSideways);
-        model.PeekDirection = IslandPeekDirection.Down;
-        Assert.False(model.Layout.State.PeekGrowsSideways);
     }
 }

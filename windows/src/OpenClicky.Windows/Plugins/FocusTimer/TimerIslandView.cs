@@ -114,7 +114,7 @@ internal sealed class TimerIslandView : Grid, IIslandContent
         for (var index = 0; index < FocusCycle.RoundsPerLongBreak; index++)
         {
             var opacity = index < done ? 0.85 : index == current ? 0.45 : 0.15;
-            roundDots.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = DS.Brush(Colors.White, opacity), Margin = new Thickness(index == 0 ? 0 : 5, 0, 0, 0) });
+            roundDots.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = DS.Brush(PleyIslandPalette.Text, opacity), Margin = new Thickness(index == 0 ? 0 : 5, 0, 0, 0) });
         }
         AutomationProperties.SetName(roundDots, $"Round {Store.Cycle.RoundInSet} of {FocusCycle.RoundsPerLongBreak}");
     }
@@ -151,7 +151,7 @@ internal sealed class SegmentedSwitch : Border
 
     public SegmentedSwitch(IReadOnlyList<string> titles, Action<int> onSelect)
     {
-        Background = DS.Brush(Colors.White, 0.08);
+        Background = IslandDashUi.TileFillBrush;
         CornerRadius = new CornerRadius(12);
         Padding = new Thickness(2);
         HorizontalAlignment = HorizontalAlignment.Left;
@@ -180,7 +180,7 @@ internal sealed class SegmentedSwitch : Border
             for (var index = 0; index < segments.Count; index++)
             {
                 var isSelected = index == value;
-                segments[index].Background = isSelected ? DS.Brush(Colors.White, 0.2) : Brushes.Transparent;
+                segments[index].Background = isSelected ? IslandDashUi.PillPressedBrush : Brushes.Transparent;
                 if (segments[index].Child is TextBlock label) label.Opacity = isSelected ? 1 : 0.6;
                 AutomationProperties.SetItemStatus(segments[index], isSelected ? "selected" : "");
             }

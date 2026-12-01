@@ -37,13 +37,11 @@ internal sealed partial class SettingsRowFactory
                             choice => IslandAppearance.RestDelay = choice, 160)))
                     : new Border(), IslandAppearance.Observe);
             case "appearance.peekDirection":
-                // Only for the old hover (rest to open off): resting opens the full island, with no peek.
-                return new LiveContent(() => IslandAppearance.OpensOnRest ? new Border() : Ui.Card(Ui.Row(item.Title, item.Detail, query,
-                    Ui.Picker(Enum.GetValues<IslandPeekDirection>().Select(direction => (direction, direction.Title())), IslandAppearance.PeekDirection,
-                        direction => IslandAppearance.PeekDirection = direction, 160))), IslandAppearance.Observe);
+                // 0.13.1: the "click to open" peek is gone, and its direction with it (the stored choice is kept, unused).
+                return new Border();
             case "appearance.style":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, IslandAppearance.Look.Footnote(), query,
-                    Ui.Picker(new[] { IslandLook.Glass, IslandLook.Blend, IslandLook.Black }.Select(look => (look, look.Title())), IslandAppearance.Look,
+                    Ui.Picker(IslandLooks.Choices.Select(look => (look, look.Title())), IslandAppearance.Look,
                         look => IslandAppearance.Look = look, 160))), IslandAppearance.Observe);
             case "calendar.enabled":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,

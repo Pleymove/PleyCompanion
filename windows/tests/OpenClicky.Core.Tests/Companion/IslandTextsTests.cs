@@ -8,17 +8,17 @@ namespace OpenClicky.Core.Tests.Companion;
 public class IslandTextsTests
 {
     [Theory]
-    [InlineData(CompanionVoiceState.Idle, false, false, null, null, "openclicky")]
-    [InlineData(CompanionVoiceState.Idle, false, true, null, null, "hands-free · just talk")]
-    [InlineData(CompanionVoiceState.Idle, false, false, "ran: ls", null, "an agent is working")]
-    [InlineData(CompanionVoiceState.Listening, true, false, null, null, "dictating")]
-    [InlineData(CompanionVoiceState.Listening, false, true, null, null, "listening · hands-free")]
-    [InlineData(CompanionVoiceState.Listening, false, false, null, null, "listening")]
-    [InlineData(CompanionVoiceState.Processing, true, false, null, null, "typing it in")]
-    [InlineData(CompanionVoiceState.Processing, false, false, null, null, "looking at your screen")]
-    [InlineData(CompanionVoiceState.Processing, false, false, "ran: ls", null, "working")]
-    [InlineData(CompanionVoiceState.Responding, false, false, null, "Claude Code", "speaking · Claude Code")]
-    [InlineData(CompanionVoiceState.Responding, false, false, null, null, "speaking")]
+    [InlineData(CompanionVoiceState.Idle, false, false, null, null, "Pley")]
+    [InlineData(CompanionVoiceState.Idle, false, true, null, null, "Écoute continue · parlez")]
+    [InlineData(CompanionVoiceState.Idle, false, false, "ran: ls", null, "Un agent travaille")]
+    [InlineData(CompanionVoiceState.Listening, true, false, null, null, "Dictée en cours")]
+    [InlineData(CompanionVoiceState.Listening, false, true, null, null, "Écoute continue")]
+    [InlineData(CompanionVoiceState.Listening, false, false, null, null, "Je vous écoute")]
+    [InlineData(CompanionVoiceState.Processing, true, false, null, null, "Je l’écris")]
+    [InlineData(CompanionVoiceState.Processing, false, false, null, null, "Je regarde votre écran")]
+    [InlineData(CompanionVoiceState.Processing, false, false, "ran: ls", null, "Au travail")]
+    [InlineData(CompanionVoiceState.Responding, false, false, null, "Claude Code", "Pley répond · Claude Code")]
+    [InlineData(CompanionVoiceState.Responding, false, false, null, null, "Pley répond")]
     public void TheBusyStripSaysWhatIsHappening(CompanionVoiceState voiceState, bool dictating, bool handsFree, string? agentActivity, string? source, string expected)
     {
         Assert.Equal(expected, IslandTexts.CompactStatus(voiceState, dictating, handsFree, agentActivity, source));
@@ -29,7 +29,7 @@ public class IslandTextsTests
     {
         Assert.Null(IslandTexts.DetailLine(CompanionVoiceState.Idle, "ran: ls", "hi"));
         Assert.Equal("ran: ls", IslandTexts.DetailLine(CompanionVoiceState.Processing, "ran: ls", "hi"));
-        Assert.Equal("“hi”", IslandTexts.DetailLine(CompanionVoiceState.Responding, null, "hi"));
+        Assert.Equal("« hi »", IslandTexts.DetailLine(CompanionVoiceState.Responding, null, "hi"));
         Assert.Null(IslandTexts.DetailLine(CompanionVoiceState.Listening, null, "hi"));
         Assert.Null(IslandTexts.DetailLine(CompanionVoiceState.Responding, "", ""));
     }
@@ -37,19 +37,20 @@ public class IslandTextsTests
     [Fact]
     public void ThePointerStatusFollowsPresence()
     {
-        Assert.Equal("pointer shows while you talk", IslandTexts.PointerStatus(false, PointerPresence.Always, true));
-        Assert.Equal("pointer follows while moving", IslandTexts.PointerStatus(true, PointerPresence.WhileMoving, false));
-        Assert.Equal("shake the mouse for the pointer", IslandTexts.PointerStatus(true, PointerPresence.OnShake, false));
-        Assert.Equal("pointer follows your mouse", IslandTexts.PointerStatus(true, PointerPresence.OnShake, true));
+        Assert.Equal("Le pointeur apparaît quand vous parlez", IslandTexts.PointerStatus(false, PointerPresence.Always, true));
+        Assert.Equal("Le pointeur suit vos mouvements", IslandTexts.PointerStatus(true, PointerPresence.WhileMoving, false));
+        Assert.Equal("Secouez la souris pour le pointeur", IslandTexts.PointerStatus(true, PointerPresence.OnShake, false));
+        Assert.Equal("Le pointeur suit votre souris", IslandTexts.PointerStatus(true, PointerPresence.OnShake, true));
     }
 
     [Fact]
     public void TheShortcutGridShowsTheWindowsKeys()
     {
         var grid = IslandTexts.ShortcutGrid(DictationHotkey.RightControl, isAlwaysListening: true);
-        Assert.Equal(new[] { "talk", "type", "dictate", "hands-free" }, grid.Select(shortcut => shortcut.Title));
+        Assert.Equal(new[] { "parler", "écrire", "dicter", "mains libres" }, grid.Select(shortcut => shortcut.Title));
         Assert.Equal(new[] { "R Ctrl", "Win" }, grid[0].Keys);
-        Assert.Equal("tap ×2", grid[1].Gesture);
+        Assert.Equal("maintenir", grid[0].Gesture);
+        Assert.Equal("×2", grid[1].Gesture);
         Assert.Equal(new[] { "R Ctrl" }, grid[2].Keys);
         Assert.Equal(new[] { "R Ctrl", "Ctrl" }, grid[3].Keys);
         Assert.True(grid[3].IsLive);
@@ -72,14 +73,42 @@ public class IslandTextsTests
     }
 
     [Fact]
-    public void TheExplanationSaysTheWindowsThings()
+    public void TheExplanationSaysTheWindowsThingsInFrench()
     {
         var explanation = IslandTexts.ExplainMessage(DictationHotkey.RightAlt);
-        Assert.Contains("hold ctrl + windows", explanation);
-        Assert.DoesNotContain("right ctrl", explanation);
-        Assert.Contains("hold right alt to dictate", explanation);
-        Assert.Contains("hold right ctrl + windows", IslandTexts.ExplainMessage(DictationHotkey.RightControl));
+        Assert.StartsWith("Bonjour, je suis Pley.", explanation);
+        Assert.Contains("Maintenez Ctrl + Windows", explanation);
+        Assert.DoesNotContain("Ctrl droit", explanation);
+        Assert.Contains("maintenez Alt droit pour dicter", explanation);
+        Assert.Contains("Maintenez Ctrl droit + Windows", IslandTexts.ExplainMessage(DictationHotkey.RightControl));
         Assert.DoesNotContain("option", explanation);
+        // The name the person gave the assistant; the inherited default reads as Pley.
+        Assert.StartsWith("Bonjour, je suis Dyna.", IslandTexts.ExplainMessage(DictationHotkey.RightControl, "Dyna"));
+        Assert.StartsWith("Bonjour, je suis Pley.", IslandTexts.ExplainMessage(DictationHotkey.RightControl, AssistantName.Default));
+    }
+
+    /// <summary>0.13.1: nothing the island says by itself is English or carries the inherited brand.</summary>
+    [Fact]
+    public void TheIslandsOwnWordsAreFrenchAndNeverOpenClicky()
+    {
+        var words = IslandTexts.Keys.Select(IslandTexts.Text).ToList();
+        words.AddRange(new[]
+        {
+            IslandTexts.CompactStatus(CompanionVoiceState.Idle, false, false, null, null),
+            IslandTexts.PointerStatus(true, PointerPresence.Always, true),
+            IslandTexts.ExplainMessage(DictationHotkey.RightControl),
+            IslandTexts.VoicePillToolTip("Parakeet"),
+            IslandTexts.MicrophoneLine("Réseau de microphones"),
+        });
+        foreach (var word in words)
+        {
+            Assert.DoesNotContain("clicky", word, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("click to", word, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.DoesNotContain(words, word => word is "settings" or "later" or "connect" or "not now" or "esc" or "↵ send");
+        Assert.Equal("Encoche PleyCompanion", IslandTexts.Text(IslandTexts.AccessibleNameKey));
+        Assert.Equal(IslandTexts.Keys.Count, IslandTexts.Keys.Distinct().Count());
+        Assert.All(IslandTexts.Keys, key => Assert.StartsWith("island.", key));
     }
 }
 
