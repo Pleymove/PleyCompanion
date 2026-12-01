@@ -155,7 +155,9 @@ A question about what is on the screen ("explique-moi ce tableau") is answered o
 what it talks about and the app finds it on the PC (`Core/Annotations`, OCR for now, OCR + UI Automation from 0.13.2).
 Marks on an anchor wait (1 s at most) for the app's reply and are drawn by hand in violet (`annotate.js`), never with
 more precision than was found: an element gets its outline, a point a small ring, an estimate a dashed loop
-"environ ici", and a thing not found nothing. Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
+"environ ici", and a thing not found nothing. A kept explanation follows its elements when the page scrolls or the
+window moves (`anchorsMoved`, lot A2), from UI Automation rectangles only, without new captures.
+Details: [windows/docs/annotation.md](../windows/docs/annotation.md).
 
 | Call | Draws |
 |---|---|

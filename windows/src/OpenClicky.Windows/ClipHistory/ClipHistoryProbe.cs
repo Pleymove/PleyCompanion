@@ -3,7 +3,7 @@
 //  PleyCompanion (Historique du presse-papiers)
 //
 //  A CI check of the clipboard history on a real Windows clipboard: run with
-//  "--pley-smoke-clipboard <folder>". The history lives in <folder> (encrypted with DPAPI as in the
+//  "--pley-smoke-clipboard-history <folder>". The history lives in <folder> (encrypted with DPAPI as in the
 //  app); nothing is pasted anywhere (the module is detached: copies only). It checks that an ordinary
 //  copy is recorded by the real clipboard listener; that a copy marked private by Windows, a token, a
 //  copy from an ignored app and any copy while the history is off are not; that images get a
@@ -31,7 +31,7 @@ namespace OpenClicky.Windows.ClipHistory;
 
 internal static class ClipHistoryProbe
 {
-    internal const string Argument = "--pley-smoke-clipboard";
+    internal const string Argument = "--pley-smoke-clipboard-history";
 
     private const string Ordinary = "Compte rendu de la réunion du mardi : budget validé, prochaine étape le 12.";
     private const string Token = "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789";

@@ -38,7 +38,7 @@ Le journal n’écrit que la décision (« copie ignorée : application ignorée
 - Core : `windows/src/OpenClicky.Core/ClipHistory/` (réglages, politique de capture, détection des secrets, stockage, magasin, collage, fournisseur du lanceur, recherche).
 - Windows : `windows/src/OpenClicky.Windows/ClipHistory/` (chiffrement DPAPI, écoute et lecture du presse-papiers sur un thread STA dédié, module, fenêtre, sonde CI).
 - Tests : `windows/tests/OpenClicky.Core.Tests/ClipHistory/`.
-- Branchement : une ligne d’enregistrement et son `Dispose` dans `AppComposition.cs`, l’option `--pley-smoke-clipboard <dossier>` dans `Program.cs`, l’étape « Check the clipboard history on the real clipboard » et l’artefact `windows-x64-clipboard` dans `windows-release.yml`.
+- Branchement : une ligne d’enregistrement et son `Dispose` dans `AppComposition.cs`, l’option `--pley-smoke-clipboard-history <dossier>` dans `Program.cs`, l’étape « Check the clipboard history on the real clipboard » et l’artefact `windows-x64-clipboard-history` dans `windows-release.yml`.
 
 ## Vérifications manuelles sur le PC
 
