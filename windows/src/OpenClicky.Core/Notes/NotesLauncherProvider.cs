@@ -47,7 +47,12 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             foreach (var note in notes.Store.Bin.Where(note => query.Argument.Length == 0 || NoteSearch.Score(note, query.Argument) > 0))
                 yield return new LauncherItem($"notes:bin:{note.Id}", note.DisplayTitle,
                     $"Corbeille · supprimée le {note.DeletedAt:dd/MM/yyyy} · {NoteSearch.Preview(note)}", "\uE74D", "Corbeille de Pley Notes",
-                    Math.Max(1, rank--), new LauncherAction("Restaurer", _ => { notes.Store.Restore(note.Id); notes.Open(note.Id); }));
+                    Math.Max(1, rank--), new LauncherAction("Restaurer et ouvrir", _ => { notes.Store.Restore(note.Id); notes.Open(note.Id); }),
+                    new LauncherAction("Copier le texte", _ => copy(note.Content)))
+                {
+                    Actions = [new LauncherAction("Restaurer sans ouvrir", _ => notes.Store.Restore(note.Id), KeepOpen: true)
+                        { Glyph = "\uE777", Done = $"« {note.DisplayTitle} » est de retour dans vos notes." }],
+                };
             yield break;
         }
         if (CaptureKeywords.Contains(keyword) && query.Argument.Length > 0)
@@ -82,13 +87,47 @@ public sealed class NotesLauncherProvider : ILauncherProvider
             text.Length == 0 ? null : new LauncherAction("Créer sans ouvrir", _ => notes.Create(text, open: false)));
     }
 
-    private LauncherItem Row(PleyNote note, int score) => new(
-        $"notes:{note.Id}",
-        note.DisplayTitle,
-        (note.Origin == NoteOrigin.Assistant ? "Réponse de Pley · " : "Note · ") + NoteSearch.Preview(note),
-        note.Origin == NoteOrigin.Assistant ? AnswerGlyph : NoteGlyph,
-        Category,
-        score,
-        new LauncherAction("Ouvrir", _ => notes.Open(note.Id)),
-        new LauncherAction("Copier le texte", _ => copy(note.Content)));
+    private LauncherItem Row(PleyNote note, int score)
+    {
+        var id = note.Id;
+        var title = note.DisplayTitle;
+        var pinned = note.Window.IsPinned;
+        // Ctrl + K (Launcher/LauncherActions.cs). A note is edited in its own window, so Ctrl + E opens it there.
+        return new LauncherItem(
+            $"notes:{id}",
+            title,
+            (note.Origin == NoteOrigin.Assistant ? "Réponse de Pley · " : "Note · ") + NoteSearch.Preview(note),
+            note.Origin == NoteOrigin.Assistant ? AnswerGlyph : NoteGlyph,
+            Category,
+            score,
+            new LauncherAction("Ouvrir", _ => notes.Open(id)),
+            new LauncherAction("Copier le texte", _ => copy(notes.Store.Find(id)?.Content ?? note.Content)))
+        {
+            Actions =
+            [
+                new LauncherAction("Modifier", _ => notes.Open(id)) { Shortcut = LauncherShortcut.Edit },
+                new LauncherAction(pinned ? "Ne plus épingler" : "Épingler au premier plan", _ => SetPinned(id, !pinned), KeepOpen: true)
+                {
+                    Shortcut = LauncherShortcut.Pin,
+                    Glyph = pinned ? "\uE77A" : "\uE718",
+                    Done = pinned ? $"« {title} » n’est plus au premier plan." : $"« {title} » reste au premier plan.",
+                },
+                new LauncherAction("Mettre à la corbeille", _ => notes.Store.MoveToBin(id), KeepOpen: true)
+                {
+                    Shortcut = LauncherShortcut.Delete,
+                    IsDestructive = true,
+                    Confirm = new LauncherConfirmation($"Mettre la note « {title} » à la corbeille ?",
+                        "Elle reste 30 jours dans la corbeille : tapez « corbeille » pour la restaurer.", "Mettre à la corbeille"),
+                    Done = $"« {title} » est dans la corbeille pour 30 jours.",
+                },
+            ],
+        };
+    }
+
+    /// <summary>Keeps the note above other windows, or stops; an open window follows through the store's change.</summary>
+    private void SetPinned(string id, bool pinned)
+    {
+        if (notes.Store.Find(id) is { IsDeleted: false } note && note.Window.IsPinned != pinned)
+            notes.Store.SetWindow(id, note.Window with { IsPinned = pinned });
+    }
 }
