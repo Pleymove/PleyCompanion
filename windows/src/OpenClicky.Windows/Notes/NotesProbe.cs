@@ -3,7 +3,10 @@
 // close without deleting, reopen after a restart), the launcher's quick capture and search, then exports PNG captures
 // at 96/120/144/192 DPI and a few measurements. Since 0.13.0-beta.4 every header button and menu is used with real
 // mouse clicks (SetCursorPos + mouse_event), and the transparent note is captured from the screen over light, dark
-// and busy backdrops. Nothing outside <folder> is read or written.
+// and busy backdrops. Since Mission 1 (written answers), a Markdown answer is checked rendered (titles, lists, tasks,
+// table, code), shown and used without taking the keyboard from the app in front, copied with its formatting, edited
+// by a double-click and rendered again with Échap, and captured in Inter and Segoe UI Variable, before and after.
+// Nothing outside <folder> is read or written.
 
 using System.Diagnostics;
 using System.IO;
@@ -20,6 +23,7 @@ using OpenClicky.Core.Notes;
 using OpenClicky.Core.Plugins.Notes;
 using OpenClicky.Windows.Launcher;
 using OpenClicky.Windows.Platform;
+using OpenClicky.Windows.Theme;
 
 namespace OpenClicky.Windows.Notes;
 
@@ -176,6 +180,10 @@ internal static class NotesProbe
                 Check(store.Find(answer.Id) is { IsKept: true }, "« Garder » keeps the answer by a click");
                 results.Add("Long answer shown in a temporary floating note, then kept: passed");
 
+                // 3b. Written answers (Mission 1): Markdown rendered, shown and used without taking the keyboard.
+                var written = await WrittenAnswers();
+                results.AddRange(written.Lines);
+
                 // 4. Closing keeps the note; quitting keeps open notes marked open.
                 await Click(Window(answer.Id).HeaderButtons["close"]);
                 Check(store.Find(answer.Id) is { IsDeleted: false, Window.IsOpen: false }, "Closed, not deleted");
@@ -220,6 +228,8 @@ internal static class NotesProbe
                 {
                     version = typeof(NotesProbe).Assembly.GetName().Version?.ToString(),
                     firstNoteWindowOpenMs = openMs,
+                    readView5000CharactersMs = written.ReadViewMs,
+                    interFaces = written.InterFaces,
                     privateMemoryBytes = Process.GetCurrentProcess().PrivateMemorySize64,
                     managedMemoryBytes = GC.GetTotalMemory(false),
                     notesFileBytes = new FileInfo(PleyNotesStore.DefaultFilePath).Length,
@@ -260,6 +270,122 @@ internal static class NotesProbe
                     await Idle();
                 }
                 bool manager2Window(NoteWindowManager _, string id) => app.Windows.OfType<NoteWindow>().Any(w => w.NoteId == id && w.IsVisible);
+
+                async Task<(List<string> Lines, double ReadViewMs, IReadOnlyList<string> InterFaces)> WrittenAnswers()
+                {
+                    var lines = new List<string>();
+                    var interFaces = PleyFonts.InterFaces();
+                    Check(interFaces.Count >= 4, $"Inter is embedded with its weights ({string.Join(", ", interFaces)})");
+                    lines.Add($"Inter embedded, real faces: {string.Join(", ", interFaces)}: passed");
+
+                    // The app in front: a window with a text box that has the keyboard.
+                    var frontBox = new System.Windows.Controls.TextBox { Text = "Texte en cours de saisie", Margin = new Thickness(20) };
+                    var front = new Window { Title = "Application en cours", Width = 520, Height = 300, Left = 40, Top = 120, Content = frontBox, ShowInTaskbar = true };
+                    front.Show();
+                    var frontHandle = new System.Windows.Interop.WindowInteropHelper(front).Handle;
+                    SetForegroundWindow(frontHandle);
+                    front.Activate();
+                    frontBox.Focus();
+                    await Idle();
+                    await Task.Delay(300);
+                    Check(GetForegroundWindow() == frontHandle, "The probe's front app has the keyboard");
+
+                    var shownAnswer = service.ShowAnswer("Comment installer Python ?", SampleAnswer);
+                    await Idle();
+                    await Task.Delay(400);
+                    var answerWindow = Window(shownAnswer.Id);
+                    Check(answerWindow.IsVisible && answerWindow.IsReading, "The answer is shown rendered");
+                    Check(answerWindow.IsWithoutActivation, "The answer window does not activate");
+                    Check(GetForegroundWindow() == frontHandle && !answerWindow.IsActive, "Showing the answer leaves the keyboard to the app in front");
+                    Check(store.Find(shownAnswer.Id)!.Window.Font == NoteFonts.AnswerDefaultId, "The answer uses Inter");
+                    var counts = answerWindow.ReadView.Counts;
+                    string Count(string kind) => $"{kind} {counts.GetValueOrDefault(kind)}";
+                    Check(counts.GetValueOrDefault("heading") >= 2 && counts.GetValueOrDefault("table") == 1 && counts.GetValueOrDefault("code") == 1
+                        && counts.GetValueOrDefault("task") == 2 && counts.GetValueOrDefault("list") >= 3 && counts.GetValueOrDefault("quote") == 1,
+                        $"Rendered blocks ({Count("heading")}, {Count("list")}, {Count("task")}, {Count("table")}, {Count("code")}, {Count("quote")})");
+                    Capture(answerWindow, "answer-markdown-inter");
+                    lines.Add($"Markdown answer rendered without taking the keyboard ({Count("heading")}, {Count("list")}, {Count("task")}, {Count("table")}, {Count("code")}, {Count("quote")}): passed");
+
+                    // Before: the same answer as the raw text the beta 4 showed.
+                    Set(shownAnswer.Id, current => current with { RenderMarkdown = false });
+                    Capture(answerWindow, "answer-before-raw");
+                    Set(shownAnswer.Id, current => current with { RenderMarkdown = null, Font = NoteFonts.DefaultId });
+                    Capture(answerWindow, "answer-markdown-segoe");
+                    Set(shownAnswer.Id, current => current with { Font = NoteFonts.AnswerDefaultId });
+
+                    // Real clicks on a non-activating window: pin, copy, a task's box.
+                    var pinned = store.Find(shownAnswer.Id)!.Window.IsPinned;
+                    await Click(answerWindow.HeaderButtons["pin"]);
+                    Check(store.Find(shownAnswer.Id)!.Window.IsPinned != pinned, "The pin button works on the answer");
+                    await Click(answerWindow.HeaderButtons["pin"]);
+                    Check(GetForegroundWindow() == frontHandle, "Pinning the answer leaves the keyboard to the app in front");
+                    Clipboard.Clear();
+                    await Click(answerWindow.HeaderButtons["copy"]);
+                    var copied = Clipboard.GetText();
+                    Check(copied.StartsWith("Installer Python", StringComparison.Ordinal) && !copied.Contains("**", StringComparison.Ordinal) && !copied.Contains("##", StringComparison.Ordinal),
+                        "Copy puts the text without its Markdown syntax");
+                    Check(Clipboard.ContainsData(DataFormats.Rtf), "Copy also puts the formatted text (RTF)");
+                    Check(GetForegroundWindow() == frontHandle, "Copying leaves the keyboard to the app in front");
+                    lines.Add("Pin and copy (plain text without syntax, and RTF) by real clicks, keyboard left to the app in front: passed");
+
+                    var box = TaskBoxes(answerWindow.ReadView.Document).First();
+                    await Click(box);
+                    Check(store.Find(shownAnswer.Id)!.Content.Contains("- [x] Télécharger", StringComparison.Ordinal), "A click on a task's box checks it in the text");
+                    var frontAfterBox = GetForegroundWindow() == frontHandle;
+                    lines.Add($"Task box checked by a real click and saved in the text: passed (keyboard {(frontAfterBox ? "left to" : "taken from")} the app in front)");
+
+                    // Editing: a double-click shows the raw text with the keyboard, Échap renders again.
+                    answerWindow.ReadView.UpdateLayout();
+                    var inside = answerWindow.ReadView.PointToScreen(new Point(answerWindow.ReadView.ActualWidth * 0.75, 12));
+                    SetCursorPos((int)Math.Round(inside.X), (int)Math.Round(inside.Y));
+                    await Idle();
+                    for (var click = 0; click < 2; click++)
+                    {
+                        mouse_event(MouseLeftDown, 0, 0, 0, 0);
+                        mouse_event(MouseLeftUp, 0, 0, 0, 0);
+                        await Task.Delay(60);
+                    }
+                    await Idle();
+                    await Task.Delay(300);
+                    Check(!answerWindow.IsReading && !answerWindow.IsWithoutActivation, "A double-click edits the raw text");
+                    Capture(answerWindow, "answer-editing");
+                    keybd_event(0x1B, 0, 0, 0);
+                    keybd_event(0x1B, 0, 2, 0);
+                    await Idle();
+                    await Task.Delay(200);
+                    Check(answerWindow.IsReading, "Échap shows the rendering again");
+                    lines.Add("Double-click edits the raw text (the window then takes the keyboard), Échap renders again: passed");
+
+                    // Without a background, over light and dark pages (the halo and the derived colours).
+                    Set(shownAnswer.Id, current => current with { Background = NoteBackground.Transparent, TextColor = NoteColors.DefaultId, IsPinned = true });
+                    foreach (var backdropName in new[] { "light", "dark" })
+                    {
+                        var backdrop = Backdrop(backdropName, answerWindow);
+                        backdrop.Show();
+                        answerWindow.Topmost = false; answerWindow.Topmost = true;
+                        SetCursorPos(0, 0);
+                        await Idle();
+                        await Task.Delay(400);
+                        answerWindow.SampleBackdropNow();
+                        await Idle();
+                        await Task.Delay(200);
+                        ScreenShot(answerWindow, $"answer-transparent-{backdropName}");
+                        backdrop.Close();
+                    }
+                    Set(shownAnswer.Id, current => current with { Background = NoteBackground.Opaque });
+                    lines.Add("Answer without a background captured over light and dark pages (answer-transparent-*.png): passed");
+
+                    // A long note's read view stays quick to build.
+                    var big = string.Concat(Enumerable.Repeat(SampleAnswer + "\n\n", 1 + 5000 / SampleAnswer.Length))[..5000];
+                    var view = new NoteMarkdownView();
+                    var watch = Stopwatch.StartNew();
+                    view.Show(big, NoteFonts.Find(NoteFonts.AnswerDefaultId), 14);
+                    var readViewMs = watch.Elapsed.TotalMilliseconds;
+                    lines.Add($"Read view of 5 000 characters built in {readViewMs:F1} ms");
+
+                    front.Close();
+                    return (lines, readViewMs, interFaces);
+                }
             }
             catch (Exception error)
             {
@@ -290,6 +416,55 @@ internal static class NotesProbe
 
     private const uint MouseLeftDown = 0x0002;
     private const uint MouseLeftUp = 0x0004;
+
+    /// <summary>A written answer as an assistant would send it with show_written_answer.</summary>
+    private const string SampleAnswer = """
+        ## Installer Python
+
+        Voici les **3 étapes**, à suivre dans l’ordre :
+
+        1. Télécharger l’installateur sur [python.org](https://www.python.org/downloads/).
+        2. Cocher *Add python.exe to PATH*, puis cliquer sur **Install Now**.
+        3. Vérifier dans un terminal :
+           ```powershell
+           python --version
+           ```
+
+        ### Versions
+
+        | Version | Sortie | Support |
+        |:---|:---:|---:|
+        | 3.13 | 2024 | 2029 |
+        | 3.12 | 2023 | 2028 |
+
+        ### À faire
+
+        - [ ] Télécharger l’installateur
+        - [ ] Créer un environnement avec `python -m venv .venv`
+
+        > Astuce : redémarrez le terminal après l’installation.
+        """;
+
+    /// <summary>The task boxes drawn in a read view, in order.</summary>
+    private static IEnumerable<FrameworkElement> TaskBoxes(System.Windows.Documents.FlowDocument document)
+    {
+        foreach (var element in Descendants(document))
+            if (element is System.Windows.Documents.InlineUIContainer { Child: System.Windows.Controls.TextBlock box }) yield return box;
+    }
+
+    private static IEnumerable<object> Descendants(object parent)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren((DependencyObject)parent))
+        {
+            if (child is not DependencyObject node) continue;
+            yield return node;
+            foreach (var inner in Descendants(node)) yield return inner;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32")] private static extern nint GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32")] private static extern bool SetForegroundWindow(nint window);
+    [System.Runtime.InteropServices.DllImport("user32")] private static extern void keybd_event(byte key, byte scan, uint flags, nint extraInfo);
 
     /// <summary>The menu line named <paramref name="label"/> (its automation name).</summary>
     private static System.Windows.Controls.MenuItem Item(System.Windows.Controls.ContextMenu menu, string label) =>

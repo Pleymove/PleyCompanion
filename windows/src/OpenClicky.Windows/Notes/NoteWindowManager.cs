@@ -43,11 +43,16 @@ internal sealed class NoteWindowManager : INoteWindows, IDisposable
         if (Store.Find(noteId) is not { IsDeleted: false } note) return;
         if (!windows.TryGetValue(noteId, out var window))
         {
-            window = new NoteWindow(Store, this, note, preferences) { ShowActivated = activate };
-            if (note.Window.Left is null || note.Window.Top is null) PlaceNew(window);
+            // An assistant's answer shown while the person works elsewhere never takes the keyboard (Mission 1).
+            var isQuietAnswer = !activate && note.Origin == NoteOrigin.Assistant;
+            window = new NoteWindow(Store, this, note, preferences) { ShowActivated = activate, OpensWithoutActivation = isQuietAnswer };
+            var placeAnswer = isQuietAnswer && (note.Window.Left is null || note.Window.Top is null);
+            if (placeAnswer) PlaceAnswer(window, note);
+            else if (note.Window.Left is null || note.Window.Top is null) PlaceNew(window);
             else KeepOnScreen(window);
             windows[noteId] = window;
             window.Show();
+            if (placeAnswer) MoveToTheMouseScreen(window);
         }
         else if (!window.IsVisible) window.Show();
         if (!note.Window.IsOpen) Store.SetWindow(noteId, note.Window with { IsOpen = true });
@@ -106,6 +111,53 @@ internal sealed class NoteWindowManager : INoteWindows, IDisposable
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Left = work.Left + Math.Max(0, (work.Width - window.Width) / 2 + offset - 3 * CascadeStep);
         window.Top = work.Top + Math.Max(0, (work.Height - window.Height) / 2 + offset - 3 * CascadeStep);
+    }
+
+    /// <summary>
+    /// A new answer opens at the right of the screen, below the top edge (where the island and browser tabs are), sized
+    /// to its text: wider for a table, taller for a long answer, never more than 70 % of the screen's height.
+    /// </summary>
+    private static void PlaceAnswer(NoteWindow window, PleyNote note)
+    {
+        var work = SystemParameters.WorkArea;
+        var text = note.Content;
+        var width = text.Contains("|---", StringComparison.Ordinal) || text.Contains("| ---", StringComparison.Ordinal) ? 520.0 : 440.0;
+        var charactersPerLine = Math.Max(30, (width - 40) / (note.Window.FontSize * 0.5));
+        var lines = text.Replace("\r", "").Split('\n').Sum(line => Math.Max(1, Math.Ceiling(line.Length / charactersPerLine)));
+        var height = 40 + 24 + lines * note.Window.FontSize * 1.55;
+        window.Width = Math.Max(NoteWindowState.MinimumWidth, width);
+        window.Height = Math.Clamp(height, 200, Math.Max(200, work.Height * 0.7));
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = work.Right - window.Width - AnswerMargin;
+        window.Top = work.Top + AnswerTop;
+    }
+
+    private const double AnswerMargin = 24;
+    private const double AnswerTop = 88;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
+    /// <summary>On a computer with several screens, the answer moves to the screen the mouse is on, at the same place.</summary>
+    private static void MoveToTheMouseScreen(NoteWindow window)
+    {
+        try
+        {
+            var screen = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
+            if (screen.Primary) return;
+            var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            if (handle == 0) return;
+            var scale = System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;
+            var area = screen.WorkingArea;
+            var widthInPixels = (int)Math.Round(window.ActualWidth * scale);
+            const uint noSizeNoZOrderNoActivate = 0x0001 | 0x0004 | 0x0010;
+            SetWindowPos(handle, 0, area.Right - widthInPixels - (int)Math.Round(AnswerMargin * scale), area.Top + (int)Math.Round(AnswerTop * scale), 0, 0, noSizeNoZOrderNoActivate);
+        }
+        catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            AppLog.Write($"notes: answer kept on the main screen ({error.GetType().Name})");
+        }
     }
 
     /// <summary>A note saved on a screen that is no longer there comes back on the main screen.</summary>
