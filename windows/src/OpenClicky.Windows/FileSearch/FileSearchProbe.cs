@@ -61,8 +61,10 @@ internal static class FileSearchProbe
                 metrics["treeEntries"] = Directory.EnumerateFileSystemEntries(tree, "*", SearchOption.AllDirectories).Count();
 
                 // A. The fallback scan, cold.
+                // The runner's temporary folder is under AppData, which the default exclusions hide: keep the others.
+                string[] probeExclusions = ["node_modules", ".git", "$Recycle.Bin"];
                 var timer = Stopwatch.StartNew();
-                var scanned = await Task.Run(() => FolderScan.Scan([tree], FileExclusions.FromPreferences(null), FolderScan.DefaultMaxEntries,
+                var scanned = await Task.Run(() => FolderScan.Scan([tree], FileExclusions.FromPreferences(probeExclusions), FolderScan.DefaultMaxEntries,
                     FolderScan.DefaultMaxDepth, CancellationToken.None));
                 metrics["scanColdMs"] = Math.Round(timer.Elapsed.TotalMilliseconds, 1);
                 metrics["scanEntries"] = scanned.Count;
@@ -73,6 +75,7 @@ internal static class FileSearchProbe
 
                 // B. The provider on that tree, without the index.
                 var preferences = new Preferences(Path.Combine(folder, "probe-preferences.json"));
+                preferences.Set(FileSearchSettings.Excluded, probeExclusions);
                 var provider = FileSearchModule.Create(new DesktopActionExecutor(), preferences, new Unavailable(), () => [tree]);
                 var latencies = new Dictionary<string, object>();
                 foreach (var text in new[] { "rapport", "factur", "notes 12", "facture-1 .pdf", "vacances", "introuvable-xyz" })
@@ -108,10 +111,25 @@ internal static class FileSearchProbe
                 await window.Load();
 
                 await OpenAsync();
-                var shown = Stopwatch.StartNew();
-                await Type("rapport annuel");
-                await WaitUntil(() => FileRows().Any());
-                metrics["launcherRowsAfterLastKeyMs"] = Math.Round(shown.Elapsed.TotalMilliseconds, 0);
+                // From the last key press to the file rows on screen (debounce 120 ms included), polled every 5 ms.
+                var shownSamples = new List<double>();
+                foreach (var text in new[] { "facture-12", "notes 07", "rapport annuel" })
+                {
+                    await Keys(Control, A);
+                    await Keys(Back);
+                    await Settle();
+                    Send(text.SelectMany(letter => new[]
+                    {
+                        NativeMethods.KeyboardInput(0, letter, NativeMethods.KEYEVENTF_UNICODE),
+                        NativeMethods.KeyboardInput(0, letter, NativeMethods.KEYEVENTF_UNICODE | NativeMethods.KEYEVENTF_KEYUP),
+                    }).ToArray());
+                    var shown = Stopwatch.StartNew();
+                    while (!FileRows().Any() && shown.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(5);
+                    shownSamples.Add(shown.Elapsed.TotalMilliseconds);
+                    Check(FileRows().Any(), $"« {text} » : les fichiers s’affichent {shown.Elapsed.TotalMilliseconds:0} ms après la dernière touche");
+                }
+                metrics["launcherRowsAfterLastKeyMs"] = Summary(shownSamples);
+                await Settle();
                 await Select(Path.GetFileName(report));
                 await WaitUntil(() => window!.PreviewShown && window.PreviewText.Text.StartsWith("Rapport annuel", StringComparison.Ordinal));
                 Check(window.PreviewShown && window.PreviewText.Text.StartsWith("Rapport annuel", StringComparison.Ordinal),
@@ -125,7 +143,8 @@ internal static class FileSearchProbe
                 await Select(Path.GetFileName(report));
                 await Keys(Control, K);
                 var titles = window.ActionList.Items.Cast<LauncherMenuEntry>().Select(entry => entry.Title).ToList();
-                Check(titles.SequenceEqual(["Ouvrir", "Ouvrir le dossier", "Copier le chemin", "Ouvrir avec…", "Exclure « Documents » de la recherche"]),
+                // The launcher adds its own actions (favourites, alias, shortcut) after the module's.
+                Check(titles.Take(5).SequenceEqual(["Ouvrir", "Ouvrir le dossier", "Copier le chemin", "Ouvrir avec…", "Exclure « Documents » de la recherche"]),
                     $"Ctrl + K propose : {string.Join(", ", titles)}");
                 Capture("menu-fichier");
                 await Keys(Escape);

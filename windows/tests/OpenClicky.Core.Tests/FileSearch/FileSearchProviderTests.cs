@@ -39,9 +39,12 @@ public sealed class FileSearchProviderTests : IDisposable
         public string[]? Saved { get; set; }
     }
 
-    private (FileSearchProvider Provider, Actions Actions, Store Store) Make(IFileIndex index, Func<DateTimeOffset>? clock = null, bool enabled = true)
+    private (FileSearchProvider Provider, Actions Actions, Store Store) Make(IFileIndex index, Func<DateTimeOffset>? clock = null, bool enabled = true,
+        bool defaultExclusions = false)
     {
-        var store = new Store();
+        // The temporary folder is under AppData on Windows, which the default exclusions hide: the scans here keep
+        // node_modules only, unless a test is about the defaults.
+        var store = new Store { Saved = defaultExclusions ? null : ["node_modules"] };
         var actions = new Actions();
         var provider = new FileSearchProvider(index,
             new FolderScan(() => [root], () => FileExclusions.FromPreferences(store.Saved)),
@@ -131,7 +134,7 @@ public sealed class FileSearchProviderTests : IDisposable
     [Fact]
     public async Task ExcludingAFolderSavesItAndHidesItsFiles()
     {
-        var (provider, _, store) = Make(new Index(_ => [Hit(@"C:\Users\Léa\Archives\vieux plan.txt")]));
+        var (provider, _, store) = Make(new Index(_ => [Hit(@"C:\Users\Léa\Archives\vieux plan.txt")]), defaultExclusions: true);
         var row = Assert.Single(await provider.SearchAsync(new LauncherQuery("vieux"), CancellationToken.None));
 
         var exclude = row.Actions.Single(a => a.Hint.StartsWith("Exclure", StringComparison.Ordinal));

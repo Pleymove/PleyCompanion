@@ -273,6 +273,9 @@ jobs:
           # A throwaway tree of about 5 000 files: fallback scan, search latency, the runner's own Windows index when it
           # answers (measured only), then the real launcher with real keys (preview, copy, Ctrl + K, script confirmation).
           $folder = Join-Path $env:RUNNER_TEMP 'files-probe'
+          # The runner ships with Windows Search disabled: start it when possible, only to measure the index's latency.
+          try { Set-Service WSearch -StartupType Manual -ErrorAction Stop; Start-Service WSearch -ErrorAction Stop; Start-Sleep -Seconds 20 }
+          catch { Write-Host "Windows Search could not start on this runner: $($_.Exception.Message)" }
           Get-Service WSearch -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType | Out-String | Write-Host
           $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-files', ('"{0}"' -f $folder))
           if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The file search probe timed out.' }
