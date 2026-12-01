@@ -209,12 +209,21 @@ internal static class NotesProbe
                 Capture(personalWindow, "notes-format-rendered");
                 results.Add("Formatting bar (bold, task) by real clicks, then rendered: passed");
 
+                // A known size for every open note, so that they all fit in columns on the runner's small screen (on a
+                // screen too small for them, the last ones cascade on purpose: tested in Core, NotesOrganisationTests).
+                foreach (var open in app.Windows.OfType<NoteWindow>().Where(window => window.IsVisible))
+                {
+                    open.Width = 300;
+                    open.Height = 200;
+                }
+                await Idle();
                 manager.ArrangeOpen();
                 await Idle();
                 var arranged = app.Windows.OfType<NoteWindow>().Where(window => window.IsVisible)
                     .Select(window => new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)).ToList();
                 var overlaps = arranged.SelectMany((first, i) => arranged.Skip(i + 1).Where(second => Rect.Intersect(first, second) is { IsEmpty: false } both && both.Width * both.Height > 1)).Count();
-                Check(arranged.Count >= 2 && overlaps == 0, $"Arranged open notes do not overlap ({arranged.Count} windows, {overlaps} overlaps)");
+                var layout = $"work area {SystemParameters.WorkArea}; " + string.Join(" | ", arranged.Select(rect => $"{rect.Left:0},{rect.Top:0} {rect.Width:0}x{rect.Height:0}"));
+                Check(arranged.Count >= 2 && overlaps == 0, $"Arranged open notes do not overlap ({arranged.Count} windows, {overlaps} overlaps; {layout})");
                 results.Add($"« Ranger les notes ouvertes »: {arranged.Count} windows side by side without overlap: passed");
                 manager.Close(personal.Id);
                 await Idle();

@@ -84,9 +84,10 @@ internal static class LauncherActionsProbe
                 Check(window.ActionMenuOpen, "Ctrl + K ouvre le menu d’actions de la note");
                 var startsPinned = notesStore.Find(courses.Id)!.Window.IsPinned;
                 var pinTitle = startsPinned ? "Ne plus épingler" : "Épingler au premier plan";
-                Check(Titles().SequenceEqual(["Ouvrir", "Copier le texte", "Modifier", pinTitle, "Mettre à la corbeille"]),
+                // The module's actions first (Pley Notes v2 adds favourites and exports after them), the deletion last.
+                Check(Titles().Take(4).SequenceEqual(["Ouvrir", "Copier le texte", "Modifier", pinTitle]) && Titles().Last() == "Mettre à la corbeille",
                     $"Le menu de la note propose : {string.Join(", ", Titles())}");
-                Check(Labels().SequenceEqual(["↵", "Ctrl + ↵", "Ctrl + E", "Ctrl + P", "Ctrl + Maj + Suppr"]),
+                Check(Labels().Take(4).SequenceEqual(["↵", "Ctrl + ↵", "Ctrl + E", "Ctrl + P"]) && Labels().Last() == "Ctrl + Maj + Suppr",
                     "Les raccourcis sont affichés dans le menu");
                 Capture("menu-note");
                 await Keys(Escape);
