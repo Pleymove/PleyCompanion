@@ -15,7 +15,8 @@
 // the page logs no error, plays it with its own controls (pause, jump, restart) and saves screenshots of it.
 // `follow` keeps an explanation up while the fake page scrolls, as UI Automation would report it (lot A2).
 // Fonts and icons are Linux's, not Windows'. frames and realtime need ffmpeg.
-// Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record|annotate|follow|frames|realtime|export] [sample | file.html]
+// `traits` saves contact sheets of the pen at work and the end of its strokes (see strokeSheets).
+// Usage: node drawstage-probe.mjs <assetsDir> <outDir> [probe|record|annotate|follow|traits|frames|realtime|export] [sample | file.html]
 /* global window, document, drawStage, NodeFilter, requestAnimationFrame, getComputedStyle -- code passed to page.evaluate runs in the browser page. */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -194,6 +195,8 @@ if (mode === 'probe') {
     }
   }
   console.log(JSON.stringify(report, null, 2));
+} else if (mode === 'traits') {
+  await strokeSheets();
 } else if (mode === 'frames' || mode === 'realtime') {
   await recordVideo(mode);
 } else if (mode === 'export') {
@@ -493,4 +496,132 @@ async function playExport(file) {
   report.problems = problems;
   console.log(JSON.stringify(report, null, 2));
   await exported.close();
+}
+
+
+// `traits`: how the pen's strokes look and move, to compare before and after a change of the stroke drawing. On the
+// page's virtual clock (frameAt), so every run is the same: a gallery of the drawing's strokes (line, arrow, circle,
+// rectangle, triangle, curve) on a card, then the annotation sample over the fake screen in the light and dark themes,
+// Windows high contrast (forced colours) and « Réduire les animations ». For each: the end, and a contact sheet of the
+// strokes being drawn (every 1/10 s for the gallery, 1/15 s for the annotations, while a stroke is under way, cropped round it). Needs ffmpeg for the sheets.
+async function strokeSheets() {
+  const bridge = () => {
+    window.__sent = [];
+    window.chrome = { webview: {
+      postMessage: m => {
+        window.__sent.push(m);
+        if (m.type === 'frameReady' && window.__frame) { const done = window.__frame; window.__frame = null; done(); } else if (window.__app) window.__app(m);
+      },
+      addEventListener: (type, fn) => { if (type === 'message') window.__host = fn; },
+    } };
+  };
+  const open = async options => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, ...options });
+    await ctx.addInitScript(bridge);
+    const tab = await ctx.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.waitForFunction(() => window.drawStage);
+    return { ctx, tab };
+  };
+  const frame = (tab, t) => tab.evaluate(at => new Promise(resolve => {
+    window.__frame = resolve;
+    drawStage.handle({ type: 'frameAt', t: at, seq: Math.round(at * 30) });
+  }), t);
+  const finished = tab => tab.evaluate(() => window.__sent.some(m => m.type === 'finished'));
+  const errors = tab => tab.evaluate(() => window.__sent.filter(m => m.type === 'error').map(m => m.text));
+  const dir = path.join(out, 'images');
+  fs.mkdirSync(dir, { recursive: true });
+  // Contact sheets of 24 crops (6 × 4), each crop fitted into 480 × 270 first (the crops differ in size).
+  const sheet = (prefix, name) => {
+    const files = fs.readdirSync(dir).filter(f => f.startsWith(prefix) && f.endsWith('.png')).sort();
+    files.forEach((f, i) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', path.join(dir, f), '-vf',
+      'scale=480:270:force_original_aspect_ratio=decrease,pad=480:270:(ow-iw)/2:(oh-ih)/2:white', path.join(dir, `fit-${prefix}${String(i).padStart(3, '0')}.png`)]));
+    for (let k = 0; k * 24 < files.length; k++) {
+      execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-start_number', String(k * 24), '-framerate', '1', '-i', path.join(dir, `fit-${prefix}%03d.png`),
+        '-vf', 'tile=6x4:padding=4:color=white', '-frames:v', '1', path.join(out, name.replace('.png', `-${k + 1}.png`))]);
+    }
+  };
+  // The box round the stroke being drawn now (a stage animation part way through), or null.
+  const drawing = tab => tab.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      const target = animation.effect && animation.effect.target, progress = animation.effect && animation.effect.getComputedTiming().progress;
+      if (!target || !target.closest || !target.closest('#stage') || !(progress > 0 && progress < 1)) continue;
+      let group = target;
+      while (group.parentNode && group.parentNode.id !== 'stage') group = group.parentNode;
+      if (group.dataset && group.dataset.kind === 'card') continue;
+      const r = group.getBoundingClientRect();
+      const w = Math.max(320, r.width + 100), h = Math.max(180, r.height + 100);
+      const x = Math.max(0, Math.min(1280 - w, r.left + r.width / 2 - w / 2)), y = Math.max(0, Math.min(720 - h, r.top + r.height / 2 - h / 2));
+      return { x, y, width: Math.min(w, 1280), height: Math.min(h, 720) };
+    }
+    return null;
+  });
+  const capture = async (tab, file) => {
+    const clip = await drawing(tab);
+    if (!clip) return false;
+    await tab.screenshot({ path: path.join(dir, file), clip, scale: 'css' });
+    return true;
+  };
+  const report = {};
+
+  // The drawing's strokes.
+  const gallery = [
+    "step(1); say('Un trait, une flèche courbe, un cercle et un cadre, tracés à la main devant vous.')",
+    "card(40, 40, 1200, 640, {title: 'Traits'})",
+    "line([[100, 170], [600, 190]], {color: 'ink', width: 4})",
+    "arrow([[120, 330], [330, 250], [580, 300]], {color: 'blue', width: 4})",
+    "circle(860, 230, 110, {color: 'red', width: 4})",
+    "step(2); say('Puis un rectangle, un triangle, une courbe et une flèche droite.')",
+    "rect(100, 420, 300, 180, {color: 'green', width: 4})",
+    "poly([[520, 600], [640, 420], [760, 600]], {color: 'purple', width: 4})",
+    "curve([[860, 600], [960, 430], [1060, 600], [1160, 450]], {color: 'orange', width: 5})",
+    "arrow([[1130, 110], [1130, 330]], {color: 'teal'})",
+  ].join('\n');
+  {
+    const { ctx, tab } = await open({});
+    await tab.evaluate(c => {
+      document.documentElement.style.background = '#3b4252';
+      drawStage.handle({ type: 'beginStream', w: 1280, h: 720, pace: 'estimate', frames: true });
+      drawStage.handle({ type: 'feed', code: c, done: true });
+    }, gallery);
+    await tab.waitForFunction(() => window.__sent.some(m => m.type === 'programRan'), null, { timeout: 20000 });
+    let shot = 0, n = 0;
+    for (; n <= 30 * 30; n++) {
+      await frame(tab, n / 30);
+      if (n % 3 === 0 && shot < 96 && await capture(tab, `g${String(shot).padStart(3, '0')}.png`)) shot++;
+      if (await finished(tab)) break;
+    }
+    await tab.screenshot({ path: path.join(out, 'traits-galerie-fin.png') });
+    report.gallery = { frames: n, finished: await finished(tab), errors: await errors(tab) };
+    sheet('g', 'traits-galerie-planche.png');
+    await ctx.close();
+  }
+
+  // The annotations over the fake screen.
+  const program = fs.readFileSync(path.join(assets, 'samples', 'annotation-ventes-fr.js'), 'utf8');
+  const runs = [['clair', 'light', {}, true], ['sombre', 'dark', {}, false],
+    ['contraste', 'light', { forcedColors: 'active' }, false], ['sans-animation', 'light', { reducedMotion: 'reduce' }, true]];
+  for (const [name, theme, options, withSheet] of runs) {
+    const { ctx, tab } = await open(options);
+    await tab.evaluate(fakeScreen, theme);
+    await tab.evaluate(c => {
+      drawStage.handle({ type: 'beginStream', w: 1280, h: 720, pace: 'estimate', frames: true });
+      drawStage.handle({ type: 'feed', code: c, done: true });
+    }, program);
+    const prefix = `a-${name}-`;
+    let shot = 0, n = 0;
+    for (; n <= 40 * 30; n++) {
+      await frame(tab, n / 30);
+      // The anchors are found on the real clock (120 ms): the virtual one waits for them a little, as the voice would.
+      if (n % 3 === 0) await tab.waitForTimeout(20);
+      if (withSheet && n % 2 === 0 && shot < 72 && await capture(tab, `${prefix}${String(shot).padStart(3, '0')}.png`)) shot++;
+      if (await finished(tab)) break;
+    }
+    await tab.screenshot({ path: path.join(out, `traits-annotation-${name}-fin.png`) });
+    await tab.screenshot({ path: path.join(out, `traits-annotation-${name}-zoom.png`), clip: { x: 40, y: 80, width: 880, height: 300 } });
+    report[name] = { frames: n, marks: await tab.evaluate(() => document.querySelectorAll('#stage .a-mark').length), finished: await finished(tab), errors: await errors(tab) };
+    if (withSheet) sheet(prefix, `traits-annotation-${name}-planche.png`);
+    await ctx.close();
+  }
+  console.log(JSON.stringify(report, null, 2));
 }
