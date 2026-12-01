@@ -61,12 +61,12 @@ internal static class PointingProbe
         {
             try
             {
-                var (window, elements) = BuildWindow();
+                var (window, elements, password) = BuildWindow();
                 window.Show();
                 window.Activate();
                 window.Topmost = true;
                 await Task.Delay(1200);
-                exitCode = await MeasureAsync(folder, window, elements);
+                exitCode = await MeasureAsync(folder, window, elements, password);
             }
             catch (Exception error)
             {
@@ -82,7 +82,7 @@ internal static class PointingProbe
         return exitCode;
     }
 
-    private static async Task<int> MeasureAsync(string folder, Window window, IReadOnlyList<ProbeElement> elements)
+    private static async Task<int> MeasureAsync(string folder, Window window, IReadOnlyList<ProbeElement> elements, PasswordBox password)
     {
         var report = new Dictionary<string, object?>();
         var screens = new Screens();
@@ -216,6 +216,41 @@ internal static class PointingProbe
         report["privacyMaskApplied"] = maskApplied;
         markdown.AppendLine();
         markdown.AppendLine($"Confidentialité : fenêtre déclarée privée masquée avant l'encodage : {(maskApplied ? "oui" : "NON")}.");
+
+        // Password fields: found by UI Automation (as before every real capture), then painted over.
+        var passwordTimes = new List<double>();
+        IReadOnlyList<PixelRect> passwordFields = [];
+        for (var run = 0; run < TimedRuns; run++)
+        {
+            var watch = Stopwatch.StartNew();
+            passwordFields = await reader.PasswordFieldsInForegroundWindowAsync();
+            passwordTimes.Add(watch.Elapsed.TotalMilliseconds);
+        }
+        var passwordTopLeft = password.PointToScreen(new WpfPoint(0, 0));
+        var passwordBottomRight = password.PointToScreen(new WpfPoint(password.ActualWidth, password.ActualHeight));
+        var passwordTruth = PixelRect.FromEdges((int)Math.Round(passwordTopLeft.X), (int)Math.Round(passwordTopLeft.Y), (int)Math.Round(passwordBottomRight.X), (int)Math.Round(passwordBottomRight.Y));
+        var passwordFound = passwordFields.Any(field =>
+            Math.Abs(field.Left - passwordTruth.Left) <= 4 && Math.Abs(field.Top - passwordTruth.Top) <= 4
+            && Math.Abs(field.Right - passwordTruth.Right) <= 4 && Math.Abs(field.Bottom - passwordTruth.Bottom) <= 4);
+        var passwordMasked = false;
+        if (passwordFound)
+        {
+            var withField = (await capturer.CaptureAllScreensAsync(new ScreenCaptureOptions { Masks = passwordFields }))
+                .FirstOrDefault(each => Contains(each.DisplayFrame, windowCenter));
+            if (withField is not null)
+            {
+                using var stream = new MemoryStream(withField.ImageData);
+                using var image = new System.Drawing.Bitmap(stream);
+                var (sampleX, sampleY) = withField.ScreenshotPoint(new PixelPoint(passwordTruth.Left + passwordTruth.Width / 2, passwordTruth.Top + passwordTruth.Height / 2));
+                var pixel = image.GetPixel(Math.Clamp((int)sampleX, 0, image.Width - 1), Math.Clamp((int)sampleY, 0, image.Height - 1));
+                passwordMasked = Math.Abs(pixel.R - 0x1E) <= 12 && Math.Abs(pixel.G - 0x1D) <= 12 && Math.Abs(pixel.B - 0x24) <= 12;
+                File.WriteAllBytes(Path.Combine(folder, "pointing-capture-password-masked.jpg"), withField.ImageData);
+            }
+        }
+        report["passwordFields"] = passwordFields.Select(field => field.ToString()).ToList();
+        report["passwordFieldTruth"] = passwordTruth.ToString();
+        report["passwordFieldMasked"] = passwordMasked;
+        markdown.AppendLine($"Confidentialité : champ de mot de passe trouvé par UI Automation : {(passwordFound ? "oui" : "NON")} ({passwordFields.Count} champ(s), p50 {Percentile(passwordTimes, 0.5):0} ms, p95 {Percentile(passwordTimes, 0.95):0} ms) ; masqué avant l'encodage : {(passwordMasked ? "oui" : "NON")}.");
         File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
 
         report["timings"] = new
@@ -223,18 +258,19 @@ internal static class PointingProbe
             captureP50 = Percentile(captureTimes, 0.5), captureP95 = Percentile(captureTimes, 0.95),
             ocrP50 = Percentile(ocrTimes, 0.5), ocrP95 = Percentile(ocrTimes, 0.95),
             uiaP50 = Percentile(uiaTimes, 0.5), uiaP95 = Percentile(uiaTimes, 0.95),
+            passwordFieldsP50 = Percentile(passwordTimes, 0.5), passwordFieldsP95 = Percentile(passwordTimes, 0.95),
             locateP50 = Percentile(locateTimes, 0.5), locateP95 = Percentile(locateTimes, 0.95),
         };
         report["results"] = results;
         File.WriteAllText(Path.Combine(folder, "pointing-report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
         File.WriteAllText(Path.Combine(folder, "pointing-windows.md"), markdown.ToString());
         window.Close();
-        return maskApplied ? 0 : 2;
+        return !maskApplied ? 2 : !passwordMasked ? 3 : 0;
     }
 
     // MARK: - The test window
 
-    private static (Window Window, IReadOnlyList<ProbeElement> Elements) BuildWindow()
+    private static (Window Window, IReadOnlyList<ProbeElement> Elements, PasswordBox Password) BuildWindow()
     {
         var elements = new List<ProbeElement>();
         var root = new StackPanel { Margin = new Thickness(16) };
@@ -288,6 +324,11 @@ internal static class PointingProbe
         root.Children.Add(help);
         elements.Add(new ProbeElement("lien/Obtenir de l'aide", Kind.Text, help, "Obtenir de l'aide", "aide"));
 
+        // Screen privacy: a password field (UIA IsPassword), never focused, which the capture must paint over.
+        var password = new PasswordBox { Password = "probe-secret", FontSize = 14, Width = 240, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetName(password, "Mot de passe");
+        root.Children.Add(password);
+
         var window = new Window
         {
             Title = "Banc d'essai du pointage",
@@ -298,7 +339,7 @@ internal static class PointingProbe
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
             Background = Brushes.White,
         };
-        return (window, elements);
+        return (window, elements, password);
     }
 
     // MARK: - Helpers
