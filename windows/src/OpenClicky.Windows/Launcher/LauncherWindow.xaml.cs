@@ -647,7 +647,7 @@ public partial class LauncherWindow : Window
 
     /// <summary>The row whose alias is exactly what was typed, shown first.</summary>
     private List<Row> AliasRows(string query) =>
-        memory.ByAlias(query) is { } named && Recall(named) is { } row ? [row with { Group = $"Alias « {named.Alias} »" }] : [];
+        memory.ByAlias(query) is { } named && Recall(named) is { } row ? new List<Row> { row with { Group = $"Alias « {named.Alias} »" } } : new List<Row>();
 
     /// <summary>
     /// A remembered row as it is now, found again through its source: the applications, the commands, the files, or the
