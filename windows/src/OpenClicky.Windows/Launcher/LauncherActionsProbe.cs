@@ -108,11 +108,15 @@ internal static class LauncherActionsProbe
                 await Keys(Control, 0x50);
                 Check(notesStore.Find(courses.Id)!.Window.IsPinned == startsPinned, "Ctrl + P rétablit l’épinglage sans ouvrir le menu");
 
-                await Keys(Control, Shift, Delete);
+                // Ctrl + Maj + Suppr then Entrée in the same burst, like a hurried double press: the question stays.
+                Send(NativeMethods.VirtualKeyInput(Control, false), NativeMethods.VirtualKeyInput(Shift, false),
+                    NativeMethods.VirtualKeyInput(Delete, false), NativeMethods.VirtualKeyInput(Delete, true),
+                    NativeMethods.VirtualKeyInput(Shift, true), NativeMethods.VirtualKeyInput(Control, true),
+                    NativeMethods.VirtualKeyInput(Enter, false), NativeMethods.VirtualKeyInput(Enter, true));
+                await Idle();
                 Check(window.Confirming, "Ctrl + Maj + Suppr demande confirmation");
+                Check(!notesStore.Find(courses.Id)!.IsDeleted, "Une Entrée trop rapide (double appui) est ignorée");
                 Capture("confirm-note");
-                await Keys(Enter);
-                Check(window.Confirming && !notesStore.Find(courses.Id)!.IsDeleted, "Une Entrée trop rapide (double appui) est ignorée");
                 await Keys(Escape);
                 Check(!window.Confirming && !notesStore.Find(courses.Id)!.IsDeleted && window.IsVisible, "Échap annule : rien n’est supprimé");
                 await Keys(Control, Shift, Delete);
