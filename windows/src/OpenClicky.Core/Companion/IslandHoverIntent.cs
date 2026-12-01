@@ -133,6 +133,15 @@ public sealed class IslandHoverIntent
         return Phase;
     }
 
+    /// <summary>The panel just closed (a second click on the handle, a button in it, esc): resting must not open it again
+    /// under a pointer that has not moved away. Nothing arms until the pointer has left the zone (0.13.1 hysteresis, the
+    /// bounce HeyClicky's changelog reports).</summary>
+    public void HoldUntilExit()
+    {
+        Phase = IslandHoverPhase.IgnoredUntilExit;
+        Progress = 0;
+    }
+
     /// <summary>The open island was left (its own hover margin): back to rest.</summary>
     public void Close()
     {

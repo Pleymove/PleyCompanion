@@ -148,4 +148,34 @@ public class IslandHoverIntentTests
         // Leaving lets it settle after the grace period.
         Assert.True(IslandExpansionRules.SettlesAfterGrace(new IslandExpansionInputs(IsHovering: false, IsRestOpen: true)));
     }
+
+    /// <summary>0.13.1: a panel closed under a pointer still on the handle does not open again by itself; leaving the zone
+    /// and coming back rests as usual.</summary>
+    [Fact]
+    public void AClosedPanelDoesNotReopenUnderAStillPointer()
+    {
+        var intent = new IslandHoverIntent();
+        Rest(intent, 0, 0.6);
+        Assert.True(intent.ShouldOpen);
+        intent.HoldUntilExit();
+        Assert.False(intent.ShouldOpen);
+        Rest(intent, 0.65, 2.0);
+        Assert.Equal(IslandHoverPhase.IgnoredUntilExit, intent.Phase);
+        Assert.Equal(0, intent.Progress);
+        intent.Update(At(2.05, inZone: false));
+        Assert.Equal(IslandHoverPhase.Resting, intent.Phase);
+        Rest(intent, 2.1, 2.8);
+        Assert.True(intent.ShouldOpen);
+    }
+
+    /// <summary>The rest's delays stay those of 0.12.9 (Pierre validated them).</summary>
+    [Fact]
+    public void TheDelaysOf0129AreKept()
+    {
+        Assert.Equal(0.15, IslandHoverIntent.IntentSeconds);
+        Assert.Equal(0.35, IslandHoverIntent.DelayFor("short"));
+        Assert.Equal(0.6, IslandHoverIntent.DelayFor(null));
+        Assert.Equal(1.0, IslandHoverIntent.DelayFor("long"));
+        Assert.Equal(24, IslandHoverIntent.RestartDistanceDips);
+    }
 }

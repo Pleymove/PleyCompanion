@@ -41,45 +41,57 @@ public static class DS
         public static readonly SolidColorBrush OverlayCursorBrush = Brush(OverlayCursor);
     }
 
-    /// <summary>The island, always dark: it is part of the top of the screen, not the app's appearance.</summary>
+    /// <summary>The island, always dark: it is part of the top of the screen, not the app's appearance. Since 0.13.1 these
+    /// read Pley's graphite and violet (PleyIslandPalette, the Pley.Island.* keys) instead of the inherited black, grey and
+    /// red; the names stay, since every island view and module draws with them. Each brush is a system colour under high
+    /// contrast.</summary>
     public static class HUD
     {
-        public static readonly Color Island = Hex("#000000");
+        public static readonly Color Island = PleyIslandPalette.Surface;
         /// <summary>Pills and the gear in the band, a step lighter than the island.</summary>
-        public static readonly Color BandControl = Hex("#1A1A1A");
-        public static readonly Color SurfaceRaised = Hex("#262626");
+        public static readonly Color BandControl = PleyIslandPalette.Raised;
+        public static readonly Color SurfaceRaised = PleyIslandPalette.Raised;
         /// <summary>The (i) button and other secondary squares on a surface.</summary>
-        public static readonly Color SurfaceRaisedSoft = Hex("#2A2A2A");
-        public static readonly Color Text = Hex("#FFFFFF");
-        public static readonly Color Text2 = Hex("#A3A3A3");
-        public static readonly Color Text3 = Hex("#8A8A8A");
-        public static readonly Color Pointer = Hex("#FF5A3C");
-        /// <summary>The "!" disc behind a permission card's mark.</summary>
-        public static readonly Color PointerTint = Hex("#2A1A14");
-        public static readonly Color Live = Hex("#34C77B");
+        public static readonly Color SurfaceRaisedSoft = PleyIslandPalette.Hover;
+        public static readonly Color Text = PleyIslandPalette.Text;
+        public static readonly Color Text2 = PleyIslandPalette.TextSecondary;
+        public static readonly Color Text3 = PleyIslandPalette.TextTertiary;
+        /// <summary>The accent (was the red pointer): Pley's violet.</summary>
+        public static readonly Color Pointer = PleyIslandPalette.Accent;
+        /// <summary>The disc behind a card's mark.</summary>
+        public static readonly Color PointerTint = PleyIslandPalette.AccentTint;
+        public static readonly Color Live = PleyIslandPalette.Good;
         /// <summary>The tour's "heard you" line.</summary>
-        public static readonly Color Good = Color.FromRgb(102, 217, 128);
+        public static readonly Color Good = PleyIslandPalette.Good;
         /// <summary>The connect card's example chips.</summary>
-        public static readonly Color ChipText = Hex("#D4D4D4");
+        public static readonly Color ChipText = PleyIslandPalette.TextSecondary;
+        /// <summary>Engine unavailable, a step that failed.</summary>
+        public static readonly Color Warn = PleyIslandPalette.Warn;
+        /// <summary>The hairline and the separators.</summary>
+        public static readonly Color Edge = PleyIslandPalette.Edge;
 
-        public static readonly SolidColorBrush IslandBrush = Brush(Island);
-        public static readonly SolidColorBrush BandControlBrush = Brush(BandControl);
-        public static readonly SolidColorBrush SurfaceRaisedBrush = Brush(SurfaceRaised);
-        public static readonly SolidColorBrush SurfaceRaisedSoftBrush = Brush(SurfaceRaisedSoft);
-        public static readonly SolidColorBrush TextBrush = Brush(Text);
-        public static readonly SolidColorBrush Text2Brush = Brush(Text2);
-        public static readonly SolidColorBrush Text3Brush = Brush(Text3);
-        public static readonly SolidColorBrush PointerBrush = Brush(Pointer);
-        public static readonly SolidColorBrush PointerTintBrush = Brush(PointerTint);
-        public static readonly SolidColorBrush LiveBrush = Brush(Live);
-        public static readonly SolidColorBrush GoodBrush = Brush(Good);
-        public static readonly SolidColorBrush ChipTextBrush = Brush(ChipText);
+        public static Brush IslandBrush => PleyIslandPalette.For(Island, SystemColors.WindowBrush);
+        public static Brush BandControlBrush => PleyIslandPalette.For(BandControl, SystemColors.ControlBrush);
+        public static Brush SurfaceRaisedBrush => PleyIslandPalette.For(SurfaceRaised, SystemColors.ControlBrush);
+        public static Brush SurfaceRaisedSoftBrush => PleyIslandPalette.For(SurfaceRaisedSoft, SystemColors.ControlBrush);
+        public static Brush TextBrush => PleyIslandPalette.For(Text, SystemColors.WindowTextBrush);
+        public static Brush Text2Brush => PleyIslandPalette.For(Text2, SystemColors.WindowTextBrush);
+        public static Brush Text3Brush => PleyIslandPalette.For(Text3, SystemColors.GrayTextBrush);
+        public static Brush PointerBrush => PleyIslandPalette.For(Pointer, SystemColors.HighlightBrush);
+        public static Brush PointerTintBrush => PleyIslandPalette.For(PointerTint, SystemColors.WindowBrush);
+        public static Brush LiveBrush => PleyIslandPalette.For(Live, SystemColors.HighlightBrush);
+        public static Brush GoodBrush => PleyIslandPalette.For(Good, SystemColors.WindowTextBrush);
+        public static Brush ChipTextBrush => PleyIslandPalette.For(ChipText, SystemColors.WindowTextBrush);
+        public static Brush WarnBrush => PleyIslandPalette.For(Warn, SystemColors.HighlightBrush);
+        public static Brush EdgeBrush => PleyIslandPalette.For(Edge, SystemColors.WindowTextBrush);
+        /// <summary>Text on the accent (a primary button): the surface's graphite.</summary>
+        public static Brush OnAccentBrush => PleyIslandPalette.For(Island, SystemColors.HighlightTextBrush);
 
         public const double PillHeight = 24;
         public const double TileSize = 40;
         public const double MinimumHitSize = 22;
         public const double TileRadius = 10;
-        public const double IslandRadius = 22;
+        public const double IslandRadius = PleyIslandPalette.RadiusOpen;
         public const double BodySidePadding = 16;
         public const double StripWidth = 380;
         public const double StripHeight = 37;

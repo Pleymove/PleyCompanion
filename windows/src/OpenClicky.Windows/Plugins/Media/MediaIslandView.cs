@@ -69,7 +69,7 @@ internal sealed class MediaIslandView : Grid, IIslandContent
         DockPanel.SetDock(total, Dock.Right);
         progress.Children.Add(elapsed);
         progress.Children.Add(total);
-        bar.Children.Add(new Border { Background = DS.Brush(Colors.White, 0.12), CornerRadius = new CornerRadius(1.5) });
+        bar.Children.Add(new Border { Background = IslandDashUi.TrackBrush, CornerRadius = new CornerRadius(1.5) });
         bar.Children.Add(barFill);
         // A click on the bar seeks to that point of the track; the island must not take it as a click on itself.
         bar.Background = Brushes.Transparent;

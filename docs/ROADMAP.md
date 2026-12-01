@@ -58,7 +58,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 | 🚧 0.12.9 | Stabilisation et nettoyage, publiée, en test chez Pierre depuis l’application | [PR #11](https://github.com/Pleymove/PleyCompanion/pull/11) |
 | 🚧 0.12.10 | Canaux de mise à jour Stable et Bêta | [PR #14](https://github.com/Pleymove/PleyCompanion/pull/14) |
 | 📋 0.13.0 | Curseur animé Éclat | [étude curseur](etudes/curseur-anime.md) |
-| 📋 0.13.1 | Encoche premium et interactions | à étudier |
+| 🚧 0.13.1 | Encoche premium et interactions | [dossier](../windows/docs/premium-island.md), PR en brouillon |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
 | 📋 0.13.4 | Optimisation | à étudier |
@@ -119,6 +119,7 @@ Refonte complète de l’îlot en haut de l’écran (`Windows/Island/`) avec l�
 - **Survol.** La 0.12.9 corrige d’abord l’apparition trop rapide. La 0.13.1 complète l’interaction : indicateur de progression pendant le délai de survol, annulation si la souris s’éloigne avant la fin, animation fluide, sur le modèle de HeyClicky.
 - **Apparence.** États, cartes, réponses et consentements redessinés avec les ressources `Pley.*`.
 - **Accessibilité.** Respect de « Réduire les animations », du contraste élevé et de Narrateur.
+- **État (1er décembre).** Mission en cours, PR en brouillon : style Graphite par défaut avec migration, aperçu « click to open » retiré, jauge violette dans la poignée, pastille d’état, ombre, textes en français. Échap, pression et navigation au clavier restent à faire.
 
 ### 📋 0.13.2 · Compréhension de l’écran et guidage visuel
 

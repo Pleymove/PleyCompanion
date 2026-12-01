@@ -97,6 +97,8 @@ internal static class IslandUi
         return new Border
         {
             Background = DS.HUD.SurfaceRaisedBrush,
+            BorderBrush = DS.HUD.EdgeBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(5),
             Padding = isSmall ? new Thickness(4, 0, 4, 1) : new Thickness(6, 2, 6, 2),
             Child = Text(text, isSmall ? 9.5 : 11, DS.HUD.TextBrush, family: DS.Fonts.Mono),
@@ -104,10 +106,10 @@ internal static class IslandUi
         };
     }
 
-    /// <summary>The cards' primary button (30 tall, 9-radius, black text on the pointer colour or white).</summary>
+    /// <summary>The cards' primary button (30 tall, 9-radius): graphite text on Pley's violet (Pley.Accent).</summary>
     public static Border PrimaryButton(string title, Action onClick, Brush? fill = null, double minWidth = 72)
     {
-        var label = Text(title, 13, Brushes.Black, FontWeights.SemiBold);
+        var label = Text(title, 13, DS.HUD.OnAccentBrush, FontWeights.SemiBold);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         var border = Clickable(label, onClick, background: fill ?? DS.HUD.PointerBrush, cornerRadius: new CornerRadius(9));
         border.Height = 30;
@@ -116,7 +118,7 @@ internal static class IslandUi
         return border;
     }
 
-    /// <summary>A quiet text button ("later", "skip"): 24 tall, text2.</summary>
+    /// <summary>A quiet text button ("plus tard", "passer"): 24 tall, text2.</summary>
     public static Border QuietButton(string title, Action onClick, string? toolTip = null, double minWidth = 72)
     {
         var label = Text(title, 12, DS.HUD.Text2Brush);
@@ -157,7 +159,7 @@ internal static class IslandUi
     {
         double Measure(string candidate) =>
             new FormattedText(candidate, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-                new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal), fontSize, Brushes.White, pixelsPerDip).WidthIncludingTrailingWhitespace;
+                new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal), fontSize, DS.HUD.TextBrush, pixelsPerDip).WidthIncludingTrailingWhitespace;
         if (Measure(text) <= maxWidth) return text;
         var start = 1;
         while (start < text.Length && Measure("…" + text[start..]) > maxWidth) start++;
