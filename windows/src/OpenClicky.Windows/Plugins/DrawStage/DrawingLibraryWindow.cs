@@ -435,10 +435,37 @@ internal sealed class DrawingLibraryWindow : Window
 
     private void HideRename() => renameRow.Visibility = Visibility.Collapsed;
 
-    private void Rename()
+    private bool renaming;
+
+    /// <summary>Renames the selected drawing off the UI thread (its files are moved and its project, up to 96 MB, written
+    /// again); the list and its actions wait meanwhile.</summary>
+    private async void Rename()
     {
-        if (Selected is not { } entry) return;
-        var renamed = DrawingLibrary.Rename(entry, renameBox.Text, out var problem);
+        if (renaming || Selected is not { } entry) return;
+        var title = renameBox.Text;
+        renaming = true;
+        list.IsEnabled = false;
+        renameRow.IsEnabled = false;
+        actions.IsEnabled = false;
+        status.Text = "Renommage…";
+        DrawingLibraryEntry? renamed;
+        string? problem;
+        try
+        {
+            (renamed, problem) = await Task.Run(() => (DrawingLibrary.Rename(entry, title, out var why), why));
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            AppLog.Write($"draw: a saved drawing couldn't be renamed ({error.GetType().Name})");
+            (renamed, problem) = (null, "une erreur inattendue s’est produite");
+        }
+        finally
+        {
+            renaming = false;
+            list.IsEnabled = true;
+            renameRow.IsEnabled = true;
+            PaintActions();
+        }
         if (renamed is null)
         {
             status.Text = $"Le dessin n’a pas été renommé : {problem}.";

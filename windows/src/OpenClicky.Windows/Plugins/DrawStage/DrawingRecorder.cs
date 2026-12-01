@@ -85,6 +85,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         string? thumbnail = null;
         stage.SetRecording(true);
         var replayed = false;
+        RecordStats? replay = null;
         try
         {
             // The drawing's box, with paper behind it now and the buttons gone.
@@ -119,10 +120,11 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
             var video = new DrawingVideoWriter(videoPath, crop, FramesPerSecond, voice, timeline.FrameCount(FramesPerSecond) / (double)FramesPerSecond,
                 cancellationToken, Resolution);
             var clock = Stopwatch.StartNew();
-            RecordStats stats;
+            var stats = new RecordStats();
+            replay = stats;
             try
             {
-                stats = await RecordFramesAsync(drawing, recording, timeline, bounds, video,
+                await RecordFramesAsync(drawing, recording, timeline, bounds, video, stats,
                     done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done)), cancellationToken);
             }
             catch (Exception error)
@@ -163,9 +165,11 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
             stage.SetRecording(false);
             // The replay drew it again from the start: it is the same drawing, kept for follow-ups and saving. A save stopped
             // with its Annuler button leaves the drawing up: it is finished at once and kept the same way (esc or a new
-            // question has taken it away already).
-            if (replayed && cancellationToken.IsCancellationRequested && stage.IsShowing) stage.FinishNow();
-            if (replayed) stage.Remember(drawing);
+            // question has taken it away already). Only while the stage still shows this replay: a drawing opened or asked
+            // for meanwhile is another one, left as it is.
+            var ours = replayed && stage.IsShowing && replay?.Shown == stage.Showing;
+            if (ours && cancellationToken.IsCancellationRequested) stage.FinishNow();
+            if (ours) stage.Remember(drawing);
         }
     }
 
@@ -191,6 +195,8 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
     private sealed class RecordStats
     {
         public bool FromRecording;
+        /// <summary>The stage's <see cref="DrawStageController.Showing"/> once the replay started on it; null before.</summary>
+        public int? Shown;
         public int BoxCaptures, WholeCaptures, Repeated, Late, Extra;
         public double CaptureMilliseconds;
     }
@@ -198,10 +204,9 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
     /// <summary>Draws <paramref name="drawing"/> again where it is (from <paramref name="recording"/>, else by running its
     /// program again) on the page's virtual clock and queues each frame for <paramref name="video"/>. <paramref name="done"/>
     /// hears how far through it is (0 to 1).</summary>
-    private async Task<RecordStats> RecordFramesAsync(DrawnAnswer drawing, string? recording, DrawingTimeline timeline, DrawStageBounds bounds,
-        DrawingVideoWriter video, Action<double> done, CancellationToken cancellationToken)
+    private async Task RecordFramesAsync(DrawnAnswer drawing, string? recording, DrawingTimeline timeline, DrawStageBounds bounds,
+        DrawingVideoWriter video, RecordStats stats, Action<double> done, CancellationToken cancellationToken)
     {
-        var stats = new RecordStats();
         var ran = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         void Ran(int lines) => ran.TrySetResult();
         var finished = false;
@@ -217,6 +222,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 stage.Begin(drawing.Frame, drawing.Scale, drawing.CanvasWidth, drawing.CanvasHeight, DrawStagePace.Speech, keepPlace: true, frames: true);
                 stage.Feed(drawing.Program, done: true);
             }
+            stats.Shown = stage.Showing;
             // Every statement runs (or every recorded one is laid out) before the first frame: each frame then only draws.
             await Task.WhenAny(ran.Task, Task.Delay(TimeSpan.FromSeconds(20), cancellationToken));
             if (!ran.Task.IsCompleted) AppLog.Write("draw: the drawing took long to get ready; recording anyway");
@@ -275,7 +281,6 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
             }
             stats.Extra = Math.Max(0, video.Queued - count);
             if (finishedAt is null) AppLog.Write("draw: the drawing didn't say it had finished; the video stops 10 s after its last line");
-            return stats;
         }
         finally
         {

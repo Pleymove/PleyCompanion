@@ -117,6 +117,32 @@ public partial class DrawingExportTests
         Assert.False(stage.PlayRecording(new PixelRect(0, 0, 10, 10), 1, "not json", null));
     }
 
+    [Fact]
+    public void TheStageCountsWhatItShowsSoAStoppedSaveLeavesTheNextDrawingAlone()
+    {
+        var stage = new DrawStageController { Surface = new Page() };
+        var frame = new PixelRect(0, 0, 10, 10);
+        var before = stage.Showing;
+        // A save's replay starts: the number it keeps.
+        Assert.True(stage.PlayRecording(frame, 1, RecordingJson, Rocket.Program, keepPlace: true, frames: true));
+        var replay = stage.Showing;
+        Assert.NotEqual(before, replay);
+        // A drawing opened (or a question drawn, or a follow-up) meanwhile is another one, and so is a cleared stage.
+        stage.Clear("a saved drawing was opened");
+        Assert.NotEqual(replay, stage.Showing);
+        Assert.True(stage.PlayRecording(frame, 1, RecordingJson, null));
+        Assert.NotEqual(replay, stage.Showing);
+        var opened = stage.Showing;
+        stage.Continue(frame, 1);
+        Assert.NotEqual(opened, stage.Showing);
+        stage.Begin(frame, 1, 100, 100);
+        Assert.NotEqual(opened + 1, stage.Showing);
+        // A recording that isn't one shows nothing, and changes nothing.
+        var shown = stage.Showing;
+        Assert.False(stage.PlayRecording(frame, 1, "not json", null));
+        Assert.Equal(shown, stage.Showing);
+    }
+
     // MARK: - the recording
 
     [Fact]
