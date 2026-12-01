@@ -592,7 +592,13 @@ async function strokeSheets() {
       if (await finished(tab)) break;
     }
     await tab.screenshot({ path: path.join(out, 'traits-galerie-fin.png') });
-    report.gallery = { frames: n, finished: await finished(tab), errors: await errors(tab) };
+    // How heavy the drawing is once drawn: its SVG nodes, path data and masks still there.
+    const weight = () => tab.evaluate(() => ({ nodes: document.querySelectorAll('#stage *').length, masks: document.querySelectorAll('#stage mask').length,
+      pathData: [...document.querySelectorAll('#stage path')].reduce((sum, p) => sum + (p.getAttribute('d') || '').length, 0) }));
+    report.gallery = { frames: n, finished: await finished(tab), errors: await errors(tab), onTheVirtualClock: await weight() };
+    await tab.evaluate(() => drawStage.handle({ type: 'frameAt', t: null }));
+    await tab.waitForTimeout(300);
+    report.gallery.backOnTheRealClock = await weight();
     sheet('g', 'traits-galerie-planche.png');
     await ctx.close();
   }

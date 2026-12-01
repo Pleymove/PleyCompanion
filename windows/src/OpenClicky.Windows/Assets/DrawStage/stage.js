@@ -786,7 +786,7 @@
     const width = o.width, haloWidth = o.haloWidth || 0;
     let rough = 0;
     for (let i = 1; i < pts.length; i++) rough += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    const P = curvePoints(pts, clamp(rough / 220, 1.2, 4));
+    const P = curvePoints(pts, clamp(rough / 110, 1.5, 5));
     if (P.length < 2) P.push([P[0][0] + 0.1, P[0][1]]);
     const n = P.length, L = [0];
     for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
