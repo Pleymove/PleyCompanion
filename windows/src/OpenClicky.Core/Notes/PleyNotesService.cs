@@ -111,8 +111,9 @@ public sealed class PleyNotesService : IAnswerNotes
     /// </summary>
     public NoteWindowState AnswerWindow(bool open)
     {
-        var window = Store.NewWindow(open);
-        return Store.NewNoteLook == NoteLook.Default ? window with { Font = NoteFonts.AnswerDefaultId } : window;
+        // The Markdown choice saved for new notes is for personal notes: an answer is always rendered unless switched off.
+        var window = Store.NewWindow(open) with { RenderMarkdown = null };
+        return Store.NewNoteLook with { RenderMarkdown = null } == NoteLook.Default ? window with { Font = NoteFonts.AnswerDefaultId } : window;
     }
 
     /// <summary>A temporary answer note's window was closed: to the bin, unless the person kept it.</summary>

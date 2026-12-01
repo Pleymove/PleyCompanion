@@ -201,6 +201,15 @@ public sealed class PleyNotesStore
         Replace(note with { Window = sanitized, IsKept = kept });
     }
 
+    /// <summary>A favourite or not. The note's date does not change.</summary>
+    public bool SetFavorite(string id, bool favorite)
+    {
+        if (Find(id) is not { IsDeleted: false } note) return false;
+        if (note.Favorite == favorite) return true;
+        Replace(note with { IsFavorite = favorite ? true : null });
+        return true;
+    }
+
     /// <summary>To the bin: hidden everywhere, erased for good after <see cref="BinRetention"/>.</summary>
     public bool MoveToBin(string id)
     {
