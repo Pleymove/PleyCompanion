@@ -1,6 +1,6 @@
 // What the launcher remembers about the person's own use (gestion du launcher, night of 1 December 2026):
 // favourites shown on the home view, frequently used rows, ranking by use (on by default, can be turned off),
-// personal aliases (« vs » → Visual Studio Code) and personal global shortcuts.
+// personal aliases (« vs » → Visual Studio Code), personal keywords (« impots » → several rows) and personal global shortcuts.
 //
 // Stored in %LOCALAPPDATA%\PleyCompanion\launcher.json, on this PC only, written on a worker thread a moment after the
 // last change (never on the launcher's thread); the window flushes it when it closes and when the app exits. Rows are remembered by the provider's stable
@@ -33,10 +33,13 @@ public sealed record LauncherMemory
     public string? Alias { get; init; }
     public LauncherHotkey? Hotkey { get; init; }
 
+    /// <summary>Personal search words (« impots », « banque »): typing the start of one finds the row. Several rows may share one.</summary>
+    public IReadOnlyList<string>? Keywords { get; init; }
+
     [JsonIgnore] public bool IsFavorite => FavoriteSince != null;
 
     /// <summary>Kept whatever its use: a favourite, an alias or a shortcut is the person's own choice.</summary>
-    [JsonIgnore] public bool IsPinnedByChoice => IsFavorite || Alias != null || Hotkey != null;
+    [JsonIgnore] public bool IsPinnedByChoice => IsFavorite || Alias != null || Hotkey != null || Keywords is { Count: > 0 };
 }
 
 public sealed class LauncherPersonalization
@@ -47,6 +50,9 @@ public sealed class LauncherPersonalization
     public const int MaxRemembered = 300;
 
     public const int MaxAliasLength = 24;
+
+    /// <summary>Personal keywords per row; each one follows the alias rules (one word, 24 characters at most).</summary>
+    public const int MaxKeywords = 8;
 
     /// <summary>%LOCALAPPDATA%\PleyCompanion\launcher.json</summary>
     public static string DefaultFilePath => Path.Combine(OpenClickyPaths.AppDataDirectory, "launcher.json");
@@ -229,6 +235,59 @@ public sealed class LauncherPersonalization
         lock (gate) return items.Values.FirstOrDefault(memory => memory.Alias == normalized);
     }
 
+    // MARK: - Keywords
+
+    /// <summary>The keywords as stored: split on commas, semicolons and spaces, folded like an alias, without repeats.</summary>
+    public static IReadOnlyList<string> ParseKeywords(string text) =>
+        text.Split([',', ';', ' ', '\t', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(NormalizeAlias).Where(word => word.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>Why these keywords cannot be used, or null. Empty means « remove the keywords ».</summary>
+    public static string? KeywordsProblem(string text)
+    {
+        var words = ParseKeywords(text);
+        if (words.Count > MaxKeywords) return $"Au plus {MaxKeywords} mots-clés par résultat.";
+        foreach (var word in words)
+        {
+            if (word.Length > MaxAliasLength) return $"Un mot-clé fait au plus {MaxAliasLength} caractères (« {word[..12]}… »).";
+            if (!word.All(letter => char.IsLetterOrDigit(letter) || letter is '-' or '_' or '.' or '+' or '#'))
+                return $"« {word} » : un mot-clé n’utilise que des lettres, des chiffres et - _ . + #.";
+        }
+        return null;
+    }
+
+    /// <summary>Sets or removes (empty) the row's keywords. Returns the problem when they were refused.</summary>
+    public string? SetKeywords(LauncherSeen seen, string text)
+    {
+        if (!Rememberable(seen)) return "Ce résultat ne peut pas recevoir de mots-clés.";
+        if (KeywordsProblem(text) is { } problem) return problem;
+        var words = ParseKeywords(text);
+        Change(() => Update(seen, memory => memory with { Keywords = words.Count == 0 ? null : words }));
+        return null;
+    }
+
+    /// <summary>
+    /// Rows with a keyword for what was typed: each typed word (two letters at least) starts one of the row's keywords.
+    /// A keyword typed in full comes first, then the most used rows.
+    /// </summary>
+    public IReadOnlyList<LauncherMemory> ByKeyword(string text, int max = 5)
+    {
+        var typed = ParseKeywords(text);
+        if (typed.Count == 0 || typed.Sum(word => word.Length) < 2) return [];
+        var at = now();
+        lock (gate)
+        {
+            return items.Values
+                .Where(memory => memory.Keywords is { Count: > 0 } words
+                    && typed.All(word => words.Any(keyword => keyword.StartsWith(word, StringComparison.Ordinal))))
+                .OrderByDescending(memory => typed.All(word => memory.Keywords!.Contains(word)))
+                .ThenByDescending(memory => Frecency(memory, at))
+                .ThenBy(memory => memory.Title, StringComparer.CurrentCultureIgnoreCase)
+                .Take(Math.Max(0, max))
+                .ToList();
+        }
+    }
+
     // MARK: - Shortcuts
 
     public IReadOnlyList<LauncherMemory> WithHotkeys
@@ -357,7 +416,12 @@ public sealed class LauncherPersonalization
             }
             rankByUsage = shape.RankByUsage;
             foreach (var memory in shape.Items ?? [])
-                if (memory is { Key.Length: > 0 }) items[memory.Key] = memory with { Alias = memory.Alias is { } alias ? NormalizeAlias(alias) : null };
+                if (memory is { Key.Length: > 0 })
+                    items[memory.Key] = memory with
+                    {
+                        Alias = memory.Alias is { } alias ? NormalizeAlias(alias) : null,
+                        Keywords = memory.Keywords is { Count: > 0 } words ? ParseKeywords(string.Join(' ', words)) : null,
+                    };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {

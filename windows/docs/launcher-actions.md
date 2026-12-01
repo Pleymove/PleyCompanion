@@ -27,9 +27,9 @@ Dans le menu : flèches pour choisir, Entrée pour lancer, et le champ « Recher
 | Liens rapides | Ouvrir, copier l’adresse (`Ctrl + ↵`, auparavant « Modifier »), modifier (`Ctrl + E`), favoris, supprimer |
 | Extraits | Insérer, copier, modifier, favoris, supprimer |
 | Fichiers | Ouvrir, afficher l’emplacement, copier le chemin |
-| Applications, calculs, commandes | Leur action habituelle |
+| Applications, calculs, commandes | Leur action habituelle ; une application installée (raccourci ou programme sur le disque) propose aussi « Afficher l’emplacement » et « Copier le chemin » (`Ctrl + Maj + C`), comme un fichier |
 
-## Gestion du lanceur (favoris, fréquents, alias, raccourcis)
+## Gestion du lanceur (favoris, fréquents, alias, mots-clés, raccourcis)
 
 Tout se règle depuis `Ctrl + K`, sur n’importe quel résultat (application, fichier, commande, note, lien rapide, extrait…) :
 
@@ -37,8 +37,9 @@ Tout se règle depuis `Ctrl + K`, sur n’importe quel résultat (application, f
 |---|---|
 | Ajouter aux favoris (`Ctrl + D` quand le module n’a pas ses propres favoris) | Le résultat s’affiche en tête de l’accueil, section « Favoris ». Pour les liens rapides et les extraits, `Ctrl + D` garde leur favori à eux et l’entrée s’appelle « Ajouter aux favoris du lanceur ». |
 | Définir un alias… | Un mot court (« vs ») : le taper dans le lanceur met ce résultat en premier. Accents et majuscules ignorés, un alias par résultat, jamais deux fois le même. |
+| Ajouter des mots-clés… | Jusqu’à 8 mots personnels séparés par des virgules (« impots, banque ») : taper le début de l’un d’eux (deux lettres au moins) affiche ce résultat en tête, section « Mots-clés », sous l’alias éventuel. Plusieurs résultats peuvent partager un mot ; le plus utilisé passe devant. Un champ vide les retire. |
 | Attribuer un raccourci global… | Une combinaison qui lance l’action principale depuis n’importe quelle application, lanceur fermé. Vérifiée avant l’enregistrement : il faut Alt, ou Ctrl + Maj, ou une touche F avec un modificateur ; jamais la touche Windows ; jamais Ctrl + Alt + chiffre ou E (AltGr sur un clavier français : @ # € …) ; jamais un raccourci de Windows (Alt + Tab, Alt + F4…), du lanceur (Alt + Espace, Ctrl + Espace, Ctrl + Maj + P), du marqueur d’écran (Ctrl + Alt + M) ou d’un autre résultat. Windows a le dernier mot : une combinaison déjà prise par une autre application est refusée avec un message. `Suppr` puis `Entrée` retire le raccourci. |
-| Retirer des fréquents | Oublie l’usage de ce résultat, sans toucher à ses favoris, alias ou raccourci. |
+| Retirer des fréquents | Oublie l’usage de ce résultat, sans toucher à ses favoris, alias, mots-clés ou raccourci. |
 
 - **Accueil** (lanceur ouvert sans rien taper) : « Favoris » dans l’ordre où ils ont été ajoutés, puis les cinq « Fréquents », puis les suggestions habituelles des modules.
 - **Classement selon l’usage** (activé par défaut) : parmi les résultats qui correspondent, ceux utilisés le plus souvent et le plus récemment passent devant. Une correspondance exacte du titre reste en tête et la calculatrice reste première. La commande « Classement des résultats : selon l’usage ou ordre fixe » l’active ou le désactive ; « Effacer l’historique des fréquents du lanceur » oublie tous les usages.
@@ -72,4 +73,4 @@ Pour les modules presse-papiers, calculatrice et recherche de fichiers, sans tou
 ## Vérifications
 
 - Tests Core : `LauncherActionsTests` et les tests launcher de Notes, Liens rapides et Extraits.
-- Sonde Windows `--pley-smoke-launcher-actions <dossier>` (étape « Check the launcher's action menu with real keys and clicks », artefact `windows-x64-launcher-actions`) : vraies touches et vrais clics par SendInput sur un lanceur au premier plan, magasins jetables, captures du menu, de la confirmation, de l’accueil avec favoris, des saisies d’alias et de raccourci et du volet d’aperçu à 100, 125, 150 et 200 %. La partie D vérifie l’alias, les favoris, les refus de raccourcis (Ctrl + A, AltGr, marqueur d’écran), un vrai Ctrl + Alt + J pressé lanceur fermé, une source lente et `Ctrl + Y`.
+- Sonde Windows `--pley-smoke-launcher-actions <dossier>` (étape « Check the launcher's action menu with real keys and clicks », artefact `windows-x64-launcher-actions`) : vraies touches et vrais clics par SendInput sur un lanceur au premier plan, magasins jetables, captures du menu, de la confirmation, de l’accueil avec favoris, des saisies d’alias, de mots-clés et de raccourci et du volet d’aperçu à 100, 125, 150 et 200 %. La partie D vérifie l’alias, les mots-clés, les favoris, les refus de raccourcis (Ctrl + A, AltGr, marqueur d’écran), un vrai Ctrl + Alt + J pressé lanceur fermé, une source lente et `Ctrl + Y`.

@@ -93,8 +93,9 @@ public partial class LauncherWindow : Window
     private IReadOnlyList<LauncherMenuEntry> menuEntries = [];
     private const int HomeFrequentCount = 5;
     private const int HomeFavoriteCount = 20;
+    private const int PersonalKeywordCount = 5;
 
-    private enum PromptKind { Alias, Hotkey }
+    private enum PromptKind { Alias, Keywords, Hotkey }
     private static readonly (string Name, uint Mod, uint Key)[] Bindings =
         [("Alt + Espace", 1, 32), ("Ctrl + Espace", 2, 32), ("Ctrl + Maj + P", 6, 0x50)];
 
@@ -489,7 +490,7 @@ public partial class LauncherWindow : Window
             foreach (var item in afterApplications) Add(ProviderRow(item));
             // The person's own order: ranking by use, then an alias typed exactly, or the favourites and frequents at home.
             var arranged = LauncherRanking.Arrange(rows, row => row.IsPrivate ? null : row.Id, row => row.Section, row => row.Name, query, memory);
-            var personal = query.Length == 0 ? HomeRows() : AliasRows(query);
+            var personal = query.Length == 0 ? HomeRows() : PersonalRows(query);
             if (personal.Count > 0 || !ReferenceEquals(arranged, rows))
             {
                 var shown = personal.Select(row => row.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
@@ -624,8 +625,14 @@ public partial class LauncherWindow : Window
     {
         var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
         icons.TryGetValue(path, out var icon);
-        return new(app.DisplayName, "Application", icon == null ? "\uECAA" : "",
-            Actions(app.DisplayName, new LauncherAction("Ouvrir", _ => apps.Launch(app))), icon) { Id = "apps:" + path, IconPath = path };
+        var open = new LauncherAction("Ouvrir", _ => apps.Launch(app));
+        // A shortcut or a program on disk can also be shown in Explorer or have its path copied, like a file.
+        var menu = app.Kind == DesktopAppTargetKind.PackagedApp
+            ? Actions(app.DisplayName, open)
+            : Actions(app.DisplayName, open, null,
+                new LauncherAction("Afficher l’emplacement", _ => ExplorerReveal.Select(app.Target)) { Glyph = "\uE838" },
+                new LauncherAction("Copier le chemin", invocation => invocation.CopyText(app.Target)) { Shortcut = LauncherShortcut.CopyMore });
+        return new(app.DisplayName, "Application", icon == null ? "\uECAA" : "", menu, icon) { Id = "apps:" + path, IconPath = path };
     }
 
     private static Row FileRow(LauncherFile f) =>
@@ -651,9 +658,15 @@ public partial class LauncherWindow : Window
         return home;
     }
 
-    /// <summary>The row whose alias is exactly what was typed, shown first.</summary>
-    private List<Row> AliasRows(string query) =>
-        memory.ByAlias(query) is { } named && Recall(named) is { } row ? new List<Row> { row with { Group = $"Alias « {named.Alias} »" } } : new List<Row>();
+    /// <summary>The row whose alias is exactly what was typed, then the rows with a personal keyword for it, shown first.</summary>
+    private List<Row> PersonalRows(string query)
+    {
+        var personal = new List<Row>();
+        if (memory.ByAlias(query) is { } named && Recall(named) is { } aliased) personal.Add(aliased with { Group = $"Alias « {named.Alias} »" });
+        foreach (var tagged in memory.ByKeyword(query, PersonalKeywordCount))
+            if (personal.All(row => row.Id != tagged.Key) && Recall(tagged) is { } row) personal.Add(row with { Group = "Mots-clés" });
+        return personal;
+    }
 
     /// <summary>
     /// A remembered row as it is now, found again through its source: the applications, the commands, the files, or the
@@ -743,6 +756,8 @@ public partial class LauncherWindow : Window
                 }, moduleFavorite ? LauncherShortcut.None : LauncherShortcut.Favorite, favorite ? "\uE735" : "\uE734"),
             Own(Inline(remembered?.Alias is { } alias ? $"Modifier l’alias « {alias} »…" : "Définir un alias…", () => OpenPrompt(row, PromptKind.Alias)),
                 LauncherShortcut.None, "\uE8EC"),
+            Own(Inline(remembered?.Keywords is { Count: > 0 } words ? $"Modifier les mots-clés ({string.Join(", ", words)})…" : "Ajouter des mots-clés…",
+                () => OpenPrompt(row, PromptKind.Keywords)), LauncherShortcut.None, "\uE8EC"),
             Own(Inline(remembered?.Hotkey is { } hotkey
                     ? $"Modifier le raccourci global ({hotkey.Label}{(hotkeyIds.ContainsKey(id) ? "" : ", indisponible")})…"
                     : "Attribuer un raccourci global…", () => OpenPrompt(row, PromptKind.Hotkey)),
@@ -789,6 +804,17 @@ public partial class LauncherWindow : Window
             ActionFilter.SelectAll();
             ActionMessage.Text = "Tapez cet alias dans le lanceur pour trouver ce résultat en premier. Entrée enregistre, un champ vide retire l’alias.";
             System.Windows.Automation.AutomationProperties.SetName(ActionFilter, "Alias");
+        }
+        else if (kind == PromptKind.Keywords)
+        {
+            ActionTitle.Text = $"Mots-clés de « {row.Name} »";
+            ActionFilter.IsReadOnly = false;
+            ActionFilterHint.Text = "Par exemple « impots, banque »";
+            ActionFilter.Text = remembered?.Keywords is { } words ? string.Join(", ", words) : "";
+            ActionFilter.SelectAll();
+            ActionMessage.Text = $"Tapez le début d’un de ces mots dans le lanceur pour retrouver ce résultat. Jusqu’à {LauncherPersonalization.MaxKeywords} mots, "
+                + "séparés par des virgules ; plusieurs résultats peuvent partager un mot. Entrée enregistre, un champ vide les retire.";
+            System.Windows.Automation.AutomationProperties.SetName(ActionFilter, "Mots-clés");
         }
         else
         {
@@ -844,6 +870,16 @@ public partial class LauncherWindow : Window
             if (memory.SetAlias(Seen(row), typed) is { } problem) { PromptProblem(problem); return; }
             var alias = LauncherPersonalization.NormalizeAlias(typed);
             Saved(alias.Length == 0 ? "Alias retiré." : $"Alias « {alias} » enregistré : tapez-le dans le lanceur.");
+            return;
+        }
+        if (kind == PromptKind.Keywords)
+        {
+            if (key != Key.Enter || modifiers != ModifierKeys.None) return;
+            e.Handled = true;
+            var typed = ActionFilter.Text;
+            if (memory.SetKeywords(Seen(row), typed) is { } problem) { PromptProblem(problem); return; }
+            var words = LauncherPersonalization.ParseKeywords(typed);
+            Saved(words.Count == 0 ? "Mots-clés retirés." : $"Mots-clés enregistrés : {string.Join(", ", words)}.");
             return;
         }
 
