@@ -31,7 +31,7 @@ public static class MarkdownEditing
         if (start >= marker.Length && start + length + marker.Length <= text.Length
             && text.AsSpan(start - marker.Length, marker.Length).SequenceEqual(marker)
             && text.AsSpan(start + length, marker.Length).SequenceEqual(marker)
-            && !(marker == "*" && IsBoldEdge(text, start - 1, start + length)))
+            && !(marker == "*" && IsBoldEdge(text, start - marker.Length - 1, start + length)))
         {
             var unwrapped = text.Remove(start + length, marker.Length).Remove(start - marker.Length, marker.Length);
             return new MarkdownEdit(unwrapped, start - marker.Length, length);
@@ -209,6 +209,8 @@ public static class MarkdownEditing
         }
     }
 
+    /// <summary>True when one more « * » sits just outside the single « * » delimiters (before the opening one at
+    /// <paramref name="before"/>, or after the closing one at <paramref name="after"/>): the text is bold, not italic.</summary>
     private static bool IsBoldEdge(string text, int before, int after) =>
         (before >= 0 && text[before] == '*') || (after + 1 < text.Length && text[after + 1] == '*');
 

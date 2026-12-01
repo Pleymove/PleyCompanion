@@ -25,6 +25,12 @@ public sealed class MarkdownEditingTests
         Assert.Equal(new MarkdownEdit("du `` frais", 4, 0), empty);
         // Italic inside bold is not mistaken for bold's edge.
         Assert.Equal("***pain***", MarkdownEditing.ToggleInline("**pain**", 2, 4, "*").Text);
+        // Italic back and forth with the selection the first call returns (Codex review).
+        var italic = MarkdownEditing.ToggleInline("du pain frais", 3, 4, "*");
+        Assert.Equal(new MarkdownEdit("du *pain* frais", 4, 4), italic);
+        Assert.Equal(new MarkdownEdit("du pain frais", 3, 4), MarkdownEditing.ToggleInline(italic.Text, italic.SelectionStart, italic.SelectionLength, "*"));
+        var atStart = MarkdownEditing.ToggleInline("pain", 0, 4, "*");
+        Assert.Equal("pain", MarkdownEditing.ToggleInline(atStart.Text, atStart.SelectionStart, atStart.SelectionLength, "*").Text);
     }
 
     [Fact]

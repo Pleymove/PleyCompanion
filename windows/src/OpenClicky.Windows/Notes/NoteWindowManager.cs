@@ -116,15 +116,24 @@ internal sealed class NoteWindowManager : INoteWindows, IDisposable
             OverwritePrompt = true,
         };
         if (dialog.ShowDialog(owner) != true) return;
+        _ = WriteExportAsync(dialog.FileName, NoteExport.Content(note, format), format, owner);
+    }
+
+    /// <summary>
+    /// Writes the exported file off the UI thread (a slow network share must not freeze the notes or the launcher), then
+    /// comes back to the dispatcher only to show the result. Every failure is caught here: the task is never left unobserved.
+    /// </summary>
+    private static async Task WriteExportAsync(string path, string content, NoteExportFormat format, NoteWindow? owner)
+    {
         try
         {
-            File.WriteAllText(dialog.FileName, NoteExport.Content(note, format), new System.Text.UTF8Encoding(false));
-            owner?.Notify($"Exportée : {Path.GetFileName(dialog.FileName)}");
+            await Task.Run(() => File.WriteAllText(path, content, new System.Text.UTF8Encoding(false)));
+            if (owner is { IsVisible: true }) owner.Notify($"Exportée : {Path.GetFileName(path)}");
             AppLog.Write($"notes: exported as {format}");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error)
         {
-            owner?.Notify("L’export a échoué : le fichier n’a pas pu être écrit.");
+            if (owner is { IsVisible: true }) owner.Notify("L’export a échoué : le fichier n’a pas pu être écrit.");
             AppLog.Write($"notes: export failed: {error.GetType().Name}");
         }
     }
