@@ -173,9 +173,24 @@ public sealed class ClipHistoryStoreTests
         Assert.Equal(ClipStoreProblem.NewerFormat, store.Problem);
         Assert.True(store.IsReadOnly);
         Assert.Equal(id, Assert.Single(store.Items).Id);
-        store.Add(Text("y"), Settings());
+        Assert.Throws<InvalidOperationException>(() => store.Add(Text("y"), Settings()));
+        Assert.False(store.Delete(id));
+        Assert.Equal(0, store.Clear());
+        Assert.Equal(0, store.Prune(Settings(retentionDays: 1)));
         Assert.False(store.Save());
         Assert.Equal(0, storage.IndexWrites);
+    }
+
+    [Fact]
+    public void ImagesOfAListSetAsideAreKept()
+    {
+        var image = Guid.NewGuid();
+        storage.WriteImage(image, [1]);
+        storage.Index = Encoding.UTF8.GetBytes("abîmé");
+        var store = NewStore();
+        store.Load();
+        store.RemoveOrphanImages();
+        Assert.NotNull(storage.ReadImage(image));
     }
 
     [Fact]

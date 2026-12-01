@@ -134,6 +134,8 @@ public sealed class ClipHistoryStore
     /// </summary>
     public ClipItem Add(ClipCapture capture, ClipHistorySettings settings, byte[]? thumbnailPng = null)
     {
+        // A read-only history (a newer version's, or an unreadable one kept aside) is never changed, not even its images.
+        if (IsReadOnly) throw new InvalidOperationException("The clipboard history is read-only.");
         var fingerprint = capture.Fingerprint();
         var at = now();
         ClipItem kept;
@@ -205,6 +207,7 @@ public sealed class ClipHistoryStore
     /// <summary>Removes what is past the retention or the limits (at start, when the settings change, once an hour).</summary>
     public int Prune(ClipHistorySettings settings)
     {
+        if (IsReadOnly) return 0;
         var removed = ApplyLimits(settings);
         DeleteImages(removed);
         if (removed.Count > 0) Changed?.Invoke();
@@ -213,6 +216,7 @@ public sealed class ClipHistoryStore
 
     public bool SetPinned(Guid id, bool pinned)
     {
+        if (IsReadOnly) return false;
         lock (gate)
         {
             var index = items.FindIndex(item => item.Id == id);
@@ -226,6 +230,7 @@ public sealed class ClipHistoryStore
 
     public bool Delete(Guid id)
     {
+        if (IsReadOnly) return false;
         ClipItem? removed;
         lock (gate)
         {
@@ -242,6 +247,7 @@ public sealed class ClipHistoryStore
     /// <summary>Empties the history; pinned copies too unless <paramref name="keepPinned"/>. Returns how many went.</summary>
     public int Clear(bool keepPinned = false)
     {
+        if (IsReadOnly) return 0;
         List<ClipItem> removed;
         lock (gate)
         {
@@ -259,6 +265,8 @@ public sealed class ClipHistoryStore
     /// <summary>Removes image files no item refers to (left by a crash between two writes).</summary>
     public void RemoveOrphanImages()
     {
+        // Only for a list read as it is: a newer version's images, or those of a list set aside, are kept.
+        if (Problem != ClipStoreProblem.None) return;
         HashSet<Guid> known;
         lock (gate) known = items.Where(item => item.Kind == ClipKind.Image).Select(item => item.Id).ToHashSet();
         try

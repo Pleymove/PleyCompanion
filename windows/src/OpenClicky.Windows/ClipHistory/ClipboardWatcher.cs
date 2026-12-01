@@ -156,6 +156,7 @@ internal sealed class ClipboardWatcher : IDisposable
         lastSequence = sequence;
 
         var current = settings();
+        if (store.IsReadOnly) return (ClipSkipReason.Disabled, null);
         var (context, sourceName) = Context();
         var screen = screenExcludedApps();
         var source = ClipCapturePolicy.DecideSource(context, current, screen);
