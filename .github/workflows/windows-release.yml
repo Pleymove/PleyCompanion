@@ -18,11 +18,101 @@ on:
         description: 'Optional version (X.Y.Z or X.Y.Z-tag.N); defaults to windows/Directory.Build.props'
         type: string
         required: false
+      complet:
+        description: 'Toutes les captures, mesures et démonstrations (validation complète de release)'
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
+env:
+  # 0.12.10 as merged on main (PR #14): the installed version of the upgrade test and the « before » of every
+  # before/after capture. Update it here only, with -ExpectedBaselineVersion, when the baseline moves.
+  PLEY_BASELINE_COMMIT: b259846a12c09df5531094e86ae5152bbd8c26ba
+
 jobs:
+  # Which slow capture and measurement steps of windows-client this run needs (docs/gouvernance-github.md, section 6).
+  # Every functional, security, installation, upgrade and update check always runs. Only the before/after
+  # captures, measurements and demonstrations of a component are skipped, on a pull request that changes
+  # neither that component nor anything they all depend on. A pull request that changes the version
+  # (windows/Directory.Build.props), such as the integration pull request a beta is prepared from, a run on
+  # main and a manual run with « complet » run everything.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      launcher: ${{ steps.decide.outputs.launcher }}
+      cursor: ${{ steps.decide.outputs.cursor }}
+      island: ${{ steps.decide.outputs.island }}
+      settings: ${{ steps.decide.outputs.settings }}
+      baseline_probes: ${{ steps.decide.outputs.baseline_probes }}
+    steps:
+      - name: Decide which captures and measurements to run
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          FULL: ${{ github.event_name != 'workflow_dispatch' || inputs.complet }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          all() { for name in launcher cursor island settings; do printf -v "$name" '%s' "$1"; done; }
+          reason=""
+          if [ "$EVENT" != pull_request ]; then
+            if [ "$FULL" = true ]; then all true; reason="run $EVENT complet"; else all false; reason="lancement manuel sans « complet »"; fi
+          else
+            files=""
+            count=0
+            page=1
+            while :; do
+              batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" --jq '.[] | .filename, (.previous_filename // empty)')
+              [ -z "$batch" ] && break
+              files+="$batch"$'\n'
+              count=$((count + $(printf '%s\n' "$batch" | wc -l)))
+              page=$((page + 1))
+            done
+            has() { grep -qE "$1" <<<"$files"; }
+            W='^windows/src/OpenClicky\.Windows/'
+            C='^windows/src/OpenClicky\.Core/'
+            # GitHub lists at most 3000 files: beyond that, run everything.
+            if [ "$count" -ge 3000 ] || has '^(\.github/workflows/windows-release\.yml|windows/Directory\.Build\.props|windows/global\.json)$' \
+               || has "${W}(OpenClicky\.Windows\.csproj|packages\.lock\.json|App\.xaml(\.cs)?)$" || has "${W}Theme/"; then
+              all true
+              reason="workflow, version, SDK, dépendances ou thème modifiés"
+            else
+              all false
+              has "${W}Launcher/|${C}Launcher/|^windows/scripts/compare-launcher\.ps1$" && launcher=true
+              has "${W}(Overlay|Orb)/|${C}(Pointing|Companion)/|^windows/scripts/(compare-cursor\.ps1|cursor-demos\.py)$" && cursor=true
+              has "${W}Island/|${C}(Pointing|Companion|Shortcuts)/" && island=true
+              has "${W}MainWindow/|${C}(Settings|Configuration)/" && settings=true
+              reason="selon les fichiers de la PR"
+            fi
+          fi
+          baseline_probes=false
+          if [ "$launcher" = true ] || [ "$cursor" = true ] || [ "$settings" = true ]; then baseline_probes=true; fi
+          label() { if [ "$1" = true ]; then echo "exécutées"; else echo "ignorées (composant inchangé)"; fi; }
+          {
+            echo "launcher=$launcher"; echo "cursor=$cursor"; echo "island=$island"; echo "settings=$settings"
+            echo "baseline_probes=$baseline_probes"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Captures, mesures et démonstrations ($reason)"
+            echo "Tests fonctionnels, sécurité, installation, mise à niveau et mises à jour : toujours exécutés."
+            echo "| Composant | Captures et mesures avant/après |"
+            echo "| --- | --- |"
+            echo "| Launcher | $(label "$launcher") |"
+            echo "| Curseur (mesures, démonstrations) | $(label "$cursor") |"
+            echo "| Encoche | $(label "$island") |"
+            echo "| Paramètres | $(label "$settings") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
   windows-client:
     runs-on: windows-2025
     timeout-minutes: 30
@@ -103,7 +193,7 @@ jobs:
         run: |
           $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
           # 0.12.10, as merged on main (PR #14) and published with the Stable and Beta channels.
-          git worktree add --detach $baseline b259846a12c09df5531094e86ae5152bbd8c26ba
+          git worktree add --detach $baseline $env:PLEY_BASELINE_COMMIT
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
               -ExpectedBaselineVersion '0.12.10.0' -ExpectedVersion '0.13.0.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
@@ -129,49 +219,6 @@ jobs:
             throw 'The public build did not keep to the GitHub feed.'
           }
           if ($run.ExitCode -notin 0, 10, 20) { throw "Unexpected exit code $($run.ExitCode)." }
-
-      - name: Capture and compare the 0.12.10 and 0.13.0 launchers
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 5
-        run: |
-          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          # The baseline was packaged by the upgrade step. Replace only its probes with the
-          # identical new harnesses, then rebuild to a separate directory for a fair comparison.
-          Copy-Item 'src/OpenClicky.Windows/Launcher/LauncherProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Launcher/LauncherProbe.cs')
-          # 0.13.0: the pointer probe too, and its flag in the baseline's entry point.
-          Copy-Item 'src/OpenClicky.Windows/Overlay/CursorProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Overlay/CursorProbe.cs')
-          $entry = Join-Path $baseline 'windows/src/OpenClicky.Windows/Program.cs'
-          $launcherFlag = '        if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);'
-          $source = Get-Content $entry -Raw
-          if (!$source.Contains($launcherFlag)) { throw 'The baseline entry point changed; cannot add the cursor probe flag.' }
-          $source.Replace($launcherFlag, $launcherFlag + "`n" + '        if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);') | Set-Content $entry -NoNewline
-          # Copy-Item preserves timestamps: clean prevents reuse of the old compiled probe.
-          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
-          $probePublish = Join-Path $baseline 'windows/probe-publish'
-          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $probePublish
-          $before = Join-Path $probePublish 'PleyCompanion.exe'
-          $after = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
-          $folder = Join-Path $env:RUNNER_TEMP 'launcher-probe'
-          foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
-            $output = Join-Path $folder $revision.Name
-            $process = Start-Process $revision.App -Wait -PassThru -ArgumentList @('--pley-smoke-launcher', ('"{0}"' -f $output))
-            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
-            Get-Content "$output/timings.txt"
-          }
-          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0'
-          Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        with:
-          name: windows-x64-launcher
-          path: |
-            ${{ runner.temp }}/launcher-probe/**/*.png
-            ${{ runner.temp }}/launcher-probe/**/metrics.json
-            ${{ runner.temp }}/launcher-probe/**/timings.txt
-            ${{ runner.temp }}/launcher-probe/**/error.txt
-            ${{ runner.temp }}/launcher-probe/comparison.md
-          if-no-files-found: error
 
       - name: Check Pley Notes and capture its windows
         id: notes-probe
@@ -263,150 +310,6 @@ jobs:
         with:
           name: windows-x64-launcher-actions
           path: ${{ runner.temp }}/launcher-actions-probe/**
-          if-no-files-found: warn
-
-      - name: Capture and measure the 0.12.10 and 0.13.0 pointers
-        id: cursor-probe
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 14
-        run: |
-          # The same pointer probe in both builds (the baseline rebuilt by the launcher step): every state
-          # captured at four DPI, idle and moving CPU, UI-thread work in flight, memory after 50 flights.
-          $before = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline/windows/probe-publish/PleyCompanion.exe'
-          $after = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path
-          $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
-          foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
-            $output = Join-Path $folder $revision.Name
-            $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-cursor', ('"{0}"' -f $output))
-            if (!$process.WaitForExit(480000)) { Stop-Process -Id $process.Id -Force; throw "Cursor probe timed out: $($revision.Name)" }
-            if (Test-Path "$output/timings.txt") { Get-Content "$output/timings.txt" }
-            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Cursor probe failed: $($revision.Name)" }
-          }
-          try { ./scripts/compare-cursor.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0' }
-          finally { if (Test-Path "$folder/comparison.md") { Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY } }
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
-        with:
-          name: windows-x64-cursor
-          path: |
-            ${{ runner.temp }}/cursor-probe/**/*.png
-            ${{ runner.temp }}/cursor-probe/**/metrics.json
-            ${{ runner.temp }}/cursor-probe/**/timings.txt
-            ${{ runner.temp }}/cursor-probe/**/error.txt
-            ${{ runner.temp }}/cursor-probe/comparison.md
-            ${{ runner.temp }}/cursor-probe/*/demos/error.txt
-          if-no-files-found: warn
-
-      - name: Encode the pointer demonstrations
-        id: cursor-demos
-        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
-        timeout-minutes: 15
-        run: |
-          # The probe's recorded frames (the real WPF rendering) over a mock desktop: MP4, GIF and strips.
-          python -m pip install --disable-pip-version-check --quiet pillow imageio-ffmpeg
-          $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
-          python -I -X utf8 scripts/cursor-demos.py --out (Join-Path $env:RUNNER_TEMP 'cursor-demos') `
-            --run "before=$folder/before/demos" --label 'before=Avant · 0.12.10' `
-            --run "after=$folder/after/demos" --label 'after=Après · nouveau curseur' --log-strips after
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.cursor-demos.outcome == 'success' || steps.cursor-demos.outcome == 'failure') }}
-        with:
-          name: windows-x64-cursor-demos
-          path: |
-            ${{ runner.temp }}/cursor-demos/**/*.mp4
-            ${{ runner.temp }}/cursor-demos/**/*.gif
-            ${{ runner.temp }}/cursor-demos/**/*.png
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
-        with:
-          # The raw recordings, to re-encode the demonstrations elsewhere; kept briefly.
-          name: windows-x64-cursor-frames
-          path: |
-            ${{ runner.temp }}/cursor-probe/*/demos/**
-          retention-days: 5
-          if-no-files-found: ignore
-
-      - name: Capture and measure the 0.12.10 and 0.13.1 islands
-        id: island-probe
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 16
-        run: |
-          # The same island probe in both builds: the baseline gets this probe and its flag, and is
-          # published to a folder of its own so the launcher, pointer and settings steps keep theirs.
-          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          Copy-Item 'src/OpenClicky.Windows/Island/IslandProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Island/IslandProbe.cs')
-          $entry = Join-Path $baseline 'windows/src/OpenClicky.Windows/Program.cs'
-          $launcherFlag = '        if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);'
-          $source = Get-Content $entry -Raw
-          if (!$source.Contains($launcherFlag)) { throw 'The baseline entry point changed; cannot add the island probe flag.' }
-          $source.Replace($launcherFlag, $launcherFlag + "`n" + '        if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);') | Set-Content $entry -NoNewline
-          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
-          $islandPublish = Join-Path $baseline 'windows/island-probe-publish'
-          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $islandPublish
-          $folder = Join-Path $env:RUNNER_TEMP 'island-probe'
-          $revisions = @(
-            @{ Name = 'before'; Title = 'Avant · 0.12.10'; App = (Join-Path $islandPublish 'PleyCompanion.exe') },
-            @{ Name = 'after'; Title = 'Après · 0.13.1'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
-          )
-          '### Encoche' >> $env:GITHUB_STEP_SUMMARY
-          $failed = @()
-          foreach ($revision in $revisions) {
-            $output = Join-Path $folder $revision.Name
-            $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-island', ('"{0}"' -f $output))
-            if (!$process.WaitForExit(360000)) { Stop-Process -Id $process.Id -Force; $failed += "$($revision.Name): timed out"; continue }
-            "#### $($revision.Title) (exit $($process.ExitCode), $(@(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG)" >> $env:GITHUB_STEP_SUMMARY
-            Get-Content "$output/results.txt" -ErrorAction Continue
-            Get-Content "$output/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
-            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; $failed += "$($revision.Name): exit $($process.ExitCode)" }
-          }
-          # The baseline is a reference only; this build must pass every check.
-          if ($failed | Where-Object { $_ -like 'after*' }) { throw "Island probe failed: $($failed -join '; ')" }
-          if ($failed) { Write-Warning "Baseline island probe: $($failed -join '; ')" }
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.island-probe.outcome == 'success' || steps.island-probe.outcome == 'failure') }}
-        with:
-          name: windows-x64-island
-          path: |
-            ${{ runner.temp }}/island-probe/**/*.png
-            ${{ runner.temp }}/island-probe/**/metrics.json
-            ${{ runner.temp }}/island-probe/**/results.txt
-            ${{ runner.temp }}/island-probe/**/error.txt
-          if-no-files-found: warn
-
-      - name: Capture the 0.12.10 and 0.13.0 settings windows
-        id: settings-shots
-        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
-        timeout-minutes: 8
-        run: |
-          # The same window demo (seeded throwaway profile, every page in light then dark) from both builds.
-          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
-          $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
-          $revisions = @(
-            @{ Name = 'before-0.12.10'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
-            @{ Name = 'after-0.13.0'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
-          )
-          $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
-          foreach ($revision in $revisions) {
-            $output = Join-Path $folder $revision.Name
-            $process = Start-Process $revision.App -PassThru -ArgumentList @('--openclicky-window-demo', '--shots', ('"{0}"' -f $output))
-            if (!$process.WaitForExit(300000)) { Stop-Process -Id $process.Id; throw "Window demo timed out: $($revision.Name)" }
-            $count = @(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count
-            "$($revision.Name): exit $($process.ExitCode), $count PNG"
-            if ($process.ExitCode -ne 0 -or $count -lt 10) { throw "Window demo failed: $($revision.Name)" }
-            $summary += "| $($revision.Name) | $count |"
-          }
-          $summary >> $env:GITHUB_STEP_SUMMARY
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.settings-shots.outcome == 'success' || steps.settings-shots.outcome == 'failure') }}
-        with:
-          name: windows-x64-settings
-          path: ${{ runner.temp }}/settings-shots/**/*.png
           if-no-files-found: warn
 
       - name: Stress the settings navigation (the 0.12.8 freeze)
@@ -507,6 +410,224 @@ jobs:
             ${{ runner.temp }}/piper-fr.wav
             ${{ runner.temp }}/pocket-estelle-fr.wav
             ${{ runner.temp }}/windows-x64-clipboard.txt
+          if-no-files-found: warn
+
+  # The before/after captures, measurements and demonstrations (launcher, pointer, island, settings window), moved out
+  # of windows-client so that they run in parallel with it, and only for the components a pull request changes (see
+  # the changes job). Every check in these steps still fails this job, and so the run and windows-required.
+  windows-visual:
+    needs: changes
+    if: ${{ needs.changes.outputs.baseline_probes == 'true' || needs.changes.outputs.island == 'true' }}
+    runs-on: windows-2025
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Package this version and the 0.12.10 baseline
+        id: package
+        env:
+          PLEY_BUILD_VERSION: ${{ inputs.version }}
+        run: |
+          ./installer/build-release.ps1 -Version $env:PLEY_BUILD_VERSION
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          git worktree add --detach $baseline $env:PLEY_BASELINE_COMMIT
+          & (Join-Path $baseline 'windows/installer/build-release.ps1')
+
+      - name: Capture and compare the 0.12.10 and 0.13.0 launchers
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.baseline_probes == 'true' }}
+        timeout-minutes: 5
+        run: |
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          # The baseline was packaged by the first step of this job. Replace only its probes with the
+          # identical new harnesses, then rebuild to a separate directory for a fair comparison.
+          Copy-Item 'src/OpenClicky.Windows/Launcher/LauncherProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Launcher/LauncherProbe.cs')
+          # 0.13.0: the pointer probe too, and its flag in the baseline's entry point.
+          Copy-Item 'src/OpenClicky.Windows/Overlay/CursorProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Overlay/CursorProbe.cs')
+          $entry = Join-Path $baseline 'windows/src/OpenClicky.Windows/Program.cs'
+          $launcherFlag = '        if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);'
+          $source = Get-Content $entry -Raw
+          if (!$source.Contains($launcherFlag)) { throw 'The baseline entry point changed; cannot add the cursor probe flag.' }
+          $source.Replace($launcherFlag, $launcherFlag + "`n" + '        if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);') | Set-Content $entry -NoNewline
+          # Copy-Item preserves timestamps: clean prevents reuse of the old compiled probe.
+          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
+          $probePublish = Join-Path $baseline 'windows/probe-publish'
+          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $probePublish
+          $before = Join-Path $probePublish 'PleyCompanion.exe'
+          $after = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
+          $folder = Join-Path $env:RUNNER_TEMP 'launcher-probe'
+          foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -Wait -PassThru -ArgumentList @('--pley-smoke-launcher', ('"{0}"' -f $output))
+            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Launcher probe failed: $($revision.Name)" }
+            Get-Content "$output/timings.txt"
+          }
+          ./scripts/compare-launcher.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0'
+          Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.baseline_probes == 'true' }}
+        with:
+          name: windows-x64-launcher
+          path: |
+            ${{ runner.temp }}/launcher-probe/**/*.png
+            ${{ runner.temp }}/launcher-probe/**/metrics.json
+            ${{ runner.temp }}/launcher-probe/**/timings.txt
+            ${{ runner.temp }}/launcher-probe/**/error.txt
+            ${{ runner.temp }}/launcher-probe/comparison.md
+          if-no-files-found: error
+
+      - name: Capture and measure the 0.12.10 and 0.13.0 pointers
+        id: cursor-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.cursor == 'true' }}
+        timeout-minutes: 14
+        run: |
+          # The same pointer probe in both builds (the baseline rebuilt by the launcher step): every state
+          # captured at four DPI, idle and moving CPU, UI-thread work in flight, memory after 50 flights.
+          $before = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline/windows/probe-publish/PleyCompanion.exe'
+          $after = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path
+          $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
+          foreach ($revision in @(@{Name='before'; App=$before}, @{Name='after'; App=$after})) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-cursor', ('"{0}"' -f $output))
+            if (!$process.WaitForExit(480000)) { Stop-Process -Id $process.Id -Force; throw "Cursor probe timed out: $($revision.Name)" }
+            if (Test-Path "$output/timings.txt") { Get-Content "$output/timings.txt" }
+            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Cursor probe failed: $($revision.Name)" }
+          }
+          try { ./scripts/compare-cursor.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0' }
+          finally { if (Test-Path "$folder/comparison.md") { Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY } }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-cursor
+          path: |
+            ${{ runner.temp }}/cursor-probe/**/*.png
+            ${{ runner.temp }}/cursor-probe/**/metrics.json
+            ${{ runner.temp }}/cursor-probe/**/timings.txt
+            ${{ runner.temp }}/cursor-probe/**/error.txt
+            ${{ runner.temp }}/cursor-probe/comparison.md
+            ${{ runner.temp }}/cursor-probe/*/demos/error.txt
+          if-no-files-found: warn
+
+      - name: Encode the pointer demonstrations
+        id: cursor-demos
+        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
+        timeout-minutes: 15
+        run: |
+          # The probe's recorded frames (the real WPF rendering) over a mock desktop: MP4, GIF and strips.
+          python -m pip install --disable-pip-version-check --quiet pillow imageio-ffmpeg
+          $folder = Join-Path $env:RUNNER_TEMP 'cursor-probe'
+          python -I -X utf8 scripts/cursor-demos.py --out (Join-Path $env:RUNNER_TEMP 'cursor-demos') `
+            --run "before=$folder/before/demos" --label 'before=Avant · 0.12.10' `
+            --run "after=$folder/after/demos" --label 'after=Après · nouveau curseur' --log-strips after
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.cursor-demos.outcome == 'success' || steps.cursor-demos.outcome == 'failure') }}
+        with:
+          name: windows-x64-cursor-demos
+          path: |
+            ${{ runner.temp }}/cursor-demos/**/*.mp4
+            ${{ runner.temp }}/cursor-demos/**/*.gif
+            ${{ runner.temp }}/cursor-demos/**/*.png
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.cursor-probe.outcome == 'success' || steps.cursor-probe.outcome == 'failure') }}
+        with:
+          # The raw recordings, to re-encode the demonstrations elsewhere; kept briefly.
+          name: windows-x64-cursor-frames
+          path: |
+            ${{ runner.temp }}/cursor-probe/*/demos/**
+          retention-days: 5
+          if-no-files-found: ignore
+
+      - name: Capture and measure the 0.12.10 and 0.13.1 islands
+        id: island-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.island == 'true' }}
+        timeout-minutes: 16
+        run: |
+          # The same island probe in both builds: the baseline gets this probe and its flag, and is
+          # published to a folder of its own so the launcher, pointer and settings steps keep theirs.
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          Copy-Item 'src/OpenClicky.Windows/Island/IslandProbe.cs' (Join-Path $baseline 'windows/src/OpenClicky.Windows/Island/IslandProbe.cs')
+          $entry = Join-Path $baseline 'windows/src/OpenClicky.Windows/Program.cs'
+          $launcherFlag = '        if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);'
+          $source = Get-Content $entry -Raw
+          if (!$source.Contains($launcherFlag)) { throw 'The baseline entry point changed; cannot add the island probe flag.' }
+          $source.Replace($launcherFlag, $launcherFlag + "`n" + '        if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);') | Set-Content $entry -NoNewline
+          dotnet clean (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64
+          $islandPublish = Join-Path $baseline 'windows/island-probe-publish'
+          dotnet publish (Join-Path $baseline 'windows/src/OpenClicky.Windows/OpenClicky.Windows.csproj') -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $islandPublish
+          $folder = Join-Path $env:RUNNER_TEMP 'island-probe'
+          $revisions = @(
+            @{ Name = 'before'; Title = 'Avant · 0.12.10'; App = (Join-Path $islandPublish 'PleyCompanion.exe') },
+            @{ Name = 'after'; Title = 'Après · 0.13.1'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+          )
+          '### Encoche' >> $env:GITHUB_STEP_SUMMARY
+          $failed = @()
+          foreach ($revision in $revisions) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -PassThru -ArgumentList @('--pley-smoke-island', ('"{0}"' -f $output))
+            if (!$process.WaitForExit(360000)) { Stop-Process -Id $process.Id -Force; $failed += "$($revision.Name): timed out"; continue }
+            "#### $($revision.Title) (exit $($process.ExitCode), $(@(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG)" >> $env:GITHUB_STEP_SUMMARY
+            Get-Content "$output/results.txt" -ErrorAction Continue
+            Get-Content "$output/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+            if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; $failed += "$($revision.Name): exit $($process.ExitCode)" }
+          }
+          # The baseline is a reference only; this build must pass every check.
+          if ($failed | Where-Object { $_ -like 'after*' }) { throw "Island probe failed: $($failed -join '; ')" }
+          if ($failed) { Write-Warning "Baseline island probe: $($failed -join '; ')" }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.island-probe.outcome == 'success' || steps.island-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-island
+          path: |
+            ${{ runner.temp }}/island-probe/**/*.png
+            ${{ runner.temp }}/island-probe/**/metrics.json
+            ${{ runner.temp }}/island-probe/**/results.txt
+            ${{ runner.temp }}/island-probe/**/error.txt
+          if-no-files-found: warn
+
+      - name: Capture the 0.12.10 and 0.13.0 settings windows
+        id: settings-shots
+        if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.settings == 'true' }}
+        timeout-minutes: 8
+        run: |
+          # The same window demo (seeded throwaway profile, every page in light then dark) from both builds.
+          $baseline = Join-Path $env:RUNNER_TEMP 'pley-launcher-baseline'
+          $folder = Join-Path $env:RUNNER_TEMP 'settings-shots'
+          $revisions = @(
+            @{ Name = 'before-0.12.10'; App = (Join-Path $baseline 'windows/probe-publish/PleyCompanion.exe') },
+            @{ Name = 'after-0.13.0'; App = (Resolve-Path 'publish/win-x64/PleyCompanion.exe').Path }
+          )
+          $summary = @('### Settings window captures', '', '| Build | PNG files |', '| --- | ---: |')
+          foreach ($revision in $revisions) {
+            $output = Join-Path $folder $revision.Name
+            $process = Start-Process $revision.App -PassThru -ArgumentList @('--openclicky-window-demo', '--shots', ('"{0}"' -f $output))
+            if (!$process.WaitForExit(300000)) { Stop-Process -Id $process.Id; throw "Window demo timed out: $($revision.Name)" }
+            $count = @(Get-ChildItem -Path $output -Filter '*.png' -ErrorAction SilentlyContinue).Count
+            "$($revision.Name): exit $($process.ExitCode), $count PNG"
+            if ($process.ExitCode -ne 0 -or $count -lt 10) { throw "Window demo failed: $($revision.Name)" }
+            $summary += "| $($revision.Name) | $count |"
+          }
+          $summary >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.settings-shots.outcome == 'success' || steps.settings-shots.outcome == 'failure') }}
+        with:
+          name: windows-x64-settings
+          path: ${{ runner.temp }}/settings-shots/**/*.png
           if-no-files-found: warn
 
   drawstage-video:

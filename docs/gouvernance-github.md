@@ -151,3 +151,33 @@ Fichier `ruleset-main.json` (étape 2) :
 ```
 
 `integration_id: 15368` est l’application GitHub Actions (vérifiée sur les vérifications de `main`). Après chaque étape, l’agent vérifie le résultat par l’API (`rules/branches/main`) et le rapporte à Pierre.
+
+## 6. CI Windows : contrôles obligatoires et captures selon les composants
+
+Décidé dans la mission de nuit du 1er décembre 2026 (section 7 de la demande de Pierre). Avant ce changement, `windows-client` durait environ 21 minutes sur chaque PR Windows, près de sa limite de 30 minutes. Environ 13 de ces minutes servaient aux captures avant/après : 6,5 min pour le curseur, 1,3 pour ses démonstrations, 2,2 pour l’encoche, 2,3 pour les paramètres et 0,6 pour le launcher.
+
+| Job | Contenu | Quand |
+|---|---|---|
+| `windows-client` | Build, tests Core, installateur et SHA-256, mise à niveau depuis 0.12.10, flux public GitHub, sondes Notes, liens rapides, extraits, Ctrl + K, stress de navigation des paramètres, voix française, presse-papiers, pointage | **Toujours** |
+| `windows-update`, `windows-update-channels`, `windows-upgrade-from-beta` | Vraie mise à jour, canaux Stable et Bêta, mise à niveau depuis la dernière bêta | **Toujours** |
+| `drawstage-sandbox`, `drawstage-video`, `pocket-french-probe` | Confinement du dessin, vrai export vidéo, voix Pocket | **Toujours** |
+| `changes` (Ubuntu, quelques secondes) | Lit les fichiers de la PR et décide quelles captures lancer, avec un tableau dans le résumé du run | Toujours |
+| `windows-visual` | Captures et mesures avant/après du launcher, du curseur (avec ses démonstrations), de l’encoche et des paramètres, **en parallèle** de `windows-client` | Pour chaque composant modifié |
+
+Règles de `changes` :
+
+- **Tout** tourne si la PR modifie le workflow, la version (`windows/Directory.Build.props`), le SDK, le projet WPF, ses dépendances verrouillées, `App.xaml` ou le thème. C’est le cas de la PR d’intégration d’où partent les bêtas, car sa version diffère de `main`. Tout tourne aussi sur `main` et lors d’un lancement manuel avec « complet » (coché par défaut).
+- Sinon, chaque composant est capturé seulement si ses fichiers changent :
+  - launcher : `Launcher/` (Windows et Core) ;
+  - curseur : `Overlay/`, `Orb/`, Core `Pointing/` et `Companion/` ;
+  - encoche : `Island/`, Core `Pointing/`, `Companion/` et `Shortcuts/` ;
+  - paramètres : `MainWindow/`, Core `Settings/` et `Configuration/`.
+- Une étape lancée qui échoue fait toujours échouer le run, donc `windows-required`. Rien n’est ignoré après coup ni masqué.
+- Ajouter un nouveau contrôle fonctionnel ou de sécurité dans `windows-client`. Ajouter une capture ou une démonstration coûteuse dans `windows-visual`, avec la condition du composant concerné.
+
+Effet attendu : une PR Windows qui ne touche aucun de ces composants n’attend plus que `windows-client`, soit environ 13 minutes de captures en moins sur le chemin critique. Quand tout tourne, les captures avancent en parallèle au lieu de s’ajouter à `windows-client`.
+
+### Points de vigilance
+
+- Une PR **en conflit** avec sa branche de base ne déclenche aucun run `pull_request`, ni `windows-release.yml` ni `windows-required` : GitHub n’a pas de commit de fusion à tester. Après chaque push, l’agent vérifie qu’un run a démarré, sinon il lit `mergeable_state` (`gh api repos/Pleymove/PleyCompanion/pulls/<n> --jq .mergeable_state`, `dirty` = conflit) et fusionne la base dans sa branche.
+- État de la protection au 1er décembre 2026 au soir (vérifié par l’API) : ruleset 28483288 actif, aucun contournement, contrôles requis `typescript` et `linux-client`. `windows-required` a été vérifié sur la PR #21 et reste à ajouter par Pierre.
