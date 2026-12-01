@@ -113,7 +113,9 @@ public static class AnchorFollow
             var resized = Math.Abs(now.Width - then.Width) > 2 || Math.Abs(now.Height - then.Height) > 2;
             var scrolled = anchor.Hold.Scroll is { } before && sighting.Scroll is { } after && before.Differs(after);
             var moved = Math.Abs(now.X - then.X) > 1 || Math.Abs(now.Y - then.Y) > 1;
-            if (resized || (scrolled && !moved)) return (FollowState.Hidden, null);
+            // Quand l'élément est lui-même la zone qui défile, tout défilement depuis le départ décale son contenu, même si la
+            // fenêtre a bougé entre-temps (le Bloc-notes déplacé puis défilé).
+            if (resized || (scrolled && (anchor.Hold.ContentScrolls || !moved))) return (FollowState.Hidden, null);
             rect = new ScreenRect(start.X + now.X - then.X, start.Y + now.Y - then.Y, start.Width, start.Height);
         }
         else

@@ -370,6 +370,8 @@ public sealed class AnchorFollowTests
         Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list, new ScrollMark(-1, 12)), Display).State);
         var back = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list with { X = 350 }, new ScrollMark(-1, 0)), Display);
         Assert.Equal((FollowState.Visible, new ScreenRect(370, 170, 380, 120)), (back.State, back.Rect));
+        // The window moved, then the list scrolled: its content moved, so the zone hides.
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list with { X = 350 }, new ScrollMark(-1, 12)), Display).State);
     }
 
     [Fact]
