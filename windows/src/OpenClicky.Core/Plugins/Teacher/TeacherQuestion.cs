@@ -15,6 +15,8 @@ public static class TeacherQuestion
 {
     public static bool IsTeachingQuestion(string question)
     {
+        // French (PleyCompanion's language): its own words, the same intents.
+        if (DrawStage.DrawStageFrench.IsTeachingQuestion(question)) return true;
         var text = Padded(question.ToLowerInvariant().Replace('’', '\''));
         var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length < 3) return false;
@@ -42,12 +44,13 @@ public static class TeacherQuestion
 
     /// <summary>Asks for a worked solution: "solve", "work out", "show me the steps", "step by step".</summary>
     public static bool IsProblemToSolve(string question) =>
+        DrawStage.DrawStageFrench.IsProblemToSolve(question) ||
         ContainsAny(Padded(question.ToLowerInvariant()), " solve ", " solving ", " work out ", " work this out ", " show me the steps ", " step by step ",
                     " show the working ", " show your working ");
 
     /// <summary>The question is about something on the screen, so the writer needs the screenshot.</summary>
     public static bool NeedsTheScreen(string question) =>
-        IsProblemToSolve(question)
+        IsProblemToSolve(question) || DrawStage.DrawStageFrench.NeedsTheScreen(question)
         || ContainsAny(Padded(question.ToLowerInvariant()), " this ", " that ", " these ", " those ", " here ", " screen ", " on my screen ", " above ", " below ");
 
     /// <summary>Every character that is not a letter, a digit, an apostrophe or a space becomes a space, with a space at

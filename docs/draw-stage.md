@@ -1,5 +1,9 @@
 # The drawing stage (Windows)
 
+> **PleyCompanion** : état de la fonction dans PleyCompanion (questions en français, interface française, confinement
+> renforcé, distinction avec le guidage) dans [windows/docs/draw-explain.md](../windows/docs/draw-explain.md). Ce document
+> reste la référence technique d’OpenClicky, en anglais.
+
 Ask "how does this work?" about a rocket, a 3D printer, a heart, and OpenClicky answers by **drawing on your
 screen while it talks**: a hand-drawn diagram that appears stroke by stroke, each beat in step with the sentence
 being spoken. Machines, bodies and boards come as turning 3D models (cut open to show their inside) that you can

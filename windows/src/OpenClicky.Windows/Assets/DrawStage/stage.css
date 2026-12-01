@@ -133,7 +133,7 @@ body.gliding #tools, body.gliding .grip {
 }
 
 .grip:hover {
-  background-color: rgba(47, 107, 255, 0.12);
+  background-color: rgba(197, 172, 255, 0.18);
 }
 
 /* What saving is doing, just outside the drawing (so a video of it never has this in). */
@@ -144,8 +144,9 @@ body.gliding #tools, body.gliding .grip {
   gap: 10px;
   padding: 8px 14px;
   border-radius: 12px;
-  background: rgba(20, 22, 28, 0.86);
-  color: #FFFFFF;
+  background: rgba(23, 22, 30, 0.92);
+  border: 1px solid #454050;
+  color: #F5F2FC;
   font: 500 14px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   pointer-events: none;
@@ -188,7 +189,7 @@ body.gliding #tools, body.gliding .grip {
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 3px;
-  background: #4C8DFF;
+  background: #C5ACFF;
   transition: width 0.3s ease;
 }
 
@@ -204,35 +205,41 @@ body.gliding #tools, body.gliding .grip {
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes slide { from { left: -35%; } to { left: 100%; } }
 
+/* PleyCompanion's graphite and violet (Theme/PleyPremium.xaml: Pley.Surface #17161E, Pley.Surface.Raised #211F2B,
+   Pley.Surface.Hover #292635, Pley.Border #454050, Pley.Text #F5F2FC, Pley.Text.Secondary #BBB4CD, Pley.Accent #C5ACFF). */
 #tools button {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid rgba(30, 34, 48, 0.18);
+  border: 1px solid #454050;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #1E2230;
+  background: rgba(33, 31, 43, 0.94);
+  color: #F5F2FC;
   font: 600 14px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 14px rgba(10, 8, 16, 0.28);
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 #tools button:hover {
-  background: #FFFFFF;
-  border-color: #2F6BFF;
-  color: #2F6BFF;
+  background: #292635;
+  border-color: #9888AB;
+  color: #FFFFFF;
 }
 
-/* Each button its own colour: Picture blue, Video red, PiP teal; the close button turns red under the pointer. */
-#tools button.picture { background: #E8F0FF; border-color: rgba(47, 107, 255, 0.35); color: #1F56D6; }
-#tools button.picture:hover { background: #D3E2FF; border-color: #2F6BFF; color: #1A47B3; }
-#tools button.video { background: #FDECEC; border-color: rgba(229, 72, 77, 0.35); color: #C3343A; }
-#tools button.video:hover { background: #FAD7D8; border-color: #E5484D; color: #A3282D; }
-#tools button.pip { background: #E3F6F4; border-color: rgba(20, 163, 163, 0.35); color: #0E7F7A; padding: 6px 9px; }
-#tools button.pip:hover { background: #CDEFEC; border-color: #14A3A3; color: #0A6662; }
-#tools button.close { padding: 6px 9px; color: #5A606C; }
-#tools button.close:hover { background: #E5484D; border-color: #E5484D; color: #FFFFFF; }
+#tools button:focus-visible {
+  outline: 2px solid #D6C4FF;
+  outline-offset: 2px;
+}
+
+/* The icons in violet; the close button turns red under the pointer. */
+#tools button .icon { color: #C5ACFF; }
+#tools button:hover .icon { color: #D6C4FF; }
+#tools button.pip, #tools button.close { padding: 6px 9px; }
+#tools button.close .icon { color: #BBB4CD; }
+#tools button.close:hover { background: #4A2430; border-color: #FF7A7E; }
+#tools button.close:hover .icon { color: #FFFFFF; }
 
 /* Shrunk into the corner (PiP): icons only. */
 body.pip #tools { gap: 4px; }
@@ -252,8 +259,9 @@ body.pip #tools button { padding: 5px 7px; }
   max-width: min(70%, 900px);
   padding: 10px 18px;
   border-radius: 14px;
-  background: rgba(20, 22, 28, 0.78);
-  color: #ffffff;
+  border: 1px solid rgba(69, 64, 80, 0.9);
+  background: rgba(23, 22, 30, 0.86);
+  color: #F5F2FC;
   font: 500 20px/1.35 "Clicky Script", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   text-align: center;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
@@ -263,4 +271,17 @@ body.pip #tools button { padding: 5px 7px; }
 #caption[hidden] {
   display: block;
   opacity: 0;
+}
+
+/* Windows' "Animation effects" off (and PleyCompanion's Réduire les animations): no spinning or sliding. */
+@media (prefers-reduced-motion: reduce) {
+  #saving .spinner, #saving.indeterminate .bar span { animation: none; }
+  #tools button, #caption, #saving .bar span { transition: none; }
+}
+
+/* Windows high contrast: system colours, visible borders. */
+@media (forced-colors: active) {
+  #tools button, #saving, #caption { border: 1px solid CanvasText; background: Canvas; color: CanvasText; forced-color-adjust: none; }
+  #tools button .icon, #tools button.close .icon { color: CanvasText; }
+  #tools button:hover, #tools button:focus-visible { outline: 2px solid Highlight; }
 }
