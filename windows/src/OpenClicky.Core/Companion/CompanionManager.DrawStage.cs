@@ -14,6 +14,7 @@
 //
 
 using System.Collections.Concurrent;
+using OpenClicky.Core.Annotations;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Plugins.DrawStage;
@@ -43,6 +44,39 @@ public sealed partial class CompanionManager
 
     /// <summary>The fast-voice question being answered by drawing, while it is (null otherwise).</summary>
     private CancellationTokenSource? realtimeDrawing;
+
+    /// <summary>Annotation contextuelle : retrouve sur le PC les éléments que Claude nomme. Par défaut la recherche provisoire
+    /// par l'OCR ; la compréhension de l'écran (0.13.2) la remplace par sa chaîne OCR + UI Automation.</summary>
+    public IScreenElementFinder? AnnotationElementFinder { get; set; }
+
+    /// <summary>L'explication annotée affichée sur la scène (sa question et ses phrases), tant qu'elle y est.</summary>
+    private (DrawnAnswer Drawing, string Question, IReadOnlyList<string> Lines)? annotationUp;
+
+    /// <summary>Les annotations à l'écran sont activées (préférence, activée par défaut) et la scène de dessin aussi.</summary>
+    private bool AnnotationsAreOn => DrawingStageIsOn && preferences.GetBool(AnnotationIntent.PreferenceKey, defaultValue: true);
+
+    /// <summary>L'explication annotée encore affichée, quand c'est bien elle qui est sur la scène.</summary>
+    private (DrawnAnswer Drawing, string Question, IReadOnlyList<string> Lines)? AnnotationOnStage =>
+        annotationUp is { } up && ReferenceEquals(DrawStageController.Shared.Current, up.Drawing) ? up : null;
+
+    /// <summary>Le bouton « Notes » d'une explication annotée, ou « enregistre l'explication » : une note Pley Notes avec la
+    /// question, les phrases dites et les éléments annotés.</summary>
+    private void SaveAnnotationAsNote(IReadOnlyList<AnnotatedItem> items)
+    {
+        if (AnnotationOnStage is not { } up)
+        {
+            ShowAskCaption("Aucune explication annotée à enregistrer.", 4);
+            return;
+        }
+        if (OpenClicky.Core.Notes.AnswerNotes.Current is not { } notes)
+        {
+            ShowAskCaption("Pley Notes n’est pas disponible.", 4);
+            return;
+        }
+        notes.Keep(AnnotationNote.Title(up.Question), AnnotationNote.Text(up.Question, up.Lines, items, DateTimeOffset.Now));
+        AppLog.Write($"annotation: saved in Pley Notes ({up.Lines.Count} lines, {items.Count} items)");
+        ShowAskCaption("Explication enregistrée dans Pley Notes.", 3);
+    }
 
     /// <summary>Until then the fast voice's own replies are cut (it was asked to save the drawing, which the app does).</summary>
     private DateTimeOffset fastVoiceQuietUntil;
@@ -148,10 +182,15 @@ public sealed partial class CompanionManager
             stage.ClearIfShowing("a question that isn't about the drawing");
             return false;
         }
-        // The drawing still up, when the question is asked on its screen: the question may be about it.
-        var drawingUp = DrawingUpOn(capture);
-        var wantsADrawing = asked || DrawStageLesson.WantsADrawing(transcript) || TeacherQuestion.IsTeachingQuestion(transcript);
-        AppLog.Write($"draw: answering by drawing ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} canvas"
+        // Annotation contextuelle : une demande d'explication de ce qui est à l'écran est annotée sur les éléments réels.
+        var annotating = !asked && AnnotationsAreOn && AnnotationIntent.AsksToExplainTheScreen(transcript, markCloseUp is not null);
+        // The drawing still up, when the question is asked on its screen: the question may be about it (not an annotated
+        // explanation, which a new one replaces).
+        var drawingUp = annotating || AnnotationOnStage is not null ? null : DrawingUpOn(capture);
+        if (drawingUp is null) stage.ClearIfShowing("a new answer on the stage");
+        annotationUp = null;
+        var wantsADrawing = asked || annotating || DrawStageLesson.WantsADrawing(transcript) || TeacherQuestion.IsTeachingQuestion(transcript);
+        AppLog.Write($"draw: answering by {(annotating ? "annotating the screen" : "drawing")} ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} canvas"
             + (drawingUp is null ? ")" : $", a follow-up to the drawing up ({drawingUp.Lines.Count} lines))"));
         // One lesson per question: the Teacher's own board stays away from this one.
         TeacherBoard.Shared.QuestionHasLesson = true;
@@ -169,6 +208,22 @@ public sealed partial class CompanionManager
         var settings = OpenClickyConfiguration.Settings;
         var writer = DrawStageLesson.WriterFor(settings, claudeAPI);
         var detail = DrawStageLesson.DetailFrom(settings.DrawingDetail);
+        // Les ancres de l'annotation sont cherchées sur la capture de la question, pendant que Claude écrit.
+        using var annotation = annotating
+            ? new AnnotationSession(capture, AnnotationElementFinder ??= new InterimTextElementFinder(services.TextRecognizer, AppLog.Write),
+                services.MainThread.Post, AppLog.Write)
+            : null;
+        if (annotation is not null)
+        {
+            annotation.CursorWanted += target => services.MainThread.Post(() => PointAt(target.Location, target.DisplayFrame, target.Label));
+            stage.Annotations = annotation;
+        }
+        var systemPrompt = annotating
+            ? AnnotationPrompt.SystemPrompt(capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels, ReplyLanguage.CurrentCode)
+            : DrawStageLesson.SystemPrompt(capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels, detail, settings.DrawingInstructions,
+                DrawStageLesson.OffersPieces(settings), ReplyLanguage.CurrentCode);
+        var userPrompt = annotating ? AnnotationPrompt.UserPrompt(transcript, markedAreaLine)
+            : drawingUp is null ? DrawStageLesson.UserPrompt(transcript, markedAreaLine) : DrawStageLesson.FollowUpPrompt(transcript, drawingUp, markedAreaLine);
         try
         {
             var result = await DrawingAnswer.RunAsync(
@@ -176,14 +231,13 @@ public sealed partial class CompanionManager
                 capture,
                 async (onReplySoFar, token) => (await writer.AnalyzeImageStreamingAsync(
                     markCloseUp is { } closeUp ? [ImageLabeledWithItsPixelSize(capture), closeUp] : [ImageLabeledWithItsPixelSize(capture)],
-                    DrawStageLesson.SystemPrompt(capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels, detail, settings.DrawingInstructions,
-                        DrawStageLesson.OffersPieces(settings), ReplyLanguage.CurrentCode),
+                    systemPrompt,
                     history,
-                    drawingUp is null ? DrawStageLesson.UserPrompt(transcript, markedAreaLine) : DrawStageLesson.FollowUpPrompt(transcript, drawingUp, markedAreaLine),
+                    userPrompt,
                     tools: null,
                     onReplySoFar,
                     token,
-                    DrawStageLesson.OutputTokens(detail),
+                    annotating ? AnnotationPrompt.OutputTokens : DrawStageLesson.OutputTokens(detail),
                     forDrawing: true)).Text,
                 speech,
                 services.MainThread.Post,
@@ -196,7 +250,8 @@ public sealed partial class CompanionManager
                 line => AppLog.Write($"draw: {line}"),
                 answerCancellation.Token,
                 // A question that may not be about the drawing at all says nothing until it is drawn.
-                holdLine: wantsADrawing ? DrawingAnswer.HoldLineFor(transcript, ReplyLanguage.CurrentCode) : null,
+                holdLine: annotating ? DrawingAnswer.AnnotationHoldLineFor(transcript, ReplyLanguage.CurrentCode)
+                    : wantsADrawing ? DrawingAnswer.HoldLineFor(transcript, ReplyLanguage.CurrentCode) : null,
                 followUp: drawingUp);
             if (!result.Drew)
             {
@@ -216,7 +271,12 @@ public sealed partial class CompanionManager
                     ? drawingUp.AddedTo(transcript, result.Program, lines)
                     : new DrawnAnswer([transcript], result.Program, capture.DisplayFrame, capture.DisplayScale, capture.ScreenshotWidthInPixels,
                         capture.ScreenshotHeightInPixels, lines);
-                services.MainThread.Post(() => stage.Remember(drawing));
+                var spoken = result.SpokenLines;
+                services.MainThread.Post(() =>
+                {
+                    stage.Remember(drawing);
+                    if (annotating) annotationUp = (drawing, transcript, spoken);
+                });
             }
             AppLog.Write($"draw: done in {(DateTimeOffset.UtcNow - startedAt).TotalSeconds:0.0} s ({result.SpokenLines.Count} lines, {result.ProgramCharacters} chars)");
             return true;
@@ -224,6 +284,7 @@ public sealed partial class CompanionManager
         finally
         {
             if (ReferenceEquals(activeAnswerPlayback, answerCancellation)) activeAnswerPlayback = null;
+            if (annotation is not null && ReferenceEquals(stage.Annotations, annotation)) stage.Annotations = null;
         }
     }
 
@@ -238,6 +299,7 @@ public sealed partial class CompanionManager
     private bool IsForTheStage(string transcript, CompanionScreenCapture? capture) =>
         capture is not null && DrawingStageIsOn
         && (DrawStageLesson.WantsADrawing(transcript) || TeacherQuestion.IsTeachingQuestion(transcript)
+            || (AnnotationsAreOn && AnnotationIntent.AsksToExplainTheScreen(transcript, ScreenMarker.Shared.Current is not null))
             || (DrawingUpOn(capture) is not null && DrawStageLesson.MayBeAFollowUp(transcript)));
 
     /// <summary>The finished drawing on the stage, when it is on <paramref name="capture"/>'s screen.</summary>
@@ -259,6 +321,13 @@ public sealed partial class CompanionManager
         {
             AppLog.Write("draw: asked to close the drawing");
             CloseDrawing();
+            return true;
+        }
+        // Une explication annotée s'enregistre dans Pley Notes (une image des seules annotations, sans l'écran, n'aurait pas de sens).
+        if (AnnotationOnStage is not null && (AnnotationNote.IsNoteRequest(request) || DrawStageLesson.SaveRequestKind(request) is not null))
+        {
+            AppLog.Write("annotation: asked to save the explanation");
+            SaveAnnotationAsNote([]);
             return true;
         }
         if (DrawStageLesson.SaveRequestKind(request) is not { } what || stage.Current is null) return false;

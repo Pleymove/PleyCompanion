@@ -263,8 +263,11 @@ public static class DrawStageFrench
         if (WordCount(text) > 7) return false;
         var closes = ContainsAny(text, " ferme ", " fermer ", " fermez ", " efface ", " effacer ", " effacez ", " enleve ", " enlever ",
             " enlevez ", " retire ", " retirer ", " retirez ", " cache ", " cacher ", " masque ", " close ", " clear ", " remove ", " hide ");
-        var theDrawing = ContainsAny(text, " dessin ", " dessins ", " schema ", " croquis ", " modele ", " drawing ", " diagram ", " tableau ");
-        return closes && theDrawing;
+        var theDrawing = ContainsAny(text, " dessin ", " dessins ", " schema ", " croquis ", " modele ", " drawing ", " diagram ", " tableau ",
+            " annotation ", " annotations ", " trait ", " traits ", " soulignement ", " soulignements ", " marques ", " marks ");
+        // « Efface », « efface tout », « enlève ça » : le dessin ou les annotations affichés (l'appelant vérifie qu'il y en a).
+        var shortly = WordCount(text) == 1 || (WordCount(text) <= 3 && ContainsAny(text, " tout ", " ca ", " everything ", " it "));
+        return closes && (theDrawing || shortly);
     }
 
     // MARK: - The Teacher's own words

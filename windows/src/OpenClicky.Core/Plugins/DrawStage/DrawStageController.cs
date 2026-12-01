@@ -19,6 +19,7 @@
 //  Threading: called on the UI thread; page messages come back on it.
 //
 
+using OpenClicky.Core.Annotations;
 using OpenClicky.Core.Platform;
 
 namespace OpenClicky.Core.Plugins.DrawStage;
@@ -105,6 +106,13 @@ public sealed class DrawStageController
 
     /// <summary>Saves a drawing to disk; set by the composition root. Without one, drawings can't be saved.</summary>
     public IDrawingSaver? Saver { get; set; }
+
+    /// <summary>L'annotation en cours (tracés ancrés aux éléments réels de l'écran) : elle répond aux ancres que la page
+    /// demande et fait poser le curseur. Null hors d'une réponse annotée : la page reçoit alors des ancres introuvables.</summary>
+    public AnnotationSession? Annotations { get; set; }
+
+    /// <summary>Le bouton « Notes » d'une explication annotée : l'enregistrer dans Pley Notes, avec les éléments annotés.</summary>
+    public event Action<IReadOnlyList<AnnotatedItem>>? AnnotationNoteRequested;
 
     /// <summary>The drawing on the stage, once it has finished (null while one is being drawn, and after a clear).</summary>
     public DrawnAnswer? Current { get; private set; }
@@ -277,6 +285,26 @@ public sealed class DrawStageController
         else Surface?.Post(message);
     }
 
+    /// <summary>Les messages des tracés ancrés (anchorWanted, cursorTo, saveNote) vont à l'annotation en cours ; sans elle,
+    /// chaque ancre est répondue « introuvable », pour que la page ne l'attende pas.</summary>
+    private bool TryReceiveAnnotation(string json)
+    {
+        if (!json.Contains("\"anchorWanted\"", StringComparison.Ordinal) && !json.Contains("\"cursorTo\"", StringComparison.Ordinal)
+            && !json.Contains("\"saveNote\"", StringComparison.Ordinal)) return false;
+        if (AnnotationMessages.Parse(json) is not { } message || message["type"] is not System.Text.Json.Nodes.JsonValue typeValue
+            || !typeValue.TryGetValue<string>(out var type)) return false;
+        if (type is not ("anchorWanted" or "cursorTo" or "saveNote")) return false;
+        if (type == "saveNote")
+        {
+            AnnotationNoteRequested?.Invoke(AnnotationMessages.ParseSaveNote(message));
+            return true;
+        }
+        if (Annotations is { } session) return session.Receive(type, message, reply => Surface?.Post(reply));
+        if (type == "anchorWanted" && message["id"] is System.Text.Json.Nodes.JsonValue idValue && idValue.TryGetValue<string>(out var id) && id.Length > 0)
+            Surface?.Post(new AnchorReply(id, AnchorPrecision.Lost, null, null, "none").ToJson());
+        return true;
+    }
+
     /// <summary>Where page replies are posted (the UI thread); set by the composition root.</summary>
     public IMainThread? MainThread { get; set; }
 
@@ -289,6 +317,7 @@ public sealed class DrawStageController
 
     private void Receive(string json)
     {
+        if (TryReceiveAnnotation(json)) return;
         if (DrawStageMessages.ParseEvent(json) is not { } message) return;
         switch (message.Type)
         {
