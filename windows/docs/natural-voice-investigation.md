@@ -37,15 +37,27 @@ Le processus a mis 1,224 s pour générer un WAV de 3,04 s sur ce runner, charge
 
 ## Latence d'Estelle (0.13.0, mission « Réduire la latence vocale », PR #36)
 
-Mesures sur le runner `windows-2025` de GitHub Actions, sonde `VoiceLatencyProbe` du test `--pley-smoke-voice-fr`, mêmes textes et même binaire officiel v4.0.1 (CLI 3.3.0) mesurés l'un après l'autre. « Premier son, partie locale » = l'audio du premier morceau prêt à jouer ; le délai du fournisseur de réponses (réseau, modèle) s'y ajoute et n'est pas mesuré en CI.
+Mesures sur le runner `windows-2025` de GitHub Actions, sonde `VoiceLatencyProbe` du test `--pley-smoke-voice-fr`, mêmes textes et même binaire officiel v4.0.1 (CLI 3.3.0) mesurés l'un après l'autre sur le même runner. « Premier son, partie locale » = l'audio du premier morceau prêt à jouer ; le délai du fournisseur de réponses (réseau, modèle) s'y ajoute et n'est pas mesuré en CI.
 
-| Mesure (run [46758984172](https://github.com/Pleymove/PleyCompanion/actions/runs/46758984172)) | Avant (un processus par morceau) | Lecture progressive (défaut) | Serveur gardé prêt (facultatif) |
+Version livrée (tampon adaptatif, run [46768138523](https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523), job `windows-client`) :
+
+| Mesure | Avant (un processus par morceau) | Lecture progressive (défaut) | Serveur gardé prêt (facultatif) |
 |---|---|---|---|
-| Premier morceau, 2,12 s d'audio | 799 ms | 524 ms (tampon 300 ms) | 551 ms |
-| Deuxième morceau, 5,88 s | 1 736 ms | jouable à 711 ms | 1 422 ms |
-| Troisième morceau, 13,64 s | 3 998 ms | jouable à 571 ms | 3 336 ms |
+| Premier morceau, 2,12 s d'audio | 820 ms | **527 ms** (tampon 300 ms), 0 attente | 631 ms |
+| Deuxième morceau, 5,88 s | 1 807 ms | jouable à 1 866 ms (tampon 600 ms), 0 attente | 1 541 ms |
+| Troisième morceau, 13,64 s | 4 240 ms | jouable à 2 058 ms (tampon 600 ms), 0 attente | 3 505 ms |
 
-- Le chargement du modèle et de la voix coûte environ 250 ms à chaque processus (démarrage du serveur : 238 à 248 ms).
-- Lecture progressive : le même processus `generate`, son WAV lu pendant qu'il est écrit. Les durées audio sont identiques à l'avant (2,12 / 5,88 / 13,64 s) ; les échantillons ne sont pas identiques bit à bit d'un lancement à l'autre (le moteur n'est pas strictement reproductible), comme deux lancements de l'avant. Pocket marque une pause dans sa sortie à chaque nouvelle phrase d'un morceau : 174 ms de manque avec un tampon de 300 ms sur le morceau de deux phrases, d'où un tampon de 600 ms.
-- Serveur gardé prêt (`pocket-tts serve`) : gain comparable, mais le serveur officiel n'a ni jeton d'accès ni contrôle de l'en-tête Host et autorise lui-même quelques origines kyutai.org. Il reste désactivé par défaut (`shell.json` : `localVoiceKeepReady` = `listening` ou `always` pour l'activer).
+Les morceaux suivants sont préparés pendant que le précédent est dit : leur temps ne s'entend pas (0 ms de silence entre les morceaux, avant comme après). Seul le premier morceau fixe le délai entendu.
+
+Historique des réglages du tampon de démarrage (même sonde) :
+
+| Run | Tampon | Premier morceau avant → progressif | Attentes pendant la lecture |
+|---|---|---|---|
+| [46758984172](https://github.com/Pleymove/PleyCompanion/actions/runs/46758984172) | 300 ms partout | 799 → 524 ms | 1 attente de 174 ms (morceau de deux phrases) |
+| [46764364822](https://github.com/Pleymove/PleyCompanion/actions/runs/46764364822) | 600 ms partout | 907 → 801 ms | aucune |
+| [46768138523](https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523) | 300 ms pour une phrase courte, 600 ms sinon | 820 → 527 ms | aucune |
+
+- Le chargement du modèle et de la voix coûte environ 250 ms à chaque processus.
+- Lecture progressive : le même processus `generate` qu'avant, son WAV lu pendant qu'il est écrit. Les durées audio sont identiques à l'avant (2,12 / 5,88 / 13,64 s) ; les échantillons ne sont pas identiques bit à bit d'un lancement à l'autre (le moteur n'est pas strictement reproductible), comme deux lancements de l'avant. Pocket marque une pause dans sa sortie à chaque nouvelle phrase d'un morceau, d'où le tampon de 600 ms pour un morceau de plusieurs phrases. Désactivable : `shell.json`, `localVoiceProgressive` = `off`.
+- Serveur gardé prêt (`pocket-tts serve`) : gain plus faible que la lecture progressive sur le premier morceau, et le serveur officiel n'a ni jeton d'accès ni contrôle de l'en-tête Host. Son interruption est irrégulière : 13 ms, 29 ms puis 3 563 ms selon les runs. Il reste désactivé par défaut (`localVoiceKeepReady` = `listening` ou `always` pour l'essayer).
 - Parakeet Ultra : 2 516 ms à froid, 479 ms à chaud pour 3 s d'audio. Le préchargement à l'appui de Ctrl + Win existe déjà. Piste non traitée : une lecture des mots en direct (toutes les secondes, sur toute la prise) encore en cours au relâchement retarde la transcription finale.
