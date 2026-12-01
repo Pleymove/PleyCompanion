@@ -147,11 +147,12 @@ public class PocketServerTests
     }
 
     [Theory]
-    [InlineData(null, LocalVoiceKeepReady.WhileTalking)]
-    [InlineData("", LocalVoiceKeepReady.WhileTalking)]
-    [InlineData("unknown", LocalVoiceKeepReady.WhileTalking)]
+    [InlineData(null, LocalVoiceKeepReady.Off)]
+    [InlineData("", LocalVoiceKeepReady.Off)]
+    [InlineData("unknown", LocalVoiceKeepReady.Off)]
+    [InlineData("off", LocalVoiceKeepReady.Off)]
     [InlineData("always", LocalVoiceKeepReady.Always)]
-    [InlineData("OFF", LocalVoiceKeepReady.Off)]
+    [InlineData("Listening", LocalVoiceKeepReady.WhileTalking)]
     public void TheStoredChoiceKeepsTheDefaultWhenUnsetOrUnknown(string? stored, LocalVoiceKeepReady expected)
     {
         Assert.Equal(expected, LocalVoiceKeepReadyChoices.FromStored(stored));

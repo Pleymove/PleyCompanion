@@ -4,6 +4,8 @@
 // generation settings as `generate` (LoadOptions::default() in the Rust port): only the model stays
 // in memory between pieces.
 //
+// Opt-in (shell.json "localVoiceKeepReady": "listening" or "always"): the official server has no access token, no
+// Host check and allows a few kyutai.org origins, so any program on this PC can ask it for speech while it runs.
 // The server listens on the loopback address only, on a port Windows picks (--port 0), which it
 // prints on stderr once the model and the voice are loaded. It ends after a quiet spell, when the
 // voice is changed or removed, under memory pressure, and with the app (the process runs in the
@@ -18,31 +20,35 @@ using OpenClicky.Core.Platform;
 
 namespace OpenClicky.Core.Speech;
 
-/// <summary>When the local voice's engine is loaded ahead of the answer and how long it stays (shell.json "localVoiceKeepReady").</summary>
+/// <summary>
+/// When the local voice's engine is loaded ahead of the answer and how long it stays (shell.json "localVoiceKeepReady").
+/// Off by default: the official server has no access token and answers any program on this PC, so keeping it running
+/// is the person's choice, not the app's.
+/// </summary>
 public enum LocalVoiceKeepReady
 {
-    /// <summary>Loaded when the person starts talking, kept a few minutes after the last piece (default).</summary>
-    WhileTalking,
-    /// <summary>Kept loaded once used, until the voice changes or memory runs low.</summary>
-    Always,
-    /// <summary>The 0.12.5 behaviour: one process per spoken piece, nothing kept in memory.</summary>
+    /// <summary>The 0.12.5 behaviour: one process per spoken piece, nothing kept in memory (default).</summary>
     Off,
+    /// <summary>Loaded when the person starts talking, kept a few minutes after the last piece ("listening").</summary>
+    WhileTalking,
+    /// <summary>Kept loaded once used, until the voice changes or memory runs low ("always").</summary>
+    Always,
 }
 
 public static class LocalVoiceKeepReadyChoices
 {
     public static LocalVoiceKeepReady FromStored(string? stored) => stored?.Trim().ToLowerInvariant() switch
     {
+        "listening" => LocalVoiceKeepReady.WhileTalking,
         "always" => LocalVoiceKeepReady.Always,
-        "off" => LocalVoiceKeepReady.Off,
         // Unset or unknown keeps the default.
-        _ => LocalVoiceKeepReady.WhileTalking,
+        _ => LocalVoiceKeepReady.Off,
     };
 
     public static string? StoredValue(this LocalVoiceKeepReady choice) => choice switch
     {
+        LocalVoiceKeepReady.WhileTalking => "listening",
         LocalVoiceKeepReady.Always => "always",
-        LocalVoiceKeepReady.Off => "off",
         _ => null,
     };
 

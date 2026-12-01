@@ -4,9 +4,10 @@ using OpenClicky.Core.Platform;
 namespace OpenClicky.Core.Speech;
 
 /// <summary>
-/// Estelle through the official Pocket TTS binary. By default the model is kept ready in the binary's own server
-/// (<see cref="PocketServer"/>), loaded while the person is still talking; with "off", or while a failed server is set
-/// aside, each piece runs one native CPU process (the 0.12.5 path), and cancellation kills that process and its children.
+/// Estelle through the official Pocket TTS binary. By default each piece runs one native CPU process (the 0.12.5 path),
+/// and cancellation kills that process and its children. When the person opts in ("localVoiceKeepReady"), the model is
+/// kept ready in the binary's own server (<see cref="PocketServer"/>), loaded while they are still talking; a failed
+/// server is set aside and the pieces go back to the one-process path.
 /// </summary>
 public sealed class PocketVoice : LocalSpeechVoice
 {

@@ -113,8 +113,8 @@ public sealed class OpenClickyShellSettings
     /// <summary>Who speaks answers (SpeechVoiceChoice raw value); null, "auto" or "cloud" picks in order.</summary>
     [JsonPropertyName("speechVoice")] public string? SpeechVoice { get; set; }
 
-    /// <summary>How the local voice's engine is kept ready (LocalVoiceKeepReady): null loads it when the person starts
-    /// talking and frees it after a quiet spell, "always" keeps it once used, "off" starts one process per piece.</summary>
+    /// <summary>How the local voice's engine is kept ready (LocalVoiceKeepReady): null or "off" starts one process per
+    /// piece, "listening" loads it when the person starts talking and frees it after a quiet spell, "always" keeps it.</summary>
     [JsonPropertyName("localVoiceKeepReady")] public string? LocalVoiceKeepReady { get; set; }
 
     /// <summary>Voice-only keys: ElevenLabs, Google Cloud TTS, Amazon Polly ("accessKeyId:secretKey[:region]").</summary>

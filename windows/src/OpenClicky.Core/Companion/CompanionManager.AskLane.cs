@@ -477,7 +477,7 @@ public sealed partial class CompanionManager
         }
         else
         {
-            SpeakWithSystemVoice(AskLaneFailures.AskFailureSentence(error));
+            SpeakWithSystemVoice(ReplyLanguage.CurrentCode == "fr" ? AskLaneFailures.FrenchAskFailureSentence(error) : AskLaneFailures.AskFailureSentence(error));
         }
     }
 
