@@ -240,8 +240,7 @@ public sealed partial class CompanionManager
                 ? ((ScreenPoint Point, string Title, ScreenRect? Bounds)?)(found.Point, found.Title, found.Bounds)
                 : null),
         ReadAccessibleControls = capture => ScreenUnderstanding.ScreenElementFinder.ReadControlsAsync(services.FocusedElements, capture, CancellationToken.None),
-        GroundWithClaude = (label, text, userRequest, capture) =>
-            ScreenElementGrounding.LocateAsync(label, text, userRequest, capture.ImageData, capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels),
+        GroundWithClaude = GroundWithClaudeCounted,
     };
 
     /// <summary>A window's close / minimize / maximize buttons (the front window's own frame says exactly where they

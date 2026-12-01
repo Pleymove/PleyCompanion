@@ -26,9 +26,15 @@ public sealed partial class CompanionManager
         () => new ElementLocatorServices
         {
             LocateWindowControlOrTab = (label, text, userRequest, capture) => Task.Run(() => LocateWindowControlOrTab(label, text, userRequest, capture)),
-            GroundWithClaude = (label, text, userRequest, capture) =>
-                ScreenElementGrounding.LocateAsync(label, text, userRequest, capture.ImageData, capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels),
+            GroundWithClaude = GroundWithClaudeCounted,
         });
+
+    /// <summary>Claude's grounding, counted in the log (the only paid step of the chain).</summary>
+    private static Task<ScreenElementGrounder.Located?> GroundWithClaudeCounted(string label, string text, string? userRequest, CompanionScreenCapture capture)
+    {
+        AppLog.Write(GroundingCounter.LogLine(GroundingCounter.Shared.Record()));
+        return ScreenElementGrounding.LocateAsync(label, text, userRequest, capture.ImageData, capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels);
+    }
 
     /// <summary>At most this many screens are read for an answer (the cursor's first).</summary>
     public const int AskScreensRead = 2;

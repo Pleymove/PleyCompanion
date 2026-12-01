@@ -112,3 +112,19 @@ public class AskLanePointingTests
         Assert.IsType<GuidedStepClickCheck.Verdict.Unknown>(GuidedStepClickCheck.Check(new ScreenPoint(1040, 515), new ScreenRect(0, 0, 10, 10), null));
     }
 }
+
+public class GroundingCounterTests
+{
+    [Fact]
+    public void TheCountStartsAgainEachDay()
+    {
+        var time = new DateTimeOffset(2026, 12, 1, 22, 0, 0, TimeSpan.Zero).ToLocalTime();
+        var counter = new OpenClicky.Core.ScreenUnderstanding.GroundingCounter(() => time);
+        Assert.Equal(1, counter.Record());
+        Assert.Equal(2, counter.Record());
+        time = time.AddDays(1);
+        Assert.Equal(1, counter.Record());
+        Assert.Equal("grounding: 1 call today", OpenClicky.Core.ScreenUnderstanding.GroundingCounter.LogLine(1));
+        Assert.Equal("grounding: 3 calls today", OpenClicky.Core.ScreenUnderstanding.GroundingCounter.LogLine(3));
+    }
+}
