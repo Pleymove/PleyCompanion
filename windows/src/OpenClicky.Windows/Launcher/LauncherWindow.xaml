@@ -8,7 +8,28 @@
  <Window.Resources>
   <ResourceDictionary><ResourceDictionary.MergedDictionaries>
    <ResourceDictionary Source="../Theme/PleyPremium.xaml"/>
-  </ResourceDictionary.MergedDictionaries></ResourceDictionary>
+  </ResourceDictionary.MergedDictionaries>
+   <!-- Destructive actions (Ctrl + K menu and its confirmation). Replaced by system colours in high contrast (LauncherWindow.ApplyAppearance). -->
+   <SolidColorBrush x:Key="Launcher.Danger" Color="#E5484D"/>
+   <SolidColorBrush x:Key="Launcher.Danger.Fill" Color="#C93A45"/>
+   <SolidColorBrush x:Key="Launcher.Danger.OnFill" Color="White"/>
+   <Style x:Key="Launcher.DangerButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource Launcher.Danger.OnFill}"/>
+    <Setter Property="Background" Value="{DynamicResource Launcher.Danger.Fill}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Launcher.Danger.Fill}"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+     <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.88"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Pley.Focus}"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+  </ResourceDictionary>
  </Window.Resources>
  <Border Background="{DynamicResource Pley.Surface}" CornerRadius="{StaticResource Pley.Radius.Window}"
   BorderThickness="{StaticResource Pley.Border.Hairline}" BorderBrush="{DynamicResource Pley.Border}">
@@ -104,18 +125,127 @@
    <StackPanel Grid.Row="3">
     <ProgressBar x:Name="SearchProgress" Height="2" IsIndeterminate="True" Visibility="Collapsed" Foreground="{DynamicResource Pley.Accent}" Background="Transparent" IsHitTestVisible="False" AutomationProperties.Name="Recherche en cours"/>
     <TextBlock x:Name="Status" Style="{StaticResource Pley.Caption}" Margin="22,2,22,8" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}" Padding="22,11">
-     <WrapPanel>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,24,2">
-       <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="↑ ↓" Style="{StaticResource Pley.Caption}"/></Border>
-       <TextBlock Text=" Parcourir" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,14,0"/>
-       <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="Échap" Style="{StaticResource Pley.Caption}"/></Border>
-       <TextBlock Text=" Fermer" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,0,0"/>
-      </StackPanel>
-      <TextBlock x:Name="ActionHint" Text="↵  Ouvrir" Margin="0,4" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center"/>
-     </WrapPanel>
+    <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}" Padding="22,9,14,9">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <WrapPanel VerticalAlignment="Center">
+       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,24,2">
+        <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="↑ ↓" Style="{StaticResource Pley.Caption}"/></Border>
+        <TextBlock Text=" Parcourir" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,14,0"/>
+        <Border Style="{StaticResource Pley.Keycap}"><TextBlock Text="Échap" Style="{StaticResource Pley.Caption}"/></Border>
+        <TextBlock Text=" Fermer" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="3,0,0,0"/>
+       </StackPanel>
+       <TextBlock x:Name="ActionHint" Text="↵  Ouvrir" Margin="0,4" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center"/>
+      </WrapPanel>
+      <!-- Not focusable: the focus stays in the search field, and Ctrl + K does the same from the keyboard. -->
+      <Button Grid.Column="1" x:Name="ActionsButton" Style="{StaticResource Pley.QuietButton}" Padding="9,4" Margin="12,0,0,0" Focusable="False"
+       VerticalAlignment="Center" AutomationProperties.Name="Actions du résultat (Ctrl + K)" ToolTip="Toutes les actions du résultat sélectionné">
+       <StackPanel Orientation="Horizontal">
+        <TextBlock Text="Actions" Style="{StaticResource Pley.Caption}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <Border Style="{StaticResource Pley.Keycap}" Padding="4,1"><TextBlock Text="Ctrl + K" Style="{StaticResource Pley.Caption}" FontSize="11"/></Border>
+       </StackPanel>
+      </Button>
+     </Grid>
     </Border>
    </StackPanel>
+
+   <!-- Ctrl + K: the selected row's actions (Core/Launcher/LauncherActions.cs). Keys are handled by the window, so the focus stays in the filter. -->
+   <Border x:Name="ActionPanel" Grid.Row="2" Grid.RowSpan="2" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    Margin="0,0,14,50" Width="348" Background="{DynamicResource Pley.Surface.Raised}" BorderBrush="{DynamicResource Pley.Border.Selected}"
+    BorderThickness="1" CornerRadius="10" AutomationProperties.Name="Actions">
+    <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="5" Direction="270" Opacity="0.32" Color="Black"/></Border.Effect>
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <TextBlock x:Name="ActionTitle" Style="{StaticResource Pley.Caption}" FontSize="11" FontWeight="SemiBold" Margin="14,10,14,4" TextTrimming="CharacterEllipsis"/>
+     <ListBox Grid.Row="1" x:Name="ActionList" MaxHeight="236" Margin="6,0,6,6" Background="Transparent" BorderThickness="0" Focusable="False"
+      Foreground="{DynamicResource Pley.Text}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+      AutomationProperties.Name="Actions du résultat" HorizontalContentAlignment="Stretch">
+      <ListBox.Resources><Style TargetType="ScrollBar" BasedOn="{StaticResource Pley.Scrollbar}"/></ListBox.Resources>
+      <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+       <Setter Property="Focusable" Value="False"/>
+       <Setter Property="Padding" Value="0"/>
+       <Setter Property="Cursor" Value="Hand"/>
+       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+       <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+       <Setter Property="AutomationProperties.AcceleratorKey" Value="{Binding ShortcutLabel}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Row" CornerRadius="{StaticResource Pley.Radius.Control}" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+         <Grid Margin="10,7">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="GlyphText" Text="{Binding Glyph}" FontFamily="{StaticResource Pley.Icons}" FontSize="14" Foreground="{DynamicResource Pley.Accent}" VerticalAlignment="Center"/>
+          <TextBlock x:Name="TitleText" Grid.Column="1" Text="{Binding Title}" FontSize="{StaticResource Pley.Type.Body}" Foreground="{DynamicResource Pley.Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <Border x:Name="Key" Grid.Column="2" Style="{StaticResource Pley.Keycap}" Padding="4,1" VerticalAlignment="Center">
+           <TextBlock x:Name="KeyText" Text="{Binding ShortcutLabel}" Style="{StaticResource Pley.Caption}" FontSize="11"/>
+          </Border>
+         </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+         <DataTrigger Binding="{Binding ShortcutLabel}" Value=""><Setter TargetName="Key" Property="Visibility" Value="Collapsed"/></DataTrigger>
+         <DataTrigger Binding="{Binding IsDestructive}" Value="True">
+          <Setter TargetName="GlyphText" Property="Foreground" Value="{DynamicResource Launcher.Danger}"/>
+          <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource Launcher.Danger}"/>
+         </DataTrigger>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Pley.Surface.Hover}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True">
+          <Setter TargetName="Row" Property="Background" Value="{DynamicResource Pley.Selection}"/>
+          <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Pley.Border.Selected}"/>
+          <Setter TargetName="Key" Property="Background" Value="{DynamicResource Pley.Selection}"/>
+         </Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style></ListBox.ItemContainerStyle>
+     </ListBox>
+     <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Pley.Divider}">
+      <Grid Margin="14,0">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock x:Name="ActionFilterHint" Text="Rechercher une action…" Foreground="{DynamicResource Pley.Text.Secondary}" FontSize="13" VerticalAlignment="Center" IsHitTestVisible="False"/>
+       <TextBox x:Name="ActionFilter" AutomationProperties.Name="Rechercher une action" AutomationProperties.HelpText="Flèches pour choisir, Entrée pour lancer, Échap pour revenir aux résultats."
+        MaxLength="60" FontSize="13" Padding="0,9" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Pley.Text}"
+        CaretBrush="{DynamicResource Pley.Accent}" SelectionBrush="{DynamicResource Pley.Selection}" VerticalContentAlignment="Center">
+        <TextBox.Template><ControlTemplate TargetType="TextBox"><ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}"/></ControlTemplate></TextBox.Template>
+       </TextBox>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+        <Border Style="{StaticResource Pley.Keycap}" Padding="4,1"><TextBlock Text="Échap" Style="{StaticResource Pley.Caption}" FontSize="11"/></Border>
+        <TextBlock Text=" Retour" Style="{StaticResource Pley.Caption}" FontSize="11" VerticalAlignment="Center" Margin="3,0,0,0"/>
+       </StackPanel>
+      </Grid>
+     </Border>
+    </Grid>
+   </Border>
+
+   <!-- Asked before every destructive action, from the menu, the keyboard or the mouse. -->
+   <Grid x:Name="ConfirmLayer" Grid.RowSpan="4" Visibility="Collapsed">
+    <Border Background="{DynamicResource Pley.Surface}" Opacity="0.84" CornerRadius="{StaticResource Pley.Radius.Window}"/>
+    <Border Width="430" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{DynamicResource Pley.Surface.Raised}"
+     BorderBrush="{DynamicResource Pley.Border.Selected}" BorderThickness="1" CornerRadius="12" Padding="22,20,22,18"
+     AutomationProperties.Name="Confirmation" AutomationProperties.LiveSetting="Assertive">
+     <Border.Effect><DropShadowEffect BlurRadius="26" ShadowDepth="6" Direction="270" Opacity="0.35" Color="Black"/></Border.Effect>
+     <StackPanel>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <TextBlock Text="&#xE74D;" FontFamily="{StaticResource Pley.Icons}" FontSize="18" Foreground="{DynamicResource Launcher.Danger}" VerticalAlignment="Top" Margin="0,1,0,0"/>
+       <TextBlock x:Name="ConfirmQuestion" Grid.Column="1" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Pley.Text}"/>
+      </Grid>
+      <TextBlock x:Name="ConfirmDetail" Style="{StaticResource Pley.Caption}" TextWrapping="Wrap" Margin="30,8,0,0"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+       <Button x:Name="ConfirmCancel" Style="{StaticResource Pley.QuietButton}" Margin="0,0,10,0" AutomationProperties.Name="Annuler (Échap)">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Text="Annuler" VerticalAlignment="Center"/>
+         <Border Style="{StaticResource Pley.Keycap}" Padding="4,1" Margin="8,0,0,0"><TextBlock Text="Échap" Style="{StaticResource Pley.Caption}" FontSize="11"/></Border>
+        </StackPanel>
+       </Button>
+       <Button x:Name="ConfirmAccept" Style="{StaticResource Launcher.DangerButton}">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock x:Name="ConfirmAcceptText" Text="Supprimer" FontWeight="SemiBold" VerticalAlignment="Center"/>
+         <Border CornerRadius="4" Padding="4,1" Margin="8,0,0,0" BorderThickness="1" BorderBrush="{DynamicResource Launcher.Danger.OnFill}" Opacity="0.85">
+          <TextBlock Text="↵" FontSize="11" Foreground="{DynamicResource Launcher.Danger.OnFill}"/>
+         </Border>
+        </StackPanel>
+       </Button>
+      </StackPanel>
+     </StackPanel>
+    </Border>
+   </Grid>
   </Grid>
  </Border>
 </Window>

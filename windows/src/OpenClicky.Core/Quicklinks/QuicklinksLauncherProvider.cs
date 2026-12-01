@@ -102,10 +102,34 @@ public sealed class QuicklinksLauncherProvider : ILauncherProvider
         if (link.Favorite) subtitle = "★ " + subtitle;
         var id = link.Id;
         var argument = match.Argument;
+        // Ctrl + K (Launcher/LauncherActions.cs): Enter opens, Ctrl + Enter copies the address, then edit, star, delete.
+        var actions = new List<LauncherAction>();
+        if (editor is not null)
+            actions.Add(new LauncherAction("Modifier", _ => editor.ShowEdit(id)) { Shortcut = LauncherShortcut.Edit });
+        actions.Add(link.Favorite
+            ? new LauncherAction("Retirer des favoris", _ => store.SetFavorite(id, false), KeepOpen: true)
+                { Shortcut = LauncherShortcut.Favorite, Glyph = "\uE8D9", Done = $"« {link.Name} » retiré des favoris." }
+            : new LauncherAction("Ajouter aux favoris", _ => store.SetFavorite(id, true), KeepOpen: true)
+                { Shortcut = LauncherShortcut.Favorite, Glyph = "\uE734", Done = $"« {link.Name} » ajouté aux favoris." });
+        actions.Add(new LauncherAction("Supprimer le lien rapide", _ => store.Remove(id), KeepOpen: true)
+        {
+            Shortcut = LauncherShortcut.Delete,
+            IsDestructive = true,
+            Confirm = new LauncherConfirmation($"Supprimer le lien rapide « {link.Name} » ?",
+                "Cette action est définitive. Ses mots-clés ne fonctionneront plus."),
+            Done = $"Lien rapide « {link.Name} » supprimé.",
+        });
         return new LauncherItem($"{ProviderId}:{id}", title, subtitle, QuicklinkIcons.Glyph(link.Icon), Category, match.Score,
             new LauncherAction("Ouvrir", _ => Open(store.Find(id) ?? link, argument)),
-            editor is null ? null : new LauncherAction("Modifier", _ => editor.ShowEdit(id)));
+            new LauncherAction("Copier l’adresse", invocation => invocation.CopyText(AddressToCopy(store.Find(id) ?? link, argument))))
+        {
+            Actions = actions,
+        };
     }
+
+    /// <summary>The address Ctrl + Enter copies: the search address when something was typed after the keyword, else the saved one.</summary>
+    public static string AddressToCopy(Quicklink link, string? argument) =>
+        QuicklinkUrl.Resolve(link.Url, argument)?.AbsoluteUri ?? link.Url;
 
     private void OpenAddress(string address)
     {

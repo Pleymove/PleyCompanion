@@ -86,12 +86,44 @@ public sealed class QuicklinkSearchTests : IDisposable
         Assert.Equal("Liens rapides", row.Category);
         Assert.Equal("YouTube : chats & chiens", row.Title);
         Assert.Equal("Rechercher « chats & chiens » sur youtube.com", row.Subtitle);
-        Assert.Equal("Modifier", row.Secondary!.Hint);
+        Assert.Equal("Copier l’adresse", row.Secondary!.Hint);
         row.Primary.Run(new LauncherInvocation(0, new LauncherQuery("yt chats & chiens")));
         Assert.Equal("https://www.youtube.com/results?search_query=chats%20%26%20chiens", Assert.Single(browser.Opened).AbsoluteUri);
         Assert.Equal(1, Named("YouTube").OpenCount);
-        row.Secondary.Run(new LauncherInvocation(0, new LauncherQuery("")));
+        var copied = new List<string>();
+        row.Secondary.Run(new LauncherInvocation(0, new LauncherQuery("")) { CopyText = copied.Add });
+        Assert.Equal(["https://www.youtube.com/results?search_query=chats%20%26%20chiens"], copied);
+        Assert.Single(browser.Opened);
+        Assert.Empty(editor.Calls);
+    }
+
+    [Fact]
+    public void TheActionMenuEditsStarsAndDeletesWithTheLauncherKeys()
+    {
+        var provider = Provider();
+        var row = provider.Search(new LauncherQuery("youtube")).First();
+        var menu = LauncherActions.Menu(row);
+        Assert.Equal(["Ouvrir", "Copier l’adresse", "Modifier", "Ajouter aux favoris", "Supprimer le lien rapide"], menu.Select(entry => entry.Title));
+        Assert.Equal([LauncherShortcut.Primary, LauncherShortcut.Secondary, LauncherShortcut.Edit, LauncherShortcut.Favorite, LauncherShortcut.Delete],
+            menu.Select(entry => entry.Shortcut));
+        var invocation = new LauncherInvocation(0, new LauncherQuery("youtube"));
+
+        LauncherActions.Find(menu, LauncherShortcut.Edit)!.Action.Run(invocation);
         Assert.Equal(["edit:" + Named("YouTube").Id], editor.Calls);
+
+        var star = LauncherActions.Find(menu, LauncherShortcut.Favorite)!;
+        Assert.True(star.Action.KeepOpen);
+        star.Action.Run(invocation);
+        Assert.True(Named("YouTube").Favorite);
+        var starred = LauncherActions.Menu(provider.Search(new LauncherQuery("youtube")).First());
+        Assert.Equal("Retirer des favoris", LauncherActions.Find(starred, LauncherShortcut.Favorite)!.Title);
+
+        var delete = LauncherActions.Find(starred, LauncherShortcut.Delete)!;
+        Assert.True(delete.IsDestructive);
+        Assert.Equal("Supprimer le lien rapide « YouTube » ?", delete.Confirm!.Question);
+        delete.Action.Run(invocation);
+        Assert.DoesNotContain(store.Links, link => link.Name == "YouTube");
+        Assert.Empty(browser.Opened);
     }
 
     [Fact]
@@ -151,7 +183,9 @@ public sealed class QuicklinkSearchTests : IDisposable
     {
         var provider = new QuicklinksLauncherProvider(store, browser);
         Assert.DoesNotContain(provider.Search(new LauncherQuery("créer un lien")), row => row.Id == "quicklinks:new");
-        Assert.Null(provider.Search(new LauncherQuery("yt")).First().Secondary);
+        var row = provider.Search(new LauncherQuery("yt")).First();
+        Assert.Null(LauncherActions.Find(LauncherActions.Menu(row), LauncherShortcut.Edit));
+        Assert.Equal("Copier l’adresse", row.Secondary!.Hint);
     }
 
     [Fact]

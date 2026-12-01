@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Shell;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -19,12 +21,11 @@ namespace OpenClicky.Windows.Launcher;
 
 public partial class LauncherWindow : Window
 {
-    private sealed record Row(string Name, string Detail, string Glyph, Action Run, BitmapSource? Icon = null, Action? Reveal = null, bool KeepOpen = false, string Category = "Applications", string Heading = "")
+    /// <summary>One result. <paramref name="Menu"/> is its Ctrl + K menu (LauncherActions): the first line runs on Enter.</summary>
+    private sealed record Row(string Name, string Detail, string Glyph, IReadOnlyList<LauncherMenuEntry> Menu, BitmapSource? Icon = null, string Category = "Applications", string Heading = "")
     {
-        /// <summary>Set for a provider's row (LauncherProviders): the hints shown for Enter and Ctrl + Enter.</summary>
-        public string? PrimaryHint { get; init; }
-        public string? SecondaryHint { get; init; }
-        public bool SecondaryKeepsOpen { get; init; }
+        /// <summary>A provider's item id: the row stays selected after an action that keeps the launcher open.</summary>
+        public string? Id { get; init; }
     }
     private readonly LauncherApplications apps;
     private readonly LauncherFiles files;
@@ -52,6 +53,13 @@ public partial class LauncherWindow : Window
     internal Action<string>? OpenPhase { get; set; }
     private bool closing;
     private nint previous;
+    // Ctrl + K: the row whose menu is open, the question being asked, and the status sentence after an action.
+    private Row? menuRow;
+    private (Row Row, LauncherMenuEntry Entry)? confirmation;
+    private long confirmationShownAt;
+    private string? notice;
+    private string? reselectId;
+    private int reselectIndex;
     private string shortcutLabel = "";
     private static readonly (string Name, uint Mod, uint Key)[] Bindings =
         [("Alt + Espace", 1, 32), ("Ctrl + Espace", 2, 32), ("Ctrl + Maj + P", 6, 0x50)];
@@ -103,9 +111,32 @@ public partial class LauncherWindow : Window
         menu.Items.Add(retry);
         Shortcut.Click += (_, _) => { menu.PlacementTarget = Shortcut; menu.IsOpen = true; };
         PreviewKeyDown += OnKey;
-        Query.TextChanged += (_, _) => Refresh();
+        Query.TextChanged += (_, _) => { notice = null; Refresh(); };
         Results.SelectionChanged += (_, _) => SelectionChanged();
-        Results.MouseDoubleClick += (_, _) => Execute(false);
+        Results.MouseDoubleClick += (_, e) =>
+        {
+            if (ItemAt(Results, e.OriginalSource) is { DataContext: Row row }) Run(row, row.Menu[0]);
+        };
+        // The mouse reaches every action too: right click on a row, the footer's « Actions » button, a click in the menu.
+        Results.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            if (ItemAt(Results, e.OriginalSource) is not { DataContext: Row row } || confirmation != null) return;
+            e.Handled = true;
+            Results.SelectedItem = row;
+            CloseActionMenu(focusQuery: false);
+            OpenActionMenu();
+        };
+        Results.PreviewMouseLeftButtonDown += (_, _) => CloseActionMenu();
+        ActionsButton.Click += (_, _) => { if (ActionMenuOpen) CloseActionMenu(); else OpenActionMenu(); };
+        ActionList.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (menuRow is not { } row || ItemAt(ActionList, e.OriginalSource) is not { DataContext: LauncherMenuEntry entry }) return;
+            e.Handled = true;
+            Run(row, entry);
+        };
+        ActionFilter.TextChanged += (_, _) => FilterActions();
+        ConfirmCancel.Click += (_, _) => CancelConfirmation();
+        ConfirmAccept.Click += (_, _) => AcceptConfirmation();
         Closed += (_, _) => { SystemParameters.StaticPropertyChanged -= AppearanceChanged; appearanceObservation.Dispose(); Cancel(); UnregisterHotKey(handle, registeredId); };
     }
 
@@ -200,6 +231,7 @@ public partial class LauncherWindow : Window
         if (!HasShortcut)
             Status.Text = $"{shortcutLabel} indisponible. Choisissez un autre raccourci.";
         else if (searchError != null) Status.Text = searchError;
+        else if (notice != null) Status.Text = notice;
         else if (searchingFiles || catalogLoading) Status.Text = "Recherche en cours…";
         else if (filesOnly && Query.Text.Trim().Length < 2) Status.Text = "Saisissez au moins deux caractères pour rechercher des fichiers.";
         else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur cet ordinateur";
@@ -207,14 +239,11 @@ public partial class LauncherWindow : Window
 
     private void UpdateActionHint()
     {
+        ActionsButton.IsEnabled = Results.SelectedItem is Row;
         if (Results.SelectedItem is not Row row) { ActionHint.Text = ""; return; }
-        if (row.PrimaryHint is { } primaryHint)
-        {
-            ActionHint.Text = row.SecondaryHint is { } secondaryHint ? $"Ctrl + ↵  {secondaryHint}    ↵  {primaryHint}" : $"↵  {primaryHint}";
-            return;
-        }
-        ActionHint.Text = row.Reveal != null ? "Ctrl + ↵  Emplacement    ↵  Ouvrir"
-            : row.Category == "Calculatrice" ? "↵  Copier le résultat" : row.Category == "Commandes" ? "↵  Exécuter" : "↵  Ouvrir";
+        var primary = row.Menu[0].Title;
+        ActionHint.Text = LauncherActions.Find(row.Menu, LauncherShortcut.Secondary) is { } secondary
+            ? $"Ctrl + ↵  {secondary.Title}    ↵  {primary}" : $"↵  {primary}";
     }
 
     private void SelectionChanged()
@@ -250,6 +279,10 @@ public partial class LauncherWindow : Window
         appliedContrast = contrast;
         appliedMotion = motion;
         PleyAppearance.Apply(this, reduce);
+        // Destructive actions: red in the Pley palette, the system's own colours in high contrast.
+        Resources["Launcher.Danger"] = contrast ? SystemColors.HighlightBrush : new SolidColorBrush(Color.FromRgb(0xE5, 0x48, 0x4D));
+        Resources["Launcher.Danger.Fill"] = contrast ? SystemColors.HighlightBrush : new SolidColorBrush(Color.FromRgb(0xC9, 0x3A, 0x45));
+        Resources["Launcher.Danger.OnFill"] = contrast ? SystemColors.HighlightTextBrush : Brushes.White;
         SearchProgress.IsIndeterminate = PleyAppearance.GetMotionEnabled(this);
         SearchProgress.Value = 100;
         if (!PleyAppearance.GetMotionEnabled(this))
@@ -302,6 +335,8 @@ public partial class LauncherWindow : Window
         }
         OpenPhase?.Invoke("placement");
         filesOnly = false;
+        notice = null;
+        ResetOverlays();
         Query.Clear();
         // Prepare the new query before Show performs its synchronous first layout. Otherwise
         // WPF lays out the previous results, then discards them and lays out the home list again.
@@ -351,10 +386,12 @@ public partial class LauncherWindow : Window
         if (!filesOnly)
         {
             if (query.Length > 0 && Calculator.Evaluate(query) is { } value)
-                rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF", () => Clipboard.SetText(value), Category: "Calculatrice"));
+                rows.Add(new(value, "Calculatrice · Copier le résultat", "\uE8EF",
+                    Actions(value, new LauncherAction("Copier le résultat", invocation => invocation.CopyText(value))), Category: "Calculatrice"));
             foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, query)))
                 if (LauncherSearch.Score(tool.Name, query) > 0)
-                    rows.Add(new(tool.Name, "Commande", "\uE756", () => tools.Execute(tool.Id), KeepOpen: tool.Id == "files", Category: "Commandes"));
+                    rows.Add(new(tool.Name, "Commande", "\uE756",
+                        Actions(tool.Name, new LauncherAction("Exécuter", _ => tools.Execute(tool.Id), KeepOpen: tool.Id == "files")), Category: "Commandes"));
             var launcherQuery = new LauncherQuery(Query.Text);
             var applications = apps.Search(query).ToList();
             var bestApplication = applications.Count == 0 ? 0 : LauncherSearch.Score(applications[0].DisplayName, query);
@@ -362,7 +399,7 @@ public partial class LauncherWindow : Window
                 providers.Search(launcherQuery, AppLog.Write), launcherQuery, bestApplication);
             void AddProvided(LauncherItem item)
             {
-                var row = ProviderRow(item, launcherQuery);
+                var row = ProviderRow(item);
                 // A local picture (never a URL) replaces the glyph once loaded, like the applications' icons.
                 if (item.IconPath is { Length: > 0 } iconPath && !iconPath.Contains("://", StringComparison.Ordinal))
                 {
@@ -376,13 +413,23 @@ public partial class LauncherWindow : Window
             {
                 var path = app.Kind == DesktopAppTargetKind.PackagedApp ? @"shell:AppsFolder\" + app.Target : app.Target;
                 if (!icons.TryGetValue(path, out var icon)) appIcons.Add((rows.Count, path));
-                rows.Add(new(app.DisplayName, "Application", icon == null ? "\uECAA" : "", () => apps.Launch(app), icon));
+                rows.Add(new(app.DisplayName, "Application", icon == null ? "\uECAA" : "",
+                    Actions(app.DisplayName, new LauncherAction("Ouvrir", _ => apps.Launch(app))), icon));
             }
             foreach (var item in afterApplications) AddProvided(item);
         }
         ApplyHeadings();
         Results.ItemsSource = rows;
-        Results.SelectedIndex = rows.Count > 0 ? 0 : -1;
+        // After an action that kept the launcher open: the same row again, or the one that took its place.
+        var selection = 0;
+        if (reselectId is { } keptId)
+        {
+            var found = rows.FindIndex(row => row.Id == keptId);
+            selection = found >= 0 ? found : Math.Min(reselectIndex, rows.Count - 1);
+        }
+        reselectId = null;
+        Results.SelectedIndex = rows.Count > 0 ? Math.Max(0, selection) : -1;
+        if (Results.SelectedItem != null) Results.ScrollIntoView(Results.SelectedItem);
         UpdateState();
         using var source = new CancellationTokenSource();
         pending = source;
@@ -436,58 +483,263 @@ public partial class LauncherWindow : Window
             await Task.Delay(140, token);
             var matches = await files.Search(query, token);
             token.ThrowIfCancellationRequested();
-            rows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5", f.Open, Reveal: () => f.Reveal(), Category: "Fichiers et dossiers")));
+            rows.AddRange(matches.Select(f => new Row(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
+                Actions(f.Name,
+                    new LauncherAction("Ouvrir", _ => f.Open()),
+                    new LauncherAction("Afficher l’emplacement", _ => f.Reveal()) { Glyph = "\uE838" },
+                    new LauncherAction("Copier le chemin", invocation => invocation.CopyText(f.Path)) { Shortcut = LauncherShortcut.CopyMore }),
+                Category: "Fichiers et dossiers")));
             searchingFiles = false;
             UpdateResults();
         }
     }
 
     /// <summary>A provider's item as a row. Its actions run with the window that was in front before the launcher opened.</summary>
-    private Row ProviderRow(LauncherItem item, LauncherQuery query)
-    {
-        var target = previous;
-        return new Row(item.Title, item.Subtitle, item.Glyph,
-            () => item.Primary.Run(new LauncherInvocation(target, query)),
-            Reveal: item.Secondary is { } secondary ? () => secondary.Run(new LauncherInvocation(target, query)) : null,
-            KeepOpen: item.Primary.KeepOpen,
-            Category: item.Category)
-        {
-            PrimaryHint = item.Primary.Hint,
-            SecondaryHint = item.Secondary?.Hint,
-            SecondaryKeepsOpen = item.Secondary?.KeepOpen ?? false,
-        };
-    }
+    private static Row ProviderRow(LauncherItem item) =>
+        new(item.Title, item.Subtitle, item.Glyph, LauncherActions.Menu(item), Category: item.Category) { Id = item.Id };
+
+    /// <summary>The menu of a built-in row (application, file, calculation, command), through the same contract as the modules.</summary>
+    private static IReadOnlyList<LauncherMenuEntry> Actions(string title, LauncherAction primary, LauncherAction? secondary = null, params LauncherAction[] more) =>
+        LauncherActions.Menu(new LauncherItem("", title, "", "", "", 1, primary, secondary) { Actions = more });
+
+    // MARK: - Keys
 
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (shortcutMenu.IsOpen) return;
-        if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; }
-        if (e.Key is Key.Up or Key.Down && Results.Items.Count > 0)
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (confirmation != null) { OnConfirmationKey(e, key); return; }
+        var modifiers = Keyboard.Modifiers;
+        bool control = modifiers.HasFlag(ModifierKeys.Control), shift = modifiers.HasFlag(ModifierKeys.Shift), alt = modifiers.HasFlag(ModifierKeys.Alt);
+        var virtualKey = KeyInterop.VirtualKeyFromKey(key);
+
+        if (ActionMenuOpen && menuRow is { } openRow)
         {
-            Results.SelectedIndex = Math.Clamp(Results.SelectedIndex + (e.Key == Key.Up ? -1 : 1), 0, Results.Items.Count - 1);
+            // Échap goes back to the results; the menu keeps the keys of the row it was opened on.
+            if (key == Key.Escape) { CloseActionMenu(); e.Handled = true; return; }
+            if (key is Key.Up or Key.Down)
+            {
+                if (ActionList.Items.Count > 0)
+                {
+                    ActionList.SelectedIndex = Math.Clamp(ActionList.SelectedIndex + (key == Key.Up ? -1 : 1), 0, ActionList.Items.Count - 1);
+                    ActionList.ScrollIntoView(ActionList.SelectedItem);
+                }
+                e.Handled = true;
+                return;
+            }
+            if (key == Key.Enter && modifiers == ModifierKeys.None)
+            {
+                if (ActionList.SelectedItem is LauncherMenuEntry chosen) Run(openRow, chosen);
+                e.Handled = true;
+                return;
+            }
+            var (menuCommand, menuShortcut) = LauncherActions.Resolve(virtualKey, control, shift, alt, ActionFilter.SelectionLength > 0);
+            if (menuCommand == LauncherKeyCommand.ToggleMenu) { CloseActionMenu(); e.Handled = true; return; }
+            if (menuCommand == LauncherKeyCommand.Shortcut && LauncherActions.Find(openRow.Menu, menuShortcut) is { } direct)
+            {
+                e.Handled = true;
+                Run(openRow, direct);
+            }
+            return;
+        }
+
+        if (key == Key.Escape)
+        {
+            // The files mode is a level of its own: Échap on its empty field comes back to the full search.
+            if (filesOnly && Query.Text.Length == 0) LeaveFilesMode(); else Dismiss();
+            e.Handled = true;
+            return;
+        }
+        if (key == Key.Back && filesOnly && Query.Text.Length == 0) { LeaveFilesMode(); e.Handled = true; return; }
+        if (key is Key.Up or Key.Down && Results.Items.Count > 0)
+        {
+            Results.SelectedIndex = Math.Clamp(Results.SelectedIndex + (key == Key.Up ? -1 : 1), 0, Results.Items.Count - 1);
             Results.ScrollIntoView(Results.SelectedItem);
             e.Handled = true;
+            return;
         }
-        if (e.Key == Key.Enter && !Shortcut.IsKeyboardFocused)
-        {
-            Execute(Keyboard.Modifiers.HasFlag(ModifierKeys.Control));
-            e.Handled = true;
-        }
-    }
-    private void Execute(bool reveal)
-    {
+        // Selected text in the search field keeps Ctrl + Maj + Suppr for itself (LauncherActions.Resolve).
+        var (command, shortcut) = LauncherActions.Resolve(virtualKey, control, shift, alt, Query.SelectionLength > 0);
+        if (command == LauncherKeyCommand.ToggleMenu) { OpenActionMenu(); e.Handled = true; return; }
+        if (command != LauncherKeyCommand.Shortcut) return;
+        // Enter on the shortcut button opens its own menu.
+        if (shortcut is LauncherShortcut.Primary or LauncherShortcut.Secondary && Shortcut.IsKeyboardFocused) return;
+        e.Handled = true;
         if (Results.SelectedItem is not Row row || closing) return;
-        var action = reveal ? row.Reveal : row.Run;
-        if (action == null) return;
+        if (LauncherActions.Find(row.Menu, shortcut) is { } entry) Run(row, entry);
+        else if (shortcut is not (LauncherShortcut.Primary or LauncherShortcut.Secondary))
+            ShowNotice($"Aucune action {LauncherActions.Label(shortcut)} pour « {row.Name} ». Ctrl + K affiche les actions possibles.");
+    }
+
+    private void OnConfirmationKey(KeyEventArgs e, Key key)
+    {
+        if (key == Key.Escape) { CancelConfirmation(); e.Handled = true; return; }
+        if (key == Key.Enter)
+        {
+            e.Handled = true;
+            if (ConfirmCancel.IsKeyboardFocused) { CancelConfirmation(); return; }
+            // A second press of the key that opened the question, or a held Enter, is not an answer.
+            if (LauncherActions.AcceptsConfirmationKey(Stopwatch.GetElapsedTime(confirmationShownAt), e.IsRepeat)) AcceptConfirmation();
+            return;
+        }
+        if (key is Key.Left or Key.Right)
+        {
+            (ConfirmCancel.IsKeyboardFocused ? (Button)ConfirmAccept : ConfirmCancel).Focus();
+            e.Handled = true;
+            return;
+        }
+        // Tab and Space stay with the two buttons; nothing else reaches the results while the question is open.
+        if (key is not (Key.Tab or Key.Space)) e.Handled = true;
+    }
+
+    private void LeaveFilesMode()
+    {
+        filesOnly = false;
+        Refresh();
+        Query.Focus();
+    }
+
+    // MARK: - Actions
+
+    internal bool ActionMenuOpen => ActionPanel.Visibility == Visibility.Visible;
+
+    internal bool Confirming => confirmation != null;
+
+    private void OpenActionMenu()
+    {
+        if (closing || confirmation != null) return;
+        if (Results.SelectedItem is not Row row) { ShowNotice("Sélectionnez d’abord un résultat."); return; }
+        menuRow = row;
+        ActionTitle.Text = row.Name;
+        ActionFilter.Text = "";
+        FilterActions();
+        ActionPanel.Visibility = Visibility.Visible;
+        ActionFilter.Focus();
+    }
+
+    private void FilterActions()
+    {
+        ActionFilterHint.Visibility = ActionFilter.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        if (menuRow is null) return;
+        var entries = LauncherActions.Filter(menuRow.Menu, ActionFilter.Text);
+        ActionList.ItemsSource = entries;
+        ActionList.SelectedIndex = entries.Count > 0 ? 0 : -1;
+    }
+
+    private void CloseActionMenu(bool focusQuery = true)
+    {
+        if (!ActionMenuOpen) return;
+        ActionPanel.Visibility = Visibility.Collapsed;
+        menuRow = null;
+        ActionList.ItemsSource = null;
+        if (focusQuery && IsVisible) Query.Focus();
+    }
+
+    private void ResetOverlays()
+    {
+        CloseActionMenu(focusQuery: false);
+        confirmation = null;
+        ConfirmLayer.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Runs an action of a row, after asking first when it is destructive.</summary>
+    private void Run(Row row, LauncherMenuEntry entry)
+    {
+        if (closing) return;
+        if (entry.Confirm is { } question) { Ask(row, entry, question); return; }
+        RunNow(row, entry);
+    }
+
+    private void Ask(Row row, LauncherMenuEntry entry, LauncherConfirmation question)
+    {
+        CloseActionMenu(focusQuery: false);
+        confirmation = (row, entry);
+        confirmationShownAt = Stopwatch.GetTimestamp();
+        ConfirmQuestion.Text = question.Question;
+        ConfirmDetail.Text = question.Detail;
+        ConfirmDetail.Visibility = question.Detail.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmAcceptText.Text = question.Accept;
+        System.Windows.Automation.AutomationProperties.SetName(ConfirmAccept, $"{question.Accept} (Entrée)");
+        ConfirmLayer.Visibility = Visibility.Visible;
+        ConfirmAccept.Focus();
+    }
+
+    private void AcceptConfirmation()
+    {
+        if (confirmation is not { } asked) return;
+        confirmation = null;
+        ConfirmLayer.Visibility = Visibility.Collapsed;
+        Query.Focus();
+        RunNow(asked.Row, asked.Entry);
+    }
+
+    private void CancelConfirmation()
+    {
+        if (confirmation is null) return;
+        confirmation = null;
+        ConfirmLayer.Visibility = Visibility.Collapsed;
+        Query.Focus();
+        ShowNotice("Rien n’a été supprimé.");
+    }
+
+    private void RunNow(Row row, LauncherMenuEntry entry)
+    {
+        CloseActionMenu(focusQuery: false);
+        var action = entry.Action;
+        var invocation = new LauncherInvocation(previous, new LauncherQuery(Query.Text)) { CopyText = CopyToClipboard };
         try
         {
-            if (reveal ? row.SecondaryKeepsOpen : row.KeepOpen) { action(); return; }
+            if (action.KeepOpen)
+            {
+                action.Run(invocation);
+                if (row.Id is { } id)
+                {
+                    // The item changed (a star, a pin, a deletion): search again, on the same row.
+                    reselectId = id;
+                    reselectIndex = Math.Max(0, Results.SelectedIndex);
+                    notice = action.Done;
+                    Refresh();
+                }
+                else if (action.Done is { } done) ShowNotice(done);
+                if (IsVisible && !closing && !ActionMenuOpen) Query.Focus();
+                return;
+            }
             Cancel();
             Hide();
             SetForegroundWindow(previous);
-            action();
+            action.Run(invocation);
         }
         catch (Exception e) { Show(); Activate(); Status.Text = e.Message; }
+    }
+
+    private void ShowNotice(string text)
+    {
+        notice = text;
+        Footer();
+        UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private static void CopyToClipboard(string text)
+    {
+        // The clipboard can be held for a moment by another application.
+        for (var attempt = 1; ; attempt++)
+        {
+            try { Clipboard.SetText(text); return; }
+            catch (ExternalException error)
+            {
+                if (attempt >= 3) { AppLog.Write($"launcher: copy failed: {error.Message}"); return; }
+                Thread.Sleep(40);
+            }
+        }
+    }
+
+    /// <summary>The row of <paramref name="list"/> under a mouse event's source, if any.</summary>
+    private static ListBoxItem? ItemAt(ListBox list, object? source)
+    {
+        var node = source as DependencyObject;
+        while (node != null && node is not ListBoxItem)
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        return node is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == list ? item : null;
     }
 
     [DllImport("user32", SetLastError = true)] private static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint key);
