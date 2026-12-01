@@ -58,6 +58,12 @@ public sealed record NoteWindowState
     /// <summary>One of <see cref="NoteColors.Choices"/>' ids; « auto » follows the theme.</summary>
     public string TextColor { get; init; } = NoteColors.DefaultId;
 
+    /// <summary>
+    /// Show the text rendered from Markdown (titles, bold, lists, tables, code) until the person edits it; null follows
+    /// the note's origin: on for the assistant's answers, off for personal notes (study docs/etudes/notes-markdown.md).
+    /// </summary>
+    public bool? RenderMarkdown { get; init; }
+
     /// <summary>This window's look (background, outline, text, pinning) without its place, size or open state.</summary>
     public NoteLook Look => new(IsPinned, Background, ShowBorder, Font, FontSize, TextColor);
 
@@ -147,9 +153,16 @@ public static class NoteFonts
 
     public const string DefaultId = "moderne";
 
+    /// <summary>
+    /// The written answers' font while the person has not saved a look for new notes (Mission 1 of 1 December 2026):
+    /// Inter, embedded in the app (SIL OFL 1.1), drawn for screens and very readable at small sizes.
+    /// </summary>
+    public const string AnswerDefaultId = "inter";
+
     public static IReadOnlyList<Choice> Choices { get; } =
     [
         new(DefaultId, "Moderne", "Segoe UI Variable Text, Segoe UI"),
+        new(AnswerDefaultId, "Inter", "Inter, Segoe UI Variable Text, Segoe UI"),
         new("titres", "Affichage", "Segoe UI Variable Display, Segoe UI"),
         new("classique", "Classique", "Georgia, Cambria, Times New Roman"),
         new("code", "Chasse fixe", "Cascadia Mono, Consolas, Courier New"),
