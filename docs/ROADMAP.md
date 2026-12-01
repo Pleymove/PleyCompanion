@@ -62,6 +62,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
 | 📋 0.13.4 | Optimisation | à étudier |
+| 🔎 En parallèle | Annotation contextuelle synchronisée avec la voix | étude en cours, section ci-dessous |
 | 🚧 En continu | Backlog design : voix, déplacements, pointage | section « Backlog design » ci-dessous |
 | 💤 Ensuite | Autres fonctions de productivité façon Raycast | à étudier |
 | 💤 Reporté | Intégration de Hermes | [étude Hermes](etudes/hermes.md), conservée |
@@ -233,6 +234,31 @@ L’expansion automatique des abréviations est facultative et désactivée par 
 - Aucun secret ni serveur personnel dans le dépôt ou les releases.
 - Ne pas casser la voix, le launcher ni les mises à jour validées, et ne supprimer aucune donnée utilisateur.
 - Aucune fusion ni publication sans l’accord de Pierre. Les validations passent par le canal Bêta.
+
+### 🔎 Annotation contextuelle synchronisée avec la voix
+
+Demande de Pierre du 1er décembre 2026, à partir d’une vidéo de référence. Étude en cours en parallèle, sans retarder la publication de la `0.13.0-beta.3`. Le numéro de version sera fixé à la fin de l’étude.
+
+**But.** L’assistant ne se contente plus de dessins indépendants : il annote directement les éléments réels de l’écran pendant qu’il explique.
+
+- Souligner du texte, entourer des éléments, tracer des flèches, suivre des formes, ajouter des légendes.
+- Déplacer le curseur au fil de l’explication orale.
+- Faire apparaître chaque tracé progressivement, au moment où Estelle prononce la phrase correspondante.
+
+**À étudier.** Réutiliser DrawStage, TeacherSketch, le moteur de pointage, l’OCR et UI Automation avec la configuration actuelle (Parakeet, Claude, Pocket Estelle). L’étude doit aussi couvrir :
+
+- la précision spatiale ;
+- la gestion des changements du contenu à l’écran (défilement, fenêtre déplacée, page modifiée) ;
+- l’identité visuelle graphite et violet et des animations fluides.
+
+**Usage.** Effacer les annotations, les conserver quand c’est utile, et enregistrer l’explication dans Pley Notes.
+
+**Liens avec les autres missions.**
+
+- Draw & Explain : moteur de dessin et confinement des programmes générés.
+- Compréhension de l’écran (0.13.2) : localisation précise des éléments.
+- Pley Notes : enregistrement des explications.
+- Backlog design : tracés progressifs élégants.
 
 ### 🔁 Backlog design (amélioration continue)
 
