@@ -22,7 +22,7 @@ PleyCompanion est gratuit, sans compte ni abonnement. La voix et la dictée tour
 | **Dictée partout** | Maintenez **Ctrl droit**, parlez, relâchez : le texte s’écrit là où se trouve votre curseur. Reconnaissance vocale locale avec Parakeet (V3 ou Ultra), sans envoi de l’audio. |
 | **Assistant vocal en français** | **Ctrl + Windows** ouvre l’assistant. Il voit votre écran si vous le demandez, répond à voix haute avec une voix française locale (Pocket TTS Estelle, Kokoro, Piper) et peut pointer l’élément dont il parle. |
 | **Launcher** | **Alt + Espace** ouvre un lanceur façon Raycast : applications, fichiers et calculatrice, au clavier. |
-| **Curseur animé Éclat** | Un compagnon violet qui suit la souris, écoute, réfléchit et vole jusqu’à l’élément à montrer. En préversion (0.13.0-beta.1) sur le canal Bêta. |
+| **Curseur animé Éclat** | Un compagnon violet qui suit la souris, écoute, réfléchit et vole jusqu’à l’élément à montrer. En préversion (0.13.0) sur le canal Bêta. |
 | **Modèles vocaux au choix** | Un gestionnaire pour télécharger, écouter, utiliser ou supprimer chaque modèle. Chaque fichier est vérifié par SHA-256 avant usage. |
 | **Fournisseurs IA interchangeables** | Claude, OpenAI, Gemini, Mistral, Groq, xAI, OpenRouter, ou un modèle local avec Ollama, LM Studio ou tout serveur compatible OpenAI. Aucun n’est obligatoire. |
 | **Mises à jour intégrées** | PleyCompanion se met à jour depuis l’application, sans réinstaller. Canal **Stable** par défaut, canal **Bêta** en option pour essayer les nouveautés en avant-première. |
