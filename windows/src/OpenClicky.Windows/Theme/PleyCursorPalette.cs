@@ -22,6 +22,8 @@ public static class PleyCursorPalette
     public static readonly Color Outline = DS.Hex("#17161E");
     /// <summary>The glow, the halo, the trail and the frame (Pley.Cursor.Glow = Pley.Accent).</summary>
     public static readonly Color Glow = DS.Hex("#C5ACFF");
+    /// <summary>The sparkle's light (0.13.0-beta.2, from the mock-up; not a theme key).</summary>
+    public static readonly Color SparkleFill = DS.Hex("#F3ECFF");
     /// <summary>"Not found" (Pley.Cursor.Warn).</summary>
     public static readonly Color Warn = DS.Hex("#F2B35B");
     /// <summary>The bubbles' background (Pley.Bubble.Surface = Pley.Surface.Raised).</summary>

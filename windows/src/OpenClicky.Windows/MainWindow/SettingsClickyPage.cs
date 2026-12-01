@@ -84,7 +84,10 @@ internal sealed partial class SettingsRowFactory
         FrameworkElement drawing;
         if (Overlay.PointerTriangleView.CurrentStyle == PointerStyle.Eclat)
         {
-            var eclat = new Overlay.PleyCursorView { Margin = new Thickness(-(Overlay.PleyCursorView.HostSize - 40) / 2) };
+            // The host square is centred on the tip; shift it so the arrow's middle sits in the tile's centre.
+            var overflow = (Overlay.PleyCursorView.HostSize - 40) / 2;
+            var middle = Overlay.PleyCursorView.BodyCenter;
+            var eclat = new Overlay.PleyCursorView { Margin = new Thickness(-overflow - middle.X, -overflow - middle.Y, -overflow + middle.X, -overflow + middle.Y) };
             eclat.ApplyColors(Overlay.PointerTriangleView.CurrentColor, SystemParameters.HighContrast);
             drawing = eclat;
         }
