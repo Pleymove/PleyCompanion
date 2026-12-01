@@ -58,11 +58,12 @@ public sealed class QuicklinksLauncherProvider : ILauncherProvider
         if (QuicklinkUrl.LooksLikeAddress(query.Trimmed) && QuicklinkUrl.Check(query.Trimmed).Template is { } address)
         {
             var host = QuicklinkUrl.DisplayHost(address);
+            // Built from the typed address: never remembered by the launcher (IsPrivate).
             yield return new LauncherItem($"{ProviderId}:open-address", $"Ouvrir {host}", address, OpenAddressGlyph, Category, 95,
-                new LauncherAction("Ouvrir", _ => OpenAddress(address)));
+                new LauncherAction("Ouvrir", _ => OpenAddress(address))) { IsPrivate = true };
             if (editor is not null && !links.Any(link => SameAddress(link.Url, address)))
                 yield return new LauncherItem($"{ProviderId}:save-address", "Enregistrer comme lien rapide", address, NewGlyph, Category, 90,
-                    new LauncherAction("Créer", _ => editor.ShowNew(address, host)));
+                    new LauncherAction("Créer", _ => editor.ShowNew(address, host))) { IsPrivate = true };
         }
 
         if (editor is null) yield break;
@@ -74,6 +75,14 @@ public sealed class QuicklinksLauncherProvider : ILauncherProvider
         if (manage > 0)
             yield return new LauncherItem($"{ProviderId}:manage", "Gérer les liens rapides", "Commande · Créer, modifier, supprimer", ManageGlyph, Category, manage,
                 new LauncherAction("Ouvrir", _ => editor.ShowManager()));
+    }
+
+    /// <summary>A saved link by its launcher id (« quicklinks:… »), even renamed; the commands are found by their title.</summary>
+    public LauncherItem? Find(string id)
+    {
+        var prefix = ProviderId + ":";
+        if (!id.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        return store.Find(id[prefix.Length..]) is { } link ? Row(new QuicklinkMatch(link, "", 100)) : null;
     }
 
     /// <summary>Opens a link with its search text. Throws <see cref="QuicklinkOpenException"/> when it cannot.</summary>

@@ -657,7 +657,8 @@ public partial class LauncherWindow : Window
 
     /// <summary>
     /// A remembered row as it is now, found again through its source: the applications, the commands, the files, or the
-    /// provider named by its id's prefix (searched with the remembered title). A slow provider's row is found when it runs.
+    /// provider named by its id's prefix, by its stable id (LauncherProviderRegistry.Recall). A slow provider's row is
+    /// found when it runs.
     /// </summary>
     private Row? Recall(LauncherMemory remembered)
     {
@@ -677,11 +678,7 @@ public partial class LauncherWindow : Window
                     return File.Exists(path) ? FileRow(new LauncherFile(path, Path.GetExtension(path))) : null;
             }
             if (providers.AsyncProviders.FirstOrDefault(provider => provider.Id == prefix) is { } slow) return LateRow(remembered, slow);
-            var query = new LauncherQuery(remembered.Title);
-            var named = providers.Providers.Where(provider => provider.Id == prefix).ToList();
-            foreach (var provider in named.Count > 0 ? named : providers.Providers)
-                if (provider.Search(query).FirstOrDefault(item => item.Id == key) is { } item)
-                    return item.IsPrivate ? null : ProviderRow(item);
+            return providers.Recall(key, remembered.Title, AppLog.Write) is { } item ? ProviderRow(item) : null;
         }
         catch (Exception error) { AppLog.Write($"launcher: recall {prefix} failed: {error.GetType().Name}: {error.Message}"); }
         return null;
@@ -700,8 +697,8 @@ public partial class LauncherWindow : Window
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            var found = await Task.Run(() => provider.SearchAsync(new LauncherQuery(remembered.Title), timeout.Token), timeout.Token);
-            if (found.FirstOrDefault(item => item.Id == remembered.Key) is { } item) item.Primary.Run(invocation);
+            var found = await AsyncLauncherSearch.RecallAsync(provider, remembered.Key, remembered.Title, timeout.Token, AppLog.Write);
+            if (found is not null) found.Primary.Run(invocation);
             else AppLog.Write($"launcher: remembered {provider.Id} row no longer found");
         }
         catch (Exception error) { AppLog.Write($"launcher: remembered {provider.Id} row failed: {error.GetType().Name}: {error.Message}"); }

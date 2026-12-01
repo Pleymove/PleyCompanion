@@ -25,6 +25,8 @@
 //   MaxPerScope, without applications, commands or calculator.
 // - IAsyncLauncherProvider (AsyncLauncherProviders.cs): slow sources (Windows Search) answer after a pause, off the UI thread.
 // - LauncherProviderIds: a provider registered under "files" or "calculator" replaces the launcher's built-in one.
+// - Find / FindAsync: the launcher finds a remembered row (favourite, frequent, alias, shortcut) again by its stable id,
+//   even after a rename. Rows built from what was typed (« Nouvelle note « … » ») are IsPrivate: never remembered.
 
 namespace OpenClicky.Core.Launcher;
 
@@ -172,7 +174,8 @@ public sealed record LauncherItem(
 
     /// <summary>
     /// Never remembered by the launcher (frequents, favourites, aliases, shortcuts): clipboard contents, anything
-    /// sensitive. Its title then never reaches launcher.json.
+    /// sensitive, and rows that only exist for what was typed (create « … », open the typed address), which could not
+    /// be found again later. Its title then never reaches launcher.json.
     /// </summary>
     public bool IsPrivate { get; init; }
 }
@@ -194,6 +197,13 @@ public interface ILauncherProvider
     /// provider's rows, up to <see cref="LauncherProviderRegistry.MaxPerScope"/>. Search still gets the whole query.
     /// </summary>
     bool ClaimsQuery(LauncherQuery query) => false;
+
+    /// <summary>
+    /// The row with this stable id as it is now (renamed, moved), or null when it no longer exists. Used for the
+    /// launcher's favourites, frequents, aliases and shortcuts. Without it, the launcher searches the remembered title
+    /// and keeps only a row with the same id and the same title.
+    /// </summary>
+    LauncherItem? Find(string id) => null;
 }
 
 /// <summary>The launcher's providers, asked in order. A failing provider is logged and skipped.</summary>
@@ -254,6 +264,43 @@ public sealed class LauncherProviderRegistry
             log?.Invoke($"launcher provider {provider.Id} failed: {error.GetType().Name}: {error.Message}");
             return [];
         }
+    }
+
+    /// <summary>
+    /// A remembered row found again: first through <see cref="ILauncherProvider.Find"/> of the provider named by the id's
+    /// prefix ("notes:…" → notes), then by searching the remembered title and keeping a row with the same id and the same
+    /// title. A private row, or a row with another id, is never returned. Null when it cannot be found now.
+    /// </summary>
+    public LauncherItem? Recall(string id, string title, Action<string>? log = null)
+    {
+        var prefix = id.Split(':', 2)[0];
+        var named = providers.Where(provider => provider.Id == prefix).ToList();
+        var asked = named.Count > 0 ? named : providers;
+        foreach (var provider in asked)
+        {
+            try
+            {
+                if (provider.Find(id) is { } found) return found.Id == id && !found.IsPrivate ? found : null;
+            }
+            catch (Exception error) { log?.Invoke($"launcher provider {provider.Id} failed to find a row: {error.GetType().Name}: {error.Message}"); }
+        }
+        return RecallByTitle(asked, id, title, log);
+    }
+
+    private static LauncherItem? RecallByTitle(IEnumerable<ILauncherProvider> asked, string id, string title, Action<string>? log)
+    {
+        if (title.Trim().Length == 0) return null;
+        var query = new LauncherQuery(title);
+        foreach (var provider in asked)
+        {
+            try
+            {
+                if (provider.Search(query).FirstOrDefault(item => item.Id == id) is { } item)
+                    return !item.IsPrivate && item.Title == title ? item : null;
+            }
+            catch (Exception error) { log?.Invoke($"launcher provider {provider.Id} failed: {error.GetType().Name}: {error.Message}"); }
+        }
+        return null;
     }
 
     private void EnsureNew(string id)
