@@ -105,7 +105,11 @@ public partial class LauncherWindow : Window
             item.Click += (_, _) => Bind(choice, true);
             menu.Items.Add(item);
         }
-        menu.Items.Add(new Separator { Margin = new Thickness(6, 3, 6, 3) });
+        // A local style keeps WPF from applying the menu's ItemContainerStyle (Pley.MenuItem) to the Separator, which throws.
+        var separatorStyle = new Style(typeof(Separator));
+        separatorStyle.Setters.Add(new Setter(MarginProperty, new Thickness(6, 3, 6, 3)));
+        separatorStyle.Setters.Add(new Setter(BackgroundProperty, new DynamicResourceExtension("Pley.Border")));
+        menu.Items.Add(new Separator { Style = separatorStyle });
         var retry = new MenuItem { Header = "Réessayer le raccourci" };
         retry.Click += (_, _) => RetryShortcut();
         menu.Items.Add(retry);
