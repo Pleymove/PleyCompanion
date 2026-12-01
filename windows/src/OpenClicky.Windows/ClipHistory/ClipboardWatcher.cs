@@ -163,6 +163,15 @@ internal sealed class ClipboardWatcher : IDisposable
         if (source != ClipSkipReason.None) return (source, null);
 
         var capture = Read(current.KeepImages, context, sourceName);
+        // The checks above belong to the copy that was there when they ran: if another copy arrived meanwhile
+        // (during a retry, say), this content may be that copy, with other markers and another source. Drop it
+        // and read again from the start.
+        if (clipboard.SequenceNumber != sequence)
+        {
+            try { changed.Set(); }
+            catch (ObjectDisposedException) { }
+            return (ClipSkipReason.ChangedWhileReading, null);
+        }
         if (capture is null) return (ClipSkipReason.Empty, null);
         var decision = ClipCapturePolicy.Decide(capture, context, current, screen);
         if (decision != ClipSkipReason.None) return (decision, null);

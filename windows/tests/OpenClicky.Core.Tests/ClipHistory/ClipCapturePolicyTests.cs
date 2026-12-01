@@ -89,4 +89,12 @@ public sealed class ClipCapturePolicyTests
     [InlineData("BEGIN PUBLIC KEY")]
     [InlineData("desk-chair-catalogue-2026-blue-edition")]
     public void OrdinaryTextIsNotASecret(string text) => Assert.False(ClipSecrets.LooksLikeSecret(text));
+
+    [Fact]
+    public void EveryReasonHasAFrenchExplanation()
+    {
+        foreach (var reason in Enum.GetValues<ClipSkipReason>().Where(r => r != ClipSkipReason.None))
+            Assert.NotEqual("gardé", ClipCapturePolicy.Explain(reason));
+        Assert.Contains("relu", ClipCapturePolicy.Explain(ClipSkipReason.ChangedWhileReading));
+    }
 }

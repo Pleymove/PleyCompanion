@@ -113,7 +113,7 @@ public sealed class ClipHistoryModule : IDisposable
             ForegroundWindow = () => 0,
             ProcessIdOfWindow = _ => 0,
             ReadFocusedFieldAsync = _ => Task.FromResult(FocusedFieldSnapshot.Unknown),
-            PutOnClipboard = item => inserter is null || PutOnClipboard(store, inserter, item),
+            PutOnClipboard = item => inserter is null || PutOnClipboard(store, inserter, clipboard, item),
             SendPaste = () => TextInsertionOutcome.LeftOnClipboard,
             OwnProcessId = Environment.ProcessId,
         };
@@ -129,21 +129,29 @@ public sealed class ClipHistoryModule : IDisposable
         ForegroundWindow = NativeMethods.GetForegroundWindow,
         ProcessIdOfWindow = NativeMethods.ProcessIdOf,
         ReadFocusedFieldAsync = platform.FocusedElements.SnapshotAsync,
-        PutOnClipboard = item => dispatcher.CheckAccess() ? PutOnClipboard(store, platform.TextInserter, item) : dispatcher.Invoke(() => PutOnClipboard(store, platform.TextInserter, item)),
+        PutOnClipboard = item => dispatcher.CheckAccess() ? PutOnClipboard(store, platform.TextInserter, platform.Clipboard, item)
+            : dispatcher.Invoke(() => PutOnClipboard(store, platform.TextInserter, platform.Clipboard, item)),
         SendPaste = SendPaste,
         OwnProcessId = Environment.ProcessId,
     };
 
-    /// <summary>UI thread. Texts go through the dictation's clipboard writer (it also cancels a pending restore).</summary>
-    internal static bool PutOnClipboard(ClipHistoryStore store, ITextInserter inserter, ClipItem item)
+    /// <summary>
+    /// UI thread. Texts go through the dictation's clipboard writer (it also cancels a pending restore), which
+    /// reports nothing: the clipboard is read back, so a clipboard held by another app is a failure, never a
+    /// Ctrl + V of the previous copy.
+    /// </summary>
+    internal static bool PutOnClipboard(ClipHistoryStore store, ITextInserter inserter, IClipboard? clipboard, ClipItem item)
     {
         try
         {
             switch (item.Kind)
             {
                 case ClipKind.Text or ClipKind.Link:
-                    inserter.CopyToClipboard(item.Text ?? "");
-                    return true;
+                {
+                    var text = item.Text ?? "";
+                    inserter.CopyToClipboard(text);
+                    return clipboard is null || clipboard.GetText() == text;
+                }
                 case ClipKind.Files:
                 {
                     var list = new System.Collections.Specialized.StringCollection();

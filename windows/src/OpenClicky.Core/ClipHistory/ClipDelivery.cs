@@ -62,9 +62,13 @@ public sealed class ClipDelivery(ClipDeliveryHost host)
                     ? new(ClipDeliveryOutcome.Copied, "Copié dans le presse-papiers.")
                     : new(ClipDeliveryOutcome.Failed, "Le presse-papiers est occupé par une autre application : rien n’a été copié.");
             }
-            var refusal = await CheckTargetAsync(item, targetWindow, cancellationToken);
+            // The clipboard is prepared first (an image is read, decrypted and decoded), then the target is checked,
+            // then checked once more right before Ctrl + V: a window that came in front meanwhile never gets the paste.
             if (!host.PutOnClipboard(item))
                 return new(ClipDeliveryOutcome.Failed, "Le presse-papiers est occupé par une autre application : rien n’a été collé.");
+            var refusal = await CheckTargetAsync(item, targetWindow, cancellationToken);
+            if (refusal == SnippetInsertionRefusal.None && host.ForegroundWindow() != targetWindow)
+                refusal = SnippetInsertionRefusal.TargetNoLongerInFront;
             if (refusal != SnippetInsertionRefusal.None)
             {
                 AppLog.Write($"clipboard history: paste refused ({refusal}), copied instead");

@@ -18,12 +18,16 @@ public sealed class ClipLauncherAndDeliveryTests
 
     public ClipLauncherAndDeliveryTests() => store = new ClipHistoryStore(new MemoryClipHistoryStorage(), () => clock);
 
+    private Action? whilePutting;
+    private int foregroundReads;
+    private int? frontChangesAfterReads;
+
     private ClipDelivery Delivery(bool clipboardWorks = true) => new(new ClipDeliveryHost
     {
-        ForegroundWindow = () => foreground,
+        ForegroundWindow = () => ++foregroundReads > frontChangesAfterReads ? 99 : foreground,
         ProcessIdOfWindow = window => window == 42 ? 7 : 1,
         ReadFocusedFieldAsync = _ => Task.FromResult(focus),
-        PutOnClipboard = item => { if (clipboardWorks) onClipboard.Add(item); return clipboardWorks; },
+        PutOnClipboard = item => { whilePutting?.Invoke(); if (clipboardWorks) onClipboard.Add(item); return clipboardWorks; },
         SendPaste = () => { pastes++; return TextInsertionOutcome.Typed; },
         OwnProcessId = 1,
         Delay = (_, _) => Task.CompletedTask,
@@ -126,6 +130,30 @@ public sealed class ClipLauncherAndDeliveryTests
         Assert.Equal(ClipDeliveryOutcome.CopiedInstead, moved.Outcome);
         Assert.Equal(1, pastes);
         Assert.Equal(2, onClipboard.Count);
+    }
+
+    [Fact]
+    public async Task AWindowThatComesInFrontWhileTheCopyIsPreparedGetsNoPaste()
+    {
+        // Revue Codex: an image is read, decrypted and decoded before the paste; the target is checked after that.
+        var item = store.Add(ClipCapture.FromText("bonjour"), ClipHistorySettings.Default);
+        whilePutting = () => foreground = 99;
+        var result = await Delivery().DeliverAsync(item, 42, ClipDeliveryMode.Paste);
+        Assert.Equal(ClipDeliveryOutcome.CopiedInstead, result.Outcome);
+        Assert.Equal(0, pastes);
+        Assert.Single(onClipboard);
+    }
+
+    [Fact]
+    public async Task TheTargetIsCheckedOnceMoreRightBeforeCtrlV()
+    {
+        // The focus check passes (two reads of the window in front), then another window comes in front.
+        var item = store.Add(ClipCapture.FromText("bonjour"), ClipHistorySettings.Default);
+        frontChangesAfterReads = 2;
+        var result = await Delivery().DeliverAsync(item, 42, ClipDeliveryMode.Paste);
+        Assert.Equal(ClipDeliveryOutcome.CopiedInstead, result.Outcome);
+        Assert.Contains("n’est plus au premier plan", result.Message);
+        Assert.Equal(0, pastes);
     }
 
     [Fact]

@@ -32,6 +32,8 @@ public enum ClipSkipReason
     TooLarge,
     ImagesOff,
     LooksLikeSecret,
+    /// <summary>The clipboard changed while it was read: the checks would not match the content, so it is read again.</summary>
+    ChangedWhileReading,
 }
 
 /// <summary>What was known when the clipboard changed.</summary>
@@ -128,6 +130,7 @@ public static class ClipCapturePolicy
         ClipSkipReason.TooLarge => "trop volumineux",
         ClipSkipReason.ImagesOff => "images désactivées",
         ClipSkipReason.LooksLikeSecret => "ressemble à un secret",
+        ClipSkipReason.ChangedWhileReading => "changé pendant la lecture, relu",
         _ => "gardé",
     };
 
