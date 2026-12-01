@@ -188,6 +188,37 @@ internal static class NotesProbe
                 Window(answer.Id).Show();
                 await Idle();
 
+                // 3c. Organising notes (night mission of 1 December 2026): the formatting bar by real clicks, arranging.
+                var personal = service.Create("pain et lait", open: false);
+                store.SetWindow(personal.Id, store.Find(personal.Id)!.Window with { RenderMarkdown = true, IsPinned = true });
+                manager.Open(personal.Id, activate: true);
+                await Idle();
+                var personalWindow = Window(personal.Id);
+                personalWindow.BeginEditing();
+                await Idle();
+                Check(personalWindow.FormatButtons["bold"].IsVisible, "The formatting bar shows while writing a Markdown note");
+                personalWindow.Editor.Select(0, 4);
+                await Click(personalWindow.FormatButtons["bold"]);
+                Check(store.Find(personal.Id)!.Content == "**pain** et lait", $"Bold by a click on the bar (text: {store.Find(personal.Id)!.Content})");
+                await Click(personalWindow.FormatButtons["task"]);
+                Check(store.Find(personal.Id)!.Content == "- [ ] **pain** et lait", $"A task by a click on the bar (text: {store.Find(personal.Id)!.Content})");
+                Capture(personalWindow, "notes-format-bar");
+                personalWindow.EndEditing();
+                await Idle();
+                Check(!personalWindow.FormatButtons["bold"].IsVisible && personalWindow.IsReading, "The bar hides with the rendering");
+                Capture(personalWindow, "notes-format-rendered");
+                results.Add("Formatting bar (bold, task) by real clicks, then rendered: passed");
+
+                manager.ArrangeOpen();
+                await Idle();
+                var arranged = app.Windows.OfType<NoteWindow>().Where(window => window.IsVisible)
+                    .Select(window => new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)).ToList();
+                var overlaps = arranged.SelectMany((first, i) => arranged.Skip(i + 1).Where(second => Rect.Intersect(first, second) is { IsEmpty: false } both && both.Width * both.Height > 1)).Count();
+                Check(arranged.Count >= 2 && overlaps == 0, $"Arranged open notes do not overlap ({arranged.Count} windows, {overlaps} overlaps)");
+                results.Add($"« Ranger les notes ouvertes »: {arranged.Count} windows side by side without overlap: passed");
+                manager.Close(personal.Id);
+                await Idle();
+
                 // 4. Closing keeps the note; quitting keeps open notes marked open.
                 await Click(Window(answer.Id).HeaderButtons["close"]);
                 Check(store.Find(answer.Id) is { IsDeleted: false, Window.IsOpen: false }, "Closed, not deleted");

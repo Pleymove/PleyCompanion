@@ -66,6 +66,7 @@ internal sealed class NoteWindow : Window
     private bool editing;
     /// <summary>WS_EX_NOACTIVATE is on: clicks never take the keyboard from the app in front.</summary>
     private bool withoutActivation;
+    private readonly Border formatBar;
 
     public string NoteId { get; }
 
@@ -222,6 +223,8 @@ internal sealed class NoteWindow : Window
         notice = new Border { Padding = new Thickness(14, 8, 14, 8), Child = noticeText, Visibility = Visibility.Collapsed };
         notice.SetResourceReference(Border.BackgroundProperty, "Pley.Surface.Raised");
 
+        formatBar = BuildFormatBar();
+
         var confirmText = new TextBlock
         {
             Text = "Supprimer cette note ? Elle reste 30 jours dans la corbeille (tapez « corbeille » dans Alt + Espace).",
@@ -245,14 +248,17 @@ internal sealed class NoteWindow : Window
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(header, 0);
         Grid.SetRow(notice, 1);
-        Grid.SetRow(contentGrid, 2);
-        Grid.SetRow(confirmBar, 3);
+        Grid.SetRow(formatBar, 2);
+        Grid.SetRow(contentGrid, 3);
+        Grid.SetRow(confirmBar, 4);
         layout.Children.Add(header);
         layout.Children.Add(notice);
+        layout.Children.Add(formatBar);
         layout.Children.Add(contentGrid);
         layout.Children.Add(confirmBar);
         frame = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Child = layout, ClipToBounds = true };
@@ -365,6 +371,7 @@ internal sealed class NoteWindow : Window
         }
         UpdatePlaceholders();
         UpdateEditButton();
+        formatBar.Visibility = RendersMarkdown && !reading ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateEditButton()
@@ -536,10 +543,26 @@ internal sealed class NoteWindow : Window
         {
             if (eventArgs.Key == Key.Escape && editing) { EndEditing(); eventArgs.Handled = true; return; }
             if (eventArgs.Key == Key.Enter && IsReading && markdownView.IsKeyboardFocusWithin) { BeginEditing(); eventArgs.Handled = true; return; }
+            // Enter at the end of a list item continues the list; on an empty item it ends it.
+            if (eventArgs.Key == Key.Enter && contentBox.IsKeyboardFocusWithin && contentBox.SelectionLength == 0
+                && MarkdownEditing.ContinueList(contentBox.Text, contentBox.CaretIndex) is { } next)
+            {
+                ApplyEdit(next);
+                eventArgs.Handled = true;
+                return;
+            }
+        }
+        // The formatting keys, while the raw text of a Markdown note is being written.
+        if (RendersMarkdown && contentBox.IsKeyboardFocusWithin && FormatKey(eventArgs.Key, Keyboard.Modifiers) is { } format)
+        {
+            format();
+            eventArgs.Handled = true;
+            return;
         }
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
         switch (eventArgs.Key)
         {
+            case Key.D when !contentBox.IsKeyboardFocusWithin && !titleBox.IsKeyboardFocusWithin: ToggleFavorite(); break;
             case Key.W: CloseNote(); break;
             case Key.E when RendersMarkdown: if (editing) EndEditing(); else BeginEditing(); break;
             case Key.N: manager.CreateAndOpen(); break;
@@ -550,6 +573,104 @@ internal sealed class NoteWindow : Window
             default: return;
         }
         eventArgs.Handled = true;
+    }
+
+    private void ToggleFavorite()
+    {
+        var favorite = store.Find(NoteId)?.Favorite == true;
+        store.SetFavorite(NoteId, !favorite);
+        ShowNotice(favorite ? "Retirée des favoris." : "Ajoutée aux favoris : elle apparaît en premier dans Alt + Espace.", TimeSpan.FromSeconds(3));
+        UpdateChrome();
+    }
+
+    // MARK: - Formatting bar
+
+    /// <summary>The formatting buttons, with their keys. Each writes Markdown signs into the raw text (Core MarkdownEditing).</summary>
+    private IReadOnlyList<(string Id, string Glyph, string Label, string Keys, Action Run)> FormatCommands() =>
+    [
+        ("bold", "\uE8DD", "Gras", "Ctrl + B", () => Inline("**")),
+        ("italic", "\uE8DB", "Italique", "Ctrl + I", () => Inline("*")),
+        ("heading", "\uE8D2", "Titre", "Ctrl + Maj + T", () => Lines(MarkdownLineStyle.Heading)),
+        ("bullet", "\uE8FD", "Liste à puces", "Ctrl + Maj + L", () => Lines(MarkdownLineStyle.Bullet)),
+        ("numbered", "\uE9D5", "Liste numérotée", "Ctrl + Maj + N", () => Lines(MarkdownLineStyle.Numbered)),
+        ("task", "\uE73A", "Case à cocher (cocher : Ctrl + Entrée)", "Ctrl + Maj + C", () => Lines(MarkdownLineStyle.Task)),
+        ("code", "\uE943", "Code", "Ctrl + Maj + K", () => Inline("`")),
+        ("link", "\uE71B", "Lien", "Ctrl + K", () => ApplyEdit(MarkdownEditing.InsertLink(contentBox.Text, contentBox.SelectionStart, contentBox.SelectionLength))),
+    ];
+
+    /// <summary>The raw text box, for the Windows probe.</summary>
+    internal TextBox Editor => contentBox;
+
+    /// <summary>The formatting buttons, for the Windows probe.</summary>
+    internal Dictionary<string, Button> FormatButtons { get; } = new(StringComparer.Ordinal);
+
+    private Border BuildFormatBar()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 2, 10, 4) };
+        foreach (var (id, glyph, label, keys, run) in FormatCommands())
+        {
+            var button = IconButton(glyph, $"{label} ({keys})", (_, _) => { run(); contentBox.Focus(); });
+            // Clicking a button keeps the text box's selection and caret.
+            button.Focusable = false;
+            button.Width = 26;
+            button.Height = 24;
+            FormatButtons[id] = button;
+            row.Children.Add(button);
+        }
+        var bar = new Border { Child = row, Visibility = Visibility.Collapsed, BorderThickness = new Thickness(0, 0, 0, 1) };
+        bar.SetResourceReference(Border.BorderBrushProperty, "Pley.Border");
+        AutomationProperties.SetName(bar, "Mise en forme");
+        return bar;
+    }
+
+    private Action? FormatKey(Key key, ModifierKeys modifiers)
+    {
+        if (modifiers == ModifierKeys.Control)
+        {
+            return key switch
+            {
+                Key.B => () => Inline("**"),
+                Key.I => () => Inline("*"),
+                Key.K => () => ApplyEdit(MarkdownEditing.InsertLink(contentBox.Text, contentBox.SelectionStart, contentBox.SelectionLength)),
+                Key.Enter => () => ApplyEdit(MarkdownEditing.ToggleTaskAt(contentBox.Text, contentBox.CaretIndex)),
+                _ => null,
+            };
+        }
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            return key switch
+            {
+                Key.T => () => Lines(MarkdownLineStyle.Heading),
+                Key.L => () => Lines(MarkdownLineStyle.Bullet),
+                Key.N => () => Lines(MarkdownLineStyle.Numbered),
+                Key.C => () => Lines(MarkdownLineStyle.Task),
+                Key.K => () => Inline("`"),
+                _ => null,
+            };
+        }
+        return null;
+    }
+
+    private void Inline(string marker) =>
+        ApplyEdit(MarkdownEditing.ToggleInline(contentBox.Text, contentBox.SelectionStart, contentBox.SelectionLength, marker));
+
+    private void Lines(MarkdownLineStyle style) =>
+        ApplyEdit(MarkdownEditing.ToggleLines(contentBox.Text, contentBox.SelectionStart, contentBox.SelectionLength, style));
+
+    /// <summary>Puts an edit in the text box as one change, so Ctrl + Z undoes it in one step.</summary>
+    private void ApplyEdit(MarkdownEdit edit)
+    {
+        if (edit.Text != contentBox.Text)
+        {
+            contentBox.BeginChange();
+            try
+            {
+                contentBox.SelectAll();
+                contentBox.SelectedText = edit.Text;
+            }
+            finally { contentBox.EndChange(); }
+        }
+        contentBox.Select(Math.Clamp(edit.SelectionStart, 0, contentBox.Text.Length), Math.Max(0, Math.Min(edit.SelectionLength, contentBox.Text.Length - edit.SelectionStart)));
     }
 
     private void ShowBackgroundMenu(Button anchor)
@@ -610,6 +731,22 @@ internal sealed class NoteWindow : Window
         menu.Items.Add(MenuItem("Toujours au premier plan", TogglePin, "Ctrl + P", isChecked: state.IsPinned));
         menu.Items.Add(MenuItem("Afficher le contour", ToggleBorder, isChecked: state.ShowBorder));
         menu.Items.Add(MenuItem("Utiliser cette apparence pour les nouvelles notes", UseLookForNewNotes));
+        var markdownForNew = store.NewNoteLook.RenderMarkdown == true;
+        menu.Items.Add(MenuItem("Mise en forme Markdown pour les nouvelles notes", () =>
+        {
+            store.SetNewNoteLook(store.NewNoteLook with { RenderMarkdown = markdownForNew ? null : true });
+            ShowNotice(markdownForNew ? "Les prochaines notes s’afficheront en texte brut." : "Les prochaines notes s’afficheront mises en forme.", TimeSpan.FromSeconds(4));
+        }, isChecked: markdownForNew));
+        menu.Items.Add(Divider());
+        var favorite = store.Find(NoteId)?.Favorite == true;
+        menu.Items.Add(MenuItem(favorite ? "Retirer des favoris" : "Ajouter aux favoris", ToggleFavorite, "Ctrl + D", isChecked: favorite));
+        menu.Items.Add(MenuItem("Exporter en Markdown (.md)…", () => manager.Export(NoteId, NoteExportFormat.Markdown)));
+        menu.Items.Add(MenuItem("Exporter en texte (.txt)…", () => manager.Export(NoteId, NoteExportFormat.Text)));
+        if (manager.OpenCount > 1)
+        {
+            menu.Items.Add(MenuItem("Ranger les notes ouvertes", manager.ArrangeOpen));
+            menu.Items.Add(MenuItem("Fermer toutes les notes", manager.CloseAll));
+        }
         menu.Items.Add(Divider());
         menu.Items.Add(MenuItem("Supprimer la note…", () => confirmBar.Visibility = Visibility.Visible));
         Open(menu, anchor);
@@ -666,6 +803,9 @@ internal sealed class NoteWindow : Window
         noticeTimer.Tick += (_, _) => { noticeTimer?.Stop(); notice.Visibility = Visibility.Collapsed; };
         noticeTimer.Start();
     }
+
+    /// <summary>A short notice in the note, for an action run from elsewhere (an export from Alt + Espace).</summary>
+    internal void Notify(string text) => ShowNotice(text, TimeSpan.FromSeconds(3));
 
     private void ShowNotice(string text)
     {
