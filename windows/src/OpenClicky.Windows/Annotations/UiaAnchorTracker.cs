@@ -304,6 +304,9 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     /// <summary>The image name of a process (« msedge.exe »), kept per process: the foreground is checked at every reading.</summary>
     private string? ImageName(int processId) => imageNames.GetOrAdd(processId, id => ProcessDescriber.ImageName(id));
 
+    public bool IsProtected(int handle, ScreenPrivacySettings privacy) =>
+        entries.TryGetValue(handle, out var entry) && entry.Root != IntPtr.Zero && IsWindow(entry.Root) && IsProtected(entry.Root, privacy);
+
     public bool IsWithheld(ScreenPrivacySettings privacy)
     {
         var front = GetForegroundWindow();

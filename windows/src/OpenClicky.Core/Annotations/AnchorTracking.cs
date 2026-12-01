@@ -51,6 +51,10 @@ public interface IAnchorTracker
     /// privée) : la même règle que <see cref="ScreenPrivacyPolicy.Decide"/>, lue en Win32 seulement.</summary>
     bool IsWithheld(ScreenPrivacySettings privacy);
 
+    /// <summary>Vrai quand la fenêtre de l'élément suivi est devenue l'une de celles que la capture refuse (application
+    /// ajoutée aux exclusions, onglet passé en navigation privée) : elle n'est plus lue.</summary>
+    bool IsProtected(int handle, ScreenPrivacySettings privacy);
+
     /// <summary>La lecture actuelle de chaque élément suivi (un appel UI Automation groupé par élément).</summary>
     Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken);
 
@@ -261,7 +265,8 @@ public sealed class AnnotationTracking : IDisposable
         Followed[] list;
         lock (gate) list = [.. anchors.Values];
         if (list.Length == 0) return;
-        if (tracker.IsWithheld(privacy()))
+        var settings = privacy();
+        if (tracker.IsWithheld(settings))
         {
             // Une application exclue ou une fenêtre privée au premier plan : rien n'est lu, les tracés se masquent.
             var hidden = list.Where(item => item.Sent == FollowState.Visible).ToList();
@@ -269,13 +274,21 @@ public sealed class AnnotationTracking : IDisposable
             if (hidden.Count > 0) post(AnchorFollow.Message(hidden.Select(item => (item.Anchor.Id, FollowState.Hidden, (ScreenRect?)null))));
             return;
         }
-        IReadOnlyDictionary<int, ElementSighting> sightings;
-        try
+        // Une fenêtre suivie devenue protégée (ajoutée aux exclusions, passée en navigation privée) n'est plus lue.
+        var handles = list.Select(item => item.Anchor.Hold.Handle).Distinct().ToList();
+        var shielded = handles.Where(handle => tracker.IsProtected(handle, settings)).ToHashSet();
+        var readable = handles.Where(handle => !shielded.Contains(handle)).ToList();
+        var sightings = new Dictionary<int, ElementSighting>();
+        foreach (var handle in shielded) sightings[handle] = new ElementSighting(SightingState.Offscreen, null);
+        if (readable.Count > 0)
         {
-            sightings = await tracker.ReadAsync([.. list.Select(item => item.Anchor.Hold.Handle).Distinct()], cancellation.Token)
-                .WaitAsync(ReadTimeout, cancellation.Token).ConfigureAwait(false);
+            try
+            {
+                var read = await tracker.ReadAsync(readable, cancellation.Token).WaitAsync(ReadTimeout, cancellation.Token).ConfigureAwait(false);
+                foreach (var (handle, sighting) in read) sightings[handle] = sighting;
+            }
+            catch (TimeoutException) { return; }
         }
-        catch (TimeoutException) { return; }
         var display = AnchorGeometry.DisplayFrame(capture);
         var changes = new List<(string, FollowState, ScreenRect?)>();
         foreach (var item in list)

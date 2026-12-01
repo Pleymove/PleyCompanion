@@ -130,11 +130,11 @@ window.PleyAnnotate = (function () {
     }
     const target = anchors.get(mark.anchor);
     if (!waiting) return target.reply.precision === 'lost' ? 'skip' : 'paint';
-    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    if (finishing) return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
     if (mark.heldSince == null) mark.heldSince = t;
     if (t - mark.heldSince < HOLD_SECONDS) return 'wait';
     kit.log(`annotation: a ${mark.do.slice(2)} mark waited ${HOLD_SECONDS} s for its anchor and was left out`);
-    return target.state === 'done' && target.reply.precision !== 'lost' ? 'paint' : 'skip';
+    return target.state === 'done' && target.reply.precision !== 'lost' && target.sight !== 'lost' ? 'paint' : 'skip';
   }
 
   // ------------------------------------------------------------------ timing
@@ -373,14 +373,14 @@ window.PleyAnnotate = (function () {
 
     if (m.do === 'a.cursor') {
       cursorDoneLines.add(line);
-      if (anchor.state !== 'hidden') moveCursor(anchor, t);
+      if (anchor.sight !== 'hidden') moveCursor(anchor, t);
       return;
     }
     const follow = { group, kind: m.do, anchor: anchor.id, origin: r };
     group.dataset.anchor = anchor.id;
     group.dataset.mark = m.do;
     placed.push(follow);
-    if (anchor.state === 'hidden') group.style.opacity = '0';
+    if (anchor.sight === 'hidden') group.style.opacity = '0';
     const ink = inkFor(group, { x: r.x - px(20), y: r.y - px(20), w: r.w + px(40), h: r.h + px(40) });
     const width = penWidth(precision === 'element' ? r : null);
     switch (m.do) {
@@ -402,7 +402,7 @@ window.PleyAnnotate = (function () {
       case 'a.arrow': {
         const fromAnchor = typeof m.from === 'string' ? anchors.get(m.from) : null;
         let from = null;
-        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(boxOf(fromAnchor.reply), centreOf(r), px(6));
+        if (fromAnchor && fromAnchor.reply && fromAnchor.reply.precision !== 'lost') from = edgeToward(fromAnchor.now || boxOf(fromAnchor.reply), centreOf(r), px(6));
         else if (Array.isArray(m.fromAt) && finite(m.fromAt[0]) && finite(m.fromAt[1])) from = m.fromAt;
         if (!from) from = freeStart(r, anchor.id);
         const to = edgeToward(r, from, px(precision === 'element' ? 6 : 2));
@@ -442,8 +442,9 @@ window.PleyAnnotate = (function () {
     for (const entry of message.anchors) {
       const anchor = anchors.get(entry && entry.id);
       if (!anchor || !anchor.reply || anchor.reply.precision === 'lost') continue;
+      // Kept apart from anchor.state (its search: waiting, asked, done), which gates the marks still to draw.
       const state = ['visible', 'hidden', 'lost'].includes(entry.state) ? entry.state : 'hidden';
-      anchor.state = state;
+      anchor.sight = state;
       if (state === 'visible' && [entry.x, entry.y, entry.w, entry.h].every(finite) && entry.w > 0 && entry.h > 0)
         anchor.now = { x: entry.x, y: entry.y, w: entry.w, h: entry.h };
     }
@@ -453,7 +454,7 @@ window.PleyAnnotate = (function () {
   // The transform that takes a mark from where it was drawn to where its anchor is now.
   function place(follow) {
     const target = anchors.get(follow.anchor), source = follow.from ? anchors.get(follow.from) : null;
-    const states = [target, source].filter(Boolean).map(a => a.state || 'visible');
+    const states = [target, source].filter(Boolean).map(a => a.sight || 'visible');
     if (states.includes('lost')) { follow.group.remove(); follow.gone = true; return; }
     const shown = !states.includes('hidden');
     follow.group.style.opacity = shown ? '' : '0';

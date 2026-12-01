@@ -409,11 +409,16 @@ public sealed class AnnotationTrackingTests
         }
 
         public Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<int, ElementSighting>>(handles.ToDictionary(h => h, _ => new ElementSighting(State, State == SightingState.Shown ? Element : null)));
+            ++Reads > 0 && handles.Count == 0 ? throw new InvalidOperationException("nothing to read") : Task.FromResult<IReadOnlyDictionary<int, ElementSighting>>(handles.ToDictionary(h => h, _ => new ElementSighting(State, State == SightingState.Shown ? Element : null)));
 
         public bool IsCovered(int handle, ScreenRect globalBounds) => Covered;
 
         public bool IsWithheld(ScreenPrivacySettings privacy) => Withheld;
+
+        public bool Protected;
+        public int Reads;
+
+        public bool IsProtected(int handle, ScreenPrivacySettings privacy) => Protected;
 
         public void Release(int handle) => Released.Add(handle);
     }
@@ -467,5 +472,27 @@ public sealed class AnnotationTrackingTests
         tracker.Withheld = false;
         await tracking.PollAsync();
         Assert.Contains("\"state\":\"visible\"", posted[^1]);
+    }
+
+    [Fact]
+    public async Task AFollowedWindowThatBecomesProtectedIsNoLongerRead()
+    {
+        // The app was added to « Applications jamais regardées » while another window is in front.
+        var tracker = new FakeTracker();
+        var posted = new List<string>();
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
+        await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
+        await tracking.PollAsync();
+        var reads = tracker.Reads;
+
+        tracker.Protected = true;
+        tracker.Element = new ScreenRect(100, 80, 50, 20);
+        await tracking.PollAsync();
+        Assert.Equal(reads, tracker.Reads);
+        Assert.Contains("\"state\":\"hidden\"", Assert.Single(posted));
+
+        tracker.Protected = false;
+        await tracking.PollAsync();
+        Assert.Contains("\"y\":80", posted[^1]);
     }
 }
