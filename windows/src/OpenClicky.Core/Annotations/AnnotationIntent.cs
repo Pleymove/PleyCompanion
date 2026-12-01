@@ -12,6 +12,9 @@ public static class AnnotationIntent
     /// <summary>La préférence qui active les annotations à l'écran (activée par défaut).</summary>
     public const string PreferenceKey = "annotations.onScreen";
 
+    /// <summary>La préférence qui fait suivre aux tracés leurs éléments (défilement, déplacement), activée par défaut.</summary>
+    public const string FollowPreferenceKey = "annotations.follow";
+
     /// <summary>Le temps pendant lequel une explication annotée reste affichée après sa dernière phrase, sauf si la personne la garde.</summary>
     public const double FadeAfterSeconds = 8;
 

@@ -1,0 +1,255 @@
+// Annotation contextuelle, lot A2 : la géométrie des éléments annotés, lue sur le PC, sans aucune capture.
+//
+// À l'attache, l'élément UI Automation sous l'ancre (le plus petit qui la contient : le mot d'une page web, la cellule
+// d'un tableau, le bouton) est gardé avec sa fenêtre et son conteneur défilant. Ensuite chaque lecture ne demande que son
+// rectangle et s'il est hors écran (une requête groupée par élément, CacheRequest), le défilement du conteneur et l'état
+// de la fenêtre (Win32). Tout UI Automation passe par un seul fil MTA dédié : une application figée ne bloque que lui, et
+// la boucle de Core (AnnotationTracking) abandonne une lecture trop longue.
+//
+// Confidentialité : rien n'est suivi dans une application exclue (« Applications jamais regardées ») ni dans
+// PleyCompanion lui-même ; aucun texte n'est lu, seulement des rectangles.
+
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using OpenClicky.Core.Annotations;
+using OpenClicky.Core.Pointing;
+using OpenClicky.Windows.Platform;
+
+namespace OpenClicky.Windows.Annotations;
+
+internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
+{
+    /// <summary>L'élément gardé doit couvrir au moins cette part de l'ancre.</summary>
+    private const double Covering = 0.8;
+    private const int LongestClimb = 8, LongestScrollClimb = 12;
+
+    private sealed record Entry(AutomationElement Element, AutomationElement? Scroller, IntPtr Root);
+
+    private readonly BlockingCollection<Action> work = new();
+    private readonly Thread thread;
+    private readonly ConcurrentDictionary<int, Entry> entries = new();
+    private readonly bool allowOwnProcess;
+    private readonly CacheRequest geometry = new();
+    private int nextHandle;
+    private Task<IReadOnlyDictionary<int, ElementSighting>>? reading;
+
+    /// <param name="allowOwnProcess">Pour la sonde seulement : suivre aussi les fenêtres de ce processus.</param>
+    public UiaAnchorTracker(bool allowOwnProcess = false)
+    {
+        this.allowOwnProcess = allowOwnProcess;
+        geometry.Add(AutomationElement.BoundingRectangleProperty);
+        geometry.Add(AutomationElement.IsOffscreenProperty);
+        geometry.AutomationElementMode = AutomationElementMode.None;
+        thread = new Thread(() =>
+        {
+            foreach (var action in work.GetConsumingEnumerable())
+            {
+                try { action(); }
+                catch (Exception error) when (error is not OutOfMemoryException) { Debug.WriteLine($"annotation tracker: {error.GetType().Name}"); }
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "PleyCompanion annotation tracker",
+        };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+    }
+
+    private Task<T> Run<T>(Func<T> query, T fallback)
+    {
+        var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            work.Add(() =>
+            {
+                try { completion.TrySetResult(query()); }
+                catch (Exception error) when (UiaSupport.IsUiaFailure(error)) { completion.TrySetResult(fallback); }
+                catch (Exception error) { completion.TrySetException(error); }
+            });
+        }
+        catch (InvalidOperationException) { completion.TrySetResult(fallback); } // disposed
+        return completion.Task;
+    }
+
+    public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, IReadOnlyCollection<string> excludedApps, CancellationToken cancellationToken) =>
+        Run<AnchorHold?>(() => Attach(globalBounds, excludedApps), null).WaitAsync(cancellationToken);
+
+    private AnchorHold? Attach(ScreenRect anchor, IReadOnlyCollection<string> excludedApps)
+    {
+        var centre = new System.Windows.Point(anchor.X + anchor.Width / 2, anchor.Y + anchor.Height / 2);
+        var hit = AutomationElement.FromPoint(centre);
+        if (hit is null) return null;
+        var processId = hit.Current.ProcessId;
+        if (!allowOwnProcess && processId == Environment.ProcessId) return null;
+        if (IsExcluded(processId, excludedApps)) return null;
+
+        // Le plus petit élément, en remontant, qui couvre l'ancre : le mot, la cellule, le bouton.
+        var walker = TreeWalker.ControlViewWalker;
+        AutomationElement? chosen = null;
+        var climbing = hit;
+        for (var level = 0; climbing is not null && level <= LongestClimb; level++)
+        {
+            var rect = ToScreen(climbing.Current.BoundingRectangle);
+            if (rect is { } bounds && CoveredPart(bounds, anchor) >= Covering) { chosen = climbing; break; }
+            climbing = walker.GetParent(climbing);
+        }
+        var root = RootOf(hit, centre);
+        if (chosen is null && root != IntPtr.Zero) chosen = AutomationElement.FromHandle(root);
+        if (chosen is null || ToScreen(chosen.Current.BoundingRectangle) is not { } elementBounds) return null;
+
+        AutomationElement? scroller = null;
+        climbing = chosen;
+        for (var level = 0; climbing is not null && level <= LongestScrollClimb; level++)
+        {
+            if (climbing.GetCurrentPropertyValue(AutomationElement.IsScrollPatternAvailableProperty) is true) { scroller = climbing; break; }
+            climbing = walker.GetParent(climbing);
+        }
+        var handle = Interlocked.Increment(ref nextHandle);
+        entries[handle] = new Entry(chosen, scroller, root);
+        return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller));
+    }
+
+    public Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken)
+    {
+        // Une lecture encore en cours (application lente) n'est pas doublée : la suivante attend la même.
+        var pending = reading;
+        if (pending is { IsCompleted: false }) return pending.WaitAsync(cancellationToken);
+        var list = handles.ToArray();
+        var started = Run<IReadOnlyDictionary<int, ElementSighting>>(() => Read(list), new Dictionary<int, ElementSighting>());
+        reading = started;
+        return started.WaitAsync(cancellationToken);
+    }
+
+    private IReadOnlyDictionary<int, ElementSighting> Read(int[] handles)
+    {
+        var result = new Dictionary<int, ElementSighting>();
+        foreach (var handle in handles)
+        {
+            if (!entries.TryGetValue(handle, out var entry)) continue;
+            if (entry.Root != IntPtr.Zero && !IsWindow(entry.Root)) { result[handle] = new ElementSighting(SightingState.Gone, null); continue; }
+            if (entry.Root != IntPtr.Zero && IsIconic(entry.Root)) { result[handle] = new ElementSighting(SightingState.Minimized, null); continue; }
+            try
+            {
+                var fresh = entry.Element.GetUpdatedCache(geometry);
+                var bounds = ToScreen((System.Windows.Rect)fresh.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty));
+                var offscreen = fresh.GetCachedPropertyValue(AutomationElement.IsOffscreenProperty) is true;
+                var scroll = entry.Scroller is null ? (ScrollMark?)null : ScrollOf(entry.Scroller);
+                result[handle] = offscreen || bounds is null
+                    ? new ElementSighting(SightingState.Offscreen, null, scroll)
+                    : new ElementSighting(SightingState.Shown, bounds, scroll);
+            }
+            catch (ElementNotAvailableException)
+            {
+                result[handle] = new ElementSighting(SightingState.Gone, null);
+            }
+            catch (Exception error) when (UiaSupport.IsUiaFailure(error))
+            {
+                // Une erreur passagère (application occupée) : pas de lecture cette fois-ci.
+            }
+        }
+        return result;
+    }
+
+    public bool IsCovered(int handle, ScreenRect bounds)
+    {
+        if (!entries.TryGetValue(handle, out var entry) || entry.Root == IntPtr.Zero) return false;
+        var area = Math.Max(bounds.Width * bounds.Height, 1);
+        var own = (uint)Environment.ProcessId;
+        // Les fenêtres au-dessus de celle de l'élément, dans l'ordre Z : une fenêtre visible d'une autre application qui
+        // couvre plus de la moitié de l'ancre la cache.
+        for (var above = GetWindow(entry.Root, GW_HWNDPREV); above != IntPtr.Zero; above = GetWindow(above, GW_HWNDPREV))
+        {
+            if (!IsWindowVisible(above) || IsIconic(above) || IsCloaked(above)) continue;
+            GetWindowThreadProcessId(above, out var processId);
+            if (processId == own) continue;
+            if ((GetWindowLongPtr(above, GWL_EXSTYLE).ToInt64() & WS_EX_TRANSPARENT) != 0) continue; // superpositions traversables
+            if (!GetWindowRect(above, out var r)) continue;
+            var w = Math.Min(bounds.X + bounds.Width, r.Right) - Math.Max(bounds.X, r.Left);
+            var h = Math.Min(bounds.Y + bounds.Height, r.Bottom) - Math.Max(bounds.Y, r.Top);
+            if (w > 0 && h > 0 && w * h > area * 0.5) return true;
+        }
+        return false;
+    }
+
+    public void Release(int handle) => entries.TryRemove(handle, out _);
+
+    public void Dispose()
+    {
+        entries.Clear();
+        work.CompleteAdding();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static ScreenRect? ToScreen(System.Windows.Rect rect) =>
+        rect.IsEmpty || double.IsInfinity(rect.Width) || rect.Width <= 0 || rect.Height <= 0 ? null : new ScreenRect(rect.X, rect.Y, rect.Width, rect.Height);
+
+    private static double CoveredPart(ScreenRect element, ScreenRect anchor)
+    {
+        var w = Math.Min(element.X + element.Width, anchor.X + anchor.Width) - Math.Max(element.X, anchor.X);
+        var h = Math.Min(element.Y + element.Height, anchor.Y + anchor.Height) - Math.Max(element.Y, anchor.Y);
+        return w <= 0 || h <= 0 ? 0 : w * h / Math.Max(anchor.Width * anchor.Height, 1);
+    }
+
+    private static ScrollMark? ScrollOf(AutomationElement scroller)
+    {
+        try
+        {
+            var horizontal = scroller.GetCurrentPropertyValue(ScrollPattern.HorizontalScrollPercentProperty) is double h ? h : -1;
+            var vertical = scroller.GetCurrentPropertyValue(ScrollPattern.VerticalScrollPercentProperty) is double v ? v : -1;
+            return new ScrollMark(horizontal, vertical);
+        }
+        catch (Exception error) when (UiaSupport.IsUiaFailure(error)) { return null; }
+    }
+
+    private static IntPtr RootOf(AutomationElement element, System.Windows.Point centre)
+    {
+        var walker = TreeWalker.ControlViewWalker;
+        var climbing = element;
+        for (var level = 0; climbing is not null && level < 30; level++)
+        {
+            var native = climbing.Current.NativeWindowHandle;
+            if (native != 0) return GetAncestor(new IntPtr(native), GA_ROOT);
+            climbing = walker.GetParent(climbing);
+        }
+        var below = WindowFromPoint(new POINT { X = (int)centre.X, Y = (int)centre.Y });
+        return below == IntPtr.Zero ? IntPtr.Zero : GetAncestor(below, GA_ROOT);
+    }
+
+    private static bool IsExcluded(int processId, IReadOnlyCollection<string> excludedApps)
+    {
+        if (excludedApps.Count == 0) return false;
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            var name = process.ProcessName + ".exe";
+            return excludedApps.Any(app => string.Equals(app, name, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(app, process.ProcessName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    private static bool IsCloaked(IntPtr window) =>
+        DwmGetWindowAttribute(window, DWMWA_CLOAKED, out var cloaked, sizeof(int)) == 0 && cloaked != 0;
+
+    private const uint GA_ROOT = 2, GW_HWNDPREV = 3;
+    private const int GWL_EXSTYLE = -20, DWMWA_CLOAKED = 14;
+    private const long WS_EX_TRANSPARENT = 0x20;
+
+    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetWindowRect(IntPtr window, out RECT rect);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+}
