@@ -166,6 +166,31 @@ jobs:
             ${{ runner.temp }}/launcher-probe/comparison.md
           if-no-files-found: error
 
+      - name: Check Pley Notes and capture its windows
+        id: notes-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Throwaway profile: import of the island's notes.txt, floating windows, close and reopen, launcher capture.
+          $folder = Join-Path $env:RUNNER_TEMP 'notes-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-notes', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The Pley Notes probe timed out.' }
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The Pley Notes probe failed with exit code $($process.ExitCode)." }
+          Get-Content "$folder/results.txt"
+          '### Pley Notes' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/results.txt" | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.notes-probe.outcome == 'success' || steps.notes-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-pley-notes
+          path: |
+            ${{ runner.temp }}/notes-probe/*.png
+            ${{ runner.temp }}/notes-probe/metrics.json
+            ${{ runner.temp }}/notes-probe/results.txt
+            ${{ runner.temp }}/notes-probe/error.txt
+          if-no-files-found: warn
+
       - name: Capture the 0.12.9 and 0.12.10 settings windows
         id: settings-shots
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}

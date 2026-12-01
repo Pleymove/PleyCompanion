@@ -180,3 +180,13 @@ Version dédiée aux canaux de mise à jour ([notes](release-notes/0.12.10.md), 
 - **Changer de canal** (Paramètres › Général › Mises à jour › « Recevoir les versions bêta », désactivé pendant une vérification ou un téléchargement) oublie la version trouvée sur l’autre canal et vérifie à nouveau ; une bêta déjà téléchargée n’est jamais installée en Stable. Revenir en Stable ne rétrograde rien.
 - **Publication** : `preparer-beta` depuis la branche d’une PR (brouillon de préversion, mêmes vérifications SHA-256), puis `publier-beta` depuis `main` avec `PUBLIER BETA X.Y.Z-beta.N`. Au plus 8 bêtas après une stable, car Velopack ne lit que les 10 dernières publications.
 - **Tests.** Core : `UpdateChannelTests`. CI : job `windows-update-channels` (artefact `windows-x64-update-channels`). Les versions de test lisent une fausse API GitHub locale (`scripts/github-api-server.py`, `PLEY_UPDATE_FEED=github:http://127.0.0.1:…`) à travers le vrai `GithubSource` : Stable ignore une préversion sans même télécharger son flux, une bêta publiée par erreur comme version normale est refusée, la bêta est installée depuis la fenêtre des paramètres par UI Automation, le retour en Stable ne rétrograde pas, puis la stable suivante est installée ; le profil est conservé. `windows-verify-release.yml -channel beta` vérifie le vrai flux après la publication d’une bêta.
+
+### Pley Notes · en cours (prochaine bêta)
+
+Mission « Pley Notes », sans changement de numéro de version ([dossier](docs/pley-notes.md)).
+
+- **Notes multiples** dans `Core/Notes` : `PleyNotesStore` (`Notes\notes.json`, sauvegarde différée, corbeille 30 jours, fichier illisible copié à part, fichier plus récent jamais réécrit). Le bloc-notes de l’encoche (`notes.txt`) est importé une fois dans la note « Bloc-notes » et laissé intact.
+- **Fenêtres flottantes** dans `Windows/Notes` : déplacer, redimensionner, épingler, fond opaque, semi-transparent ou transparent, police et taille, réouverture au démarrage, fermeture distincte de la suppression.
+- **Launcher** : contrat commun `Core/Launcher/LauncherProviders.cs` pour les modules (notes, liens rapides, extraits), placement des lignes autour des applications (`LauncherArrangement`), capture rapide `note …`, recherche sans accents, `corbeille`.
+- **Voix et réponses** : commandes de note reconnues sur le PC (`NoteVoiceCommands`), réponses longues dans une note temporaire, interface `AnswerNotes.Current` pour les autres composants. Une note personnelle n’est jamais remplacée par l’assistant.
+- **Tests.** Core : `tests/OpenClicky.Core.Tests/Notes`, `Launcher/LauncherProvidersTests.cs`. CI : sonde `--pley-smoke-notes` (artefact `windows-x64-pley-notes`, captures à 100, 125, 150 et 200 %).
