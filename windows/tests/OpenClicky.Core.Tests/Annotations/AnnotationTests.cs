@@ -3,6 +3,7 @@ using OpenClicky.Core.Annotations;
 using OpenClicky.Core.Plugins.DrawStage;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Pointing;
+using ScreenPrivacySettings = OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings;
 using Xunit;
 
 namespace OpenClicky.Core.Tests.Annotations;
@@ -292,5 +293,206 @@ public sealed class ScreenElementsAdapterTests
             OpenClicky.Core.ScreenUnderstanding.ElementSource.Ocr, PointingConfidence.High, "ocr");
         Assert.Null(ScreenElementsAdapter.Accept(new ElementQuery("Total", Within: new ScreenRect(0, 0, 100, 100)), far));
         Assert.Null(ScreenElementsAdapter.Accept(new ElementQuery("Total"), null));
+    }
+}
+
+public sealed class AnchorFollowTests
+{
+    private static readonly ScreenRect Display = new(0, 0, 2560, 1440);
+
+    private static FollowedAnchor Anchor(ScreenRect anchor, ScreenRect element, ScrollMark? scroll = null) =>
+        new("a1", anchor, new AnchorHold(1, element, scroll));
+
+    [Fact]
+    public void AnAnchorOnItsOwnElementMovesWithIt()
+    {
+        var anchor = Anchor(new ScreenRect(100, 200, 50, 20), new ScreenRect(100, 200, 50, 20));
+        var (state, rect) = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, new ScreenRect(100, 60, 50, 20)), Display);
+        Assert.Equal(FollowState.Visible, state);
+        Assert.Equal(new ScreenRect(100, 60, 50, 20), rect);
+    }
+
+    [Fact]
+    public void APartOfAnElementKeepsItsPlaceInItWhenItIsResized()
+    {
+        // The words "-12 %" at the right of a cell twice as wide now.
+        var anchor = Anchor(new ScreenRect(150, 200, 40, 20), new ScreenRect(100, 200, 100, 20));
+        var (state, rect) = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, new ScreenRect(100, 300, 150, 20)), Display);
+        Assert.Equal(FollowState.Visible, state);
+        Assert.Equal(new ScreenRect(175, 300, 60, 20), rect);
+    }
+
+    [Fact]
+    public void ATooDifferentSizeHidesTheMarks()
+    {
+        var anchor = Anchor(new ScreenRect(100, 200, 50, 20), new ScreenRect(100, 200, 50, 20));
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, new ScreenRect(100, 200, 160, 20)), Display).State);
+    }
+
+    [Theory]
+    [InlineData(SightingState.Offscreen, FollowState.Hidden)]
+    [InlineData(SightingState.Minimized, FollowState.Hidden)]
+    [InlineData(SightingState.Gone, FollowState.Lost)]
+    public void AnElementOutOfSightHidesOrDropsItsMarks(SightingState sighting, FollowState expected)
+    {
+        var anchor = Anchor(new ScreenRect(100, 200, 50, 20), new ScreenRect(100, 200, 50, 20));
+        Assert.Equal(expected, AnchorFollow.Next(anchor, new ElementSighting(sighting, null), Display).State);
+    }
+
+    [Fact]
+    public void AnAnchorThatLeavesTheStagesScreenIsHidden()
+    {
+        var anchor = Anchor(new ScreenRect(100, 200, 50, 20), new ScreenRect(100, 200, 50, 20));
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, new ScreenRect(2700, 200, 50, 20)), Display).State);
+    }
+
+    [Fact]
+    public void ALargeContainerIsFollowedOnlyWhileItMovesInOnePiece()
+    {
+        // A word in a whole document pane: the window moved → followed; the content scrolled inside it → hidden.
+        var pane = new ScreenRect(0, 100, 1200, 900);
+        var anchor = Anchor(new ScreenRect(300, 400, 60, 20), pane, new ScrollMark(0, 10));
+        Assert.True(anchor.Coarse);
+        var moved = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, pane with { X = 50, Y = 150 }, new ScrollMark(0, 10)), Display);
+        Assert.Equal((FollowState.Visible, new ScreenRect(350, 450, 60, 20)), (moved.State, moved.Rect));
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, pane, new ScrollMark(0, 30)), Display).State);
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, pane with { Width = 900 }, new ScrollMark(0, 10)), Display).State);
+    }
+
+    [Fact]
+    public void AZoneOnAListThatScrollsItselfHidesWhenTheListScrolls()
+    {
+        // Three rows of a list picked as a zone: the list is the element, and it is also what scrolls.
+        var list = new ScreenRect(200, 150, 620, 440);
+        var anchor = new FollowedAnchor("z", new ScreenRect(220, 170, 380, 120), new AnchorHold(1, list, new ScrollMark(-1, 0), ContentScrolls: true));
+        Assert.False(AnchorFollow.IsCoarse(anchor.AnchorAtStart, list));
+        Assert.True(anchor.Coarse);
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list, new ScrollMark(-1, 12)), Display).State);
+        var back = AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list with { X = 350 }, new ScrollMark(-1, 0)), Display);
+        Assert.Equal((FollowState.Visible, new ScreenRect(370, 170, 380, 120)), (back.State, back.Rect));
+        // The window moved, then the list scrolled: its content moved, so the zone hides.
+        Assert.Equal(FollowState.Hidden, AnchorFollow.Next(anchor, new ElementSighting(SightingState.Shown, list with { X = 350 }, new ScrollMark(-1, 12)), Display).State);
+    }
+
+    [Fact]
+    public void TheMessageIsWhatThePageReads()
+    {
+        var json = JsonNode.Parse(AnchorFollow.Message([("a1", FollowState.Visible, new ScreenRect(1.26, 2, 3, 4)), ("a2", FollowState.Hidden, null)]))!.AsObject();
+        Assert.Equal("anchorsMoved", (string?)json["type"]);
+        var anchors = json["anchors"]!.AsArray();
+        Assert.Equal("visible", (string?)anchors[0]!["state"]);
+        Assert.Equal(1.3, (double)anchors[0]!["x"]!);
+        Assert.Equal("hidden", (string?)anchors[1]!["state"]);
+        Assert.Null(anchors[1]!["x"]);
+    }
+}
+
+public sealed class AnnotationTrackingTests
+{
+    // A 1280 × 720 screen captured at its own size: capture pixels are screen pixels.
+    private static readonly CompanionScreenCapture Capture = new([], "image/jpeg", "screen", true, 1280, 720,
+        new PixelRect(0, 0, 1280, 720), 1, "DISPLAY1", 1280, 720);
+
+    private sealed class FakeTracker : IAnchorTracker
+    {
+        public ScreenRect Element = new(100, 200, 50, 20);
+        public SightingState State = SightingState.Shown;
+        public bool Covered;
+        public readonly List<int> Released = [];
+        public bool Withheld;
+        public ScreenPrivacySettings? Privacy;
+
+        public Task<AnchorHold?> AttachAsync(ScreenRect globalBounds, ScreenPrivacySettings privacy, CancellationToken cancellationToken)
+        {
+            Privacy = privacy;
+            return Task.FromResult<AnchorHold?>(new AnchorHold(7, Element, null));
+        }
+
+        public Task<IReadOnlyDictionary<int, ElementSighting>> ReadAsync(IReadOnlyCollection<int> handles, CancellationToken cancellationToken) =>
+            ++Reads > 0 && handles.Count == 0 ? throw new InvalidOperationException("nothing to read") : Task.FromResult<IReadOnlyDictionary<int, ElementSighting>>(handles.ToDictionary(h => h, _ => new ElementSighting(State, State == SightingState.Shown ? Element : null)));
+
+        public bool IsCovered(int handle, ScreenRect globalBounds) => Covered;
+
+        public bool IsWithheld(ScreenPrivacySettings privacy) => Withheld;
+
+        public bool Protected;
+        public int Reads;
+
+        public bool IsProtected(int handle, ScreenPrivacySettings privacy) => Protected;
+
+        public void Release(int handle) => Released.Add(handle);
+    }
+
+    [Fact]
+    public async Task SendsOnlyWhatChangedAndStopsFollowingWhatIsGone()
+    {
+        var tracker = new FakeTracker();
+        var posted = new List<string>();
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
+        await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
+        Assert.Equal(1, tracking.Count);
+        Assert.Contains("KeePass.exe", tracker.Privacy!.ExcludedApps);
+
+        await tracking.PollAsync();
+        Assert.Empty(posted); // nothing moved
+
+        tracker.Element = new ScreenRect(100, 80, 50, 20);
+        await tracking.PollAsync();
+        Assert.Contains("\"y\":80", Assert.Single(posted));
+
+        tracker.Covered = true;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"hidden\"", posted[^1]);
+
+        tracker.Covered = false;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"visible\"", posted[^1]);
+
+        tracker.State = SightingState.Gone;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"lost\"", posted[^1]);
+        Assert.Equal(0, tracking.Count);
+        Assert.Equal([7], tracker.Released);
+    }
+
+    [Fact]
+    public async Task APrivateOrExcludedWindowInFrontHidesTheMarksUntilItLeaves()
+    {
+        var tracker = new FakeTracker();
+        var posted = new List<string>();
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
+        await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
+
+        tracker.Withheld = true;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"hidden\"", Assert.Single(posted));
+        await tracking.PollAsync();
+        Assert.Single(posted); // said once
+
+        tracker.Withheld = false;
+        await tracking.PollAsync();
+        Assert.Contains("\"state\":\"visible\"", posted[^1]);
+    }
+
+    [Fact]
+    public async Task AFollowedWindowThatBecomesProtectedIsNoLongerRead()
+    {
+        // The app was added to « Applications jamais regardées » while another window is in front.
+        var tracker = new FakeTracker();
+        var posted = new List<string>();
+        using var tracking = new AnnotationTracking(Capture, tracker, posted.Add, _ => { }, () => false, () => ScreenPrivacySettings.Default);
+        await tracking.AttachAsync("a1", new ScreenRect(100, 200, 50, 20));
+        await tracking.PollAsync();
+        var reads = tracker.Reads;
+
+        tracker.Protected = true;
+        tracker.Element = new ScreenRect(100, 80, 50, 20);
+        await tracking.PollAsync();
+        Assert.Equal(reads, tracker.Reads);
+        Assert.Contains("\"state\":\"hidden\"", Assert.Single(posted));
+
+        tracker.Protected = false;
+        await tracking.PollAsync();
+        Assert.Contains("\"y\":80", posted[^1]);
     }
 }
