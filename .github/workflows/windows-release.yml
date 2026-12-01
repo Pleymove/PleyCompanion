@@ -249,7 +249,7 @@ jobs:
           $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-launcher-actions', ('"{0}"' -f $folder))
           if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The launcher actions probe timed out.' }
           Get-Content "$folder/results.txt" -ErrorAction Continue
-          '### Menu d’actions du lanceur (Ctrl + K)' >> $env:GITHUB_STEP_SUMMARY
+          '### Menu des actions du lanceur (Ctrl + K)' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
           if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The launcher actions probe failed with exit code $($process.ExitCode)." }
 
