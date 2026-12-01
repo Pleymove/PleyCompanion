@@ -84,6 +84,7 @@ public sealed class ScreenCapture(IScreens screens) : IScreenCapture
     {
         using var native = CaptureRegion(screen.Bounds);
         if (native is null) return null;
+        PaintMasks(native, screen.Bounds, options.Masks);
         var (width, height) = CompanionScreenCapture.ScaledSize(native.Width, native.Height, options.MaxDimension);
         using var scaled = width == native.Width && height == native.Height ? null : Scale(native, width, height);
         var image = scaled ?? native;
@@ -100,6 +101,21 @@ public sealed class ScreenCapture(IScreens screens) : IScreenCapture
             DeviceName: screen.DeviceName,
             ScreenshotWidthInPixels: image.Width,
             ScreenshotHeightInPixels: image.Height);
+    }
+
+    /// <summary>The screen privacy's masks (global physical pixels), painted graphite over the native capture before it
+    /// is scaled and encoded (0.13.2): what is under them never leaves this method.</summary>
+    internal static void PaintMasks(Bitmap native, PixelRect screenBounds, IReadOnlyList<PixelRect> masks)
+    {
+        if (masks.Count == 0) return;
+        using var graphics = Graphics.FromImage(native);
+        using var graphite = new SolidBrush(Color.FromArgb(255, 0x1E, 0x1D, 0x24));
+        foreach (var mask in masks)
+        {
+            var local = Rectangle.Intersect(new Rectangle(mask.Left - screenBounds.Left, mask.Top - screenBounds.Top, mask.Width, mask.Height),
+                                            new Rectangle(0, 0, native.Width, native.Height));
+            if (local.Width > 0 && local.Height > 0) graphics.FillRectangle(graphite, local);
+        }
     }
 
     /// <summary>BitBlt of a virtual-desktop rectangle into a 32-bit bitmap.</summary>

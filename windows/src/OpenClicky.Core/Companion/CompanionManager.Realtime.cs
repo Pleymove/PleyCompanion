@@ -216,7 +216,10 @@ public sealed partial class CompanionManager
     {
         try
         {
-            var capture = await services.ScreenCapture.CaptureCursorScreenAsync();
+            // Screen privacy (0.13.2): nothing is captured when it is withheld; excluded and private windows are masked.
+            var (captures, withheld) = await CaptureScreensPrivatelyAsync("realtime", cursorScreenOnly: true, CancellationToken.None);
+            if (withheld is not null) return null;
+            var capture = captures.FirstOrDefault();
             if (capture is null) return null;
             var (pointerX, pointerY) = capture.ScreenshotPoint(services.Screens.CursorPosition());
             var caption = $"Screenshot of the user's screen ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} px). The pointer is at ({(int)pointerX}, {(int)pointerY}) from the top-left.";

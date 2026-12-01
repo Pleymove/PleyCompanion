@@ -115,3 +115,15 @@ public class ScreenPrivacyPolicyTests
         Assert.Equal("Je ne regarde pas cette application.", ScreenPrivacyPolicy.SpokenSentence(ScreenWithheldReason.ExcludedApp));
     }
 }
+
+public class NoScreenPromptTests
+{
+    [Fact]
+    public void TheQuestionSaysTheScreenWasNotSharedAndHowToStart()
+    {
+        var lines = OpenClicky.Core.Companion.CompanionManager.NoScreenPromptLines(ScreenWithheldReason.ExcludedApp);
+        Assert.Contains("L'utilisateur n'a pas partagé son écran pour cette question.", lines);
+        Assert.Contains("never point", lines);
+        Assert.Contains("\"Je ne regarde pas cette application.\"", lines);
+    }
+}

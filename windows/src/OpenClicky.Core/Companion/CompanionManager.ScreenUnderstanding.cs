@@ -149,6 +149,57 @@ public sealed partial class CompanionManager
         return local ?? FoundElement.Estimate(capture, guess, "Claude did not answer in time; using the guess");
     }
 
+    // MARK: - Screen privacy (0.13.2, L5)
+
+    /// <summary>What a question may send of the screen now: decided before any capture from the windows on screen
+    /// (PleyCompanion's own left out) and the settings in preferences.json.</summary>
+    private ScreenDecision DecideScreenPrivacy()
+    {
+        var settings = ScreenPrivacySettings.Load(preferences);
+        IReadOnlyList<OnScreenWindowInfo> visible;
+        try
+        {
+            var ownProcess = services.WindowList.OwnProcessId;
+            visible = services.WindowList.VisibleWindows().Where(window => window.ProcessId != ownProcess).ToList();
+        }
+        catch (Exception error)
+        {
+            AppLog.Write($"screen privacy: windows unreadable ({error.GetType().Name})");
+            visible = [];
+        }
+        OnScreenWindowInfo? foreground = null;
+        try
+        {
+            if (services.FrontmostApp.CurrentWithoutUrl() is { WindowHandle: not 0 } front)
+                foreground = visible.FirstOrDefault(window => window.Handle == front.WindowHandle);
+        }
+        catch (Exception) { }
+        foreground ??= visible.Where(window => !window.IsToolWindow).OrderBy(window => window.ZOrder).FirstOrDefault();
+        return ScreenPrivacyPolicy.Decide(settings, foreground, visible, []);
+    }
+
+    /// <summary>The screens a question sends, after the privacy decision: none when withheld (with the reason), else the
+    /// capture with excluded and private windows painted over.</summary>
+    private async Task<(IReadOnlyList<CompanionScreenCapture> Captures, ScreenWithheldReason? Withheld)> CaptureScreensPrivatelyAsync(
+        string lane, bool cursorScreenOnly, CancellationToken cancellationToken)
+    {
+        var decision = DecideScreenPrivacy();
+        if (decision is ScreenDecision.Withhold withhold)
+        {
+            AppLog.Write($"{lane}: screen not sent ({withhold.Reason})");
+            return ([], withhold.Reason);
+        }
+        var masks = decision is ScreenDecision.Send send ? send.Masks : [];
+        if (masks.Count > 0) AppLog.Write($"{lane}: {masks.Count} private area{(masks.Count == 1 ? "" : "s")} masked");
+        var options = new ScreenCaptureOptions { CursorScreenOnly = cursorScreenOnly, Masks = masks };
+        return (await services.ScreenCapture.CaptureAllScreensAsync(options, cancellationToken), null);
+    }
+
+    /// <summary>The prompt lines for a question that goes without the screen: say so first, in French, then answer.</summary>
+    public static string NoScreenPromptLines(ScreenWithheldReason reason) =>
+        $"\n\n{ScreenPrivacyPolicy.NoScreenPromptLine} no screenshot comes with this question, on purpose: never point, never draw, "
+        + $"never describe the screen. start your reply with \"{ScreenPrivacyPolicy.SpokenSentence(reason)}\" then answer from what they said.";
+
     /// <summary>For the log: "element (high)", "point (medium)", "zone (low)".</summary>
     private static string Describe(FoundElement found) =>
         $"{found.Target.Precision.ToString().ToLowerInvariant()} ({found.Confidence.ToString().ToLowerInvariant()})";

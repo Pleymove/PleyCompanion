@@ -38,6 +38,19 @@ FoundElement? found = await session.FindAsync(new ElementQuery("Joindre un fichi
 4. Clic : seulement sur un élément confirmé. Sans confirmation locale, Claude est consulté 4 s au plus ; sinon Pley pointe la zone et dit « Je ne suis pas sûr de l'endroit exact, je te laisse cliquer. »
 5. Guide pas à pas : quand un rectangle a été mesuré, le clic qui termine l'étape est « sur la cible » s'il tombe dans ce rectangle agrandi de 12 points ; sinon la règle des 120 points reste.
 
+## Confidentialité de l'écran
+
+Avant chaque capture (voie question, voie temps réel, agent), `ScreenPrivacyPolicy.Decide` regarde les fenêtres visibles (celles de PleyCompanion exclues) et les réglages de `preferences.json` :
+
+| Clé | Défaut | Effet |
+|---|---|---|
+| `screen.paused` | `false` | Aucune capture : la question part sans image et Claude commence par « Je ne regarde pas ton écran en ce moment. » |
+| `screen.excludedApps` | 1Password, Bitwarden, KeePass, KeePassXC, Dashlane, LastPass, Proton Pass, Enpass | Au premier plan : aucune capture (« Je ne regarde pas cette application. »). Derrière : toute la fenêtre est peinte en graphite avant l'encodage. |
+| `screen.hidePrivateBrowsing` | `true` | Même règle pour Edge InPrivate, Chrome et Brave en navigation privée, Firefox en navigation privée (reconnus au titre de la fenêtre). |
+| `screen.maskPasswordFields` | `true` | Prévu ; pas encore actif (voir « Reste à faire »). |
+
+Les masques sont peints sur l'image native, avant la mise à l'échelle et l'encodage JPEG : rien de non masqué n'est écrit nulle part. La sonde `--pley-smoke-pointing` vérifie le masquage sur le bureau du runner.
+
 ## Mesures
 
 ### Banc synthétique (tests Core, déterministe, sans écran ni réseau)
@@ -77,5 +90,5 @@ Constats : l'OCR seul ne lit pas les légendes des boutons WPF gris de la barre 
 ## Reste à faire (suite de la mission)
 
 - Capture Windows.Graphics.Capture avec repli GDI (L4).
-- Confidentialité de l'écran : pause, applications exclues, navigation privée, champs mot de passe (L5). La page de réglages appartient au fil d'intégration.
+- Confidentialité de l'écran, suite (L5) : la page Confidentialité, l'entrée « Ne pas regarder l'écran » de la zone de notification et l'indicateur de l'encoche (fichiers du fil d'intégration et de l'encoche) ; le masquage des champs mot de passe (il faut ajouter `IsPassword` au parcours UI Automation).
 - Compteur quotidien des recalages par Claude dans le journal (L8).
