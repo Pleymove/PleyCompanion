@@ -152,8 +152,8 @@ public sealed partial class CompanionManager
     // MARK: - Screen privacy (0.13.2, L5)
 
     /// <summary>What a question may send of the screen now: decided before any capture from the windows on screen
-    /// (PleyCompanion's own left out) and the settings in preferences.json.</summary>
-    private ScreenDecision DecideScreenPrivacy()
+    /// (PleyCompanion's own left out), the password fields of the window in front and the settings in preferences.json.</summary>
+    private async Task<ScreenDecision> DecideScreenPrivacyAsync(CancellationToken cancellationToken)
     {
         var settings = ScreenPrivacySettings.Load(preferences);
         IReadOnlyList<OnScreenWindowInfo> visible;
@@ -175,15 +175,16 @@ public sealed partial class CompanionManager
         }
         catch (Exception) { }
         foreground ??= visible.Where(window => !window.IsToolWindow).OrderBy(window => window.ZOrder).FirstOrDefault();
-        return ScreenPrivacyPolicy.Decide(settings, foreground, visible, []);
+        return await ScreenPrivacyPolicy.DecideAsync(settings, foreground, visible,
+            services.FocusedElements.PasswordFieldsInForegroundWindowAsync, AppLog.Write, cancellationToken);
     }
 
     /// <summary>The screens a question sends, after the privacy decision: none when withheld (with the reason), else the
-    /// capture with excluded and private windows painted over.</summary>
+    /// capture with excluded and private windows, and password fields, painted over.</summary>
     private async Task<(IReadOnlyList<CompanionScreenCapture> Captures, ScreenWithheldReason? Withheld)> CaptureScreensPrivatelyAsync(
         string lane, bool cursorScreenOnly, CancellationToken cancellationToken)
     {
-        var decision = DecideScreenPrivacy();
+        var decision = await DecideScreenPrivacyAsync(cancellationToken);
         if (decision is ScreenDecision.Withhold withhold)
         {
             AppLog.Write($"{lane}: screen not sent ({withhold.Reason})");

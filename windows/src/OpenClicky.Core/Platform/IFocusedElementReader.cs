@@ -95,6 +95,11 @@ public interface IFocusedElementReader
 
     /// <summary>Every captioned control in the foreground window: breadth-first, ≤ 600 nodes, depth ≤ 12, 0.25 s budget.</summary>
     Task<IReadOnlyList<AccessibleControl>> CaptionedControlsInForegroundWindowAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The password fields (UIA IsPassword) of the foreground window and the focused one, in physical screen
+    /// pixels, so the screen privacy can paint them over before a capture leaves the PC. Empty when unknown.</summary>
+    Task<IReadOnlyList<PixelRect>> PasswordFieldsInForegroundWindowAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PixelRect>>([]);
 }
 
 /// <summary>The highlighted-text limits (SelectedTextReader on the Mac).</summary>

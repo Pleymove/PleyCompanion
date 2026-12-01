@@ -47,9 +47,28 @@ Avant chaque capture (voie question, voie temps réel, agent), `ScreenPrivacyPol
 | `screen.paused` | `false` | Aucune capture : la question part sans image et Claude commence par « Je ne regarde pas ton écran en ce moment. » |
 | `screen.excludedApps` | 1Password, Bitwarden, KeePass, KeePassXC, Dashlane, LastPass, Proton Pass, Enpass | Au premier plan : aucune capture (« Je ne regarde pas cette application. »). Derrière : toute la fenêtre est peinte en graphite avant l'encodage. |
 | `screen.hidePrivateBrowsing` | `true` | Même règle pour Edge InPrivate, Chrome et Brave en navigation privée, Firefox en navigation privée (reconnus au titre de la fenêtre). |
-| `screen.maskPasswordFields` | `true` | Prévu ; pas encore actif (voir « Reste à faire »). |
+| `screen.maskPasswordFields` | `true` | Les champs de mot de passe (UI Automation `IsPassword`) de la fenêtre au premier plan, et le champ qui a le focus, sont peints en graphite. Recherche limitée à 0,4 s (0,3 s pour le champ actif) ; si UI Automation ne répond pas, la capture part sans ce masque (les champs n'affichent que des points) et le journal le dit. Pas encore de ligne dans les paramètres. |
 
-Les masques sont peints sur l'image native, avant la mise à l'échelle et l'encodage JPEG : rien de non masqué n'est écrit nulle part. La sonde `--pley-smoke-pointing` vérifie le masquage sur le bureau du runner.
+Les masques sont peints sur l'image native, avant la mise à l'échelle et l'encodage JPEG : rien de non masqué n'est écrit nulle part. La sonde `--pley-smoke-pointing` vérifie sur le bureau du runner le masquage d'une fenêtre déclarée privée et celui d'un vrai champ de mot de passe WPF trouvé par UI Automation (code de sortie 2 ou 3 sinon).
+
+Réglages : section « Écran » de Paramètres › Confidentialité et entrée « Ne pas regarder l'écran » de la zone de notification (intégrées avec la PR #26).
+
+## Moteur de capture (Windows.Graphics.Capture et GDI)
+
+`ScreenCapture` choisit le moteur à chaque écran capturé, selon `screen.captureEngine` dans `preferences.json` (non affiché dans les paramètres, pour le diagnostic) :
+
+| Valeur | Effet |
+|---|---|
+| `auto` (défaut) | Windows.Graphics.Capture seulement s'il fonctionne **sans la bordure jaune** : Windows doit répondre « Allowed » à la demande d'accès « sans bordure », puis accepter `IsBorderRequired = false` ; sinon GDI. |
+| `wgc` | Windows.Graphics.Capture, même avec la bordure (diagnostic). |
+| `gdi` | GDI `BitBlt`, comme jusqu'à la 0.13.0. |
+
+- `WgcScreenCapture` : une session par capture, curseur exclu, première image copiée vers le processeur, puis les mêmes masques, la même mise à l'échelle et le même encodage que GDI. Appareil Direct3D matériel, sinon WARP.
+- Tout échec (pas d'appareil, session refusée, aucune image en 500 ms, taille inattendue) repasse en GDI pour cet écran, avec une ligne `capture: windows graphics capture failed (…)` dans le journal. Le moteur choisi est écrit une fois : `capture: windows graphics capture (matériel)` ou `capture: gdi, …`.
+- La projection 19041 du projet ne contient ni `IsBorderRequired` ni `GraphicsCaptureAccess` : ils sont appelés par leurs interfaces COM, sans changer la cible du projet.
+- La sonde `--pley-smoke-pointing` compare les deux moteurs (p50, p95), vérifie qu'une fenêtre `WDA_EXCLUDEFROMCAPTURE` reste absente d'une capture WGC (code 4 sinon) et cherche la bordure jaune sur une capture GDI prise pendant une session WGC, avec et sans bordure (code 5 si `auto` choisirait WGC alors que la bordure reste).
+
+Mesure sur le runner (run [46647747736](https://github.com/Pleymove/PleyCompanion/actions/runs/46647747736)) : la demande d'accès répond « DeniedByUser » ; `IsBorderRequired = false` est accepté, mais la bordure reste (52 % du bord de l'écran en jaune, 0 % sans session). D'où la règle « Allowed » obligatoire : sur le runner, `auto` reste en GDI. WGC coûte 71 ms par écran (p50) contre 16 à 32 ms en GDI ; une fenêtre `WDA_EXCLUDEFROMCAPTURE` reste absente des deux.
 
 ## Mesures
 
@@ -89,6 +108,6 @@ Constats : l'OCR seul ne lit pas les légendes des boutons WPF gris de la barre 
 
 ## Reste à faire (suite de la mission)
 
-- Capture Windows.Graphics.Capture avec repli GDI (L4).
-- Confidentialité de l'écran, suite (L5) : la page Confidentialité, l'entrée « Ne pas regarder l'écran » de la zone de notification et l'indicateur de l'encoche (fichiers du fil d'intégration et de l'encoche) ; le masquage des champs mot de passe (il faut ajouter `IsPassword` au parcours UI Automation).
+- Capture Windows.Graphics.Capture (L4) : vérifier sur le PC de Pierre l'absence de bordure jaune et le moteur indiqué dans le journal ; ajouter la régression « 200 captures de la scène de dessin » si WGC devient le moteur par défaut.
+- Confidentialité de l'écran, suite (L5) : l'indicateur de l'encoche (fichiers de l'encoche) et une ligne de paramètres pour `screen.maskPasswordFields` (fichiers du fil d'intégration).
 - Compteur quotidien des recalages par Claude dans le journal (L8).

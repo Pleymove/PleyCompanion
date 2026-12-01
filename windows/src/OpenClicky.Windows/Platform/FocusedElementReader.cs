@@ -18,6 +18,9 @@ public sealed class FocusedElementReader : IFocusedElementReader
     private static readonly TimeSpan TargetTimeout = TimeSpan.FromSeconds(0.3);
     private static readonly TimeSpan TreeWalkBudget = TimeSpan.FromSeconds(0.25);
     private static readonly TimeSpan TreeWalkTimeout = TimeSpan.FromSeconds(1);
+    /// <summary>The password search runs before every capture that may leave the PC: kept short.</summary>
+    private static readonly TimeSpan PasswordSearchTimeout = TimeSpan.FromSeconds(0.4);
+    private const int MaximumPasswordFields = 20;
 
     private static readonly HashSet<string> ActionableRoles = new(StringComparer.Ordinal)
     {
@@ -53,6 +56,16 @@ public sealed class FocusedElementReader : IFocusedElementReader
 
     public Task<IReadOnlyList<AccessibleControl>> CaptionedControlsInForegroundWindowAsync(CancellationToken cancellationToken = default) =>
         UiaSupport.RunAsync<IReadOnlyList<AccessibleControl>>(ReadCaptionedControls, TreeWalkTimeout, [], cancellationToken);
+
+    /// <summary>The focused field and a search of the foreground window run side by side, each with its own timeout, so
+    /// a slow tree (a big web page) never loses the focused password field.</summary>
+    public async Task<IReadOnlyList<PixelRect>> PasswordFieldsInForegroundWindowAsync(CancellationToken cancellationToken = default)
+    {
+        var focused = UiaSupport.RunAsync<IReadOnlyList<PixelRect>>(ReadFocusedPasswordField, TargetTimeout, [], cancellationToken);
+        var inWindow = UiaSupport.RunAsync<IReadOnlyList<PixelRect>>(ReadPasswordFieldsInForegroundWindow, PasswordSearchTimeout, [], cancellationToken);
+        var fields = (await focused.ConfigureAwait(false)).Concat(await inWindow.ConfigureAwait(false));
+        return fields.Where(field => !field.IsEmpty).Distinct().ToList();
+    }
 
     // ------------------------------------------------------------------ snapshot
 
@@ -292,6 +305,41 @@ public sealed class FocusedElementReader : IFocusedElementReader
             }
         }
         return candidates;
+    }
+
+    // ------------------------------------------------------------------ password fields (screen privacy)
+
+    private static IReadOnlyList<PixelRect> ReadFocusedPasswordField()
+    {
+        var focused = UiaSupport.Safe(() => AutomationElement.FocusedElement);
+        if (focused is null || !UiaSupport.Safe(() => focused.Current.IsPassword)) return [];
+        var bounds = UiaSupport.ToPixelRect(UiaSupport.Safe(() => focused.Current.BoundingRectangle));
+        return bounds.IsEmpty ? [] : [bounds];
+    }
+
+    private static IReadOnlyList<PixelRect> ReadPasswordFieldsInForegroundWindow()
+    {
+        var window = ForegroundWindowElement();
+        if (window is null) return [];
+        var request = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.None };
+        request.Add(AutomationElement.BoundingRectangleProperty);
+        request.Add(AutomationElement.IsOffscreenProperty);
+        var condition = new PropertyCondition(AutomationElement.IsPasswordProperty, true);
+        AutomationElementCollection? found;
+        using (request.Activate())
+        {
+            found = UiaSupport.Safe(() => window.FindAll(TreeScope.Descendants, condition));
+        }
+        if (found is null) return [];
+        var fields = new List<PixelRect>();
+        foreach (AutomationElement field in found)
+        {
+            if (UiaSupport.Cached<bool>(field, AutomationElement.IsOffscreenProperty)) continue;
+            var bounds = UiaSupport.ToPixelRect(UiaSupport.Cached<System.Windows.Rect>(field, AutomationElement.BoundingRectangleProperty));
+            if (!bounds.IsEmpty) fields.Add(bounds);
+            if (fields.Count >= MaximumPasswordFields) break;
+        }
+        return fields;
     }
 
     private static string FirstNonEmpty(params string?[] values)
