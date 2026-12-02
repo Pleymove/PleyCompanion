@@ -1,10 +1,10 @@
 // Speaking over the answer, in standard hands-free mode (shell.json "handsFreeInterrupt": "on", off by default). The
 // microphone, deaf while the answer plays, listens for a voice clearly louder than the answer's own sound coming back
 // through it. There is no echo cancellation: the answer's level at the microphone is learned during its first second
-// and from every frame that is not taken for a voice, and a voice must be EchoMargin times louder than that, for most
-// of a third of a second. With a headset the bar is the room's own noise; with loudspeakers it is the answer's echo,
-// so a quiet voice far from the PC may not interrupt, and an answer that suddenly gets much louder could. That risk
-// is why it stays off unless chosen.
+// and from every frame that is not taken for a voice, and a voice must be EchoMargin times louder than that, for eight
+// of fifteen frames of 20 ms. With a headset the bar is the room's own noise; with loudspeakers it is the answer's echo,
+// so a voice must be about four times louder than the answer as the microphone hears it, and an answer that suddenly
+// gets much louder than its first seconds could stop itself. That risk is why it stays off unless chosen.
 
 using OpenClicky.Core.Configuration;
 
@@ -25,13 +25,16 @@ public sealed class BargeInDetector(float roomFloor, float echoMargin = BargeInD
     public const int LearningFrames = 50;
     /// <summary>The echo level is read from the last three seconds of frames not taken for a voice.</summary>
     public const int EchoWindowFrames = 150;
-    /// <summary>A voice is this many times louder than the answer's echo (about 8 dB).</summary>
-    public const float EchoMargin = 2.5f;
+    /// <summary>A voice is this many times louder than the answer's echo (about 6 dB). Chosen on real voices in CI (run
+    /// 46779982910, BargeInProbe): no false stop at 1.5, 2 or 2.5 on 21.6 s of Estelle at three echo levels; 2 keeps a
+    /// margin for a real room and still stops on a voice four times the echo.</summary>
+    public const float EchoMargin = 2f;
     /// <summary>Never quieter than this, however quiet the room and the echo (twice the hands-free floor).</summary>
     public const float MinimumLevel = 0.012f;
-    /// <summary>Twelve loud frames among the last fifteen: about a quarter of a second of voice.</summary>
+    /// <summary>Eight loud frames among the last fifteen: a voice has gaps between syllables, and twelve missed a quiet
+    /// voice over a headset in the same measurement.</summary>
     public const int Window = 15;
-    public const int FramesToTrigger = 12;
+    public const int FramesToTrigger = 8;
     /// <summary>What is handed on to the turn when it triggers, so the first word is whole.</summary>
     public const int PrerollFrames = 25;
 
