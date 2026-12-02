@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 1er décembre 2026, 23 h 40 (0.13.0-beta.2 à beta.6 publiées sur le canal Bêta, mission de nuit en cours, intégration dans la PR #21, nouvelle méthode de travail, gouvernance GitHub). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 2 décembre 2026, 1 h 50 (0.13.0-beta.1 à beta.7 publiées sur le canal Bêta, une seule bêta possible avant la prochaine stable, mission de nuit en cours, intégration dans la PR #21). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -57,7 +57,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), annotations qui suivent les éléments et réponses écrites en Markdown (beta.6), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), annotations qui suivent les éléments et réponses écrites en Markdown (beta.6), lanceur complet, calculatrice, presse-papiers, recherche de fichiers, bibliothèque des dessins, Pley Notes v2 et Estelle plus rapide (beta.7), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
 | ✅ 0.13.1 | Encoche premium et interactions, publiée dans la beta.5 | [dossier](../windows/docs/premium-island.md), [PR #25](https://github.com/Pleymove/PleyCompanion/pull/25) |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
@@ -111,16 +111,19 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), l
 
 **Curseur validé fonctionnellement par Pierre (1er décembre 2026, 10 h 40)**, après les démonstrations animées de la refonte. La mission ne bloque plus les autres développements. Ses retours esthétiques passent dans le backlog design (section « Backlog design » ci-dessous).
 
-**Livraison de la 0.13.0 en bêtas successives.** État au 1er décembre 2026, 23 h 40 : cinq bêtas publiées sur le canal Bêta (préversions GitHub, jamais « Latest »).
+**Livraison de la 0.13.0 en bêtas successives.** État au 2 décembre 2026, 1 h 46 : sept bêtas publiées sur le canal Bêta depuis la 0.12.10 (préversions GitHub, jamais « Latest »).
 
 - [`v0.13.0-beta.2`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.2) (10 h 40) : refonte du curseur.
 - [`v0.13.0-beta.3`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.3) (12 h 02) : Pley Notes, liens rapides, extraits et dessins explicatifs.
 - [`v0.13.0-beta.4`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.4) (16 h 11) : corrections de Pley Notes, guidage plus précis (PR #24), annotations au rythme de la voix (PR #23), confidentialité de l’écran (PR #26 et #27), curseur affiné (PR #17 et #28).
 - [`v0.13.0-beta.5`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.5) (23 h 35) : encoche premium (PR #25), menu d’actions Ctrl + K (PR #29), vidéos de dessins image par image avec réglage 30/60 i/s et export HTML autonome (PR #20), couleur automatique des notes sans fond.
 
-Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`. - [`v0.13.0-beta.6`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.6) (00 h 25, 2 décembre) : annotations qui suivent les éléments (PR #32), réponses écrites en Markdown dans des notes flottantes (PR #33), CI Windows découpée (PR #34).
+- [`v0.13.0-beta.6`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.6) (00 h 25, 2 décembre) : annotations qui suivent les éléments (PR #32), réponses écrites en Markdown dans des notes flottantes (PR #33), CI Windows découpée (PR #34).
+- [`v0.13.0-beta.7`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.7) (1 h 46, 2 décembre) : lanceur complet (favoris, fréquents, alias, raccourcis globaux, aperçu Ctrl + Y, mots-clés, PR #35 et #43), calculatrice (PR #37), historique du presse-papiers (PR #40), recherche de fichiers avec dossiers exclus (PR #39), bibliothèque des dessins et réouverture des `.pleydessin` (PR #38), Pley Notes v2 (PR #42), Estelle plus rapide (PR #41, premier son 820 → 527 ms), assistant visuel plus naturel (PR #36).
 
-Il reste deux bêtas possibles avant la prochaine version stable (au plus 8 après une stable, pour que Velopack voie toujours la dernière stable). Missions de la nuit du 1er au 2 décembre, en parallèle : historique du presse-papiers, calculatrice, recherche de fichiers, gestion du launcher (contrat v2), bibliothèque des dessins et réouverture des `.pleydessin`, Pley Notes v2, latence vocale.
+Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`.
+
+Il reste une seule bêta possible (beta.8) avant la prochaine version stable (au plus 8 après une stable, pour que Velopack voie toujours la dernière stable). Missions de la nuit du 1er au 2 décembre encore ouvertes : Parakeet gardé prêt et interruption d’Estelle par la voix (PR #45, options désactivées par défaut), suivi de secours des annotations (option B de l’[étude](etudes/suivi-de-secours.md), décision de Pierre).
 
 Plan d’origine :
 
