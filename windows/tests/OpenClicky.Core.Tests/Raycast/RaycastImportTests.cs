@@ -274,6 +274,42 @@ public sealed class QuicklinkImportTests : IDisposable
     }
 
     [Fact]
+    public void ARealisticRaycastExportImportsWholeAndTwiceWithoutDuplicates()
+    {
+        // Shaped like a real Raycast export (anonymised): "icon" instead of "iconName", the same link twice
+        // under two names, a long address carrying another address, two searches with {argument}.
+        var longAddress = "https://connexion.exemple.fr/sso/login?service=" + Uri.EscapeDataString("https://app.exemple.fr/tableau?" + new string('x', 380)) + "&retour=https://app.exemple.fr/";
+        var entries = new List<string>
+        {
+            """{"name":"Messagerie","link":"https://mail.exemple.fr/","icon":"default"}""",
+            """{"name":"Messagerie (bis)","link":"https://mail.exemple.fr/","icon":"link"}""",
+            """{"name":"Recherche interne","link":"https://intranet.exemple.fr/recherche?q={argument}","icon":"default"}""",
+            """{"name":"Dictionnaire","link":"https://dico.exemple.fr/mot/{argument}","icon":"link"}""",
+            $$"""{"name":"Tableau de bord","link":"{{longAddress}}","icon":"default"}""",
+        };
+        entries.AddRange(Enumerable.Range(1, 60).Select(i => $$"""{"name":"Outil {{i}}","link":"https://outil{{i}}.exemple.fr/accueil","icon":"default"}"""));
+        var bytes = Encoding.UTF8.GetBytes("[" + string.Join(",", entries) + "]");
+
+        var file = QuicklinkExchange.Parse(bytes);
+        Assert.Null(file.Error);
+        Assert.Empty(file.Skipped);
+        Assert.Equal(65, file.Drafts.Count);
+
+        var store = NewStore();
+        var report = store.Import(file.Drafts);
+        Assert.Equal(64, report.Added);
+        Assert.Equal(1, report.Duplicates);
+        Assert.Empty(report.Rejected);
+        Assert.Equal(2, store.Links.Count(link => link.TakesQuery));
+        Assert.All(store.Links, link => Assert.NotNull(QuicklinkUrl.Resolve(link.Url, "essai")));
+        Assert.Equal("https://dico.exemple.fr/mot/bonjour%20%C3%A0%20tous",
+            QuicklinkUrl.Resolve(store.Links.Single(link => link.Name == "Dictionnaire").Url, "bonjour à tous")!.AbsoluteUri);
+
+        Assert.Equal(0, store.Import(QuicklinkExchange.Parse(bytes).Drafts).Added);
+        Assert.Equal(64, NewStore().Links.Count);
+    }
+
+    [Fact]
     public void AnImportedRaycastSearchIsFoundByItsName()
     {
         var store = NewStore();
