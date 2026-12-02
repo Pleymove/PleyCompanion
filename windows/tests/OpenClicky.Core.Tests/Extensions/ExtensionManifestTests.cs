@@ -126,7 +126,7 @@ public sealed class ExtensionManifestTests
         {
             BuiltInExtensions.CalculatorManifest, BuiltInExtensions.ClipboardManifest, BuiltInExtensions.NotesManifest,
             BuiltInExtensions.DrawingsManifest, BuiltInExtensions.QuicklinksManifest, BuiltInExtensions.SnippetsManifest,
-            BuiltInExtensions.FilesManifest, BuiltInExtensions.SystemManifest,
+            BuiltInExtensions.FilesManifest, BuiltInExtensions.SystemManifest, BuiltInExtensions.RoutinesManifest,
         })
         {
             Assert.StartsWith("pley.", manifest.Id);

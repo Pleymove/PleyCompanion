@@ -10,6 +10,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Windows.Theme;
 
 namespace OpenClicky.Windows.Tray;
 
@@ -28,13 +29,16 @@ public sealed record TrayMenuState(
     /// <summary>« Ne pas regarder l’écran » is on (screen.paused, 0.13.2).</summary>
     public bool IsScreenPaused { get; init; }
 
-    /// <summary>"Ready", or what OpenClicky is busy with (MenuBarPanelManager.statusText).</summary>
+    /// <summary>The status when nothing is going on.</summary>
+    public const string ReadyText = "Prêt";
+
+    /// <summary>« Prêt », or what PleyCompanion is busy with (MenuBarPanelManager.statusText), in French since Mission 8.</summary>
     public static string StatusTextFor(string voiceState, bool agentIsWorking) => voiceState switch
     {
-        "listening" => "Listening",
-        "processing" => "Thinking",
-        "responding" => "Speaking",
-        _ => agentIsWorking ? "Agent working" : "Ready",
+        "listening" => "J’écoute",
+        "processing" => "Je réfléchis",
+        "responding" => "Je réponds",
+        _ => agentIsWorking ? "Tâche en cours" : ReadyText,
     };
 }
 
@@ -42,13 +46,18 @@ public sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon notifyIcon;
     private readonly Func<TrayMenuState> readState;
+    private readonly System.Windows.Threading.Dispatcher uiDispatcher;
     private Icon icon;
+    private PleyMenuRenderer? premiumRenderer;
+    private Font? menuFont;
 
     public event Action? LauncherRequested;
     public event Action? LauncherShortcutRetryRequested;
-    public void NotifyLauncherShortcut(string message) => notifyIcon.ShowBalloonTip(5000, "Lanceur PleyCompanion", message, ToolTipIcon.Info);
-    public void NotifyShortcutConflict() => notifyIcon.ShowBalloonTip(5000, "Lanceur PleyCompanion",
-        "Raccourci indisponible. Ouvrez le lanceur depuis ce menu pour le modifier.", ToolTipIcon.Info);
+    public void NotifyLauncherShortcut(string message) => Notify(
+        message.StartsWith("Échec", StringComparison.Ordinal) ? PleyMessageKind.Warning : PleyMessageKind.Success,
+        "Raccourci du lanceur", message, ToolTipIcon.Info, 5000);
+    public void NotifyShortcutConflict() => Notify(PleyMessageKind.Warning, "Raccourci du lanceur indisponible",
+        "Une autre application l’utilise déjà. Ouvrez le lanceur depuis le menu de l’icône PleyCompanion pour en choisir un autre.", ToolTipIcon.Info, 5000);
     public event Action? OpenWindowRequested;
     public event Action? OpenIslandRequested;
     public event Action? SettingsRequested;
@@ -68,6 +77,7 @@ public sealed class TrayIcon : IDisposable
     public TrayIcon(Func<TrayMenuState> readState)
     {
         this.readState = readState;
+        uiDispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         icon = LoadIcon();
         notifyIcon = new NotifyIcon { Icon = icon, Text = AppIdentity.Name, Visible = false };
         notifyIcon.ContextMenuStrip = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false };
@@ -93,12 +103,43 @@ public sealed class TrayIcon : IDisposable
     /// </summary>
     public void NotifyUpdateAvailable(string version, bool iconShouldStay)
     {
-        visibleBeforeAnnouncement = iconShouldStay;
-        isAnnouncingUpdate = true;
-        notifyIcon.Visible = true;
-        notifyIcon.ShowBalloonTip(8000, $"{AppIdentity.Name} {version} est disponible",
-            "Cliquez pour voir les nouveautés et installer la mise à jour.", ToolTipIcon.None);
+        // Mission 8: a PleyCompanion notification (PleyToast), which needs no tray icon. The Windows balloon, which
+        // does, stays as the fallback if the notification cannot be shown.
+        uiDispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                PleyToast.Show(PleyMessageKind.Info, $"{AppIdentity.Name} {version} est disponible",
+                    "Les nouveautés s’affichent avant l’installation. Vos réglages et vos données sont conservés.",
+                    "Voir la mise à jour", () => UpdateRequested?.Invoke(), reduceMotion: ReduceMotion());
+            }
+            catch (Exception error)
+            {
+                AppLog.Write($"tray: update notification fallback ({error.GetType().Name})");
+                visibleBeforeAnnouncement = iconShouldStay;
+                isAnnouncingUpdate = true;
+                notifyIcon.Visible = true;
+                notifyIcon.ShowBalloonTip(8000, $"{AppIdentity.Name} {version} est disponible",
+                    "Cliquez pour voir les nouveautés et installer la mise à jour.", ToolTipIcon.None);
+            }
+        });
     }
+
+    /// <summary>A PleyCompanion notification on the UI thread, or the Windows balloon if it cannot be shown.</summary>
+    private void Notify(PleyMessageKind kind, string title, string message, ToolTipIcon fallbackIcon, int fallbackMilliseconds) =>
+        uiDispatcher.InvokeAsync(() =>
+        {
+            try { PleyToast.Show(kind, title, message, reduceMotion: ReduceMotion()); }
+            catch (Exception error)
+            {
+                AppLog.Write($"tray: notification fallback ({error.GetType().Name})");
+                notifyIcon.ShowBalloonTip(fallbackMilliseconds, title, message, fallbackIcon);
+            }
+        });
+
+    /// <summary>« Réduire les animations » in Settings: the notification then appears without a fade, even when Windows animates.</summary>
+    private static bool ReduceMotion() =>
+        OpenClicky.Core.Configuration.Preferences.Shared.GetBool(OpenClicky.Core.Dictation.DictationSettings.Keys.ReduceAnimation);
 
     private void EndUpdateAnnouncement()
     {
@@ -131,13 +172,37 @@ public sealed class TrayIcon : IDisposable
     private void BuildMenu(ContextMenuStrip menu)
     {
         var state = readState();
+        // Mission 8: graphite and violet like the rest of PleyCompanion; the system menu in high contrast.
+        var premium = !SystemInformation.HighContrast;
+        var ready = state.StatusText == TrayMenuState.ReadyText;
+        foreach (var old in menu.Items.OfType<ToolStripItem>().Select(item => item.Font).Where(font => font != menu.Font).Distinct().ToList()) old.Dispose();
         menu.Items.Clear();
-        menu.Items.Add(new ToolStripLabel($"● {AppIdentity.Name} — {state.StatusText}")
+        if (premium)
         {
-            Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold),
-            ForeColor = state.StatusText == "Ready" ? Color.FromArgb(0x2E, 0x9E, 0x4F) : Color.FromArgb(0xD9, 0x7A, 0x00),
+            menu.Renderer = premiumRenderer ??= new PleyMenuRenderer();
+            menu.BackColor = PleyMenuRenderer.Surface;
+            menu.ForeColor = PleyMenuRenderer.Text;
+            menu.Font = menuFont ??= PleyMenuRenderer.MenuFont();
+            menu.Padding = new Padding(2, 5, 2, 5);
+        }
+        else
+        {
+            menu.RenderMode = ToolStripRenderMode.System;
+            menu.BackColor = SystemColors.Menu;
+            menu.ForeColor = SystemColors.MenuText;
+            menu.Font = SystemFonts.MenuFont ?? Control.DefaultFont;
+        }
+        menu.Items.Add(new ToolStripLabel($"● {AppIdentity.Name} · {state.StatusText}")
+        {
+            Font = new Font(menu.Font, FontStyle.Bold),
+            ForeColor = !premium ? SystemColors.MenuText : ready ? PleyMenuRenderer.Success : PleyMenuRenderer.Accent,
+            Padding = new Padding(6, 4, 6, 0),
         });
-        menu.Items.Add(new ToolStripLabel($"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter") { ForeColor = SystemColors.GrayText });
+        menu.Items.Add(new ToolStripLabel($"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter")
+        {
+            ForeColor = premium ? PleyMenuRenderer.Secondary : SystemColors.GrayText,
+            Padding = new Padding(6, 0, 6, 4),
+        });
         // 0.12.9: no "Agent Mode" here; it needed OpenClicky's Node agent, which PleyCompanion does not ship.
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item($"Ouvrir {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
@@ -154,7 +219,7 @@ public sealed class TrayIcon : IDisposable
             if (state.UpdateVersion is { } version)
             {
                 var update = Item($"Mise à jour disponible : {version}…", () => UpdateRequested?.Invoke());
-                update.Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold);
+                update.Font = new Font(menu.Font, FontStyle.Bold);
                 menu.Items.Add(update);
             }
             else
@@ -168,7 +233,7 @@ public sealed class TrayIcon : IDisposable
 
     private static ToolStripMenuItem Item(string title, Action onClick, bool? isOn = null, string? shortcut = null)
     {
-        var item = new ToolStripMenuItem(title) { ShortcutKeyDisplayString = shortcut };
+        var item = new ToolStripMenuItem(title) { ShortcutKeyDisplayString = shortcut, Padding = new Padding(4, 3, 4, 3) };
         if (isOn is { } checkedState) item.Checked = checkedState;
         item.Click += (_, _) => onClick();
         return item;
@@ -279,5 +344,6 @@ public sealed class TrayIcon : IDisposable
         notifyIcon.Visible = false;
         notifyIcon.Dispose();
         icon.Dispose();
+        menuFont?.Dispose();
     }
 }

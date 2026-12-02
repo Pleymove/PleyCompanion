@@ -292,6 +292,27 @@ jobs:
           path: ${{ runner.temp }}/extensions-probe/**
           if-no-files-found: warn
 
+      - name: Check the routines and capture their windows
+        id: routines-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Throwaway routines.json, real registry actions over fake services: nothing is launched or opened on the runner.
+          $folder = Join-Path $env:RUNNER_TEMP 'routines-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-routines', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The routines probe timed out.' }
+          Get-Content "$folder/report.txt" -ErrorAction Continue
+          '### Routines' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/report.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          if ($process.ExitCode -ne 0) { throw "The routines probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.routines-probe.outcome == 'success' || steps.routines-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-routines
+          path: ${{ runner.temp }}/routines-probe/**
+          if-no-files-found: warn
+
       - name: Check Snippets and capture the manager
         id: snippets-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
@@ -310,6 +331,28 @@ jobs:
         with:
           name: windows-x64-snippets
           path: ${{ runner.temp }}/snippets-probe/**
+          if-no-files-found: warn
+
+      - name: Check the shared Pley components and draw their gallery
+        id: gallery-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          # Mission 8: PleyComponents.xaml against the Core token table, Inter found, notifications never focused,
+          # the gallery drawn at 100, 125, 150 and 200 % and in high contrast. Nothing is read from or written to the profile.
+          $folder = Join-Path $env:RUNNER_TEMP 'gallery-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-gallery', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The gallery probe timed out.' }
+          '### Galerie de composants' >> $env:GITHUB_STEP_SUMMARY
+          "- exit $($process.ExitCode), $(@(Get-ChildItem -Path $folder -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/gallery-report.json" -ErrorAction Continue
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/failures.txt", "$folder/error.txt" -ErrorAction Continue; throw "The gallery probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.gallery-probe.outcome == 'success' || steps.gallery-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-gallery
+          path: ${{ runner.temp }}/gallery-probe/**
           if-no-files-found: warn
 
       - name: Check the launcher's action menu with real keys and clicks

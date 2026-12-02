@@ -72,7 +72,7 @@ internal sealed class QuicklinksWindow : Window
         SnapsToDevicePixels = true;
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
-            Source = new Uri($"pack://application:,,,/{typeof(QuicklinksWindow).Assembly.GetName().Name};component/Theme/PleyPremium.xaml", UriKind.Absolute),
+            Source = OpenClicky.Windows.Theme.PleyTheme.ComponentsUri, // Mission 8: the shared components (they merge PleyPremium.xaml)
         });
         WindowChrome.SetWindowChrome(this, new WindowChrome
         {
@@ -81,7 +81,7 @@ internal sealed class QuicklinksWindow : Window
         });
         SetResourceReference(BackgroundProperty, "Pley.Surface");
         SetResourceReference(ForegroundProperty, "Pley.Text");
-        SetResourceReference(FontFamilyProperty, "Pley.Font");
+        SetResourceReference(FontFamilyProperty, "Pley.Font.Ui");
         FontSize = (double)FindResource("Pley.Type.Body");
 
         // Header: title, explanation, close.
@@ -691,7 +691,7 @@ internal sealed class QuicklinksWindow : Window
 
     private Button QuietButton(object content, string automationName)
     {
-        var button = new Button { Content = content, Style = (Style)FindResource("Pley.QuietButton") };
+        var button = new Button { Content = content, Style = (Style)FindResource("Pley.Button.Secondary") };
         AutomationProperties.SetName(button, automationName);
         return button;
     }
