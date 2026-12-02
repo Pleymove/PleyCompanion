@@ -54,7 +54,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "The pointer that flies to what Clicky means." },
         new(DictationSettingsPage.Clicky, "Dessins",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "annotations.onScreen", "annotations.follow", "clicky.markerShortcut"])
+            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "clicky.markerShortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
             { Intro = "Models you run yourself, on this PC or another one on your network." },

@@ -30,6 +30,15 @@ internal sealed partial class SettingsRowFactory
                     Ui.Picker(OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.Choices,
                         OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.Read(services.Preferences),
                         rate => services.Preferences.Set(OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.PreferenceKey, rate), 200)));
+            case OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.ResolutionKey:
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Picker(OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.Resolutions,
+                        OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.Resolution(services.Preferences),
+                        height => services.Preferences.Set(OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.ResolutionKey, height), 200)));
+            case OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.VideoVoiceKey:
+                return PreferenceToggleRow(item, query, OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.VideoVoiceKey, true);
+            case OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.AnimationVoiceKey:
+                return PreferenceToggleRow(item, query, OpenClicky.Core.Plugins.DrawStage.DrawingVideoQuality.AnimationVoiceKey, true);
             case OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey:
                 return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey, true);
             case OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey:

@@ -217,6 +217,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         providers.Register(clipHistory.LauncherProvider);
         // Calculator: local parser only (no code is ever evaluated); replaces the built-in calculator row.
         providers.Register(new OpenClicky.Core.Calculation.CalculatorLauncherProvider());
+        // Drawings library: saved drawings and animations, reopened only through the confined stage.
+        var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
+        providers.Register(drawings.Provider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
