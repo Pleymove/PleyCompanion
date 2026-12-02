@@ -31,9 +31,7 @@ public static class MemoryPrompt
         if (facts.Count == 0) return [];
         var total = facts.Sum(fact => fact.Text.Length + 20);
         if (total <= budget) return facts.OrderBy(fact => fact.Kind).ThenByDescending(fact => fact.UpdatedAt).ToList();
-        var roots = MemoryRelevance.Roots(MemoryRelevance.Words(question));
-        var ranked = facts
-            .Select(fact => (Fact: fact, Score: MemoryRelevance.Score(roots, fact.Text)))
+        var ranked = Rank(facts, question)
             .OrderByDescending(entry => entry.Score)
             .ThenByDescending(entry => entry.Fact.Kind == MemoryKind.Preference)
             .ThenByDescending(entry => entry.Fact.UpdatedAt)
@@ -48,6 +46,16 @@ public static class MemoryPrompt
             used += cost;
         }
         return chosen;
+    }
+
+    /// <summary>The memories with their score for a question (KnowledgeSearch: a rare word counts more than a common one).</summary>
+    public static IEnumerable<(MemoryFact Fact, double Score)> Rank(IReadOnlyList<MemoryFact> facts, string? question)
+    {
+        var roots = KnowledgeSearch.QueryRoots(question);
+        if (roots.Count == 0) return facts.Select(fact => (fact, 0.0));
+        var documents = facts.Select(fact => KnowledgeSearch.Document(fact.Text)).ToList();
+        var corpus = new KnowledgeCorpus(documents);
+        return facts.Select((fact, index) => (fact, KnowledgeSearch.Score(roots, documents[index], corpus)));
     }
 
     /// <summary>The memories' lines for the instructions, or "" when there are none.</summary>

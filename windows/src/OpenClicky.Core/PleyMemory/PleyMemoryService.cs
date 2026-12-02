@@ -28,6 +28,9 @@ public interface IPleyMemory
 public interface IPleyMemoryWindow
 {
     void Show();
+
+    /// <summary>Opens a note of the vault (in Obsidian when it is installed, else in the app that opens .md files).</summary>
+    void OpenVaultNote(string vaultPath, string relativePath);
 }
 
 public static class PleyMemoryHub
@@ -127,6 +130,15 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
         if (settings.SendsVaultExcerpts && CurrentIndex(settings) is { } index)
             vaultBlock = MemoryPrompt.VaultBlock(ObsidianVault.Search(index, question));
         return MemoryPrompt.Compose(memoryBlock, vaultBlock);
+    }
+
+    /// <summary>The vault notes that match a search, on this PC (Alt + Espace), when Pley Memory reads the vault; the
+    /// index is the one the answers use (never built here: a missing one is built in the background).</summary>
+    public IReadOnlyList<VaultExcerpt> SearchVault(string? query, int maximum = 5)
+    {
+        var settings = Settings;
+        if (!settings.SendsVaultExcerpts || CurrentIndex(settings) is not { } index) return [];
+        return ObsidianVault.Search(index, query, maximum);
     }
 
     /// <summary>The vault's index when it is this vault's; a stale or missing one is rebuilt in the background.</summary>

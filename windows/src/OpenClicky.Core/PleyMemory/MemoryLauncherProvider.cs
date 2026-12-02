@@ -1,5 +1,6 @@
 // Pley Memory in Alt + Espace, only while the memory is on: « mem » lists the memories (Enter copies one, Suppr forgets
-// it), « mem <texte> » finds them and offers to remember the text, and « retiens <texte> » keeps it directly. Rows are
+// it), « mem <texte> » finds them, and the Obsidian notes that match when the vault is read, and offers to remember the
+// text, and « retiens <texte> » keeps it directly. Both are ranked by KnowledgeSearch. Rows are
 // private (never remembered by the launcher). Outside its keywords it shows nothing, so a launcher search stays quiet.
 
 using OpenClicky.Core.Launcher;
@@ -41,14 +42,19 @@ public sealed class MemoryLauncherProvider : ILauncherProvider
         var rows = new List<LauncherItem>();
         if (text.Length > 0) rows.Add(RememberRow(text, keyword == "retiens" ? 100 : 40));
         if (keyword == "retiens") return rows;
-        var roots = MemoryRelevance.Roots(MemoryRelevance.Words(text));
-        var facts = memory.Store.Facts
-            .Select(fact => (Fact: fact, Score: roots.Count == 0 ? 1 : MemoryRelevance.Score(roots, fact.Text)))
-            .Where(entry => entry.Score > 0)
+        var searching = KnowledgeSearch.QueryRoots(text).Count > 0;
+        var facts = MemoryPrompt.Rank(memory.Store.Facts, text)
+            .Where(entry => !searching || entry.Score > 0)
             .OrderByDescending(entry => entry.Score)
             .ThenByDescending(entry => entry.Fact.UpdatedAt)
-            .Take(LauncherProviderRegistry.MaxPerScope);
-        rows.AddRange(facts.Select(entry => Row(entry.Fact, 50 + entry.Score)));
+            .Take(LauncherProviderRegistry.MaxPerScope)
+            .ToList();
+        for (var index = 0; index < facts.Count; index++) rows.Add(Row(facts[index].Fact, 60 - index));
+        if (searching && memory.Settings.VaultPath is { } vault)
+        {
+            var notes = memory.SearchVault(text, 5);
+            for (var index = 0; index < notes.Count; index++) rows.Add(NoteRow(vault, notes[index], 35 - index));
+        }
         rows.Add(new LauncherItem($"{ProviderId}:open", "Ouvrir Pley Memory", $"{memory.Store.Count} souvenir{(memory.Store.Count > 1 ? "s" : "")} sur ce PC",
             Glyph, Category, 10, new LauncherAction("Ouvrir", _ => showWindow())) { IsPrivate = true });
         return rows;
@@ -65,6 +71,14 @@ public sealed class MemoryLauncherProvider : ILauncherProvider
             "", Category, score, new LauncherAction("Retenir", invocation => memory.Remember(text, MemorySources.Launcher), KeepOpen: false))
         {
             IsPrivate = true,
+        };
+
+    private static LauncherItem NoteRow(string vault, VaultExcerpt note, int score) =>
+        new($"{ProviderId}:note:{note.RelativePath}", note.Title, $"Note Obsidian · {note.RelativePath}", "", Category, score,
+            new LauncherAction("Ouvrir la note", _ => PleyMemoryHub.Window?.OpenVaultNote(vault, note.RelativePath)))
+        {
+            IsPrivate = true,
+            Preview = new LauncherPreview(note.Excerpt) { Title = note.Title },
         };
 
     private LauncherItem Row(MemoryFact fact, int score) =>
