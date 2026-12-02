@@ -146,7 +146,8 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         // Une ancre sur un grand bloc sans zone de défilement connue est « aveugle » : une entrée dans sa fenêtre la masque.
         var blind = scroller is null && AnchorFollow.IsCoarse(anchor, elementBounds);
         if (blind) inputs.Watch(root);
-        entries[handle] = blind && fingerprints() && Reference(anchor, root) is { } reference
+        // L'empreinte de départ est une lecture de l'écran : jamais pendant une pause (« Ne pas regarder l'écran »).
+        entries[handle] = blind && !privacy.Paused && fingerprints() && Reference(anchor, root) is { } reference
             ? new Entry(chosen, scroller, root, blind, reference.Check, reference.Zone, reference.Window)
             : new Entry(chosen, scroller, root, blind);
         return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller), contentScrolls);
@@ -216,7 +217,7 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     /// <summary>L'empreinte de départ d'une ancre aveugle : null si la zone touche une autre fenêtre ou est presque unie.</summary>
     private (BlindContentCheck Check, ScreenRect Zone, ScreenRect Window)? Reference(ScreenRect anchor, IntPtr root)
     {
-        if (ZoneSample.Around(anchor, root) is not { } zone || WindowRect(root) is not { } window || !ZoneSample.IsClear(root, zone)) return null;
+        if (ZoneSample.Around(anchor, root) is not { } zone || WindowRect(root) is not { } window || !IsReadable(root, zone)) return null;
         var fingerprint = Sample(zone);
         return fingerprint is { IsReliable: true } ? (new BlindContentCheck(fingerprint), zone, window) : null;
     }
@@ -229,7 +230,39 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         var then = entry.WindowAtStart;
         if (Math.Abs(now.Width - then.Width) > 2 || Math.Abs(now.Height - then.Height) > 2) return null;
         var zone = entry.Zone with { X = entry.Zone.X + now.X - then.X, Y = entry.Zone.Y + now.Y - then.Y };
-        return ZoneSample.IsClear(entry.Root, zone) ? Sample(zone) : null;
+        return IsReadable(entry.Root, zone) ? Sample(zone) : null;
+    }
+
+    /// <summary>Une zone qu'aucune autre fenêtre ne touche et où aucun champ de mot de passe n'apparaît : un champ protégé
+    /// n'est jamais lu, même réduit en empreinte, quel que soit le réglage de masquage de la capture.</summary>
+    private static bool IsReadable(IntPtr root, ScreenRect zone) => ZoneSample.IsClear(root, zone) && !TouchesPasswordField(root, zone);
+
+    /// <summary>Vrai si un champ de mot de passe de la fenêtre (ou le champ qui a le focus) touche la zone, ou si la
+    /// recherche a échoué : dans le doute, la zone n'est pas lue.</summary>
+    private static bool TouchesPasswordField(IntPtr root, ScreenRect zone)
+    {
+        bool Touches(System.Windows.Rect r) =>
+            !r.IsEmpty && r.Right > zone.X && r.Left < zone.X + zone.Width && r.Bottom > zone.Y && r.Top < zone.Y + zone.Height;
+        try
+        {
+            var focused = AutomationElement.FocusedElement;
+            if (focused is not null && focused.Current.IsPassword && Touches(focused.Current.BoundingRectangle)) return true;
+            var window = AutomationElement.FromHandle(root);
+            if (window is null) return true;
+            var request = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.None };
+            request.Add(AutomationElement.BoundingRectangleProperty);
+            AutomationElementCollection found;
+            using (request.Activate())
+            {
+                found = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsPasswordProperty, true));
+            }
+            foreach (AutomationElement field in found)
+            {
+                if (Touches((System.Windows.Rect)field.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty))) return true;
+            }
+            return false;
+        }
+        catch (Exception error) when (UiaSupport.IsUiaFailure(error)) { return true; }
     }
 
     private ContentFingerprint? Sample(ScreenRect zone)

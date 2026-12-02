@@ -82,7 +82,9 @@ les tracés suivent l’élément ; s’il disparaît, ils se masquent, et ils r
   500 ms) : les tracés reviennent si l’empreinte est la même, et restent masqués sinon, jusqu’à une nouvelle entrée qui
   retrouverait le contenu du départ. Aucune relecture sans entrée, aucune image gardée (les pixels sont effacés dès
   l’empreinte calculée), rien d’écrit ni d’envoyé. Pas de relecture d’une fenêtre exclue, privée ou en pause (règles de
-  la capture), ni d’une zone que touche une autre fenêtre (`ZoneSample.IsClear`) : les tracés restent alors masqués.
+  la capture), ni d’une zone que touche une autre fenêtre (`ZoneSample.IsClear`) ou un champ de mot de passe (celui qui a le focus ou
+  un champ de la fenêtre, quel que soit le réglage de masquage) : les tracés restent alors masqués. Aucune empreinte de
+  départ pendant une pause.
   Une zone presque unie n’a pas d’empreinte fiable et garde le comportement de l’option A.
 
 Limites connues : un élément qui change d’écran est masqué au lieu d’être suivi ; dans Excel, la précision dépend de ce
