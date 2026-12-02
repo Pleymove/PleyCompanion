@@ -19,12 +19,14 @@ PleyCompanion est gratuit, sans compte ni abonnement. La voix et la dictée tour
 
 | | |
 |---|---|
-| **Dictée partout** | Maintenez **Ctrl droit**, parlez, relâchez : le texte s’écrit là où se trouve votre curseur. Reconnaissance vocale locale avec Parakeet (V3 ou Ultra), sans envoi de l’audio. |
-| **Assistant vocal en français** | **Ctrl + Windows** ouvre l’assistant. Il voit votre écran si vous le demandez, répond à voix haute avec une voix française locale (Pocket TTS Estelle, Kokoro, Piper) et peut pointer l’élément dont il parle. |
-| **Launcher** | **Alt + Espace** ouvre un lanceur façon Raycast : applications, fichiers et calculatrice, au clavier. |
-| **Curseur animé Éclat** | Un compagnon violet qui suit la souris, écoute, réfléchit et vole jusqu’à l’élément à montrer. En préversion (0.13.0) sur le canal Bêta. |
+| **Dictée partout** | Maintenez **Ctrl droit**, parlez, relâchez : le texte s’écrit là où se trouve votre curseur. Reconnaissance vocale locale avec Parakeet (V3 ou Ultra), sans envoi de l’audio. Modes de dictée, dictionnaire personnel et historique. |
+| **Assistant vocal en français** | **Ctrl + Windows** ouvre l’assistant. Il voit votre écran si vous le demandez, répond à voix haute avec une voix française locale (Pocket TTS Estelle, Kokoro, Piper) et peut pointer, annoter ou dessiner pour expliquer. |
+| **Lanceur** | **Alt + Espace** ouvre un lanceur façon Raycast : applications, fichiers, calculatrice, presse-papiers, commandes système, fenêtres, extraits, liens rapides et routines. **Ctrl + K** affiche les actions d’un résultat. |
+| **Pley Notes et Pley Memory** | Des notes rapides toujours à portée de main, et une mémoire personnelle que l’assistant peut consulter, rangée si vous le souhaitez dans un coffre Obsidian. |
+| **Curseur animé et encoche** | Un compagnon violet qui suit la souris, écoute, réfléchit et vole jusqu’à l’élément à montrer. L’encoche en haut de l’écran regroupe la musique, le calendrier, la météo, un minuteur et vos outils. |
 | **Modèles vocaux au choix** | Un gestionnaire pour télécharger, écouter, utiliser ou supprimer chaque modèle. Chaque fichier est vérifié par SHA-256 avant usage. |
 | **Fournisseurs IA interchangeables** | Claude, OpenAI, Gemini, Mistral, Groq, xAI, OpenRouter, ou un modèle local avec Ollama, LM Studio ou tout serveur compatible OpenAI. Aucun n’est obligatoire. |
+| **Vos données chez vous** | « Mes données » montre la place occupée, sauvegarde, restaure et efface chaque catégorie. Pley Sync, facultatif, synchronise vos notes et réglages par un dossier que vous synchronisez déjà, chiffrés sur le PC. |
 | **Mises à jour intégrées** | PleyCompanion se met à jour depuis l’application, sans réinstaller. Canal **Stable** par défaut, canal **Bêta** en option pour essayer les nouveautés en avant-première. |
 
 Configuration recommandée : Parakeet Ultra pour la reconnaissance vocale, Pocket TTS Estelle pour la voix, l’API Claude pour l’intelligence et la vision.
@@ -32,12 +34,24 @@ Configuration recommandée : Parakeet Ultra pour la reconnaissance vocale, Pocke
 ## Installer
 
 1. Téléchargez `PleyCompanion-Setup.exe` depuis la [dernière version](https://github.com/Pleymove/PleyCompanion/releases/latest) et lancez-le.
-2. PleyCompanion s’installe pour votre compte Windows et s’ouvre dans la zone de notification.
-3. Dans les paramètres, téléchargez Parakeet depuis la page **Reconnaissance vocale** et une voix française depuis **Synthèse vocale**. Ajoutez ensuite, si vous le souhaitez, la clé de votre fournisseur IA dans **Clés API**.
+2. PleyCompanion s’installe pour votre compte Windows et démarre aussitôt. Il n’a pas de fenêtre principale : il vit dans l’encoche en haut de l’écran et dans la zone de notification.
+3. Ouvrez les paramètres (survolez l’encoche, puis l’icône d’engrenage, ou cherchez « Paramètres » dans **Alt + Espace**). Téléchargez Parakeet depuis la page **Reconnaissance vocale** et une voix française depuis **Synthèse vocale**. Ajoutez ensuite, si vous le souhaitez, la clé de votre fournisseur IA dans **Clés API**.
 
 Les mises à jour arrivent ensuite par l’application (**Paramètres › Général › Mises à jour**). Pour recevoir les préversions, activez « Recevoir les versions bêta ».
 
 L’installateur n’est pas encore signé numériquement. Windows SmartScreen, Smart App Control ou un antivirus peuvent afficher un avertissement ou bloquer son exécution. Chaque version publie ses empreintes dans `SHA256SUMS.txt`. Voir [l’état de la signature](windows/docs/code-signing.md).
+
+## Premiers pas
+
+| Pour… | Faites… |
+|---|---|
+| Dicter un texte | Placez le curseur dans un champ, maintenez **Ctrl droit**, parlez, relâchez. |
+| Poser une question à l’assistant | Maintenez **Ctrl + Windows**, parlez, relâchez. Il répond à voix haute. |
+| Lancer une application ou un calcul | **Alt + Espace**, tapez quelques lettres, **Entrée**. |
+| Revoir la visite guidée | **Paramètres › Général › Visites guidées**. |
+| Quitter | Bouton d’alimentation de l’encoche, ou **Quitter PleyCompanion** dans le menu de la zone de notification. |
+
+Tous les raccourcis se changent dans les paramètres.
 
 ## Confidentialité
 
@@ -48,9 +62,9 @@ L’installateur n’est pas encore signé numériquement. Windows SmartScreen, 
 
 ## Feuille de route
 
-Versions livrées : dictée et voix française (0.12.2), launcher (0.12.3 et 0.12.6), gestionnaire de modèles vocaux (0.12.4), Pocket TTS Estelle (0.12.5), paramètres premium (0.12.7), mises à jour intégrées (0.12.8), stabilisation (0.12.9), canaux Stable et Bêta (0.12.10).
+Versions stables : dictée et voix française (0.12.2), lanceur (0.12.3 et 0.12.6), gestionnaire de modèles vocaux (0.12.4), Pocket TTS Estelle (0.12.5), paramètres premium (0.12.7), mises à jour intégrées (0.12.8), stabilisation (0.12.9), canaux Stable et Bêta (0.12.10).
 
-À venir : curseur animé Éclat (0.13.0, en bêta), dictée intelligente, assistant vocal avancé, sélection d’une zone de l’écran, launcher système et routines (0.14.0, en bêta), encoche premium (0.13.1), compréhension de l’écran et guidage visuel (0.13.2), simplification des paramètres et traduction complète (0.13.3), optimisation (0.13.4), puis des outils de productivité façon Raycast. Le détail est dans la [feuille de route](docs/ROADMAP.md).
+En bêta : curseur animé Éclat, encoche premium, Pley Notes, dessins explicatifs, guidage précis et annotations (0.13.0), puis dictée intelligente, assistant vocal avancé, sélection d’une zone de l’écran, lanceur système, routines, Mes données, Pley Memory et Pley Sync (0.14.0). Ces nouveautés arriveront sur le canal Stable dans la prochaine version stable. Le détail est dans la [feuille de route](docs/ROADMAP.md).
 
 ## Pour les développeurs
 
