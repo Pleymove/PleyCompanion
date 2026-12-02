@@ -283,6 +283,7 @@ internal static class DrawStageSmoke
             var recorder = new DrawingRecorder(window, stage) { RevealWhenSaved = false };
             var savingStarted = DateTime.UtcNow;
             var lastSaid = "";
+            var probe = new ExportLoadProbe(Application.Current.Dispatcher);
             var saved = await recorder.SaveAsync(drawing, DrawingSaveKind.Both, progress =>
             {
                 // Every tenth of the way.
@@ -292,6 +293,7 @@ internal static class DrawStageSmoke
                 // Shown beside the drawing as a question's save is (it must stay out of the video).
                 mainThread.BeginInvoke(() => stage.ShowSaving(progress));
             }, timeout.Token);
+            Console.WriteLine($"smoke: export load: picture and video at {recorder.FramesPerSecond} fps, {recorder.Resolution}p: {await probe.StopAsync()}");
             stage.ShowSaved(saved.Failure is null ? "Saved" : "Couldn't save it", failed: saved.Failure is not null);
             Console.WriteLine($"smoke: saved in {(DateTime.UtcNow - savingStarted).TotalSeconds:0.0} s: picture {saved.PicturePath ?? "none"}, video {saved.VideoPath ?? "none"}"
                 + (saved.Failure is { } failure ? $", failed: {failure}" : ""));
@@ -351,7 +353,88 @@ internal static class DrawStageSmoke
         var again = await recorder.SaveAsync(drawing, DrawingSaveKind.Animation, _ => { }, cancellationToken);
         Console.WriteLine($"smoke: reopen: exported again: animation {again.AnimationPath ?? "none"}, project {again.ProjectPath ?? "none"}"
             + (again.Failure is { } failure ? $", failed: {failure}" : ""));
-        return again.AnimationPath is not null && again.ProjectPath is not null;
+        if (again.AnimationPath is null || again.ProjectPath is null) return false;
+        return await LongExportAsync(recorder, drawing, cancellationToken);
+    }
+
+    /// <summary>The heaviest export (--save): the reopened drawing as a video at 60 images/s and 1440p, its memory and the
+    /// UI thread's waits measured all along. False when no video is written.</summary>
+    private static async Task<bool> LongExportAsync(DrawingRecorder recorder, DrawnAnswer drawing, CancellationToken cancellationToken)
+    {
+        var (rate, resolution) = (recorder.FramesPerSecond, recorder.Resolution);
+        recorder.FramesPerSecond = 60;
+        recorder.Resolution = 1440;
+        var started = DateTime.UtcNow;
+        var shown = new List<string>();
+        var probe = new ExportLoadProbe(Application.Current.Dispatcher);
+        try
+        {
+            var saved = await recorder.SaveAsync(drawing, DrawingSaveKind.Video, progress =>
+            {
+                if (shown.Count == 0 || shown[^1] != progress.Text) shown.Add(progress.Text);
+            }, cancellationToken);
+            var load = await probe.StopAsync();
+            Console.WriteLine($"smoke: long export: video at 60 fps, 1440p in {(DateTime.UtcNow - started).TotalSeconds:0.0} s: {saved.VideoPath ?? "none"}"
+                + (saved.Failure is { } failure ? $", failed: {failure}" : ""));
+            Console.WriteLine($"smoke: export load: video at 60 fps, 1440p: {load}");
+            Console.WriteLine($"smoke: long export: progress said {shown.Count} times: {string.Join(" | ", shown.Where((_, k) => k % Math.Max(1, shown.Count / 8) == 0 || k == shown.Count - 1))}");
+            return saved.VideoPath is not null;
+        }
+        finally
+        {
+            await probe.StopAsync();
+            (recorder.FramesPerSecond, recorder.Resolution) = (rate, resolution);
+        }
+    }
+
+    /// <summary>Measures an export's weight while it runs: the process's private memory every 200 ms, and how long an input
+    /// waits for the UI thread (a probe at input priority every 50 ms), with the full collections it caused.</summary>
+    private sealed class ExportLoadProbe
+    {
+        private readonly DrawingExportLoad load = new();
+        private readonly CancellationTokenSource stop = new();
+        private readonly Task running;
+        private readonly int collections = GC.CollectionCount(2);
+        private string? summary;
+
+        public ExportLoadProbe(System.Windows.Threading.Dispatcher dispatcher)
+        {
+            var memory = Task.Run(async () =>
+            {
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                while (!stop.IsCancellationRequested)
+                {
+                    process.Refresh();
+                    lock (load) load.AddMemory(process.PrivateMemorySize64);
+                    try { await Task.Delay(200, stop.Token); } catch (OperationCanceledException) { break; }
+                }
+            });
+            var interface_ = Task.Run(async () =>
+            {
+                var watch = new System.Diagnostics.Stopwatch();
+                while (!stop.IsCancellationRequested)
+                {
+                    watch.Restart();
+                    await dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Input);
+                    lock (load) load.AddLatency(watch.Elapsed.TotalMilliseconds);
+                    try { await Task.Delay(50, stop.Token); } catch (OperationCanceledException) { break; }
+                }
+            });
+            running = Task.WhenAll(memory, interface_);
+        }
+
+        /// <summary>Stops measuring (once) and says what was measured, in one line.</summary>
+        public async Task<string> StopAsync()
+        {
+            if (summary is not null) return summary;
+            stop.Cancel();
+            await running;
+            lock (load) summary = $"{load.Summary()}, {GC.CollectionCount(2) - collections} full collections";
+            stop.Dispose();
+            return summary;
+        }
+
+        public override string ToString() => summary ?? "still measuring";
     }
 
     /// <summary>The library window (--save) with the drawings just saved, drawn at 100, 125, 150 and 200 % into

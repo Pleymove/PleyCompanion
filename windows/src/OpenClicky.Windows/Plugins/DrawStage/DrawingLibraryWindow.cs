@@ -408,7 +408,7 @@ internal sealed class DrawingLibraryWindow : Window
         var menu = new ContextMenu { PlacementTarget = exportButton, Placement = PlacementMode.Top };
         foreach (var (label, kind) in new[]
         {
-            ("Vidéo (MP4, avec la voix)", DrawingSaveKind.Video),
+            ($"Vidéo (MP4 · {DrawingVideoQuality.Summary(preferences)})", DrawingSaveKind.Video),
             ("Animation (page HTML lisible hors ligne)", DrawingSaveKind.Animation),
             ("Image (PNG)", DrawingSaveKind.Picture),
         })
@@ -422,7 +422,40 @@ internal sealed class DrawingLibraryWindow : Window
             };
             menu.Items.Add(item);
         }
+        menu.Items.Add(new Separator());
+        menu.Items.Add(QualityMenu());
         menu.IsOpen = true;
+    }
+
+    /// <summary>« Qualité des vidéos », the same choices as Paramètres › Dessins, at hand when exporting: images per second,
+    /// resolution, and the voice in the video and in the animation. A choice applies to the next export.</summary>
+    private MenuItem QualityMenu()
+    {
+        var quality = new MenuItem { Header = "Qualité des vidéos" };
+        var rate = DrawingVideoRate.Read(preferences);
+        foreach (var (value, title) in DrawingVideoRate.Choices)
+            quality.Items.Add(Choice(title, rate == value, () => preferences.Set(DrawingVideoRate.PreferenceKey, value)));
+        quality.Items.Add(new Separator());
+        var resolution = DrawingVideoQuality.Resolution(preferences);
+        foreach (var (value, title) in DrawingVideoQuality.Resolutions)
+            quality.Items.Add(Choice(title, resolution == value, () => preferences.Set(DrawingVideoQuality.ResolutionKey, value)));
+        quality.Items.Add(new Separator());
+        var videoVoice = DrawingVideoQuality.VideoVoice(preferences);
+        quality.Items.Add(Choice("Voix dans la vidéo", videoVoice, () => preferences.Set(DrawingVideoQuality.VideoVoiceKey, !videoVoice)));
+        var animationVoice = DrawingVideoQuality.AnimationVoice(preferences);
+        quality.Items.Add(Choice("Voix dans l’animation", animationVoice, () => preferences.Set(DrawingVideoQuality.AnimationVoiceKey, !animationVoice)));
+        return quality;
+
+        MenuItem Choice(string title, bool chosen, Action choose)
+        {
+            var item = new MenuItem { Header = title, IsCheckable = true, IsChecked = chosen };
+            item.Click += (_, _) =>
+            {
+                choose();
+                status.Text = $"Prochaines vidéos : {DrawingVideoQuality.Summary(preferences)}.";
+            };
+            return item;
+        }
     }
 
     private void ShowRename()
