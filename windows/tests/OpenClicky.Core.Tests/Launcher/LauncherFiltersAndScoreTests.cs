@@ -63,6 +63,8 @@ public sealed class LauncherFiltersAndScoreTests
         Assert.Equal("dessins", drawings.QueryFor(" ").Trimmed);
         Assert.Equal("fusée", drawings.QueryFor("fusée").Trimmed);
         Assert.Equal("Rechercher : presse-papiers…", LauncherFilters.Get("clipboard").Hint);
+        // The conversations provider (voice assistant) lists its rows after « conv ».
+        Assert.Equal("conv vacances", LauncherFilters.Get("conversations").Sources.Single().QueryFor("vacances").Trimmed);
     }
 
     [Fact]

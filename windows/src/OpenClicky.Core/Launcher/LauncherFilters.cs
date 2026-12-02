@@ -61,7 +61,7 @@ public static class LauncherFilters
         new("notes", "Notes", "", ["notes", "note"], [new("notes")]),
         new("clipboard", "Presse-papiers", "", ["pp", "clip", "presse-papiers", "clipboard"], [new(LauncherProviderIds.Clipboard, "pp")]),
         new("drawings", "Dessins", "", ["dessins", "dessin", "drawings"], [new("drawings", ListQuery: "dessins")]),
-        new("conversations", "Conversations", "", ["conv", "conversations", "conversation"], [new("conversations")]),
+        new("conversations", "Conversations", "", ["conv", "conversations", "conversation"], [new("conversations", "conv")]),
         new("quicklinks", "Liens rapides", "", ["liens", "lien", "ql", "quicklinks"], [new("quicklinks")]),
         new("snippets", "Extraits", "", ["extraits", "extrait", "snippets"], [new("snippets")]),
         new("files", "Fichiers", "", ["fichiers", "fichier", "files"], []) { IsFiles = true },
