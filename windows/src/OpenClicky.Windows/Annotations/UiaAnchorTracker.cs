@@ -10,6 +10,11 @@
 // (« Applications jamais regardées »), une fenêtre de navigation privée ni PleyCompanion lui-même, et les tracés se masquent
 // tant qu'une telle fenêtre est au premier plan. Aucun texte d'élément n'est lu, seulement des rectangles (et le titre des
 // fenêtres, comme la capture, pour reconnaître la navigation privée).
+//
+// Option B du suivi de secours (« annotations.fingerprint », désactivée par défaut) : une ancre aveugle garde l'empreinte de
+// sa petite zone (ZoneSample, ContentFingerprint) ; après une série d'entrées dans sa fenêtre, la zone est relue une seule
+// fois et les tracés reviennent si le contenu n'a pas changé. Sans le réglage, ou sur une zone presque unie, une entrée les
+// masque jusqu'à la fin de l'explication (option A).
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -17,6 +22,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
 using OpenClicky.Core.Annotations;
+using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.ScreenUnderstanding;
 using OpenClicky.Core.Pointing;
@@ -30,7 +36,8 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     private const double Covering = 0.8;
     private const int LongestClimb = 8, LongestScrollClimb = 12;
 
-    private sealed record Entry(AutomationElement Element, AutomationElement? Scroller, IntPtr Root, bool Blind);
+    private sealed record Entry(AutomationElement Element, AutomationElement? Scroller, IntPtr Root, bool Blind,
+        BlindContentCheck? Check = null, ScreenRect Zone = default, ScreenRect WindowAtStart = default);
 
     private readonly BlockingCollection<Action> work = new();
     private readonly Thread thread;
@@ -41,15 +48,19 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
     /// <summary>Un élément introuvable dans une fenêtre encore ouverte est masqué, puis tenu pour perdu après ce délai.</summary>
     private static readonly TimeSpan UnavailableFor = TimeSpan.FromSeconds(20);
     private readonly bool allowOwnProcess;
+    private readonly Func<bool> fingerprints;
+    private int samples;
     private readonly CacheRequest geometry = new();
     private readonly CacheRequest navigation = new();
     private int nextHandle;
     private Task<IReadOnlyDictionary<int, ElementSighting>>? reading;
 
     /// <param name="allowOwnProcess">Pour la sonde seulement : suivre aussi les fenêtres de ce processus.</param>
-    public UiaAnchorTracker(bool allowOwnProcess = false)
+    /// <param name="fingerprints">Si l'option B est active (par défaut : la préférence, lue à chaque attache).</param>
+    public UiaAnchorTracker(bool allowOwnProcess = false, Func<bool>? fingerprints = null)
     {
         this.allowOwnProcess = allowOwnProcess;
+        this.fingerprints = fingerprints ?? (() => Preferences.Shared.GetBool(AnnotationIntent.FingerprintPreferenceKey, defaultValue: false));
         geometry.Add(AutomationElement.BoundingRectangleProperty);
         geometry.Add(AutomationElement.IsOffscreenProperty);
         geometry.AutomationElementMode = AutomationElementMode.None;
@@ -135,7 +146,10 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         // Une ancre sur un grand bloc sans zone de défilement connue est « aveugle » : une entrée dans sa fenêtre la masque.
         var blind = scroller is null && AnchorFollow.IsCoarse(anchor, elementBounds);
         if (blind) inputs.Watch(root);
-        entries[handle] = new Entry(chosen, scroller, root, blind);
+        // L'empreinte de départ est une lecture de l'écran : jamais pendant une pause (« Ne pas regarder l'écran »).
+        entries[handle] = blind && !privacy.Paused && fingerprints() && Reference(anchor, root) is { } reference
+            ? new Entry(chosen, scroller, root, blind, reference.Check, reference.Zone, reference.Window)
+            : new Entry(chosen, scroller, root, blind);
         return new AnchorHold(handle, elementBounds, scroller is null ? null : ScrollOf(scroller), contentScrolls);
     }
 
@@ -158,7 +172,13 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
             if (!entries.TryGetValue(handle, out var entry)) continue;
             if (entry.Root != IntPtr.Zero && !IsWindow(entry.Root)) { result[handle] = new ElementSighting(SightingState.Gone, null); continue; }
             if (entry.Root != IntPtr.Zero && IsIconic(entry.Root)) { result[handle] = new ElementSighting(SightingState.Minimized, null); continue; }
-            if (entry.Blind && inputs.WasTouched(entry.Root)) { result[handle] = new ElementSighting(SightingState.Offscreen, null); continue; }
+            if (entry.Blind && (entry.Check is { } check
+                    ? !check.Shows(inputs.LastInput(entry.Root), DateTimeOffset.UtcNow, () => Resample(entry))
+                    : inputs.WasTouched(entry.Root)))
+            {
+                result[handle] = new ElementSighting(SightingState.Offscreen, null);
+                continue;
+            }
             try
             {
                 var fresh = entry.Element.GetUpdatedCache(geometry);
@@ -187,6 +207,75 @@ internal sealed class UiaAnchorTracker : IAnchorTracker, IDisposable
         }
         return result;
     }
+
+    /// <summary>Combien de fois une zone a été relue (option B), pour la sonde.</summary>
+    internal int Samples => Volatile.Read(ref samples);
+
+    /// <summary>La durée de la dernière relecture d'une zone, en millisecondes, pour la sonde.</summary>
+    internal double LastSampleMs { get; private set; }
+
+    /// <summary>L'empreinte de départ d'une ancre aveugle : null si la zone touche une autre fenêtre ou est presque unie.</summary>
+    private (BlindContentCheck Check, ScreenRect Zone, ScreenRect Window)? Reference(ScreenRect anchor, IntPtr root)
+    {
+        if (ZoneSample.Around(anchor, root) is not { } zone || WindowRect(root) is not { } window || !IsReadable(root, zone)) return null;
+        var fingerprint = Sample(zone);
+        return fingerprint is { IsReliable: true } ? (new BlindContentCheck(fingerprint), zone, window) : null;
+    }
+
+    /// <summary>La zone de l'ancre relue là où sa fenêtre est maintenant ; null si la fenêtre a changé de taille (Core masque
+    /// alors l'ancre) ou si une autre fenêtre touche la zone.</summary>
+    private ContentFingerprint? Resample(Entry entry)
+    {
+        if (WindowRect(entry.Root) is not { } now) return null;
+        var then = entry.WindowAtStart;
+        if (Math.Abs(now.Width - then.Width) > 2 || Math.Abs(now.Height - then.Height) > 2) return null;
+        var zone = entry.Zone with { X = entry.Zone.X + now.X - then.X, Y = entry.Zone.Y + now.Y - then.Y };
+        return IsReadable(entry.Root, zone) ? Sample(zone) : null;
+    }
+
+    /// <summary>Une zone qu'aucune autre fenêtre ne touche et où aucun champ de mot de passe n'apparaît : un champ protégé
+    /// n'est jamais lu, même réduit en empreinte, quel que soit le réglage de masquage de la capture.</summary>
+    private static bool IsReadable(IntPtr root, ScreenRect zone) => ZoneSample.IsClear(root, zone) && !TouchesPasswordField(root, zone);
+
+    /// <summary>Vrai si un champ de mot de passe de la fenêtre (ou le champ qui a le focus) touche la zone, ou si la
+    /// recherche a échoué : dans le doute, la zone n'est pas lue.</summary>
+    private static bool TouchesPasswordField(IntPtr root, ScreenRect zone)
+    {
+        bool Touches(System.Windows.Rect r) =>
+            !r.IsEmpty && r.Right > zone.X && r.Left < zone.X + zone.Width && r.Bottom > zone.Y && r.Top < zone.Y + zone.Height;
+        try
+        {
+            var focused = AutomationElement.FocusedElement;
+            if (focused is not null && focused.Current.IsPassword && Touches(focused.Current.BoundingRectangle)) return true;
+            var window = AutomationElement.FromHandle(root);
+            if (window is null) return true;
+            var request = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.None };
+            request.Add(AutomationElement.BoundingRectangleProperty);
+            AutomationElementCollection found;
+            using (request.Activate())
+            {
+                found = window.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.IsPasswordProperty, true));
+            }
+            foreach (AutomationElement field in found)
+            {
+                if (Touches((System.Windows.Rect)field.GetCachedPropertyValue(AutomationElement.BoundingRectangleProperty))) return true;
+            }
+            return false;
+        }
+        catch (Exception error) when (UiaSupport.IsUiaFailure(error)) { return true; }
+    }
+
+    private ContentFingerprint? Sample(ScreenRect zone)
+    {
+        var clock = Stopwatch.StartNew();
+        var fingerprint = ZoneSample.Take(zone);
+        LastSampleMs = clock.Elapsed.TotalMilliseconds;
+        Interlocked.Increment(ref samples);
+        return fingerprint;
+    }
+
+    private static ScreenRect? WindowRect(IntPtr window) =>
+        GetWindowRect(window, out var r) ? new ScreenRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
 
     public bool IsCovered(int handle, ScreenRect bounds)
     {

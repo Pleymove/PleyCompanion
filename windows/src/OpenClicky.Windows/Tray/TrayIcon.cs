@@ -67,6 +67,8 @@ public sealed class TrayIcon : IDisposable
     public event Action<bool>? ScreenPauseRequested;
     /// <summary>"Rechercher les mises à jour…": opens the updates panel and checks.</summary>
     public event Action? CheckForUpdatesRequested;
+    /// <summary>« Diagnostic… »: the local diagnostics page (0.14).</summary>
+    public event Action? DiagnosticsRequested;
     /// <summary>The "Mise à jour disponible" item or notification: opens the updates panel.</summary>
     public event Action? UpdateRequested;
     private bool isAnnouncingUpdate;
@@ -206,6 +208,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Item("Ne pas regarder l’écran", () => ScreenPauseRequested?.Invoke(!state.IsScreenPaused), isOn: state.IsScreenPaused));
         menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
         menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
+        menu.Items.Add(Item("Diagnostic…", () => DiagnosticsRequested?.Invoke()));
         if (state.UpdatesEnabled)
         {
             menu.Items.Add(new ToolStripSeparator());
