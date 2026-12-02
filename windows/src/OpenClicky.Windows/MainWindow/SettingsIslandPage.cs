@@ -88,10 +88,10 @@ internal sealed partial class SettingsRowFactory
             if (isOn && Weather.IsEnabled) _ = WeatherTile.Store.RequestLocationPermissionAsync();
         });
         var stack = new StackPanel();
-        stack.Children.Add(Ui.Row("Use my location", "Where Windows says this PC is. Off: the place below.", query, useLocation));
+        stack.Children.Add(Ui.Row("Utiliser ma position", "L’emplacement de ce PC selon Windows. Désactivé : le lieu indiqué ci-dessous.", query, useLocation));
         if (!weather.UsesLocation)
         {
-            var field = new Wpf.Ui.Controls.TextBox { Text = weather.Place, PlaceholderText = "A city, like Lisbon", MinWidth = 220 };
+            var field = new Wpf.Ui.Controls.TextBox { Text = weather.Place, PlaceholderText = "Une ville, par exemple Lyon", MinWidth = 220 };
             void Save()
             {
                 if (field.Text.Trim() != Weather.Place) Weather.Place = field.Text;
@@ -101,7 +101,7 @@ internal sealed partial class SettingsRowFactory
             {
                 if (arguments.Key == Key.Enter) Save();
             };
-            var place = Ui.Row("Place", "The weather for this town or city.", query, field);
+            var place = Ui.Row("Lieu", "La météo de cette ville ou de cette commune.", query, field);
             place.Margin = new Thickness(0, 12, 0, 0);
             stack.Children.Add(place);
         }
@@ -116,10 +116,10 @@ internal sealed partial class SettingsRowFactory
         var store = CalendarDashboardColumn.Store;
         var (detail, button) = store.Access switch
         {
-            CalendarAccess.Allowed => ("Allowed. The island reads your calendars on this PC; nothing is changed or sent.", null),
-            CalendarAccess.Denied => ("Off in Windows Settings › Privacy › Calendar.", "Open Settings"),
-            CalendarAccess.Unavailable => ("Windows didn't share its calendar with OpenClicky.", "Try Again"),
-            _ => (item.Detail, "Allow"),
+            CalendarAccess.Allowed => ("Autorisé. L’encoche lit vos calendriers sur ce PC ; rien n’est modifié ni envoyé.", null),
+            CalendarAccess.Denied => ("Désactivé dans Paramètres Windows › Confidentialité et sécurité › Calendrier.", "Ouvrir les paramètres"),
+            CalendarAccess.Unavailable => ("Windows n’a pas partagé son calendrier avec PleyCompanion.", "Réessayer"),
+            _ => (item.Detail, "Autoriser"),
         };
         return Ui.Row(item.Title, detail, query, button is null ? null : Ui.Button(button, () => _ = store.RequestAccessAsync()));
     }
@@ -135,8 +135,8 @@ internal sealed partial class SettingsRowFactory
             var groups = CalendarSchedule.SourceGroups(store.Calendars);
             if (groups.Count == 0)
             {
-                stack.Children.Add(Ui.Card(Ui.Row("No calendars yet",
-                    store.Access == CalendarAccess.Allowed ? "Add an account in Windows' Calendar app and it shows here." : "Allow calendar access on the Privacy page first.",
+                stack.Children.Add(Ui.Card(Ui.Row("Aucun calendrier pour l’instant",
+                    store.Access == CalendarAccess.Allowed ? "Ajoutez un compte dans l’application Calendrier de Windows et il apparaîtra ici." : "Autorisez d’abord l’accès au calendrier sur la page Confidentialité.",
                     query, null)));
                 return stack;
             }

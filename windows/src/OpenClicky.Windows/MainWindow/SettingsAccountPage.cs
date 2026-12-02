@@ -59,15 +59,15 @@ internal sealed partial class SettingsRowFactory
         {
             var isChecking = keysState.Checking.Contains(provider);
             var detail = keysState.RowStatus.TryGetValue(provider, out var status) ? status : $"{provider.Detail()} {ProviderKeys.Masked(provider.SavedKey(shell)!)}";
-            var testButton = Ui.Button(isChecking ? "Testing…" : "Test", () => TestKey(provider, redraw), isEnabled: !isChecking,
-                toolTip: provider == ProviderKey.Spotify ? "Look one song up" : provider.SpeechVoiceId() is null ? "Ask it what colour a red square is" : "Have it say a word");
-            var removeButton = Ui.Button("Remove", () =>
+            var testButton = Ui.Button(isChecking ? "Test en cours…" : "Tester", () => TestKey(provider, redraw), isEnabled: !isChecking,
+                toolTip: provider == ProviderKey.Spotify ? "Rechercher un morceau" : provider.SpeechVoiceId() is null ? "Lui demander de quelle couleur est un carré rouge" : "Lui faire dire un mot");
+            var removeButton = Ui.Button("Retirer", () =>
             {
-                if (!SheetWindow.Confirm(actions.OwnerWindow, Settings, $"Remove the {provider.Title()} key?",
-                        "It’s deleted from %LOCALAPPDATA%\\PleyCompanion\\shell.json. Keep a copy if you’ll need it again.", "Remove")) return;
+                if (!SheetWindow.Confirm(actions.OwnerWindow, Settings, $"Retirer la clé {provider.Title()} ?",
+                        "Elle est supprimée de %LOCALAPPDATA%\\PleyCompanion\\shell.json. Gardez-en une copie si vous en aurez encore besoin.", "Retirer")) return;
                 SaveKey(provider, null);
                 keysState.RowStatus.Remove(provider);
-                keysState.AddStatus = $"{provider.Title()} key removed.";
+                keysState.AddStatus = $"Clé {provider.Title()} retirée.";
                 keysState.NewProvider = provider;
                 redraw();
             });
@@ -75,7 +75,7 @@ internal sealed partial class SettingsRowFactory
         }
         if (unsaved.Count == 0)
         {
-            stack.Children.Add(Ui.Card(Ui.Row("Every provider has a key", keysState.AddStatus, query, null)));
+            stack.Children.Add(Ui.Card(Ui.Row("Chaque fournisseur a sa clé", keysState.AddStatus, query, null)));
             return stack;
         }
         if (!unsaved.Contains(keysState.NewProvider)) keysState.NewProvider = unsaved[0];
@@ -86,8 +86,8 @@ internal sealed partial class SettingsRowFactory
             redraw();
         }, 170);
         var keyField = new WpfUi.PasswordBox { Width = 160, PlaceholderText = keysState.NewProvider.Placeholder(), VerticalAlignment = VerticalAlignment.Center };
-        Ui.AutomationProperties(keyField, $"{keysState.NewProvider.Title()} key");
-        var addButton = Ui.Button("Add", () => { }, WpfUi.ControlAppearance.Primary, isEnabled: false);
+        Ui.AutomationProperties(keyField, $"Clé {keysState.NewProvider.Title()}");
+        var addButton = Ui.Button("Ajouter", () => { }, WpfUi.ControlAppearance.Primary, isEnabled: false);
         void Add()
         {
             var trimmed = keyField.Password.Trim();
@@ -102,7 +102,7 @@ internal sealed partial class SettingsRowFactory
         keyField.PasswordChanged += (_, _) => addButton.IsEnabled = keyField.Password.Trim().Length > 0;
         keyField.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Add(); };
         addButton.Click += (_, _) => Add();
-        stack.Children.Add(Ui.Card(Ui.Row("Add a key", keysState.AddStatus ?? keysState.NewProvider.Detail(), query,
+        stack.Children.Add(Ui.Card(Ui.Row("Ajouter une clé", keysState.AddStatus ?? keysState.NewProvider.Detail(), query,
             Ui.HStack(8, providerPicker, keyField, addButton))));
         return stack;
     }
@@ -120,7 +120,7 @@ internal sealed partial class SettingsRowFactory
     {
         if (provider.SavedKey(OpenClickyConfiguration.Settings) is null) return;
         keysState.Checking.Add(provider);
-        keysState.RowStatus[provider] = "Checking…";
+        keysState.RowStatus[provider] = "Vérification…";
         redraw();
         _ = RunTestAsync();
 
@@ -134,7 +134,7 @@ internal sealed partial class SettingsRowFactory
                 else if (provider.SpeechVoiceId() is { } voiceId) sentence = await services.Services.TestVoiceKeyAsync(voiceId);
                 // Spotify credentials are checked by looking one song up.
                 else if (provider == ProviderKey.Spotify) sentence = await Core.Actions.MusicLookup.TestCredentialsAsync(provider.SavedKey(OpenClickyConfiguration.Settings));
-                else sentence = "Saved.";
+                else sentence = "Enregistrée.";
             }
             catch (Exception error)
             {
@@ -178,8 +178,8 @@ internal sealed partial class SettingsRowFactory
             var isOn = PlanSubscription.IsOn(plan, OpenClickyConfiguration.Settings);
             var detail = checkSentence ?? PlanSubscription.Detail(plan, status, isOn);
             var controls = Ui.HStack(8,
-                status == PlanCliStatus.Ready ? Ui.Button(isChecking ? "Testing…" : "Test", Test, isEnabled: !isChecking, toolTip: "Ask it what colour a red square is") : null,
-                status == PlanCliStatus.NotInstalled ? Ui.Button("Get It ↗", () => Ui.OpenExternal(PlanSubscription.GetItUrl(plan))) : null,
+                status == PlanCliStatus.Ready ? Ui.Button(isChecking ? "Test en cours…" : "Tester", Test, isEnabled: !isChecking, toolTip: "Lui demander de quelle couleur est un carré rouge") : null,
+                status == PlanCliStatus.NotInstalled ? Ui.Button("L’obtenir ↗", () => Ui.OpenExternal(PlanSubscription.GetItUrl(plan))) : null,
                 Ui.Toggle(isOn, newValue =>
                 {
                     OpenClickyConfiguration.Update(shell =>
@@ -196,7 +196,7 @@ internal sealed partial class SettingsRowFactory
         private async void Test()
         {
             isChecking = true;
-            checkSentence = "Checking… a plan takes a few seconds.";
+            checkSentence = "Vérification… un abonnement met quelques secondes à répondre.";
             Render();
             try { checkSentence = await services.Services.TestAnswerSourceAsync(plan); }
             catch (Exception error) { checkSentence = error.Message; }
@@ -216,9 +216,9 @@ internal sealed partial class SettingsRowFactory
             case "account.plan":
                 return new PlanSummaryRow(item, query);
             case "account.usage.offline":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Tag("Free", isPositive: true)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Tag("Gratuit", isPositive: true)));
             case "account.usage.sarvam":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Dashboard ↗", () => Ui.OpenExternal("https://dashboard.sarvam.ai"))));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Tableau de bord ↗", () => Ui.OpenExternal("https://dashboard.sarvam.ai"))));
             case "account.usage.backend":
                 return new LiveContent(() =>
                 {
@@ -230,7 +230,7 @@ internal sealed partial class SettingsRowFactory
             case "account.backendHost":
                 return new LiveContent(() =>
                 {
-                    var button = Ui.Button("Show shell.json", () => Ui.RevealInExplorer(OpenClickyConfiguration.SettingsFilePath), toolTip: OpenClickyConfiguration.BackendBaseUrl);
+                    var button = Ui.Button("Afficher shell.json", () => Ui.RevealInExplorer(OpenClickyConfiguration.SettingsFilePath), toolTip: OpenClickyConfiguration.BackendBaseUrl);
                     return Ui.Card(Ui.Row(item.Title, OpenClickyConfiguration.BackendHostDescription, query, button));
                 }, Changes.Shell);
             case "account.backendToken":
@@ -294,7 +294,7 @@ internal sealed partial class SettingsRowFactory
             {
                 var expander = new Expander
                 {
-                    Header = Ui.Text("Details", SettingsLook.CaptionSize, SettingsLook.TextSecondary),
+                    Header = Ui.Text("Détails", SettingsLook.CaptionSize, SettingsLook.TextSecondary),
                     Content = Ui.Text(details, SettingsLook.CaptionSize, SettingsLook.TextSecondary),
                     IsExpanded = showsDetails,
                     Margin = new Thickness(0, 6, 0, 0),

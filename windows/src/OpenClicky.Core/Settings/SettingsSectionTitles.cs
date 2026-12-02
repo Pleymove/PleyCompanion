@@ -43,7 +43,7 @@ public static class SettingsSectionTitles
         ["Backend"] = "Serveur",
         // Pages opened from a row (DictationSection.SidebarTitle)
         ["Your words"] = "Vos mots",
-        ["How it writes"] = "Comment il écrit",
+        ["How it writes"] = "Écriture",
     };
 
     /// <summary>The title to draw for a section or group key: its French name, or the key itself.</summary>

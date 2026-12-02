@@ -58,17 +58,17 @@ internal sealed partial class SettingsRowFactory
             case "privacy.sync":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Ouvrir…", () => Sync.SyncModule.Current?.Show())));
             case "privacy.deleteTakes":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Delete History…", DeleteHistory, WpfUi.ControlAppearance.Danger)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Supprimer l’historique…", DeleteHistory, WpfUi.ControlAppearance.Danger)));
             case "privacy.whereHistory":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Show in Explorer", () => Ui.RevealInExplorer(OpenClickyPaths.DictationDatabaseFile))));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Afficher dans l’Explorateur", () => Ui.RevealInExplorer(OpenClickyPaths.DictationDatabaseFile))));
             case "privacy.whereSpace":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Show in Explorer", () =>
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Afficher dans l’Explorateur", () =>
                 {
                     Directory.CreateDirectory(OpenClickyPaths.DictationDirectory);
                     Ui.RevealInExplorer(OpenClickyPaths.DictationDirectory);
                 })));
             case "privacy.whereKeys":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Show in Explorer", () => Ui.RevealInExplorer(OpenClickyPaths.ShellSettingsFile))));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Afficher dans l’Explorateur", () => Ui.RevealInExplorer(OpenClickyPaths.ShellSettingsFile))));
             default:
                 return null;
         }
@@ -147,22 +147,22 @@ internal sealed partial class SettingsRowFactory
         {
             var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8 };
             dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, SettingsLook.Success);
-            return Ui.Row(item.Title, item.Detail, query, Ui.HStack(6, dot, Ui.Text("Allowed", SettingsLook.RowTitleSize, SettingsLook.TextSecondary, wrap: false)));
+            return Ui.Row(item.Title, item.Detail, query, Ui.HStack(6, dot, Ui.Text("Autorisé", SettingsLook.RowTitleSize, SettingsLook.TextSecondary, wrap: false)));
         }
         var whatIsOff = consent switch
         {
-            MicrophoneConsent.DeniedForDevice => " Microphone access is off for this PC.",
-            MicrophoneConsent.DeniedForAllApps => " “Let apps access your microphone” is off.",
-            MicrophoneConsent.DeniedForDesktopApps => " “Let desktop apps access your microphone” is off.",
+            MicrophoneConsent.DeniedForDevice => " L’accès au microphone est désactivé pour ce PC.",
+            MicrophoneConsent.DeniedForAllApps => " « Autoriser les applications à accéder à votre microphone » est désactivé.",
+            MicrophoneConsent.DeniedForDesktopApps => " « Autoriser les applications de bureau à accéder à votre microphone » est désactivé.",
             _ => "",
         };
         return Ui.Row(item.Title, item.Detail + whatIsOff, query,
-            Ui.Button("Allow…", services.MicrophonePermission.OpenPrivacySettings, WpfUi.ControlAppearance.Primary));
+            Ui.Button("Autoriser…", services.MicrophonePermission.OpenPrivacySettings, WpfUi.ControlAppearance.Primary));
     }
 
     private void DeleteHistory()
     {
-        if (!SheetWindow.Confirm(actions.OwnerWindow, Settings, "Delete every take on this PC?", "This can’t be undone.", "Delete All History")) return;
+        if (!SheetWindow.Confirm(actions.OwnerWindow, Settings, "Supprimer toutes les dictées de ce PC ?", "Cette action est irréversible.", "Tout supprimer")) return;
         try { services.TakeStore?.DeleteAll(); }
         catch (TakeStoreException error) { AppLog.Write($"history delete all failed: {error.Message}"); }
         services.AudioStore.DiscardAll();
@@ -173,7 +173,7 @@ internal sealed partial class SettingsRowFactory
     {
         var note = Ui.Highlighted(SettingsCatalog.PrivacySummaryText, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
         var link = Ui.HStack(3,
-            Ui.Text("The full privacy policy is in the project’s", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
+            Ui.Text("La politique de confidentialité complète se trouve dans le", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
             Ui.LinkButton("README", () => Ui.OpenExternal(AppVersion.ReadmeUrl)),
             Ui.Text(".", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
         link.Margin = new Thickness(0, 4, 0, 0);
@@ -199,8 +199,8 @@ internal sealed partial class SettingsRowFactory
                     Ui.Button("OpenClicky ↗", () => Ui.OpenExternal(AppVersion.UpstreamUrl)))));
             case "about.reportBug":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.HStack(8,
-                    Ui.Button("Show Log", () => Ui.RevealInExplorer(AppLog.FilePath)),
-                    Ui.Button("Open Issues ↗", () => Ui.OpenExternal(AppVersion.IssuesUrl)))));
+                    Ui.Button("Afficher le journal", () => Ui.RevealInExplorer(AppLog.FilePath)),
+                    Ui.Button("Signaler un problème ↗", () => Ui.OpenExternal(AppVersion.IssuesUrl)))));
             default:
                 return null;
         }
