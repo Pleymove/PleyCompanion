@@ -49,7 +49,7 @@ Règles depuis le correctif (`Core/Plugins/DrawStage/DrawingRequestGuard.cs`, te
 
 - Seul un bloc JavaScript (` ```js `, ` ```javascript ` ou sans langue) est le programme du dessin. Un bloc ` ```html `, ` ```svg ` ou ` ```css ` n’est jamais envoyé à la scène ; une réponse de dessin qui est une page web est redemandée une fois dans le langage de dessin.
 - Le modèle de dessin ne lit dans l’historique que ce qui a été dit, jamais le contenu des réponses écrites.
-- Quand la scène est active, la voie des questions propose l’outil `draw_on_screen` : l’appeler confie la question à la scène, qui dessine et anime pendant que la voix explique. Une page web de dessin ou d’animation écrite sans que la personne ait demandé du code est confiée à la scène, et n’est jamais affichée en réponse écrite.
+- Quand la scène est active, la voie des questions propose l’outil `draw_on_stage` : l’appeler confie la question à la scène, qui dessine et anime pendant que la voix explique. Une page web de dessin ou d’animation écrite sans que la personne ait demandé du code est confiée à la scène, et n’est jamais affichée en réponse écrite.
 - « Fais-moi une animation… », « anime… », « simule… », « montre-le en mouvement » vont directement à la scène. Une animation de diapositive ou du travail de la personne (« ajoute une animation à ma diapo ») reste une réponse en mots ou un guidage.
 - Demander du code reste possible : « écris-moi le code HTML d’une animation CSS » s’affiche toujours en réponse écrite.
 - L’export HTML reste un export : le bouton **Animation** écrit un vrai fichier `.html` autonome (voir plus bas), il ne remplace jamais le dessin à l’écran. PNG, MP4 et `.pleydessin` sont inchangés.
