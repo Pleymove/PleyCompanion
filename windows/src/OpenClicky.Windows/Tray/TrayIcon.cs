@@ -3,7 +3,7 @@
 // settings, the welcome tour, and quit. Each item is raised as an event the
 // composition root wires (Wired in AppComposition.WireTray: CompanionManager.setAgentModeEnabled,
 // showDictationWindow(section: .words), notchHUDManager.openPanel, showSettings, firstRunTour.replay,
-// quitWithFarewell). The icon is Assets\OpenClicky.ico when the app ships one, else the mark drawn here.
+// CompanionManager.Quit). The icon is Assets\OpenClicky.ico when the app ships one, else the mark drawn here.
 
 using System.IO;
 using System.Drawing;
@@ -208,7 +208,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Item($"Ouvrir {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir le lanceur", () => LauncherRequested?.Invoke()));
         menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
-        menu.Items.Add(Item("Ouvrir l’Island", () => OpenIslandRequested?.Invoke()));
+        menu.Items.Add(Item("Ouvrir l’encoche", () => OpenIslandRequested?.Invoke()));
         menu.Items.Add(Item("Ne pas regarder l’écran", () => ScreenPauseRequested?.Invoke(!state.IsScreenPaused), isOn: state.IsScreenPaused));
         menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
         menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));

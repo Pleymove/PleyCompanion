@@ -72,7 +72,7 @@ public sealed class WindowsSpeechRecognizer : IOfflineSpeechRecognizer
         var systemLanguage = SystemSpeechLanguageTag();
         var languageTag = candidates.Select(tag => BestSupported(tag, supported, systemLanguage)).FirstOrDefault(tag => tag is not null)
             ?? throw new OfflineSpeechException(OfflineSpeechFailure.LanguageNotInstalled,
-                $"dictation cannot listen in {requested} on this pc. add its speech pack in settings, time & language, speech.");
+                $"La dictée Windows ne peut pas écouter en {requested} sur ce PC. Ajoutez le pack vocal de cette langue dans Paramètres › Heure et langue › Voix.");
 
         SpeechRecognizer recognizer;
         try
@@ -122,14 +122,14 @@ public sealed class WindowsSpeechRecognizer : IOfflineSpeechRecognizer
     {
         onlineSpeechWasRefused = true;
         return new(OfflineSpeechFailure.SpeechPrivacyPolicyNotAccepted,
-            "windows dictation needs online speech recognition switched on in settings, privacy & security, speech.", exception);
+            "La dictée Windows a besoin de la reconnaissance vocale en ligne. Activez-la dans Paramètres › Confidentialité et sécurité › Voix.", exception);
     }
 
     /// <summary>With no capture device at all the recogniser fails with an "internal speech error" COMException.</summary>
     private static OfflineSpeechException Unavailable(Exception exception) =>
         HasCaptureDevice()
-            ? new OfflineSpeechException(OfflineSpeechFailure.Other, $"dictation is not available on this pc (0x{exception.HResult:X8}).", exception)
-            : new OfflineSpeechException(OfflineSpeechFailure.MicrophoneUnavailable, "dictation can't hear the default microphone.", exception);
+            ? new OfflineSpeechException(OfflineSpeechFailure.Other, $"La dictée Windows n’est pas disponible sur ce PC (0x{exception.HResult:X8}).", exception)
+            : new OfflineSpeechException(OfflineSpeechFailure.MicrophoneUnavailable, "La dictée Windows n’entend pas le microphone par défaut.", exception);
 
     private static bool HasCaptureDevice()
     {
@@ -148,12 +148,12 @@ public sealed class WindowsSpeechRecognizer : IOfflineSpeechRecognizer
     {
         SpeechRecognitionResultStatus.TopicLanguageNotSupported or SpeechRecognitionResultStatus.GrammarLanguageMismatch =>
             new OfflineSpeechException(OfflineSpeechFailure.LanguageNotInstalled,
-                $"dictation cannot listen in {languageTag} on this pc. add its speech pack in settings, time & language, speech."),
+                $"La dictée Windows ne peut pas écouter en {languageTag} sur ce PC. Ajoutez le pack vocal de cette langue dans Paramètres › Heure et langue › Voix."),
         SpeechRecognitionResultStatus.MicrophoneUnavailable =>
-            new OfflineSpeechException(OfflineSpeechFailure.MicrophoneUnavailable, "dictation can't hear the default microphone."),
+            new OfflineSpeechException(OfflineSpeechFailure.MicrophoneUnavailable, "La dictée Windows n’entend pas le microphone par défaut."),
         SpeechRecognitionResultStatus.NetworkFailure =>
-            new OfflineSpeechException(OfflineSpeechFailure.Other, "dictation lost its connection to windows speech."),
-        _ => new OfflineSpeechException(OfflineSpeechFailure.Other, $"dictation is not available on this pc ({status})."),
+            new OfflineSpeechException(OfflineSpeechFailure.Other, "La dictée a perdu la connexion avec la reconnaissance vocale de Windows."),
+        _ => new OfflineSpeechException(OfflineSpeechFailure.Other, $"La dictée Windows n’est pas disponible sur ce PC ({status})."),
     };
 
     /// <summary>The installed tag equal to <paramref name="tag"/>; else, for the same language, the system speech
@@ -218,7 +218,7 @@ public sealed class WindowsSpeechRecognizer : IOfflineSpeechRecognizer
                 if (args.Status is SpeechRecognitionResultStatus.Success or SpeechRecognitionResultStatus.UserCanceled) return;
                 bool hasText;
                 lock (textLock) hasText = latestText.Trim().Length > 0;
-                if (!hasText && !stopped) Error?.Invoke(new OfflineSpeechException(OfflineSpeechFailure.Other, $"dictation stopped ({args.Status})."));
+                if (!hasText && !stopped) Error?.Invoke(new OfflineSpeechException(OfflineSpeechFailure.Other, $"La dictée Windows s’est arrêtée ({args.Status})."));
             };
         }
 

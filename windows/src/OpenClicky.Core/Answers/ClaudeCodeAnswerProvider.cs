@@ -54,7 +54,7 @@ public sealed class ClaudeCodeAnswerProvider(
         }
         catch (Exception)
         {
-            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, "Couldn't make a scratch folder to run Claude Code in.");
+            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, "Impossible de créer un dossier de travail temporaire pour Claude Code.");
         }
         try
         {
@@ -86,7 +86,7 @@ public sealed class ClaudeCodeAnswerProvider(
             }
             catch (Exception)
             {
-                throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, $"Couldn't start Claude Code at {ExecutablePath}.");
+                throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, $"Impossible de lancer Claude Code depuis {ExecutablePath}.");
             }
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var textDelta in streamParser.Finish()) HandOnTextDelta(textDelta);
@@ -199,7 +199,7 @@ public sealed class ClaudeCodeAnswerProvider(
     {
         if (output.TimedOut)
         {
-            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, $"Claude Code took longer than {(int)timeoutSeconds} seconds to answer.");
+            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, $"Claude Code a mis plus de {(int)timeoutSeconds} secondes à répondre.");
         }
         if (summary.FailureText is { } failureText)
         {
@@ -209,12 +209,12 @@ public sealed class ClaudeCodeAnswerProvider(
         {
             var reason = PlanCLIs.LastNonEmptyLine(output.StandardErrorText);
             throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0,
-                reason is not null ? HumanSentence(reason) : $"Claude Code stopped with exit status {output.ExitStatus}.");
+                reason is not null ? HumanSentence(reason) : $"Claude Code s’est arrêté avec le code de sortie {output.ExitStatus}.");
         }
         var answerText = (summary.ResultText ?? summary.StreamedText).Trim();
         if (answerText.Length == 0)
         {
-            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, "Claude Code finished without an answer.");
+            throw new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0, "Claude Code s’est terminé sans réponse.");
         }
         return answerText;
     }
@@ -230,13 +230,13 @@ public sealed class ClaudeCodeAnswerProvider(
         if (lowercasedFailureText.Contains("not logged in") || lowercasedFailureText.Contains("/login")
             || lowercasedFailureText.Contains("authentication_failed"))
         {
-            return "Claude Code is signed out. Open a terminal, run claude, and sign in with your Claude account.";
+            return "Claude Code est déconnecté. Ouvrez un terminal, lancez claude et connectez-vous avec votre compte Claude.";
         }
         if (lowercasedFailureText.Contains("rate_limit") || lowercasedFailureText.Contains("usage limit"))
         {
-            return "Your Claude plan has hit its usage limit for now.";
+            return "Votre forfait Claude a atteint sa limite d’utilisation pour le moment.";
         }
-        return trimmedFailureText.Length == 0 ? "Claude Code couldn't answer." : $"Claude Code couldn't answer: {trimmedFailureText}";
+        return trimmedFailureText.Length == 0 ? "Claude Code n’a pas pu répondre." : $"Claude Code n’a pas pu répondre : {trimmedFailureText}";
     }
 }
 

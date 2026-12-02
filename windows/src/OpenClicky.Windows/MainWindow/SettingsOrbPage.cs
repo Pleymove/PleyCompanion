@@ -19,16 +19,16 @@ internal sealed partial class SettingsRowFactory
         switch (item.Id)
         {
             case "orb.visible":
-                return LiveSettingsCard(() => Ui.Row(item.Title, $"Off: {Settings.DictationKey.KeycapLabel()} still works everywhere, just without narration.", query,
+                return LiveSettingsCard(() => Ui.Row(item.Title, $"Désactivé : {Settings.DictationKey.KeycapLabel()} fonctionne toujours partout, simplement sans indication à l’écran.", query,
                     Ui.Toggle(Settings.OrbVisible, isOn => Settings.OrbVisible = isOn)));
             case "orb.look":
                 return LiveSettingsCard(() => OrbDependent(Ui.Row(item.Title, null, query, OrbLookTiles())));
             case "orb.theme":
                 return LiveSettingsCard(() => OrbDependent(Ui.Row(item.Title, null, query,
-                    Ui.Picker(Enum.GetValues<OrbTheme>().Select(theme => (theme, theme.ToString())), Settings.OrbTheme, theme => Settings.OrbTheme = theme, 130))));
+                    Ui.Picker(Enum.GetValues<OrbTheme>().Select(theme => (theme, OrbThemeTitle(theme))), Settings.OrbTheme, theme => Settings.OrbTheme = theme, 130))));
             case "orb.size":
                 return LiveSettingsCard(() => OrbDependent(Ui.Row(item.Title, null, query,
-                    Ui.Picker(new[] { (OrbSize.Full, "Full"), (OrbSize.Mini, "Mini") }, Settings.OrbSize, size => Settings.OrbSize = size, 130))));
+                    Ui.Picker(new[] { (OrbSize.Full, "Complète"), (OrbSize.Mini, "Mini") }, Settings.OrbSize, size => Settings.OrbSize = size, 130))));
             case "orb.hidesWhenIdle":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.OrbHidesWhenIdle, isOn => Settings.OrbHidesWhenIdle = isOn, nameof(DictationSettings.OrbHidesWhenIdle));
             case "orb.restsExpanded":
@@ -39,9 +39,9 @@ internal sealed partial class SettingsRowFactory
             case "orb.isDraggable":
                 // Free to drag, and the way back to the bottom once it was dragged somewhere.
                 return LiveSettingsCard(() => Ui.Row(item.Title,
-                    Settings.OrbPosition is null ? item.Detail : "Off pins the orb at the bottom centre. It rests where you dragged it.", query,
+                    Settings.OrbPosition is null ? item.Detail : "Désactivé : l’orbe reste fixe en bas au centre. Pour l’instant, il reste là où vous l’avez déplacé.", query,
                     Ui.HStack(10,
-                        Settings.OrbPosition is null ? null : Ui.Button("Move to Bottom", () => Settings.OrbPosition = null),
+                        Settings.OrbPosition is null ? null : Ui.Button("Remettre en bas", () => Settings.OrbPosition = null),
                         Ui.Toggle(Settings.OrbIsDraggable, isOn => Settings.OrbIsDraggable = isOn))));
             case "orb.tooltips":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.Tooltips, isOn => Settings.Tooltips = isOn, nameof(DictationSettings.Tooltips));
@@ -72,7 +72,7 @@ internal sealed partial class SettingsRowFactory
             var ring = new Border { CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(isSelected ? 2 : 1) };
             ring.SetResourceReference(Border.BorderBrushProperty, isSelected ? SettingsLook.Accent : SettingsLook.ControlStroke);
             picture.Children.Add(ring);
-            var name = look.ToString();
+            var name = OrbLookTitle(look);
             var caption = Ui.Text(name, SettingsLook.CaptionSize, isSelected ? SettingsLook.TextPrimary : SettingsLook.TextSecondary,
                 isSelected ? FontWeights.SemiBold : FontWeights.Normal, wrap: false);
             caption.HorizontalAlignment = HorizontalAlignment.Center;
@@ -81,12 +81,28 @@ internal sealed partial class SettingsRowFactory
             stack.Children.Add(picture);
             stack.Children.Add(caption);
             var button = new Button { Content = stack, Template = Ui.TransparentButtonTemplate(), Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 6, 0) };
-            Ui.AutomationProperties(button, $"{name} style{(isSelected ? ", selected" : "")}");
+            Ui.AutomationProperties(button, $"Style {name}{(isSelected ? ", sélectionné" : "")}");
             button.Click += (_, _) => Settings.OrbLook = look;
             tiles.Children.Add(button);
         }
         return tiles;
     }
+
+    private static string OrbThemeTitle(OrbTheme theme) => theme switch
+    {
+        OrbTheme.Black => "Noir",
+        OrbTheme.Coral => "Corail",
+        OrbTheme.Mist => "Brume",
+        _ => theme.ToString(),
+    };
+
+    private static string OrbLookTitle(OrbLook look) => look switch
+    {
+        OrbLook.Pill => "Pilule",
+        OrbLook.Classic => "Classique",
+        OrbLook.Pixel => "Pixel",
+        _ => look.ToString(),
+    };
 
     // MARK: - Shortcuts
 

@@ -116,7 +116,7 @@ public sealed class ClaudeAPI
                 throw new ProviderRouteUnavailableException(ProviderCapability.Claude, route.Sentence ?? ProviderRouter.NeedsAnthropicKeySentence);
             case ProviderRouteKind.AnswerProvider:
                 // AnalyzeImageStreamingAsync hands these to an IAnswerProvider before building a request.
-                throw new ProviderRouteUnavailableException(ProviderCapability.Claude, $"{route.Source!.Value.DisplayName()} answers through its own provider");
+                throw new ProviderRouteUnavailableException(ProviderCapability.Claude, $"{route.Source!.Value.DisplayName()} répond par son propre fournisseur");
             default:
                 var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl) { Content = DirectProviderRequests.JsonContent(body) };
                 OpenClickyConfiguration.Authorize(request, credentials.AccountToken);

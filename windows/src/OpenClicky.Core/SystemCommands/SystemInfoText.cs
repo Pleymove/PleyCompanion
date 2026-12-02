@@ -22,7 +22,7 @@ public static class SystemInfoText
         var windows = string.Join(' ', new[] { info.WindowsName, info.WindowsVersion }.Where(part => !string.IsNullOrWhiteSpace(part)));
         Add("Windows", windows.Length == 0 ? null : info.Build is { Length: > 0 } build ? $"{windows} (build {build})" : windows);
         Add("Nom du PC", info.ComputerName);
-        Add("Processeur", info.Processor is { } cpu && info.LogicalProcessors is { } threads ? $"{cpu} · {threads} threads" : info.Processor);
+        Add("Processeur", info.Processor is { } cpu && info.LogicalProcessors is { } threads ? $"{cpu} · {threads} processeurs logiques" : info.Processor);
         if (info.MemoryTotalBytes is { } total)
             Add("Mémoire", info.MemoryAvailableBytes is { } free ? $"{Size(total)} · {Size(free)} disponibles" : Size(total));
         if (info.SystemDriveTotalBytes is { } diskTotal)

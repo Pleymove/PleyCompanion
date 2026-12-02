@@ -24,14 +24,14 @@ public static class OverlayTexts
     private static readonly IReadOnlyDictionary<string, string> French = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         [WelcomeKey] = "Bonjour, je suis {0}.",
-        [PointHereKey] = "C'est ici",
+        [PointHereKey] = "C’est ici",
         [PointJustThereKey] = "Juste là",
         [PointThisOneKey] = "Celui-ci",
         [PointClickHereKey] = "Cliquez ici",
         [PointFoundKey] = "Trouvé",
-        [SearchingKey] = "Je pense que c'est ici",
+        [SearchingKey] = "Je pense que c’est ici",
         [NotFoundKey] = "Je ne le trouve pas",
-        [WindowTitleKey] = "PleyCompanion pointer",
+        [WindowTitleKey] = "Pointeur PleyCompanion",
     };
 
     /// <summary>Every key, for the translation to come and the tests.</summary>

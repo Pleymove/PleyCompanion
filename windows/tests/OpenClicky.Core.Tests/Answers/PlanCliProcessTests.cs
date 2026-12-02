@@ -169,8 +169,8 @@ public class AnswerSourceCheckTests
     [Fact]
     public void TheSentenceSaysHowLongItTook()
     {
-        Assert.Equal("✓ Works. It answered in 1.2 s.", new AnswerSourceCheck.Outcome.Works(1.234).Sentence);
-        Assert.Equal("Add the key first.", new AnswerSourceCheck.Outcome.Failed("Add the key first.").Sentence);
+        Assert.Equal("✓ Ça fonctionne. Réponse en 1,2 s.", new AnswerSourceCheck.Outcome.Works(1.234).Sentence);
+        Assert.Equal("Ajoutez d’abord la clé.", new AnswerSourceCheck.Outcome.Failed("Ajoutez d’abord la clé.").Sentence);
     }
 
     [Fact]
@@ -182,12 +182,12 @@ public class AnswerSourceCheckTests
         Assert.IsType<AnswerSourceCheck.Outcome.Works>(red);
         var blue = await AnswerSourceCheck.RunAsync(AnswerSource.Groq, credentials, new Dictionary<string, string>(),
                                                     _ => Task.FromResult<IAnswerProvider>(new FakeAnswerProvider(["blue, definitely blue, absolutely nothing else at all"], [])));
-        Assert.Equal("It answered “blue, definitely blue, absolutely nothin” instead of red.", blue.Sentence);
+        Assert.Equal("Il a répondu « blue, definitely blue, absolutely nothin » au lieu de « red » (rouge).", blue.Sentence);
         var refused = await AnswerSourceCheck.RunAsync(AnswerSource.Groq, credentials, new Dictionary<string, string>(),
                                                        _ => throw new AnswerProviderException(AnswerSource.Groq, 401, "invalid API key"));
         Assert.Equal("Invalid API key", refused.Sentence);
-        Assert.Equal("Add the key first.", (await AnswerSourceCheck.RunAsync(AnswerSource.Anthropic, credentials, new Dictionary<string, string>())).Sentence);
-        Assert.Equal("The free credits are checked by asking Clicky.",
+        Assert.Equal("Ajoutez d’abord la clé.", (await AnswerSourceCheck.RunAsync(AnswerSource.Anthropic, credentials, new Dictionary<string, string>())).Sentence);
+        Assert.Equal("Les crédits gratuits se vérifient en posant une question à l’assistant.",
                      (await AnswerSourceCheck.RunAsync(AnswerSource.OpenClickyAccount, credentials, new Dictionary<string, string>())).Sentence);
     }
 
@@ -197,10 +197,10 @@ public class AnswerSourceCheckTests
         var none = new ProviderCredentials(null, null, null);
         var missingKey = await Assert.ThrowsAsync<AnswerProviderException>(() =>
             AnswerProviderFactory.MakeAsync(AnswerSource.Mistral, none, new Dictionary<string, string>()));
-        Assert.Equal("add its key in settings, account.", missingKey.VendorMessage);
+        Assert.Equal("ajoutez sa clé dans Paramètres › Clés API.", missingKey.VendorMessage);
         var noClaude = await Assert.ThrowsAsync<AnswerProviderException>(() =>
             AnswerProviderFactory.MakeAsync(AnswerSource.ClaudeCodePlan, none, new Dictionary<string, string>(), () => Task.FromResult<string?>(null)));
-        Assert.Equal("the claude code app (claude) isn't installed on this pc.", noClaude.VendorMessage);
+        Assert.Equal("l’application Claude Code (claude) n’est pas installée sur ce PC.", noClaude.VendorMessage);
         var withModel = await AnswerProviderFactory.MakeAsync(AnswerSource.OpenRouter, new ProviderCredentials(null, null, null, openRouterKey: "or"),
                                                               new Dictionary<string, string> { ["openRouter"] = "x-ai/grok-4" });
         Assert.Equal("x-ai/grok-4", Assert.IsType<OpenAIChatAnswerProvider>(withModel).Model);

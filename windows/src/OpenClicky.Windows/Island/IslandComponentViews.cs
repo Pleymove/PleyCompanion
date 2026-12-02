@@ -125,7 +125,7 @@ internal sealed class TranscriptIslandView : Grid, IIslandContent
     /// <summary>"listening…" until the first words; once landed, the take's own words as pasted.</summary>
     public static string Words(IslandContext context)
     {
-        if (context.IsTakeLive) return context.LiveTranscript.Length == 0 ? "listening…" : context.LiveTranscript;
+        if (context.IsTakeLive) return context.LiveTranscript.Length == 0 ? "J’écoute…" : context.LiveTranscript;
         return context.LandedTranscript.Length == 0 ? context.LiveTranscript : context.LandedTranscript;
     }
 

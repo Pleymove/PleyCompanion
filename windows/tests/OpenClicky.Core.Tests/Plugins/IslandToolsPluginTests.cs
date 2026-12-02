@@ -158,12 +158,12 @@ public class FocusTimerTests
         now = At(12 * 60 + 56);
         store.Tick();
         Assert.True(store.IsRunning);
-        Assert.Equal("Focus 12:04", store.PeekLine);
+        Assert.Equal("Concentration 12:04", store.PeekLine);
         Assert.Empty(chimes);
         now = At(25 * 60 + 10);
         store.Tick();
         Assert.Equal([FocusPhase.ShortBreak], chimes);
-        Assert.Equal("Break 4:50", store.PeekLine);
+        Assert.Equal("Pause 4:50", store.PeekLine);
         store.ToggleRunning();
         Assert.False(store.IsRunning);
         Assert.Null(store.PeekLine);
@@ -172,7 +172,7 @@ public class FocusTimerTests
         store.ToggleRunning();
         now = now.AddSeconds(65);
         store.Tick();
-        Assert.Equal("Stopwatch 1:05", store.PeekLine);
+        Assert.Equal("Chronomètre 1:05", store.PeekLine);
         store.ResetShownMode();
         Assert.False(store.IsRunning);
         Assert.Equal(TimeSpan.Zero, store.StopwatchElapsed);
@@ -235,7 +235,7 @@ public class ClipboardHistoryTests
     {
         Assert.Equal("first line", new ClipboardContent.Text("  first   line\nsecond").Label);
         Assert.Equal("example.com/a?b=1", new ClipboardContent.Link(new Uri("https://example.com/a?b=1")).Label);
-        Assert.Equal("a.pdf and 1 more", new ClipboardContent.Files([@"C:\tmp\a.pdf", @"C:\tmp\b.pdf"]).Label);
+        Assert.Equal("a.pdf et 1 autre", new ClipboardContent.Files([@"C:\tmp\a.pdf", @"C:\tmp\b.pdf"]).Label);
         Assert.Equal("Image 1200 × 800", new ClipboardContent.Image([], 1200, 800).Label);
     }
 

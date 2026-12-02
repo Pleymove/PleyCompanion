@@ -100,7 +100,7 @@ internal sealed class TeacherBoardView : Border
         }
         var credit = new TextBlock
         {
-            Text = $"from {picture.Credit}", FontSize = 10, Foreground = DS.Brush(DS.Hex("#8A8F94")),
+            Text = $"Source : {picture.Credit}", FontSize = 10, Foreground = DS.Brush(DS.Hex("#8A8F94")),
             HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
         };
         Grid.SetRow(credit, 2);

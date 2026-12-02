@@ -13,10 +13,10 @@ public class SystemStatsTests
     {
         Assert.Equal("23%", SystemStatsFormatter.Percent(0.234));
         Assert.Equal("100%", SystemStatsFormatter.Percent(1.2));
-        Assert.Equal("16 GB", SystemStatsFormatter.Gigabytes(17_179_869_184));
-        Assert.Equal("1024 GB", SystemStatsFormatter.Gigabytes(1_099_511_627_776));
-        Assert.Equal("7 / 16 GB", SystemStatsFormatter.Memory(7_516_192_768, 17_179_869_184));
-        Assert.Equal("210 GB free", SystemStatsFormatter.Disk(225_485_783_040));
+        Assert.Equal("16 Go", SystemStatsFormatter.Gigabytes(17_179_869_184));
+        Assert.Equal("1024 Go", SystemStatsFormatter.Gigabytes(1_099_511_627_776));
+        Assert.Equal("7 / 16 Go", SystemStatsFormatter.Memory(7_516_192_768, 17_179_869_184));
+        Assert.Equal("210 Go libres", SystemStatsFormatter.Disk(225_485_783_040));
         Assert.Equal("86% ⚡", SystemStatsFormatter.Battery(0.86, isCharging: true));
         Assert.Equal("17%", SystemStatsFormatter.Battery(0.17, isCharging: false));
     }

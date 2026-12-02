@@ -104,22 +104,22 @@ public class DesktopActionsTests
     [Fact]
     public void EveryOutcomeHasOneSentenceToSay()
     {
-        Assert.Equal("Opened Spotify.", new DesktopActionOutcome.OpenedApp("Spotify").SpokenSentence);
-        Assert.Equal("I couldn't find an app called Spotify.", new DesktopActionOutcome.AppNotFound("Spotify").SpokenSentence);
-        Assert.Equal("Created Test on your Desktop.", new DesktopActionOutcome.CreatedFolder("Test", DesktopActionLocation.Desktop).SpokenSentence);
-        Assert.Equal("Test is already on your Desktop.", new DesktopActionOutcome.FolderAlreadyExists("Test", DesktopActionLocation.Desktop).SpokenSentence);
-        Assert.Equal("Showing Test on your Desktop.", new DesktopActionOutcome.Revealed("Test", DesktopActionLocation.Desktop).SpokenSentence);
-        Assert.Equal("I couldn't find Test on your Desktop.", new DesktopActionOutcome.NothingToReveal("Test", DesktopActionLocation.Desktop).SpokenSentence);
-        Assert.Equal("Opened it in your browser.", new DesktopActionOutcome.OpenedUrl("https://example.com").SpokenSentence);
-        Assert.Equal("Volume set to 40 percent.", new DesktopActionOutcome.VolumeSet(40).SpokenSentence);
-        Assert.Equal("Done.", new DesktopActionOutcome.MediaControlled("playpause").SpokenSentence);
-        Assert.Equal("That name has characters a folder can't have.", new DesktopActionOutcome.InvalidName().SpokenSentence);
-        Assert.Equal("That app name has characters an app name can't have.", new DesktopActionOutcome.InvalidAppName().SpokenSentence);
-        Assert.Equal("I don't know where icloud is.", new DesktopActionOutcome.UnknownLocation("icloud").SpokenSentence);
-        Assert.Equal("That doesn't look like a web address I can open.", new DesktopActionOutcome.InvalidUrl().SpokenSentence);
-        Assert.Equal("Windows hasn't allowed access to your Documents folder. Windows Security can allow it.",
+        Assert.Equal("J’ai ouvert Spotify.", new DesktopActionOutcome.OpenedApp("Spotify").SpokenSentence);
+        Assert.Equal("Je n’ai trouvé aucune application nommée Spotify.", new DesktopActionOutcome.AppNotFound("Spotify").SpokenSentence);
+        Assert.Equal("J’ai créé Test sur votre Bureau.", new DesktopActionOutcome.CreatedFolder("Test", DesktopActionLocation.Desktop).SpokenSentence);
+        Assert.Equal("Test existe déjà sur votre Bureau.", new DesktopActionOutcome.FolderAlreadyExists("Test", DesktopActionLocation.Desktop).SpokenSentence);
+        Assert.Equal("Voici Test sur votre Bureau.", new DesktopActionOutcome.Revealed("Test", DesktopActionLocation.Desktop).SpokenSentence);
+        Assert.Equal("Je n’ai pas trouvé Test sur votre Bureau.", new DesktopActionOutcome.NothingToReveal("Test", DesktopActionLocation.Desktop).SpokenSentence);
+        Assert.Equal("C’est ouvert dans votre navigateur.", new DesktopActionOutcome.OpenedUrl("https://example.com").SpokenSentence);
+        Assert.Equal("Volume réglé à 40 pour cent.", new DesktopActionOutcome.VolumeSet(40).SpokenSentence);
+        Assert.Equal("C’est fait.", new DesktopActionOutcome.MediaControlled("playpause").SpokenSentence);
+        Assert.Equal("Ce nom contient des caractères interdits dans un nom de dossier.", new DesktopActionOutcome.InvalidName().SpokenSentence);
+        Assert.Equal("Ce nom d’application contient des caractères interdits.", new DesktopActionOutcome.InvalidAppName().SpokenSentence);
+        Assert.Equal("Je ne sais pas où se trouve icloud.", new DesktopActionOutcome.UnknownLocation("icloud").SpokenSentence);
+        Assert.Equal("Cela ne ressemble pas à une adresse web que je peux ouvrir.", new DesktopActionOutcome.InvalidUrl().SpokenSentence);
+        Assert.Equal("Windows n’autorise pas l’accès à votre dossier Documents. Vous pouvez l’autoriser dans Sécurité Windows.",
                      new DesktopActionOutcome.PermissionDenied(DesktopActionLocation.Documents).SpokenSentence);
-        Assert.Equal("That didn't work: disk full.", new DesktopActionOutcome.Failed("disk full").SpokenSentence);
+        Assert.Equal("Ça n’a pas marché : disk full.", new DesktopActionOutcome.Failed("disk full").SpokenSentence);
     }
 
     [Fact]
@@ -136,17 +136,17 @@ public class DesktopActionsTests
     [Fact]
     public void TheSpokenLocationNameReadsNaturally()
     {
-        Assert.Equal("your Desktop", DesktopActionLocation.Desktop.SpokenName());
-        Assert.Equal("your OpenClicky folder", DesktopActionLocation.Workspace.SpokenName());
-        Assert.Equal("your home folder", DesktopActionLocation.Home.SpokenName());
+        Assert.Equal("votre Bureau", DesktopActionLocation.Desktop.SpokenName());
+        Assert.Equal("votre dossier PleyCompanion", DesktopActionLocation.Workspace.SpokenName());
+        Assert.Equal("votre dossier personnel", DesktopActionLocation.Home.SpokenName());
     }
 
     [Fact]
     public void TheLogLinesKeepTheMacPrefixForTheMeasureScript()
     {
-        Assert.Equal("mac action: open_app Opened Spotify. in 0.42 s",
+        Assert.Equal("mac action: open_app J’ai ouvert Spotify. in 0.42 s",
                      DesktopActionLog.Performed("open_app", new DesktopActionOutcome.OpenedApp("Spotify"), TimeSpan.FromMilliseconds(420)));
-        Assert.Equal("mac action: create_folder rejected, I don't know where icloud is.",
+        Assert.Equal("mac action: create_folder rejected, Je ne sais pas où se trouve icloud.",
                      DesktopActionLog.Rejected("create_folder", new DesktopActionOutcome.UnknownLocation("icloud")));
     }
 }
@@ -363,35 +363,35 @@ public sealed class DesktopActionRunnerTests : IDisposable
         Assert.Equal(new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Page), await runner.PerformAsync(new DesktopAction.Scroll(ScrollDirection.Down, ScrollAmount.Page)));
         Assert.Equal(new DesktopActionOutcome.Scrolled(ScrollDirection.Up, ScrollAmount.End), await runner.PerformAsync(new DesktopAction.Scroll(ScrollDirection.Up, ScrollAmount.End)));
         Assert.Equal(["down page", "up end"], recorder.Scrolls);
-        Assert.Equal("Scrolled to the top.", new DesktopActionOutcome.Scrolled(ScrollDirection.Up, ScrollAmount.End).SpokenSentence);
-        Assert.Equal("Scrolled down a little.", new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Little).SpokenSentence);
-        Assert.Equal("Scrolled right.", new DesktopActionOutcome.Scrolled(ScrollDirection.Right, ScrollAmount.Page).SpokenSentence);
+        Assert.Equal("Je suis remonté tout en haut.", new DesktopActionOutcome.Scrolled(ScrollDirection.Up, ScrollAmount.End).SpokenSentence);
+        Assert.Equal("J’ai fait défiler un peu vers le bas.", new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Little).SpokenSentence);
+        Assert.Equal("J’ai fait défiler vers la droite.", new DesktopActionOutcome.Scrolled(ScrollDirection.Right, ScrollAmount.Page).SpokenSentence);
         // A scroll looks before it says so, at once rather than after a page settle (1f70bca).
         var scrolled = new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Page);
-        Assert.StartsWith("Scrolled down. The latest screenshot shows the page now.", scrolled.ToolOutput);
+        Assert.StartsWith("J’ai fait défiler vers le bas. The latest screenshot shows the page now.", scrolled.ToolOutput);
         Assert.Contains("didn't move", scrolled.ToolOutput);
         Assert.True(scrolled.ThenLooksAtScreen);
         Assert.True(scrolled.LooksWithoutWaitingForAPage);
         Assert.False(new DesktopActionOutcome.OpenedFolder(null, DesktopActionLocation.Downloads).LooksWithoutWaitingForAPage);
 
         // "Stop the video" with nothing Windows can pause: the model is told to click the video (1f70bca).
-        var nothingPlaying = new DesktopActionOutcome.Failed("nothing is playing");
+        var nothingPlaying = new DesktopActionOutcome.Failed(DesktopActionRunner.NothingPlayingReason);
         Assert.Contains("call click on that video", nothingPlaying.ToolOutput);
         Assert.DoesNotContain("click", nothingPlaying.SpokenSentence);
 
         // "Scroll down slowly" looks once the glide is over; "keep scrolling" is still moving, so it
         // doesn't look, and the model is told to call stop_scrolling on "stop" (a6d4ba4).
-        Assert.Equal("Scrolled down slowly.", new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Slow).SpokenSentence);
+        Assert.Equal("J’ai fait défiler lentement vers le bas.", new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Slow).SpokenSentence);
         Assert.True(new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Slow).ThenLooksAtScreen);
         var continuous = new DesktopActionOutcome.Scrolled(ScrollDirection.Down, ScrollAmount.Continuous);
-        Assert.Equal("Scrolling down; say stop when you want me to stop.", continuous.SpokenSentence);
+        Assert.Equal("Je fais défiler vers le bas ; dites stop quand vous voulez que j’arrête.", continuous.SpokenSentence);
         Assert.Contains("call stop_scrolling", continuous.ToolOutput);
         Assert.False(continuous.ThenLooksAtScreen);
         recorder.IsScrolling = true;
         Assert.Equal(new DesktopActionOutcome.StoppedScrolling(), await runner.PerformAsync(new DesktopAction.StopScrolling()));
         Assert.Equal(new DesktopActionOutcome.WasNotScrolling(), await runner.PerformAsync(new DesktopAction.StopScrolling()));
-        Assert.Equal("Stopped.", new DesktopActionOutcome.StoppedScrolling().SpokenSentence);
-        Assert.Equal("I wasn't scrolling.", new DesktopActionOutcome.WasNotScrolling().SpokenSentence);
+        Assert.Equal("J’ai arrêté.", new DesktopActionOutcome.StoppedScrolling().SpokenSentence);
+        Assert.Equal("Je ne faisais pas défiler la page.", new DesktopActionOutcome.WasNotScrolling().SpokenSentence);
 
         recorder.ScrollResultToGive = ScrollResult.NoWindow;
         Assert.Equal(new DesktopActionOutcome.NothingToScroll(), await runner.PerformAsync(new DesktopAction.Scroll(ScrollDirection.Down, ScrollAmount.Page)));
@@ -422,8 +422,8 @@ public sealed class DesktopActionRunnerTests : IDisposable
         // The workspace before anything was made in it.
         Assert.IsType<DesktopActionOutcome.Failed>(await runner.PerformAsync(new DesktopAction.OpenFolder(null, DesktopActionLocation.Workspace)));
         Assert.Equal([Path.Combine(root, "Downloads"), Path.Combine(root, "Desktop", "Riti")], recorder.OpenedFolders);
-        Assert.Equal("Opened your Downloads folder.", new DesktopActionOutcome.OpenedFolder(null, DesktopActionLocation.Downloads).SpokenSentence);
-        Assert.Equal("Opened Riti on your Desktop.", new DesktopActionOutcome.OpenedFolder("Riti", DesktopActionLocation.Desktop).SpokenSentence);
+        Assert.Equal("J’ai ouvert votre dossier Téléchargements.", new DesktopActionOutcome.OpenedFolder(null, DesktopActionLocation.Downloads).SpokenSentence);
+        Assert.Equal("J’ai ouvert Riti sur votre Bureau.", new DesktopActionOutcome.OpenedFolder("Riti", DesktopActionLocation.Desktop).SpokenSentence);
         Assert.True(new DesktopActionOutcome.OpenedFolder(null, DesktopActionLocation.Downloads).ThenLooksAtScreen);
     }
 
@@ -441,8 +441,8 @@ public sealed class DesktopActionRunnerTests : IDisposable
         Assert.Equal(new DesktopActionOutcome.FoundFiles("tax return", files), outcome);
         Assert.Equal([files[0]], recorder.RevealedPaths);
         Assert.Equal(["tax return", "tax return"], recorder.FileSearches);
-        Assert.Equal("Found 2 matches; Tax return 2025.pdf is selected in File Explorer.", outcome.SpokenSentence);
-        Assert.Equal("Found Riti.txt; it's selected in File Explorer.", new DesktopActionOutcome.FoundFiles("riti", [@"C:\Riti.txt"]).SpokenSentence);
+        Assert.Equal("J’ai trouvé 2 résultats ; Tax return 2025.pdf est sélectionné dans l’Explorateur de fichiers.", outcome.SpokenSentence);
+        Assert.Equal("J’ai trouvé Riti.txt ; il est sélectionné dans l’Explorateur de fichiers.", new DesktopActionOutcome.FoundFiles("riti", [@"C:\Riti.txt"]).SpokenSentence);
         Assert.Contains("tax return draft.docx — in Desktop", outcome.ToolOutput);
         Assert.DoesNotContain("Tax", outcome.LogDescription);
         Assert.Equal("find_files: 2 found", outcome.LogDescription);
@@ -463,7 +463,7 @@ public sealed class DesktopActionRunnerTests : IDisposable
         Assert.Equal(new DesktopActionOutcome.InputBlocked(), await runner.PerformAsync(new DesktopAction.FindOnPage("price")));
         Assert.Equal(["price", "price", "price", "price"], recorder.PageSearches);
         Assert.DoesNotContain("secret", new DesktopActionOutcome.SearchedPage("secret words").LogDescription);
-        Assert.StartsWith("This app didn't open a find bar, so I didn't type anything. Do not try again", new DesktopActionOutcome.NoFindBar().ToolOutput);
+        Assert.StartsWith("Cette application n’a pas ouvert de barre de recherche, donc je n’ai rien tapé. Do not try again", new DesktopActionOutcome.NoFindBar().ToolOutput);
     }
 
     /// <summary>"Show me that tab" was answered with how to click the tab strip (2026-10-29).</summary>
@@ -519,7 +519,7 @@ public class DesktopActionParsingTests
     {
         Assert.Equal(Action(new DesktopAction.Scroll(ScrollDirection.Down, ScrollAmount.Page)), Parse("scroll", new JsonObject { ["direction"] = "Down" }));
         Assert.Equal(Action(new DesktopAction.Scroll(ScrollDirection.Up, ScrollAmount.End)), Parse("scroll", new JsonObject { ["direction"] = "up", ["amount"] = "end" }));
-        Assert.Equal(new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need up, down, left or right")),
+        Assert.Equal(new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut une direction : haut, bas, gauche ou droite")),
                      Parse("scroll", new JsonObject { ["direction"] = "sideways" }));
         Assert.Equal(Action(new DesktopAction.Scroll(ScrollDirection.Down, ScrollAmount.Slow)), Parse("scroll", new JsonObject { ["direction"] = "down", ["amount"] = "slow" }));
         Assert.Equal(Action(new DesktopAction.Scroll(ScrollDirection.Down, ScrollAmount.Continuous)), Parse("scroll", new JsonObject { ["direction"] = "down", ["amount"] = "continuous" }));
@@ -559,7 +559,7 @@ public class DesktopActionParsingTests
         Assert.Equal(Action(new DesktopAction.SetVolume(40)), Parse("set_volume", new JsonObject { ["level"] = 40 }));
         Assert.Equal(Action(new DesktopAction.SetVolume(40)), Parse("set_volume", new JsonObject { ["level"] = "40" }));
         Assert.Equal(Action(new DesktopAction.SetVolume(40)), Parse("set_volume", new JsonObject { ["level"] = 40.6 }));
-        Assert.Equal(new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need a volume between 0 and 100")),
+        Assert.Equal(new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut un volume entre 0 et 100")),
                      Parse("set_volume", new JsonObject { ["level"] = "loud" }));
     }
 

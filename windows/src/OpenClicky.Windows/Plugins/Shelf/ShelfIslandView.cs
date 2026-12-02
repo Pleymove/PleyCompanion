@@ -43,7 +43,7 @@ internal sealed class ShelfIslandView : Grid, IIslandContent
     public ShelfIslandView(IslandModel model)
     {
         this.model = model;
-        emptyMessage = IslandUi.Text("drop files, text or links on the island to keep them handy", 12, DS.HUD.Text3Brush,
+        emptyMessage = IslandUi.Text("Déposez des fichiers, du texte ou des liens sur l’encoche pour les garder à portée de main", 12, DS.HUD.Text3Brush,
             wrapping: TextWrapping.Wrap);
         emptyMessage.TextAlignment = TextAlignment.Center;
         emptyMessage.HorizontalAlignment = HorizontalAlignment.Center;
@@ -114,7 +114,7 @@ internal sealed class ShelfIslandView : Grid, IIslandContent
         var arrow = IslandUi.Glyph("", 16, DS.HUD.Text2Brush);
         arrow.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(arrow);
-        var label = IslandUi.Text("drop to keep", 11, DS.HUD.Text3Brush);
+        var label = IslandUi.Text("Déposez pour garder", 11, DS.HUD.Text3Brush);
         label.HorizontalAlignment = HorizontalAlignment.Center;
         label.Margin = new Thickness(0, 6, 0, 0);
         stack.Children.Add(label);
@@ -129,7 +129,7 @@ internal sealed class ShelfIslandView : Grid, IIslandContent
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         body.Children.Add(icon);
         var isCopied = copiedId == item.Id;
-        var title = IslandUi.Text(isCopied ? "copied" : item.Title, 11, isCopied ? DS.HUD.TextBrush : DS.HUD.Text2Brush,
+        var title = IslandUi.Text(isCopied ? "Copié" : item.Title, 11, isCopied ? DS.HUD.TextBrush : DS.HUD.Text2Brush,
             trimming: TextTrimming.CharacterEllipsis);
         title.MaxWidth = TileWidth - 4;
         title.HorizontalAlignment = HorizontalAlignment.Center;
@@ -149,7 +149,7 @@ internal sealed class ShelfIslandView : Grid, IIslandContent
         AutomationProperties.SetName(tile, item.Title);
 
         var remove = IslandUi.Clickable(IslandUi.Glyph("", 9, DS.HUD.Text2Brush), () => Store.Remove(item.Id),
-            "remove from the shelf", DS.HUD.IslandBrush, new CornerRadius(8));
+            "Retirer de l’étagère", DS.HUD.IslandBrush, new CornerRadius(8));
         remove.Width = 16;
         remove.Height = 16;
         remove.HorizontalAlignment = HorizontalAlignment.Right;

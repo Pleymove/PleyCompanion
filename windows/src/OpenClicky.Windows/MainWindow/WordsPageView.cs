@@ -31,7 +31,7 @@ internal sealed class WordsPageView : ScrollViewer
     private DictationSettings Settings => services.Settings;
 
     private readonly WpfUi.TextBox tryItHereBox;
-    private readonly TextBlock tryItHereCount = Ui.Text("0 words", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+    private readonly TextBlock tryItHereCount = Ui.Text("0 mot", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
     private readonly WpfUi.Button copyTryItButton;
     private readonly WpfUi.Button clearTryItButton;
     private readonly ContentControl thisWeek = new() { Focusable = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -67,17 +67,17 @@ internal sealed class WordsPageView : ScrollViewer
         column.Children.Add(new LiveContent(HowToDictateSection, Changes.Of(Settings), Changes.Shell));
 
         // Try it here: the box a take lands in when this window is in front and no field took it.
-        column.Children.Add(SettingsFormView.SectionHeader("Try it here"));
+        column.Children.Add(SettingsFormView.SectionHeader("Essayez ici"));
         tryItHereBox = new WpfUi.TextBox
         {
-            PlaceholderText = "With this window in front, your words land here.",
+            PlaceholderText = "Quand cette fenêtre est au premier plan, vos mots arrivent ici.",
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             MinHeight = 72,
             VerticalContentAlignment = VerticalAlignment.Top,
         };
-        copyTryItButton = Ui.Button("Copy", () => services.Clipboard.SetText(tryItHereBox.Text), isEnabled: false);
-        clearTryItButton = Ui.Button("Clear", () => tryItHereBox.Text = "", isEnabled: false);
+        copyTryItButton = Ui.Button("Copier", () => services.Clipboard.SetText(tryItHereBox.Text), isEnabled: false);
+        clearTryItButton = Ui.Button("Effacer", () => tryItHereBox.Text = "", isEnabled: false);
         tryItHereBox.TextChanged += (_, _) =>
         {
             tryItHereCount.Text = WordsPageSentences.WordCount(tryItHereBox.Text);
@@ -91,20 +91,20 @@ internal sealed class WordsPageView : ScrollViewer
         tryItFoot.Children.Add(tryItHereCount);
         column.Children.Add(Ui.Card(Ui.VStack(0, tryItHereBox, tryItFoot)));
 
-        column.Children.Add(SettingsFormView.SectionHeader("This week"));
+        column.Children.Add(SettingsFormView.SectionHeader("Cette semaine"));
         column.Children.Add(thisWeek);
 
         // Your takes: search, ask, filters.
-        column.Children.Add(SettingsFormView.SectionHeader("Your takes"));
+        column.Children.Add(SettingsFormView.SectionHeader("Vos dictées"));
         searchField = new WpfUi.TextBox
         {
-            PlaceholderText = "What did I say about…?",
+            PlaceholderText = "Qu’ai-je dit à propos de… ?",
             Icon = new WpfUi.SymbolIcon { Symbol = WpfUi.SymbolRegular.Search24 },
             IconPlacement = WpfUi.ElementPlacement.Left,
             ClearButtonEnabled = true,
         };
-        Ui.AutomationProperties(searchField, "Search your takes");
-        askButton = Ui.Button("Ask", Ask, isEnabled: false, toolTip: "Ask a model across your takes (Enter)");
+        Ui.AutomationProperties(searchField, "Rechercher dans vos dictées");
+        askButton = Ui.Button("Demander", Ask, isEnabled: false, toolTip: "Interroger un modèle sur vos dictées (Entrée)");
         searchField.TextChanged += (_, _) =>
         {
             query = searchField.Text;
@@ -166,9 +166,9 @@ internal sealed class WordsPageView : ScrollViewer
     {
         var keyLabel = Settings.DictationKey.KeycapLabel();
         var unavailableReason = DictationEngineResolver.UnavailableReason(Settings.Engine);
-        var howTo = Ui.Card(Ui.Row($"Hold {keyLabel} in any app, speak, let go.",
-            "Words are tidied for the app in front and pasted at the cursor. Tap to start, tap to finish; Esc discards.", "",
-            Ui.Keys([keyLabel], "hold")));
+        var howTo = Ui.Card(Ui.Row($"Maintenez {keyLabel} dans n’importe quelle application, parlez, relâchez.",
+            "Les mots sont mis en forme pour l’application au premier plan et collés au curseur. Appuyez une fois pour commencer, une fois pour terminer ; Échap annule.", "",
+            Ui.Keys([keyLabel], "maintenir")));
 
         var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, unavailableReason is null ? SettingsLook.Success : SettingsLook.Danger);
@@ -184,7 +184,7 @@ internal sealed class WordsPageView : ScrollViewer
         engineRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         engineRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         engineRow.Children.Add(text);
-        var change = Ui.Button("Change Engine…", () => actions.ShowSettings(DictationSettingsPage.Dictation), toolTip: "Opens Settings → Dictation");
+        var change = Ui.Button("Changer de moteur…", () => actions.ShowSettings(DictationSettingsPage.Dictation), toolTip: "Ouvre Paramètres → Dictée");
         change.Margin = new Thickness(16, 0, 0, 0);
         change.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(change, 1);
@@ -197,7 +197,7 @@ internal sealed class WordsPageView : ScrollViewer
     private Border ThisWeekCard(TakeStats stats, IReadOnlyList<DayWords> wordsPerDay)
     {
         var count = Ui.Text(stats.WordsThisWeek.ToString("N0", CultureInfo.CurrentCulture), 30, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
-        var takesLine = Ui.Text($"words in {WordsPageSentences.Plural(stats.TakesThisWeek, "take")}", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+        var takesLine = Ui.Text($"{(stats.WordsThisWeek is 0 or 1 ? "mot" : "mots")} en {WordsPageSentences.Plural(stats.TakesThisWeek, "dictée")}", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -223,10 +223,10 @@ internal sealed class WordsPageView : ScrollViewer
         var stack = new StackPanel();
         stack.Children.Add(top);
         stack.Children.Add(Ui.Divider());
-        var today = LabeledLine("Today", $"{WordsPageSentences.Plural(stats.WordsToday, "word")} · {WordsPageSentences.Plural(stats.TakesToday, "take")}");
+        var today = LabeledLine("Aujourd’hui", $"{WordsPageSentences.Plural(stats.WordsToday, "mot")} · {WordsPageSentences.Plural(stats.TakesToday, "dictée")}");
         today.Margin = new Thickness(0);
         stack.Children.Add(today);
-        stack.Children.Add(LabeledLine("All time", WordsPageSentences.Plural(stats.AllTimeTakes, "take")));
+        stack.Children.Add(LabeledLine("Depuis le début", WordsPageSentences.Plural(stats.AllTimeTakes, "dictée")));
         return Ui.Card(stack, new Thickness(16, 14, 16, 14));
     }
 
@@ -246,7 +246,7 @@ internal sealed class WordsPageView : ScrollViewer
                 Height = Math.Max(2, maximumBarHeight * entry.Words / busiestDayWords),
                 CornerRadius = new CornerRadius(2),
                 VerticalAlignment = VerticalAlignment.Bottom,
-                ToolTip = $"{entry.Words} words",
+                ToolTip = WordsPageSentences.Plural(entry.Words, "mot"),
             };
             bar.SetResourceReference(Border.BackgroundProperty, isToday ? SettingsLook.Accent : "ControlStrongFillColorDisabledBrush");
             var initial = Ui.Text(entry.Day.ToString("ddd", CultureInfo.CurrentCulture)[..1], SettingsLook.MicroSize, SettingsLook.TextSecondary, wrap: false);
@@ -257,7 +257,7 @@ internal sealed class WordsPageView : ScrollViewer
             barArea.Children.Add(bar);
             day.Children.Add(barArea);
             day.Children.Add(initial);
-            Ui.AutomationProperties(day, $"{entry.Day.ToString("dddd", CultureInfo.CurrentCulture)}: {entry.Words} words");
+            Ui.AutomationProperties(day, $"{entry.Day.ToString("dddd", CultureInfo.CurrentCulture)} : {WordsPageSentences.Plural(entry.Words, "mot")}");
             bars.Children.Add(day);
         }
         return bars;
@@ -267,11 +267,11 @@ internal sealed class WordsPageView : ScrollViewer
 
     private void RenderFilters(IReadOnlyList<Core.Dictation.AppUsage> appsUsed)
     {
-        var appOptions = new List<(string Id, string Title)> { ("", "All apps") };
+        var appOptions = new List<(string Id, string Title)> { ("", "Toutes les applications") };
         appOptions.AddRange(appsUsed.Select(app => (app.AppProcessName, app.Name ?? icons.Name(app.AppProcessName) ?? app.AppProcessName)));
         var appPicker = Ui.Picker(appOptions, appFilter ?? "", id => { appFilter = id.Length == 0 ? null : id; Reload(); }, 200);
-        var kindOptions = new List<(string Id, string Title)> { ("", "Every kind of take"), ("dictate", "Dictations"), ("edit", "Hey Clicky edits") };
-        if (Settings.ClipboardHistoryEnabled || modeFilter == TakeMode.Clipboard) kindOptions.Add(("clipboard", "Clipboard"));
+        var kindOptions = new List<(string Id, string Title)> { ("", "Tous les types"), ("dictate", "Dictées"), ("edit", "Modifications vocales") };
+        if (Settings.ClipboardHistoryEnabled || modeFilter == TakeMode.Clipboard) kindOptions.Add(("clipboard", "Presse-papiers"));
         var kindPicker = Ui.Picker(kindOptions, modeFilter switch { TakeMode.Dictate => "dictate", TakeMode.Edit => "edit", TakeMode.Clipboard => "clipboard", _ => "" },
             id =>
             {
@@ -290,7 +290,7 @@ internal sealed class WordsPageView : ScrollViewer
             row.Children.Add(picker);
             return row;
         }
-        filters.Content = Ui.VStack(8, Labeled("App", appPicker), Labeled("Kind", kindPicker));
+        filters.Content = Ui.VStack(8, Labeled("Application", appPicker), Labeled("Type", kindPicker));
     }
 
     /// <summary>Enter in the field: a question goes to the model over the matching takes.</summary>
@@ -315,15 +315,15 @@ internal sealed class WordsPageView : ScrollViewer
     {
         answerArea.Children.Clear();
         if (!isAsking && answer is null) return;
-        var caption = isAsking ? "Asking a model"
-            : answerSources.Count == 0 ? "Answer from your latest takes"
-            : $"Answer from {WordsPageSentences.Plural(answerSources.Count, "take")} that match";
+        var caption = isAsking ? "Question au modèle"
+            : answerSources.Count == 0 ? "Réponse tirée de vos dernières dictées"
+            : $"Réponse tirée de {WordsPageSentences.Plural(answerSources.Count, "dictée")} {(answerSources.Count == 1 ? "correspondante" : "correspondantes")}";
         answerArea.Children.Add(SettingsFormView.SectionHeader(caption));
         var body = new StackPanel();
         if (isAsking)
         {
             body.Children.Add(Ui.HStack(10, new WpfUi.ProgressRing { IsIndeterminate = true, Width = 16, Height = 16 },
-                Ui.Text("Asking across your takes…", SettingsLook.RowTitleSize, SettingsLook.TextSecondary, wrap: false)));
+                Ui.Text("Recherche dans vos dictées…", SettingsLook.RowTitleSize, SettingsLook.TextSecondary, wrap: false)));
         }
         else
         {
@@ -338,7 +338,7 @@ internal sealed class WordsPageView : ScrollViewer
                 Padding = new Thickness(0),
             };
             answerText.SetResourceReference(Control.ForegroundProperty, SettingsLook.TextPrimary);
-            var close = Ui.Button("Close", () => { answer = null; answerSources = []; RenderAnswer(); }, WpfUi.ControlAppearance.Transparent, toolTip: "Close the answer");
+            var close = Ui.Button("Fermer", () => { answer = null; answerSources = []; RenderAnswer(); }, WpfUi.ControlAppearance.Transparent, toolTip: "Fermer la réponse");
             var top = new DockPanel();
             DockPanel.SetDock(close, Dock.Right);
             top.Children.Add(close);
@@ -357,7 +357,7 @@ internal sealed class WordsPageView : ScrollViewer
                 var words = Ui.Text(source.DisplayText.Replace('\n', ' '), SettingsLook.RowTitleSize, SettingsLook.TextPrimary, wrap: false);
                 words.Margin = new Thickness(10, 0, 10, 0);
                 line.Children.Add(words);
-                var reveal = new Button { Content = line, Template = Ui.TransparentButtonTemplate(), Cursor = Cursors.Hand, ToolTip = "Show this take in the list", HorizontalContentAlignment = HorizontalAlignment.Stretch };
+                var reveal = new Button { Content = line, Template = Ui.TransparentButtonTemplate(), Cursor = Cursors.Hand, ToolTip = "Afficher cette dictée dans la liste", HorizontalContentAlignment = HorizontalAlignment.Stretch };
                 var takeToReveal = source;
                 reveal.Click += (_, _) => Reveal(takeToReveal);
                 body.Children.Add(reveal);
@@ -400,7 +400,7 @@ internal sealed class WordsPageView : ScrollViewer
             catch (TakeStoreException error)
             {
                 AppLog.Write($"history couldn't be read: {error.Message}");
-                historyProblem = "History couldn't be read just now. The log says why.";
+                historyProblem = "Impossible de lire l’historique pour le moment. Le journal indique pourquoi.";
                 takes = [];
             }
         }
@@ -412,7 +412,7 @@ internal sealed class WordsPageView : ScrollViewer
         // Without these lines a take missing from history, or a delete that did nothing, has no explanation anywhere.
         if (store is null)
         {
-            searchFootnote.Text = "History can't be saved on this PC right now. Takes still paste; the log says why.";
+            searchFootnote.Text = "L’historique ne peut pas être enregistré sur ce PC pour le moment. Les dictées sont quand même collées ; le journal indique pourquoi.";
             searchFootnote.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.Danger);
         }
         else if (historyProblem is not null)
@@ -422,7 +422,7 @@ internal sealed class WordsPageView : ScrollViewer
         }
         else
         {
-            searchFootnote.Text = "Type to filter your takes; press Enter to ask a model across them.";
+            searchFootnote.Text = "Tapez pour filtrer vos dictées ; appuyez sur Entrée pour interroger un modèle sur elles.";
             searchFootnote.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.TextSecondary);
         }
         RenderTakes();
@@ -433,7 +433,7 @@ internal sealed class WordsPageView : ScrollViewer
         takesArea.Children.Clear();
         if (takes.Count == 0)
         {
-            var empty = Ui.Text(query.Length == 0 ? "Your dictations will land here, with the app each one went to." : "No matching takes. Press Enter to ask anyway.",
+            var empty = Ui.Text(query.Length == 0 ? "Vos dictées apparaîtront ici, avec l’application où chacune est allée." : "Aucune dictée ne correspond. Appuyez sur Entrée pour poser la question quand même.",
                 SettingsLook.RowTitleSize, SettingsLook.TextSecondary);
             empty.HorizontalAlignment = HorizontalAlignment.Center;
             empty.Margin = new Thickness(0, 14, 0, 14);
@@ -444,7 +444,7 @@ internal sealed class WordsPageView : ScrollViewer
         foreach (var dayGroup in WordsPageSentences.GroupedByDay(takes))
         {
             var header = new DockPanel { Margin = new Thickness(2, 22, 2, 8) };
-            var count = Ui.Text(WordsPageSentences.Plural(dayGroup.Takes.Count, "take"), SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
+            var count = Ui.Text(WordsPageSentences.Plural(dayGroup.Takes.Count, "dictée"), SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
             DockPanel.SetDock(count, Dock.Right);
             header.Children.Add(count);
             header.Children.Add(Ui.Text(dayGroup.Title, SettingsLook.SectionTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false));
@@ -482,14 +482,14 @@ internal sealed class WordsPageView : ScrollViewer
         {
             var pin = Ui.Text("", 10, SettingsLook.Accent, wrap: false);
             pin.FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-            pin.ToolTip = "Pinned";
+            pin.ToolTip = "Épinglée";
             pin.Margin = new Thickness(0, 0, 8, 0);
             pin.VerticalAlignment = VerticalAlignment.Center;
             extras.Children.Add(pin);
         }
         if (take.Mode == TakeMode.Edit)
         {
-            var tag = Ui.Tag("Hey Clicky");
+            var tag = Ui.Tag("Modification");
             tag.Margin = new Thickness(0, 0, 8, 0);
             extras.Children.Add(tag);
         }
@@ -500,17 +500,17 @@ internal sealed class WordsPageView : ScrollViewer
             failure.Margin = new Thickness(0, 0, 8, 0);
             failure.VerticalAlignment = VerticalAlignment.Center;
             extras.Children.Add(failure);
-            if (canRetry) extras.Children.Add(SmallButton("Retry", () => _ = services.History.RetryAsync(take.Id), "Hear the saved recording again"));
-            extras.Children.Add(SmallButton("Delete", () => Delete(take), "Delete this take", WpfUi.ControlAppearance.Danger));
+            if (canRetry) extras.Children.Add(SmallButton("Réessayer", () => _ = services.History.RetryAsync(take.Id), "Retranscrire l’enregistrement sauvegardé"));
+            extras.Children.Add(SmallButton("Supprimer", () => Delete(take), "Supprimer cette dictée", WpfUi.ControlAppearance.Danger));
         }
         else if (isSelected)
         {
-            extras.Children.Add(SmallButton("Details…", () => Open(take), "Open the take to edit, pin, paste again or delete it"));
-            extras.Children.Add(SmallButton("Copy", () => Copy(take), "Copy the take"));
+            extras.Children.Add(SmallButton("Détails…", () => Open(take), "Ouvrir la dictée pour la modifier, l’épingler, la recoller ou la supprimer"));
+            extras.Children.Add(SmallButton("Copier", () => Copy(take), "Copier la dictée"));
         }
         else if (revisedTakeIds.Contains(take.Id))
         {
-            extras.Children.Add(Ui.Text("Edited", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
+            extras.Children.Add(Ui.Text("Modifiée", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
         }
         Grid.SetColumn(extras, 2);
         grid.Children.Add(extras);
@@ -535,16 +535,16 @@ internal sealed class WordsPageView : ScrollViewer
         {
             if (arguments.ClickCount == 2) { Open(take); arguments.Handled = true; }
         };
-        row.ToolTip = $"{(take.Mode == TakeMode.Edit ? "Hey Clicky edit" : "Dictation")} into {take.AppName ?? "an unknown app"}. Double-click to open.";
+        row.ToolTip = $"{(take.Mode == TakeMode.Edit ? "Modification vocale" : "Dictée")} dans {take.AppName ?? "une application inconnue"}. Double-cliquez pour l’ouvrir.";
         var menu = new ContextMenu();
-        menu.Items.Add(MenuItem("Copy", () => Copy(take), take.DisplayText.Length > 0));
-        menu.Items.Add(MenuItem("Details…", () => Open(take)));
-        if (take.Status == TakeStatus.Failed && canRetry) menu.Items.Add(MenuItem("Retry", () => _ = services.History.RetryAsync(take.Id)));
+        menu.Items.Add(MenuItem("Copier", () => Copy(take), take.DisplayText.Length > 0));
+        menu.Items.Add(MenuItem("Détails…", () => Open(take)));
+        if (take.Status == TakeStatus.Failed && canRetry) menu.Items.Add(MenuItem("Réessayer", () => _ = services.History.RetryAsync(take.Id)));
         menu.Items.Add(new Separator());
-        menu.Items.Add(MenuItem("Delete", () => Delete(take)));
+        menu.Items.Add(MenuItem("Supprimer", () => Delete(take)));
         row.ContextMenu = menu;
         Ui.AutomationProperties(row, take.DisplayText.Length == 0 ? WordsPageSentences.FailureLine(take) : take.DisplayText,
-            $"{take.AppName ?? "Unknown app"}, {take.CreatedAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)}");
+            $"{take.AppName ?? "Application inconnue"}, {take.CreatedAt.LocalDateTime.ToString("t", CultureInfo.CurrentCulture)}");
         return row;
     }
 
@@ -579,7 +579,7 @@ internal sealed class WordsPageView : ScrollViewer
     {
         if (!HistoryWrite("delete", take.Id, () => services.TakeStore?.Delete(take.Id)))
         {
-            historyProblem = "Couldn't delete that take. The log says why.";
+            historyProblem = "Impossible de supprimer cette dictée. Le journal indique pourquoi.";
         }
         if (selectedTakeId == take.Id) selectedTakeId = null;
         services.History.HistoryDidChange();
@@ -613,18 +613,18 @@ internal static class TakeDetailSheet
 {
     public static void Show(Window owner, MainWindowServices services, AppIconCache icons, TakeRecord take)
     {
-        var sheet = new SheetWindow(owner, services.Settings, take.AppName ?? "Take", 580);
+        var sheet = new SheetWindow(owner, services.Settings, take.AppName ?? "Dictée", 580);
         var header = Ui.HStack(10, AppIconView.Make(icons, take.AppProcessName, 24),
-            Ui.VStack(2, Ui.Text(take.AppName ?? "Take", 14, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false),
+            Ui.VStack(2, Ui.Text(take.AppName ?? "Dictée", 14, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false),
                 Ui.Text(WordsPageSentences.TakeDetailLine(take), SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
         var editor = new WpfUi.TextBox { Text = take.DisplayText, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 140, VerticalContentAlignment = VerticalAlignment.Top };
         var body = new StackPanel();
         body.Children.Add(Ui.Card(header));
-        body.Children.Add(SettingsFormView.SectionHeader("Written"));
+        body.Children.Add(SettingsFormView.SectionHeader("Texte écrit"));
         body.Children.Add(editor);
         if (take.RawText != take.FormattedText && take.RawText.Length > 0)
         {
-            body.Children.Add(SettingsFormView.SectionHeader("What you said"));
+            body.Children.Add(SettingsFormView.SectionHeader("Ce que vous avez dit"));
             body.Children.Add(Ui.Card(Ui.Text(take.RawText, SettingsLook.RowTitleSize, SettingsLook.TextSecondary)));
         }
         if (take.FailureReason is { } failureReason)
@@ -634,14 +634,14 @@ internal static class TakeDetailSheet
             body.Children.Add(failure);
         }
         sheet.SetBody(body);
-        sheet.AddFooterButton("Copy", () => services.Clipboard.SetText(editor.Text), alignLeft: true);
-        sheet.AddFooterButton(take.Pinned ? "Unpin" : "Pin", () =>
+        sheet.AddFooterButton("Copier", () => services.Clipboard.SetText(editor.Text), alignLeft: true);
+        sheet.AddFooterButton(take.Pinned ? "Désépingler" : "Épingler", () =>
         {
             WordsPageView.HistoryWrite(take.Pinned ? "unpin" : "pin", take.Id, () => services.TakeStore?.SetPinned(!take.Pinned, take.Id));
             services.History.HistoryDidChange();
             sheet.Close();
         }, alignLeft: true);
-        var pasteAgain = sheet.AddFooterButton("Paste Again", () =>
+        var pasteAgain = sheet.AddFooterButton("Coller à nouveau", () =>
         {
             var textToPaste = editor.Text;
             sheet.Close();
@@ -655,15 +655,15 @@ internal static class TakeDetailSheet
             };
             timer.Start();
         }, alignLeft: true);
-        pasteAgain.ToolTip = "Minimizes OpenClicky, then pastes into the app behind it";
-        sheet.AddFooterButton("Delete", () =>
+        pasteAgain.ToolTip = "Réduit PleyCompanion, puis colle dans l’application située derrière";
+        sheet.AddFooterButton("Supprimer", () =>
         {
             WordsPageView.HistoryWrite("delete", take.Id, () => services.TakeStore?.Delete(take.Id));
             services.History.HistoryDidChange();
             sheet.Close();
         }, alignLeft: true, appearance: WpfUi.ControlAppearance.Danger);
-        sheet.AddFooterButton("Close", sheet.Close, isCancel: true);
-        var save = sheet.AddFooterButton("Save Edit", () =>
+        sheet.AddFooterButton("Fermer", sheet.Close, isCancel: true);
+        var save = sheet.AddFooterButton("Enregistrer la modification", () =>
         {
             WordsPageView.HistoryWrite("save edit", take.Id, () => services.TakeStore?.Revise(take.Id, editor.Text, "history"));
             services.History.HistoryDidChange();

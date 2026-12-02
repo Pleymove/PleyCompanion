@@ -149,7 +149,7 @@ public static class CalendarSchedule
     {
         culture ??= CultureInfo.CurrentCulture;
         var dayEnd = DayEnd(dayStart, zone);
-        if (item.IsAllDay || (item.Start <= dayStart && item.End >= dayEnd)) return "All day";
+        if (item.IsAllDay || (item.Start <= dayStart && item.End >= dayEnd)) return "Toute la journée";
         string Format(DateTimeOffset moment) => TimeZoneInfo.ConvertTime(moment, zone).ToString(culture.DateTimeFormat.ShortTimePattern, culture);
         if (item.End <= item.Start) return Format(item.Start);
         return $"{Format(item.Start)} – {Format(item.End)}";

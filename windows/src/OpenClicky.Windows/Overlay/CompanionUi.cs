@@ -21,7 +21,7 @@
 //   - pointAt: map the screenshot point (CompanionScreenCapture.GlobalPoint), drop points on system prompts
 //     (SystemPromptGuard), then OverlayModel.PointAt(pixels, capture.DisplayFrame, label).
 //   - Island events: ComposerSubmitted → submitTypedRequest; ExplainRequested → (wired here) ;
-//     SettingsRequested → the main window's page; QuitRequested → quitWithFarewell (IslandCompanionModel.ShowGoodbye);
+//     SettingsRequested → the main window's page; QuitRequested → CompanionManager.Quit (at once, no goodbye line);
 //     StopSpeakingRequested → interruptCurrentAnswer; EngineSetupRequested → NotchVoiceDestination.openSetup;
 //     Permission* → PermissionPromptController (Grant opens ms-settings:privacy-microphone, Later = Dismiss,
 //     its CurrentPrompt → IslandCompanionModel.PermissionPrompt); ConnectAnswered → AppConnectPromptController

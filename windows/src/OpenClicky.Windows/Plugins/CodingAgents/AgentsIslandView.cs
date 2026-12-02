@@ -83,8 +83,8 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
         var rows = AgentRow.For(Sessions.Sessions, DateTimeOffset.Now);
         if (rows.Count == 0)
         {
-            sessionsColumn.Children.Add(IslandUi.Text("nothing running", 13, DS.HUD.TextBrush));
-            var hint = IslandUi.Text("start claude or codex in a terminal and it shows up here", 11, DS.HUD.Text3Brush, wrapping: TextWrapping.Wrap);
+            sessionsColumn.Children.Add(IslandUi.Text("Aucun agent en cours", 13, DS.HUD.TextBrush));
+            var hint = IslandUi.Text("Lancez Claude ou Codex dans un terminal : la session apparaîtra ici", 11, DS.HUD.Text3Brush, wrapping: TextWrapping.Wrap);
             hint.MaxHeight = 30;
             sessionsColumn.Children.Add(hint);
             return;
@@ -131,8 +131,8 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
 
     private static FrameworkElement? LimitsView(ClaudeUsageState state) => state switch
     {
-        ClaudeUsageState.SignInNeeded => LimitsNote("sign in to claude to see limits"),
-        ClaudeUsageState.CredentialsRefused => LimitsNote("can't read claude's sign-in to see limits"),
+        ClaudeUsageState.SignInNeeded => LimitsNote("Connectez-vous à Claude pour voir les limites"),
+        ClaudeUsageState.CredentialsRefused => LimitsNote("Impossible de lire la connexion à Claude pour voir les limites"),
         ClaudeUsageState.Figures figures => UsageRings(figures.Usage, figures.IsStale),
         _ => null,
     };
@@ -149,7 +149,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
     {
         var rings = new StackPanel { Orientation = Orientation.Horizontal, Opacity = isStale ? 0.5 : 1 };
         rings.Children.Add(UsageRing("5 h", usage.FiveHour));
-        var sevenDay = UsageRing("7 d", usage.SevenDay);
+        var sevenDay = UsageRing("7 j", usage.SevenDay);
         sevenDay.Margin = new Thickness(10, 0, 0, 0);
         rings.Children.Add(sevenDay);
         return rings;
@@ -185,7 +185,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
         var reset = IslandUi.Text(ClaudeUsagePolicy.ResetText(window.ResetsAt, DateTimeOffset.Now), 9, DS.HUD.Text3Brush, trimming: TextTrimming.CharacterEllipsis);
         reset.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(reset);
-        AutomationProperties.SetName(stack, $"{label} window {SystemStatsFormatter.Percent(window.Fraction)} used");
+        AutomationProperties.SetName(stack, $"Fenêtre de {label} : {SystemStatsFormatter.Percent(window.Fraction)} utilisés");
         return stack;
     }
 }

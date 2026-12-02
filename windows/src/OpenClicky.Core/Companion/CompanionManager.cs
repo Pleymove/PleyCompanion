@@ -184,8 +184,10 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
             windowsSentence: line => Speech.RecordedVoice.WindowsSentence(line,
                 Speech.RecordedVoice.DictateKeySpoken(DictationSettings.DictationKey),
                 global::OpenClicky.Core.Shortcuts.DictationHotkeys.TalkKeysSpoken(DictationSettings.DictationKey)),
-            renderSentence: (sentence, cancellationToken) => systemVoice.AudioAsync(sentence, cancellationToken: cancellationToken),
-            dictationKey: () => DictationSettings.DictationKey);
+            renderSentence: RenderRecordedVoiceSentenceAsync,
+            dictationKey: () => DictationSettings.DictationKey,
+            // The recordings are English: in any other language the tours speak French (TourVoiceLines) with the local voice.
+            spokenInstead: line => ReplyLanguage.CurrentCode == "en" ? null : TourVoiceLines.French(line, DictationSettings.DictationKey));
         BuddyDictationManager = new BuddyDictationManager(
             BuddyTranscriptionProviderFactory.MakeDefaultProvider(services.OfflineSpeech),
             services.MainThread, services.CreateAudioCapture, services.MicrophonePermission);
@@ -245,11 +247,11 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
             IslandSettingsDestination.Account => DictationSettingsPage.Account,
             _ => DictationSettingsPage.General,
         });
-        Island.QuitRequested += QuitWithFarewell;
+        Island.QuitRequested += Quit;
         Island.TogglePointerRequested += () => SetClickyCursorEnabled(!IsClickyCursorEnabled);
         Island.MarkAreaRequested += () => ScreenMarker.Shared.Begin();
         ScreenMarker.Shared.Marked += _ => services.MainThread.Post(() =>
-            ShowAskCaption("Marked. Now ask about it: hold the talk key, or type your question.", 6));
+            ShowAskCaption($"Zone marquée. Posez votre question : maintenez {TalkKeysCaption} ou écrivez-la.", 6));
         Island.StopSpeakingRequested += StopSpeaking;
         Island.StopAskRequested += () => StopAskLane("the island");
         Island.EngineSetupRequested += () => ShowSettings(IslandVoiceDestination.SetupPage(DictationSettings.Engine,
@@ -376,6 +378,26 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
     public void ReplayWelcomeTour() => FirstRunTour.Replay();
 
     public bool IsWelcomeTourDone => FirstRunTour.IsFinished;
+
+    /// <summary>A sentence RecordedVoice says itself (a tour line in French, or the Windows wording of a key line):
+    /// Estelle when she is installed and the app speaks French, otherwise this PC's voice, which also takes over if Estelle fails.</summary>
+    private async Task<byte[]> RenderRecordedVoiceSentenceAsync(string sentence, CancellationToken cancellationToken)
+    {
+        var languageCode = ReplyLanguage.CurrentCode;
+        if (languageCode == "fr"
+            && VoiceModelRuntime.Shared?.FindVoice(SpeechVoiceChoice.Pocket) as PocketVoice is { IsModelInstalled: true } pocket)
+        {
+            try
+            {
+                return await pocket.AudioAsync(sentence, languageCode, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                AppLog.Write($"recorded voice: Estelle failed ({error.GetType().Name}), this PC's voice says the line");
+            }
+        }
+        return await systemVoice.AudioAsync(sentence, cancellationToken: cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Whether the person has been through onboarding at least once.</summary>
     public bool HasCompletedOnboarding
@@ -520,6 +542,18 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         if (ConnectorsAreEnabled) StartAppConnectPrompts();
         // Keep the Realtime voice session warm so talking is instant.
         if (AllPermissionsGranted) WarmUpRealtimeVoice();
+        // A brand-new profile meets the welcome tour once, a moment after the island is up (0.14).
+        if (FirstRunTourController.ShouldStartOnLaunch(OpenClickyConfiguration.StartedWithNewProfile, FirstRunTour.IsFinished,
+                isAutomatedRun: FirstRunTourController.IsAutomatedRun(Environment.GetEnvironmentVariable)))
+        {
+            _ = StartWelcomeTourSoonAsync();
+        }
+    }
+
+    private async Task StartWelcomeTourSoonAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        services.MainThread.Post(FirstRunTour.StartForNewProfile);
     }
 
     private void OnCredentialsChanged() => services.MainThread.Post(() =>

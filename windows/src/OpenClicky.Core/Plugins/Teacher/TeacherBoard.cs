@@ -84,7 +84,7 @@ public sealed class TeacherBoard
         var drawingBounds = TeacherSketchLayout.DrawingBoundsOf(sketch);
         var (placement, displayFrame, scale) = Place(drawingBounds.Width / Math.Max(drawingBounds.Height, 1), capture);
         var frame = placement.FrameInPixels(displayFrame, scale);
-        var lesson = new TeacherLesson(title.Length == 0 ? "drawing" : title, sketch, null, placement.Style, DateTimeOffset.UtcNow);
+        var lesson = new TeacherLesson(title.Length == 0 ? "dessin" : title, sketch, null, placement.Style, DateTimeOffset.UtcNow);
         AppLog.Write($"teacher: drawing ({sketch.Strokes.Count} strokes, {placement.Style}) at {frame.Width}×{frame.Height} ({frame.Left}, {frame.Top})");
         Present(lesson, frame, scale);
         PointAtLabels(sketch, frame, scale, placement.Style, lesson, displayFrame);
@@ -103,7 +103,7 @@ public sealed class TeacherBoard
         var aspectRatio = Math.Max(picture.PixelWidth, 1) / (Math.Max(picture.PixelHeight, 1) * 1.18);
         var (placement, displayFrame, scale) = Place(aspectRatio, capture);
         var frame = placement.FrameInPixels(displayFrame, scale);
-        var lesson = new TeacherLesson(picture.Caption.Length == 0 ? "picture" : picture.Caption, null, picture, TeacherBoardStyle.Paper, DateTimeOffset.UtcNow);
+        var lesson = new TeacherLesson(picture.Caption.Length == 0 ? "image" : picture.Caption, null, picture, TeacherBoardStyle.Paper, DateTimeOffset.UtcNow);
         AppLog.Write($"teacher: showing a picture from {picture.Credit}");
         StopPointingAtLabels();
         Present(lesson, frame, scale);

@@ -20,8 +20,8 @@ public static class CodingAgentsPlugin
 {
     /// <summary>Up to three session rows on the left, Claude's plan-limit rings on the right.</summary>
     public static IslandComponent Component { get; } = new(
-        IslandPluginRegistry.AgentsId, "Coding agents", "", 76, IsPlugin: true,
-        SettingsDetail: "Follows Claude Code and Codex sessions on this PC from their own logs, and reads Claude Code's sign-in on this PC for the plan limits.");
+        IslandPluginRegistry.AgentsId, "Agents de code", "", 76, IsPlugin: true,
+        SettingsDetail: "Suit les sessions Claude Code et Codex de ce PC à partir de leurs propres journaux, et lit la connexion de Claude Code sur ce PC pour les limites de l’abonnement.");
 }
 
 public enum AgentKind
@@ -50,24 +50,24 @@ public abstract record AgentActivity
     public string Line => this switch
     {
         Tool tool => ToolLine(tool.Name, tool.Detail),
-        Thinking => "thinking",
-        Writing => "writing",
-        Waiting => "waiting",
-        _ => "done",
+        Thinking => "réfléchit",
+        Writing => "écrit",
+        Waiting => "attend",
+        _ => "terminé",
     };
 
     private static string ToolLine(string name, string? detail)
     {
         var verb = name.ToLowerInvariant() switch
         {
-            "edit" or "write" or "multiedit" or "notebookedit" or "apply_patch" => "editing",
-            "read" => "reading",
-            "bash" or "shell" or "exec" or "exec_command" or "shell_command" or "powershell" => "running:",
-            "grep" or "glob" => "searching",
-            "webfetch" or "websearch" => "browsing",
+            "edit" or "write" or "multiedit" or "notebookedit" or "apply_patch" => "modifie",
+            "read" => "lit",
+            "bash" or "shell" or "exec" or "exec_command" or "shell_command" or "powershell" => "exécute :",
+            "grep" or "glob" => "cherche",
+            "webfetch" or "websearch" => "navigue",
             var other => other,
         };
-        if (string.IsNullOrEmpty(detail)) return verb == "running:" ? "running" : verb;
+        if (string.IsNullOrEmpty(detail)) return verb == "exécute :" ? "exécute" : verb;
         return verb + " " + detail;
     }
 }
@@ -471,10 +471,10 @@ public sealed record AgentRow(string Id, string Agent, string Project, string Li
             else
             {
                 var minutes = Math.Max(0, (int)((now - session.LastEventAt).TotalSeconds / 60));
-                line = minutes == 0 ? "done just now" : $"done {minutes} min ago";
+                line = minutes == 0 ? "terminé à l’instant" : $"terminé il y a {minutes} min";
             }
             return new AgentRow(session.Id, session.Agent.DisplayName(), session.Project, line, isLive);
         }).ToList();
 
-    public static string? OverflowText(int count) => count > MaximumRows ? $"+{count - MaximumRows} more" : null;
+    public static string? OverflowText(int count) => count > MaximumRows ? $"+{count - MaximumRows} de plus" : null;
 }

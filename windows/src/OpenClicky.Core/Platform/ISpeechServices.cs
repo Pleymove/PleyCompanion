@@ -91,5 +91,5 @@ public interface ISystemVoice
 
 public sealed class SystemVoiceException(string message, Exception? inner = null) : Exception(message, inner)
 {
-    public const string NothingRenderedSentence = "this pc's voice didn't say anything";
+    public const string NothingRenderedSentence = "La voix de ce PC n’a rien dit.";
 }

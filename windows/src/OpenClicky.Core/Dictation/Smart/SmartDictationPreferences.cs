@@ -146,7 +146,7 @@ public sealed class SmartDictationStore
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             AppLog.Write($"smart dictation: {FileName} unreadable ({error.GetType().Name}); defaults used");
-            return (SmartDictationPreferences.Default, $"{FileName} est illisible : réglages par défaut utilisés. Corrige-le ou enregistre de nouveaux réglages.");
+            return (SmartDictationPreferences.Default, $"{FileName} est illisible : réglages par défaut utilisés. Corrigez-le ou enregistrez de nouveaux réglages.");
         }
     }
 

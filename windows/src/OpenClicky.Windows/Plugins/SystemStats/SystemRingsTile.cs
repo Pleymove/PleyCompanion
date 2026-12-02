@@ -25,8 +25,8 @@ internal sealed class SystemRingsTile : Border, IIslandContent
     private static readonly Color CpuColor = PleyIslandPalette.Good;
     private static readonly Color MemoryColor = PleyIslandPalette.Accent;
 
-    private readonly RingGauge cpu = new("CPU", CpuColor);
-    private readonly RingGauge memory = new("Memory", MemoryColor);
+    private readonly RingGauge cpu = new("Processeur", CpuColor);
+    private readonly RingGauge memory = new("Mémoire", MemoryColor);
 
     public SystemRingsTile()
     {

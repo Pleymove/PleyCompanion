@@ -73,7 +73,7 @@ internal sealed class ExtensionsWindow : Window
         brand.Children.Add(Text(" / ", 14, "Pley.Border"));
         brand.Children.Add(Text("extensions", 14, "Pley.Text", FontWeights.SemiBold));
         titles.Children.Add(brand);
-        titles.Children.Add(Caption("Ce que PleyCompanion ajoute à Alt + Espace et aux routines. Rien n’est téléchargé : une extension locale est un simple fichier que tu ajoutes toi-même."));
+        titles.Children.Add(Caption("Ce que PleyCompanion ajoute à Alt + Espace et aux routines. Rien n’est téléchargé : une extension locale est un simple fichier que vous ajoutez vous-même."));
         ((TextBlock)titles.Children[1]).TextWrapping = TextWrapping.Wrap;
         header.Children.Add(titles);
         var close = QuietButton(Glyph("", 12), "Fermer");
@@ -281,7 +281,7 @@ internal sealed class ExtensionsWindow : Window
             }
             if (host.Extensions.All(e => e.IsBuiltIn))
             {
-                var empty = Caption("Aucune extension locale. Ajoute un dossier contenant un extension.json (voir le guide des extensions).");
+                var empty = Caption("Aucune extension locale. Ajoutez un dossier contenant un fichier extension.json (voir le guide des extensions).");
                 empty.TextWrapping = TextWrapping.Wrap;
                 empty.Margin = new Thickness(10, 12, 4, 0);
                 list.Items.Add(new ListBoxItem { Content = empty, IsEnabled = false, Focusable = false });

@@ -41,7 +41,7 @@ public class NoAccountLayoutTests
     public void WithoutAnAccountOpenAIHearsOnlyOnYourKeyAndAssemblyAINever()
     {
         Assert.Null(DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.OpenClicky, hasOpenAIKey: true));
-        Assert.Equal("needs your openai key", DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.OpenClicky, hasOpenAIKey: false));
+        Assert.Equal("Ajoutez votre clé OpenAI", DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.OpenClicky, hasOpenAIKey: false));
         Assert.NotNull(DictationEngineResolver.WithoutAccountReason(DictationEngineChoice.AssemblyAI, hasOpenAIKey: true));
         Assert.DoesNotContain("OpenClicky", DictationEngineChoice.OpenClicky.SettingsTitle());
     }

@@ -20,14 +20,14 @@ public static class MicrophoneMenu
     public static string CurrentName(IMicrophoneDevices devices, string? preferredId)
     {
         if (preferredId is not null && devices.Find(preferredId) is { } device) return device.Name;
-        return $"automatic · {devices.EffectiveInputName(null) ?? "none found"}";
+        return $"automatique · {devices.EffectiveInputName(null) ?? "aucun trouvé"}";
     }
 
     /// <summary>Just the device's name, for a line with no room for more (MicrophoneMenu.deviceName).</summary>
     public static string DeviceName(IMicrophoneDevices devices, string? preferredId)
     {
         if (preferredId is not null && devices.Find(preferredId) is { } device) return device.Name;
-        return devices.EffectiveInputName(null) ?? "no microphone";
+        return devices.EffectiveInputName(null) ?? "aucun microphone";
     }
 
     /// <summary>Pops the menu up at the mouse; <paramref name="onChoose"/> gets the device id, or null for automatic.</summary>
@@ -36,7 +36,7 @@ public static class MicrophoneMenu
         var menu = new ContextMenu { Placement = PlacementMode.MousePoint, StaysOpen = false };
         var automatic = new MenuItem
         {
-            Header = $"Automatic ({devices.EffectiveInputName(null) ?? "none"})",
+            Header = $"Automatique ({devices.EffectiveInputName(null) ?? "aucun"})",
             IsCheckable = true,
             IsChecked = preferredId is null,
         };

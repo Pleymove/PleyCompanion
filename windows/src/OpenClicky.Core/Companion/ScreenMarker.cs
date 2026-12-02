@@ -29,7 +29,7 @@ public enum MarkerShortcut
 public static class MarkerShortcuts
 {
     public static IReadOnlyList<(MarkerShortcut Shortcut, string Title)> Choices { get; } =
-        [(MarkerShortcut.CtrlAltM, "Ctrl+Alt+M"), (MarkerShortcut.CtrlAltShiftM, "Ctrl+Alt+Shift+M"), (MarkerShortcut.Off, "None")];
+        [(MarkerShortcut.CtrlAltM, "Ctrl+Alt+M"), (MarkerShortcut.CtrlAltShiftM, "Ctrl+Alt+Shift+M"), (MarkerShortcut.Off, "Aucun")];
 
     /// <summary>shell.json's `markerShortcut` ("ctrlAltShiftM", "off"); Ctrl+Alt+M when unset.</summary>
     public static MarkerShortcut From(string? raw) => raw switch

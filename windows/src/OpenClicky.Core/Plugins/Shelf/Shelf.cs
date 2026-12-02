@@ -22,8 +22,8 @@ namespace OpenClicky.Core.Plugins.Shelf;
 public static class ShelfPlugin
 {
     public static IslandComponent Component { get; } = new(
-        IslandPluginRegistry.ShelfId, "Shelf", "", 84, IsPlugin: true,
-        SettingsDetail: "Drop files, text or links on the island to keep them handy. Drag a tile out, or click it to copy.");
+        IslandPluginRegistry.ShelfId, "Étagère", "", 84, IsPlugin: true,
+        SettingsDetail: "Déposez des fichiers, du texte ou des liens sur l’encoche pour les garder à portée de main. Faites glisser une vignette pour la sortir, ou cliquez dessus pour la copier.");
 }
 
 /// <summary>What a drop on the island turned out to be.</summary>

@@ -259,7 +259,7 @@ public static class TeacherPlugin
         board.QuestionHasLesson = true;
         var volume = output.Volume is { } level ? $"{level * 100:0}%" : "unknown";
         AppLog.Write($"teacher: writing the answer down (typed {questionWasTyped}, volume {volume}, muted {output.IsMuted})");
-        board.Show(note, "the answer", capture);
+        board.Show(note, "la réponse", capture);
     }
 
     /// <summary>Takes the lesson off the screen: the board, and a drawing on the drawing stage (DrawStageLesson).</summary>

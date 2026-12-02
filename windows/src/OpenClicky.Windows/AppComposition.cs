@@ -387,7 +387,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.OpenIslandRequested += companionUi.IslandWindows.OpenPanel;
         trayIcon.SettingsRequested += () => Companion.ShowSettings();
         trayIcon.ReplayWelcomeRequested += Companion.ReplayWelcomeTour;
-        trayIcon.QuitRequested += Companion.QuitWithFarewell;
+        trayIcon.QuitRequested += Companion.Quit;
         trayIcon.ScreenPauseRequested += paused => preferences.Set(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, paused);
         trayIcon.CheckForUpdatesRequested += () => ShowUpdates(checkNow: true);
         trayIcon.UpdateRequested += () => ShowUpdates(checkNow: false);

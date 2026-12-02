@@ -97,7 +97,7 @@ public class GuidedStepsControlTests
     [Fact]
     public void TheStepIndicatorSaysWhereTheGuideIsInFrench()
     {
-        Assert.Equal("Étape 2 · à toi de jouer · Échap pour arrêter", GuidedStepStatus.Waiting(2));
+        Assert.Equal("Étape 2 · à vous de jouer · Échap pour arrêter", GuidedStepStatus.Waiting(2));
         Assert.Equal("Étape 2 faite · je regarde l’écran…", GuidedStepStatus.Looking(2));
         Assert.Equal("Étape 3 · je regarde à nouveau…", GuidedStepStatus.LookingAgain(3));
     }

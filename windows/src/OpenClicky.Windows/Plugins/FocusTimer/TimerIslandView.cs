@@ -54,10 +54,10 @@ internal sealed class TimerIslandView : Grid, IIslandContent
 
         var bottom = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 10, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };
-        startPause = new IslandIconButton(PlayGlyph, 14, "start", Store.ToggleRunning, frameScale: 2.3);
+        startPause = new IslandIconButton(PlayGlyph, 14, "Démarrer", Store.ToggleRunning, frameScale: 2.3);
         startPause.Margin = new Thickness(0, 0, 6, 0);
         buttons.Children.Add(startPause);
-        reset = new IslandIconButton(ResetGlyph, 14, "reset", Store.ResetShownMode, frameScale: 2.3);
+        reset = new IslandIconButton(ResetGlyph, 14, "Réinitialiser", Store.ResetShownMode, frameScale: 2.3);
         buttons.Children.Add(reset);
         DockPanel.SetDock(buttons, Dock.Right);
         bottom.Children.Add(buttons);
@@ -94,12 +94,12 @@ internal sealed class TimerIslandView : Grid, IIslandContent
         time.Text = isFocus ? TimerFormatter.Countdown(Store.FocusRemaining) : TimerFormatter.Clock(Store.StopwatchElapsed);
         AutomationProperties.SetName(time, time.Text);
         phaseLine.Text = isFocus
-            ? Store.Cycle.Phase.Title() + (Store.Cycle.IsRunning ? "" : Store.Cycle.HasProgress ? " · paused" : "")
-            : Store.Stopwatch.IsRunning ? "Running" : Store.StopwatchElapsed > TimeSpan.Zero ? "Paused" : "Ready";
+            ? Store.Cycle.Phase.Title() + (Store.Cycle.IsRunning ? "" : Store.Cycle.HasProgress ? " · en pause" : "")
+            : Store.Stopwatch.IsRunning ? "En cours" : Store.StopwatchElapsed > TimeSpan.Zero ? "En pause" : "Prêt";
         var running = Store.IsShownModeRunning;
         startPause.Glyph = running ? PauseGlyph : PlayGlyph;
         startPause.IsActive = running;
-        startPause.SetToolTip(running ? "pause" : "start");
+        startPause.SetToolTip(running ? "Pause" : "Démarrer");
         reset.IsEnabled = Store.ShownModeHasProgress;
         RefreshRoundDots(isFocus);
     }
@@ -116,7 +116,7 @@ internal sealed class TimerIslandView : Grid, IIslandContent
             var opacity = index < done ? 0.85 : index == current ? 0.45 : 0.15;
             roundDots.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = DS.Brush(PleyIslandPalette.Text, opacity), Margin = new Thickness(index == 0 ? 0 : 5, 0, 0, 0) });
         }
-        AutomationProperties.SetName(roundDots, $"Round {Store.Cycle.RoundInSet} of {FocusCycle.RoundsPerLongBreak}");
+        AutomationProperties.SetName(roundDots, $"Séance {Store.Cycle.RoundInSet} sur {FocusCycle.RoundsPerLongBreak}");
     }
 
     public void Tick() { }
@@ -182,7 +182,7 @@ internal sealed class SegmentedSwitch : Border
                 var isSelected = index == value;
                 segments[index].Background = isSelected ? IslandDashUi.PillPressedBrush : Brushes.Transparent;
                 if (segments[index].Child is TextBlock label) label.Opacity = isSelected ? 1 : 0.6;
-                AutomationProperties.SetItemStatus(segments[index], isSelected ? "selected" : "");
+                AutomationProperties.SetItemStatus(segments[index], isSelected ? "sélectionné" : "");
             }
         }
     }

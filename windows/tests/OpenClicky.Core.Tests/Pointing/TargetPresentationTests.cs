@@ -20,7 +20,7 @@ public class TargetPresentationTests
         Assert.Null(plain.FrameRect);
 
         var wordless = TargetPresentation.Decide(" ", null, null, Screen, phraseIndex: 0);
-        Assert.Equal("C'est ici", wordless.BubbleText);
+        Assert.Equal("C’est ici", wordless.BubbleText);
         Assert.Equal("Juste là", TargetPresentation.Decide(null, null, null, Screen, phraseIndex: 1).BubbleText);
     }
 
@@ -30,7 +30,7 @@ public class TargetPresentationTests
         var sure = TargetPresentation.Decide(null, Button, PointingConfidence.High, Screen, scale: 1.5);
         Assert.Equal(TargetMark.Frame, sure.Mark);
         Assert.Equal(1, sure.Emphasis);
-        Assert.Equal("C'est ici", sure.BubbleText);
+        Assert.Equal("C’est ici", sure.BubbleText);
         Assert.Equal(new ScreenRect(94, 194, 92, 42), sure.FrameRect);
         Assert.True(sure.ShowsClickRipple);
     }
@@ -58,7 +58,7 @@ public class TargetPresentationTests
     {
         var guess = TargetPresentation.Decide("save button", Button, PointingConfidence.Low, Screen);
         Assert.Equal(TargetMark.Zone, guess.Mark);
-        Assert.Equal("Je pense que c'est ici", guess.BubbleText);
+        Assert.Equal("Je pense que c’est ici", guess.BubbleText);
         Assert.False(guess.ShowsClickRipple);
         Assert.Null(guess.FrameRect);
     }
@@ -100,7 +100,7 @@ public class TargetPresentationTests
         var zone = TargetPresentation.Decide(new PointingTarget(new ScreenPoint(300, 300), Screen, "Envoyer", ZoneRadius: 120), scale: 2);
         Assert.Equal(TargetMark.Zone, zone.Mark);
         Assert.Equal(60, zone.ZoneRadius);
-        Assert.Equal("Je pense que c'est ici", zone.BubbleText);
+        Assert.Equal("Je pense que c’est ici", zone.BubbleText);
         Assert.False(zone.ShowsClickRipple);
         Assert.Equal(TargetPresentation.DefaultZoneRadiusDips, TargetPresentation.Decide(null, null, PointingConfidence.Low, Screen).ZoneRadius);
         Assert.Equal(TargetPresentation.MaxZoneRadiusDips, TargetPresentation.Decide(new PointingTarget(new ScreenPoint(1, 1), Screen, ZoneRadius: 5000)).ZoneRadius);

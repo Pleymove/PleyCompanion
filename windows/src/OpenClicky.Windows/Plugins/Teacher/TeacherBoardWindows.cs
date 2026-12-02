@@ -58,30 +58,30 @@ internal sealed class TeacherBoardWindows(IScreens screens) : ITeacherBoardSurfa
 
     private static Window MakeBoardWindow()
     {
-        var window = new Window { Title = "OpenClicky lesson", Width = 1, Height = 1 };
+        var window = new Window { Title = "Leçon PleyCompanion", Width = 1, Height = 1 };
         FloatingWindowSupport.Configure(window, clickThrough: true);
         // The lesson's text is drawn by hand in a layered window: grayscale, as the other floating windows.
-        AutomationProperties.SetName(window, "Lesson on the board");
+        AutomationProperties.SetName(window, "Leçon au tableau");
         return window;
     }
 
     private static Window MakeCloseButtonWindow()
     {
-        var window = new Window { Title = "OpenClicky clear the board", Width = CloseButtonSize, Height = CloseButtonSize };
+        var window = new Window { Title = "Effacer le tableau PleyCompanion", Width = CloseButtonSize, Height = CloseButtonSize };
         FloatingWindowSupport.Configure(window, clickThrough: false);
         var glyph = IslandUi.Glyph(Icons.Close, 9, Brushes.White);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;
         var normal = DS.Brush(Colors.Black, 0.55);
         var hovered = DS.Brush(Colors.Black, 0.8);
-        var button = IslandUi.Clickable(glyph, () => TeacherPlugin.ClearBoard("close button"), "Clear the board (esc)", normal, new CornerRadius(11));
+        var button = IslandUi.Clickable(glyph, () => TeacherPlugin.ClearBoard("close button"), "Effacer le tableau (Échap)", normal, new CornerRadius(11));
         button.Width = 22;
         button.Height = 22;
         button.HorizontalAlignment = HorizontalAlignment.Center;
         button.VerticalAlignment = VerticalAlignment.Center;
         button.MouseEnter += (_, _) => button.Background = hovered;
         button.MouseLeave += (_, _) => button.Background = normal;
-        AutomationProperties.SetName(button, "Clear the board");
+        AutomationProperties.SetName(button, "Effacer le tableau");
         window.Content = button;
         return window;
     }

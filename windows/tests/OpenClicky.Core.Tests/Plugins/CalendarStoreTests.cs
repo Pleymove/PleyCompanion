@@ -130,10 +130,10 @@ public class CalendarStoreTests
         var dayStart = Date(2026, 10, 30);
         var english = new CultureInfo("en-NZ");
         var holiday = Event("Holiday", dayStart, Date(2026, 10, 31), isAllDay: true);
-        Assert.Equal("All day", CalendarSchedule.TimeText(holiday, dayStart, Zone, english));
+        Assert.Equal("Toute la journée", CalendarSchedule.TimeText(holiday, dayStart, Zone, english));
 
         var trip = Event("Trip", Date(2026, 10, 29, 18), Date(2026, 11, 1, 10));
-        Assert.Equal("All day", CalendarSchedule.TimeText(trip, dayStart, Zone, english));
+        Assert.Equal("Toute la journée", CalendarSchedule.TimeText(trip, dayStart, Zone, english));
 
         var review = Event("Review", Date(2026, 10, 30, 9, 30), Date(2026, 10, 30, 10));
         Assert.Equal("09:30 – 10:00", CalendarSchedule.TimeText(review, dayStart, Zone, new CultureInfo("en-GB")));

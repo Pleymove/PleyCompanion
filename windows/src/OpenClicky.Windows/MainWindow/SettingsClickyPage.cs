@@ -89,11 +89,11 @@ internal sealed partial class SettingsRowFactory
                 return CompanionToggle(item, query, () => companion.IsAgentModeEnabled, companion.SetAgentModeEnabled, nameof(ICompanionSettings.IsAgentModeEnabled));
             case "clicky.workspace":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, SettingsCatalog.DisplayPath(OpenClickyConfiguration.WorkspacePath), query,
-                    Ui.HStack(8, Ui.Button("Show in Explorer", () =>
+                    Ui.HStack(8, Ui.Button("Afficher dans l’Explorateur", () =>
                     {
                         Directory.CreateDirectory(OpenClickyConfiguration.WorkspacePath);
                         Ui.RevealInExplorer(OpenClickyConfiguration.WorkspacePath);
-                    }), Ui.Button("Change…", ChooseWorkspaceFolder)))), Changes.Shell);
+                    }), Ui.Button("Changer…", ChooseWorkspaceFolder)))), Changes.Shell);
             default:
                 return null;
         }
@@ -151,10 +151,10 @@ internal sealed partial class SettingsRowFactory
     {
         var field = new Wpf.Ui.Controls.TextBox
         {
-            Width = 190, Text = AssistantName.Cleaned(OpenClickyConfiguration.Settings.AssistantName) ?? "", PlaceholderText = AssistantName.Default,
+            Width = 190, Text = AssistantName.Cleaned(OpenClickyConfiguration.Settings.AssistantName) ?? "", PlaceholderText = AssistantName.SpokenDefault,
             MaxLength = AssistantName.MaximumLength, VerticalAlignment = VerticalAlignment.Center,
         };
-        Ui.AutomationProperties(field, "Assistant name");
+        Ui.AutomationProperties(field, "Nom de l’assistant");
         void Save()
         {
             var name = AssistantName.Cleaned(field.Text);
@@ -174,23 +174,23 @@ internal sealed partial class SettingsRowFactory
         var credentials = ProviderCredentials.Current();
         var available = credentials.AnswerSourcesInOrder;
         var picked = AnswerSources.FromRawValue(OpenClickyConfiguration.Settings.AnswerSource);
-        var options = new List<(string Id, string Title)> { ("auto", "Automatic") };
+        var options = new List<(string Id, string Title)> { ("auto", "Automatique") };
         options.AddRange(available.Select(source => (source.Id(), source.DisplayName())));
         // A pick that is no longer set up stays visible, so the menu does not jump.
-        if (picked is { } stale && !available.Contains(stale)) options.Add((stale.Id(), $"{stale.DisplayName()} (not set up)"));
+        if (picked is { } stale && !available.Contains(stale)) options.Add((stale.Id(), $"{stale.DisplayName()} (non configuré)"));
         var picker = Ui.Picker(options, picked?.Id() ?? "auto", choice =>
         {
             OpenClickyConfiguration.Update(shell => shell.AnswerSource = choice == "auto" ? null : choice);
             ShellSettingsRevision.NoteChanged();
         }, 220);
-        return Ui.Row(item.Title, $"Now: {AccountRows.NowAnswering(credentials)}", query, picker);
+        return Ui.Row(item.Title, $"Actuellement : {AccountRows.NowAnswering(credentials)}", query, picker);
     }
 
     private void ChooseWorkspaceFolder()
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog
         {
-            Title = "Choose the agents' workspace",
+            Title = "Choisir l’espace de travail des agents",
             InitialDirectory = Directory.Exists(OpenClickyConfiguration.WorkspacePath) ? OpenClickyConfiguration.WorkspacePath : OpenClickyPaths.HomeDirectory,
         };
         if (dialog.ShowDialog(actions.OwnerWindow) != true) return;
@@ -209,7 +209,7 @@ internal sealed partial class SettingsRowFactory
                 return new LiveContent(() =>
                 {
                     var currentCode = ReplyLanguage.CurrentCode;
-                    return Ui.Card(Ui.Row(item.Title, "Clicky speaks and listens in this. Dictation has its own, on the Dictation page.", query,
+                    return Ui.Card(Ui.Row(item.Title, "La langue dans laquelle l’assistant parle et écoute. La dictée a la sienne, sur la page Dictée.", query,
                         Ui.Picker(ReplyLanguage.ChoicesFor(Settings.Region, currentCode).Select(choice => (choice.Code, choice.Name)), currentCode, code =>
                         {
                             OpenClickyConfiguration.Update(shell => shell.Language = code);
@@ -253,7 +253,7 @@ internal sealed partial class SettingsRowFactory
                 {
                     var picked = Core.Actions.EmailApps.Named(OpenClickyConfiguration.Settings.EmailApp)?.RawValue() ?? "auto";
                     return Ui.Card(Ui.Row(item.Title, item.Detail, query,
-                        Ui.Picker(new[] { ("auto", "Automatic"), ("gmail", "Gmail"), ("outlook", "Outlook") }, picked, choice =>
+                        Ui.Picker(new[] { ("auto", "Automatique"), ("gmail", "Gmail"), ("outlook", "Outlook") }, picked, choice =>
                         {
                             OpenClickyConfiguration.Update(shell => shell.EmailApp = choice == "auto" ? null : choice);
                             ShellSettingsRevision.NoteChanged();
@@ -326,7 +326,7 @@ internal sealed partial class SettingsRowFactory
                         companion.RealtimeProviderChanged();
                     }, 170))), Changes.Shell);
             case "clicky.fastVoiceNeedsKey":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Add Key…", () => actions.ShowSettings(DictationSettingsPage.Account))));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Ajouter une clé…", () => actions.ShowSettings(DictationSettingsPage.Account))));
             default:
                 return null;
         }
@@ -342,7 +342,7 @@ internal sealed partial class SettingsRowFactory
         var voices = services.Services;
         var picker = voices.VoicePicker(Settings.Region);
         var stack = new StackPanel();
-        stack.Children.Add(Ui.Card(Ui.Row(item.Title, $"Now: {picker.NowSpeakingSentence}", query,
+        stack.Children.Add(Ui.Card(Ui.Row(item.Title, $"Actuellement : {picker.NowSpeakingSentence}", query,
             Ui.Picker(picker.Offered.Select(option => (option.Id, option.Title)), picker.PickedId, voiceId =>
             {
                 voices.PickVoice(voiceId);
@@ -355,10 +355,10 @@ internal sealed partial class SettingsRowFactory
         if (picker.HasMoreVoices)
         {
             var vendors = Settings.Region.OffersIndianOptions()
-                ? "OpenAI, ElevenLabs, Gemini, Google Cloud, Amazon Polly or Sarvam"
-                : "OpenAI, ElevenLabs, Gemini, Google Cloud or Amazon Polly";
-            stack.Children.Add(Ui.Card(Ui.Row("More voices", $"Add an {vendors} key under Clés API, and its voice shows up here.", query,
-                Ui.Button("Add a Key…", () => actions.ShowSettings(DictationSettingsPage.Account)))));
+                ? "OpenAI, ElevenLabs, Gemini, Google Cloud, Amazon Polly ou Sarvam"
+                : "OpenAI, ElevenLabs, Gemini, Google Cloud ou Amazon Polly";
+            stack.Children.Add(Ui.Card(Ui.Row("Plus de voix", $"Ajoutez une clé {vendors} dans Clés API, et sa voix apparaîtra ici.", query,
+                Ui.Button("Ajouter une clé…", () => actions.ShowSettings(DictationSettingsPage.Account)))));
         }
         return stack;
     }
@@ -375,13 +375,13 @@ internal sealed partial class SettingsRowFactory
             ShellSettingsRevision.NoteChanged();
             _ = services.Services.PreviewVoiceAsync("gemini");
         }, 200, maxWidth: 240);
-        var language = ReplyLanguage.EnglishName(ReplyLanguage.CurrentCode);
-        var detail = $"Gemini speaks {language} natively, without an English accent. Picking one says a line in it; the fast voice on Gemini uses it too.";
+        var language = ReplyLanguage.FrenchName(ReplyLanguage.CurrentCode);
+        var detail = $"Gemini parle {language} naturellement, sans accent anglais. Choisir une voix lui fait dire une phrase ; la voix rapide de Gemini l’utilise aussi.";
         if (ReplyLanguage.CurrentCode != "en" && SpeechVoiceChoices.FromStored(shell.SpeechVoice) != SpeechVoiceChoice.Gemini)
         {
-            detail += $" Pick “{SpeechVoiceChoice.Gemini.Title()}” above for {language} answers in it.";
+            detail += $" Choisissez « {SpeechVoiceChoice.Gemini.Title()} » ci-dessus pour des réponses en {language} avec cette voix.";
         }
-        return Ui.Card(Ui.Row("Gemini voice", detail, "", Ui.HStack(8, picker, Ui.Button("Preview", () => _ = services.Services.PreviewVoiceAsync("gemini")))));
+        return Ui.Card(Ui.Row("Voix Gemini", detail, "", Ui.HStack(8, picker, Ui.Button("Écouter", () => _ = services.Services.PreviewVoiceAsync("gemini")))));
     }
 
     /// <summary>This PC's voice: which one, a preview, and where Windows downloads the better ones.</summary>
@@ -404,11 +404,11 @@ internal sealed partial class SettingsRowFactory
             ShellSettingsRevision.NoteChanged();
             _ = PreviewSystemVoiceAsync(voiceId);
         }, 200, maxWidth: 240);
-        yield return Ui.Card(Ui.Row("This PC’s voice", installed.Count == 0 ? "No voice for this language is installed yet." : "Picking one says a line in it.", "",
-            Ui.HStack(8, picker, Ui.Button("Preview", () => _ = PreviewSystemVoiceAsync(OpenClickyConfiguration.Settings.MacVoiceIdentifier)))));
-        yield return Ui.Card(Ui.Row("Better voices",
-            "Windows downloads more natural voices once, then they run offline. Get Voices opens Settings › Time & language › Speech.", "",
-            Ui.Button("Get Voices…", () => Ui.OpenExternal("ms-settings:speech"))));
+        yield return Ui.Card(Ui.Row("Voix de ce PC", installed.Count == 0 ? "Aucune voix n’est encore installée pour cette langue." : "Choisir une voix lui fait dire une phrase.", "",
+            Ui.HStack(8, picker, Ui.Button("Écouter", () => _ = PreviewSystemVoiceAsync(OpenClickyConfiguration.Settings.MacVoiceIdentifier)))));
+        yield return Ui.Card(Ui.Row("Voix plus naturelles",
+            "Windows télécharge une fois des voix plus naturelles, qui fonctionnent ensuite hors ligne. « Obtenir des voix » ouvre Paramètres › Heure et langue › Voix.", "",
+            Ui.Button("Obtenir des voix…", () => Ui.OpenExternal("ms-settings:speech"))));
     }
 
     private async Task PreviewSystemVoiceAsync(string? voiceId)

@@ -277,10 +277,10 @@ public sealed class WeatherStore : IDisposable
     /// <summary>The tile's words for a failure.</summary>
     public static string FailureMessage(Exception error) => error switch
     {
-        WeatherApiException { Kind: WeatherApiErrorKind.PlaceNotFound, PlaceName: var placeName } => $"Can't find “{placeName}”",
-        WeatherLocationException => "Can't find your location",
-        HttpRequestException when !System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() => "You're offline",
-        _ => "Weather unavailable",
+        WeatherApiException { Kind: WeatherApiErrorKind.PlaceNotFound, PlaceName: var placeName } => $"Lieu introuvable : « {placeName} »",
+        WeatherLocationException => "Position introuvable",
+        HttpRequestException when !System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable() => "Vous êtes hors ligne",
+        _ => "Météo indisponible",
     };
 
     private void SetState(WeatherTileState state)

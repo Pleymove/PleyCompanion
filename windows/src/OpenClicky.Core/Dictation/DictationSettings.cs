@@ -59,10 +59,10 @@ public static class DictationEngineChoices
     public static string DisplayName(this DictationEngineChoice choice) => choice switch
     {
         DictationEngineChoice.Moonshine => "Moonshine",
-        DictationEngineChoice.Offline => "Windows speech",
+        DictationEngineChoice.Offline => "Reconnaissance vocale Windows",
         DictationEngineChoice.Parakeet => "Parakeet",
         DictationEngineChoice.Sarvam => "Sarvam",
-        DictationEngineChoice.OpenClicky => "OpenClicky",
+        DictationEngineChoice.OpenClicky => "OpenAI",
         _ => "AssemblyAI",
     };
 
@@ -88,7 +88,7 @@ public static class DictationEngineChoices
     public static string ListenerName(this DictationEngineChoice choice) => choice switch
     {
         DictationEngineChoice.Offline => "windows",
-        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "this pc",
+        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "ce PC",
         DictationEngineChoice.Sarvam => "sarvam",
         DictationEngineChoice.OpenClicky => "openai",
         _ => "assemblyai",
@@ -97,71 +97,72 @@ public static class DictationEngineChoices
     /// <summary>The engine's name in Settings → Dictation's "Who hears you".</summary>
     public static string SettingsTitle(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Moonshine => "Moonshine, built in",
-        DictationEngineChoice.Offline => "Windows speech recognition",
-        DictationEngineChoice.Parakeet => "Parakeet, on this PC",
+        DictationEngineChoice.Moonshine => "Moonshine, intégré",
+        DictationEngineChoice.Offline => "Reconnaissance vocale Windows",
+        DictationEngineChoice.Parakeet => "Parakeet, sur ce PC",
         DictationEngineChoice.Sarvam => "Sarvam",
-        DictationEngineChoice.OpenClicky => "OpenAI, with your key",
-        _ => "AssemblyAI, via OpenClicky",
+        DictationEngineChoice.OpenClicky => "OpenAI, avec votre clé",
+        _ => "AssemblyAI (ancien service OpenClicky)",
     };
 
     /// <summary>The title of the "how to dictate" row on the Your words page.</summary>
     public static string HowToDictateTitle(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Offline => "Windows speech recognition",
-        DictationEngineChoice.Sarvam => "Sarvam hears you",
+        DictationEngineChoice.Offline => "Reconnaissance vocale Windows",
+        DictationEngineChoice.Sarvam => "Sarvam vous écoute",
         _ => choice.SettingsTitle(),
     };
 
     /// <summary>The tag beside the engine's name in Settings: where the audio goes.</summary>
     public static string AudioDestinationTag(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Offline => "May use Microsoft online",
-        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Private · offline",
-        DictationEngineChoice.Sarvam => "Audio goes to Sarvam",
-        DictationEngineChoice.OpenClicky => "Audio goes to OpenAI",
-        _ => "Audio goes to AssemblyAI",
+        DictationEngineChoice.Offline => "Peut passer par Microsoft en ligne",
+        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Privé · hors ligne",
+        DictationEngineChoice.Sarvam => "Audio envoyé à Sarvam",
+        DictationEngineChoice.OpenClicky => "Audio envoyé à OpenAI",
+        _ => "Audio envoyé à AssemblyAI",
     };
 
     /// <summary>Where a take's audio goes, as one sentence for the Your words page.</summary>
     public static string AudioDestinationSentence(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Offline => "Windows speech recognition hears you. With Windows’ online speech recognition on, it may use Microsoft’s online speech service.",
-        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Your voice stays on this PC.",
-        DictationEngineChoice.Sarvam => "Audio goes to Sarvam with your key.",
-        DictationEngineChoice.OpenClicky => "Audio goes to OpenAI with your key.",
-        _ => "Audio goes to AssemblyAI through the OpenClicky backend.",
+        DictationEngineChoice.Offline => "La reconnaissance vocale de Windows vous écoute. Si la reconnaissance vocale en ligne de Windows est activée, elle peut utiliser le service en ligne de Microsoft.",
+        DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Votre voix reste sur ce PC.",
+        DictationEngineChoice.Sarvam => "L’audio est envoyé à Sarvam avec votre clé.",
+        DictationEngineChoice.OpenClicky => "L’audio est envoyé à OpenAI avec votre clé.",
+        _ => "L’audio est envoyé à AssemblyAI par l’ancien serveur OpenClicky.",
     };
 
     /// <summary>What the engine does and what it needs, under its name in Settings.</summary>
     public static string SettingsDetail(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Moonshine => "A small model that comes with PleyCompanion. Works the moment it’s installed, and nothing leaves this PC. English only.",
-        DictationEngineChoice.Offline => "Windows’ own recogniser. No key, no account. When online speech recognition is on in Windows settings (privacy & security, speech), it may use Microsoft’s online speech service.",
+        DictationEngineChoice.Moonshine => "Un petit modèle fourni avec PleyCompanion. Il fonctionne dès l’installation et rien ne quitte ce PC. Anglais uniquement.",
+        DictationEngineChoice.Offline => "La reconnaissance vocale intégrée à Windows. Sans clé ni compte. Si la reconnaissance vocale en ligne est activée dans Paramètres › Confidentialité et sécurité › Voix, elle peut utiliser le service en ligne de Microsoft.",
         DictationEngineChoice.Parakeet => ParakeetFacts.IsRecommendedForThisPC
-            ? $"Far more accurate than Windows speech recognition, and nothing leaves this PC. English and 24 European languages. A {ParakeetFacts.DownloadSizeText} download."
-            : $"NVIDIA’s open model, offline. English and 24 European languages. A {ParakeetFacts.DownloadSizeText} download.",
-        DictationEngineChoice.Sarvam => "Saaras hears eleven Indian languages. Billed by Sarvam to your key.",
-        DictationEngineChoice.OpenClicky => "Whisper at OpenAI, billed by OpenAI to your own key.",
-        _ => "Words appear as you speak. Needs the OpenClicky backend.",
+            ? $"Bien plus précis que la reconnaissance vocale de Windows, et rien ne quitte ce PC. Anglais et 24 langues européennes. Téléchargement de {ParakeetFacts.DownloadSizeText}."
+            : $"Le modèle ouvert de NVIDIA, hors ligne. Anglais et 24 langues européennes. Téléchargement de {ParakeetFacts.DownloadSizeText}.",
+        DictationEngineChoice.Sarvam => "Saaras comprend onze langues indiennes. Facturé par Sarvam sur votre clé.",
+        DictationEngineChoice.OpenClicky => "Whisper chez OpenAI, facturé par OpenAI sur votre propre clé.",
+        _ => "Les mots apparaissent pendant que vous parlez. Nécessite l’ancien serveur OpenClicky, que PleyCompanion n’utilise pas.",
     };
 
     /// <summary>The short note on the right of the engine in Settings while it can't be used yet.</summary>
     public static string UnavailableBadge(this DictationEngineChoice choice) => choice switch
     {
-        DictationEngineChoice.Moonshine => "Not in this build",
+        DictationEngineChoice.Moonshine => "Absent de cette version",
         DictationEngineChoice.Offline => "",
-        DictationEngineChoice.Parakeet => "Not downloaded",
-        DictationEngineChoice.Sarvam => "Needs a key",
-        DictationEngineChoice.OpenClicky => "Needs account",
-        _ => "Needs backend",
+        DictationEngineChoice.Parakeet => "Non téléchargé",
+        DictationEngineChoice.Sarvam => "Clé requise",
+        DictationEngineChoice.OpenClicky => "Clé requise",
+        _ => "Indisponible",
     };
 
     /// <summary>The words the settings search finds the engine by, besides its title and detail.</summary>
     public static IReadOnlyList<string> SearchKeywords(this DictationEngineChoice choice)
     {
-        string[] common = ["engine", "provider", "transcription", "speech", "who hears you", choice.AudioDestinationTag()];
-        string[] onDeviceKeywords = choice.IsOnDevice() ? ["offline", "local", "private", "on device"] : ["cloud"];
+        string[] common = ["engine", "provider", "transcription", "speech", "who hears you", choice.AudioDestinationTag(),
+            "moteur", "fournisseur", "reconnaissance vocale", "qui vous écoute"];
+        string[] onDeviceKeywords = choice.IsOnDevice() ? ["offline", "local", "private", "on device", "hors ligne", "privé"] : ["cloud", "en ligne"];
         string[] own = choice switch
         {
             // Not "private" or "offline": it may use Microsoft's online speech service.
@@ -275,31 +276,31 @@ public sealed record DictationLanguage(string Code, string Name, string NativeNa
 {
     public string Id => Code;
 
-    public static DictationLanguage Auto { get; } = new("auto", "auto-detect", "auto-detect");
+    public static DictationLanguage Auto { get; } = new("auto", "Détection automatique", "Détection automatique");
 
     public static IReadOnlyList<DictationLanguage> Choices { get; } =
     [
         Auto,
-        new("en-IN", "English", "English"),
+        new("en-IN", "Anglais (Inde)", "English"),
         new("hi-IN", "Hindi", "हिन्दी"),
-        new("ta-IN", "Tamil", "தமிழ்"),
-        new("te-IN", "Telugu", "తెలుగు"),
+        new("ta-IN", "Tamoul", "தமிழ்"),
+        new("te-IN", "Télougou", "తెలుగు"),
         new("kn-IN", "Kannada", "ಕನ್ನಡ"),
         new("ml-IN", "Malayalam", "മലയാളം"),
         new("bn-IN", "Bengali", "বাংলা"),
         new("mr-IN", "Marathi", "मराठी"),
         new("gu-IN", "Gujarati", "ગુજરાતી"),
-        new("pa-IN", "Punjabi", "ਪੰਜਾਬੀ"),
+        new("pa-IN", "Pendjabi", "ਪੰਜਾਬੀ"),
         new("od-IN", "Odia", "ଓଡ଼ିଆ"),
         // Offered outside India (AppRegion): English as written there, and the European languages
         // the PC's recogniser, Parakeet and the online engines all hear.
-        new("en-US", "English (US)", "English (US)"),
-        new("en-GB", "English (UK)", "English (UK)"),
-        new("es-ES", "Spanish", "Español"),
-        new("fr-FR", "French", "Français"),
-        new("de-DE", "German", "Deutsch"),
-        new("it-IT", "Italian", "Italiano"),
-        new("pt-BR", "Portuguese", "Português"),
+        new("en-US", "Anglais (États-Unis)", "English (US)"),
+        new("en-GB", "Anglais (Royaume-Uni)", "English (UK)"),
+        new("es-ES", "Espagnol", "Español"),
+        new("fr-FR", "Français", "Français"),
+        new("de-DE", "Allemand", "Deutsch"),
+        new("it-IT", "Italien", "Italiano"),
+        new("pt-BR", "Portugais", "Português"),
     ];
 
     public static DictationLanguage Named(string? code) => Choices.FirstOrDefault(choice => choice.Code == code) ?? Auto;

@@ -44,16 +44,16 @@ public class AskLaneClickTests
     [Fact]
     public void AMissingLabelStillReadsWell()
     {
-        Assert.Equal("Clicked that.", AskLaneClick.SpokenSentence(ScreenClickResult.Clicked, AskLaneClick.Parse(new Dictionary<string, string> { ["x"] = "1", ["y"] = "2" })!.Label));
+        Assert.Equal("J’ai cliqué sur cet élément.", AskLaneClick.SpokenSentence(ScreenClickResult.Clicked, AskLaneClick.Parse(new Dictionary<string, string> { ["x"] = "1", ["y"] = "2" })!.Label));
     }
 
     [Fact]
     public void EachResultSaysWhatHappened()
     {
-        Assert.Equal("Clicked first result.", AskLaneClick.SpokenSentence(ScreenClickResult.FollowedLink, "first result"));
-        Assert.Equal("Opened second result in a new tab.", AskLaneClick.SpokenSentence(ScreenClickResult.OpenedLinkInNewTab, "second result"));
-        Assert.StartsWith("Play button is under the taskbar", AskLaneClick.SpokenSentence(ScreenClickResult.UnderTaskbar, "play button"));
-        Assert.Contains("administrator", AskLaneClick.SpokenSentence(ScreenClickResult.NotAllowed, "x"));
+        Assert.Equal("J’ai cliqué sur first result.", AskLaneClick.SpokenSentence(ScreenClickResult.FollowedLink, "first result"));
+        Assert.Equal("J’ai ouvert second result dans un nouvel onglet.", AskLaneClick.SpokenSentence(ScreenClickResult.OpenedLinkInNewTab, "second result"));
+        Assert.StartsWith("Play button est sous la barre des tâches", AskLaneClick.SpokenSentence(ScreenClickResult.UnderTaskbar, "play button"));
+        Assert.Contains("administrateur", AskLaneClick.SpokenSentence(ScreenClickResult.NotAllowed, "x"));
     }
 
     [Fact]

@@ -37,25 +37,25 @@ public readonly record struct OrbPhase(OrbPhaseKind Kind, string Message = "")
 /// separately; these are here so the demo and the views agree on them).</summary>
 public static class OrbPhaseTexts
 {
-    public const string MovingYourWords = "moving your words";
-    public const string FinishingYourEdit = "finishing your edit";
-    public const string MovedToTextBox = "moved to text box";
-    public const string MovedToTextBoxCleanedUpLocally = "moved to text box · cleaned up locally";
-    public const string RetryingYourRecording = "retrying your recording";
-    public const string DidNotCatchThat = "didn't catch that";
-    public const string NoTextBox = "click into a text box for your words";
-    public const string Listening = "listening…";
-    public const string SayYourEdit = "say your edit…";
-    public const string YourLastTake = "your last take";
-    public const string Rewriting = "rewriting…";
-    public const string TapReleaseToTranscribe = "tap / release to transcribe";
-    public const string SayYourEditThenLetGo = "say your edit, then let go";
+    public const string MovingYourWords = "Insertion de vos mots";
+    public const string FinishingYourEdit = "Finalisation de votre modification";
+    public const string MovedToTextBox = "Inséré dans la zone de texte";
+    public const string MovedToTextBoxCleanedUpLocally = "Inséré dans la zone de texte · mis au propre sur ce PC";
+    public const string RetryingYourRecording = "Nouvel essai avec votre enregistrement";
+    public const string DidNotCatchThat = "Je n’ai pas compris";
+    public const string NoTextBox = "Cliquez dans une zone de texte pour y mettre vos mots";
+    public const string Listening = "J’écoute…";
+    public const string SayYourEdit = "Dites votre modification…";
+    public const string YourLastTake = "Votre dernière dictée";
+    public const string Rewriting = "Réécriture…";
+    public const string TapReleaseToTranscribe = "Appuyez ou relâchez pour transcrire";
+    public const string SayYourEditThenLetGo = "Dites votre modification, puis relâchez";
 
     /// <summary>The resting hint ("tap / hold right Ctrl to talk").</summary>
-    public static string IdleHint(DictationHotkey dictationKey) => $"tap / hold {dictationKey.KeycapLabel()} to talk";
+    public static string IdleHint(DictationHotkey dictationKey) => $"Appuyez ou maintenez {dictationKey.KeycapLabel()} pour parler";
 
     /// <summary>The pill's tooltip.</summary>
-    public static string PillToolTip(DictationHotkey dictationKey) => $"tap or hold {dictationKey.KeycapLabel()} to talk · tap the orb to talk";
+    public static string PillToolTip(DictationHotkey dictationKey) => $"Appuyez ou maintenez {dictationKey.KeycapLabel()} pour parler · ou cliquez sur l’orbe";
 }
 
 public sealed partial class OrbModel : ObservableObject

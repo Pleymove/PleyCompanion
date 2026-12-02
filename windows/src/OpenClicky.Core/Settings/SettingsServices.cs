@@ -308,7 +308,7 @@ public sealed class DetachedDictationHistoryActions(TakeStore? takeStore, TakeAu
     }
 
     public Task<string> AskHistoryAsync(string question) =>
-        Task.FromResult("Asking across your takes needs the dictation controller, which this build doesn’t have yet.");
+        Task.FromResult("Interroger vos dictées demande le module de dictée, absent de cette version.");
 
     public void PasteLast() => AppLog.Write("dictation: paste last asked for (not wired in this build)");
 
@@ -407,7 +407,7 @@ public sealed class DetachedModelDownload(string downloadSizeText) : ObservableO
 
     public string DownloadSizeText { get; } = downloadSizeText;
 
-    public void Download() => State = ModelDownloadState.Failed("Downloads come with the speech engines, which this build doesn’t have yet.");
+    public void Download() => State = ModelDownloadState.Failed("Les téléchargements demandent les moteurs vocaux, absents de cette version.");
 
     public void CancelDownload() => State = ModelDownloadState.NotInstalled;
 
@@ -420,7 +420,7 @@ public sealed class DetachedModelDownload(string downloadSizeText) : ObservableO
 /// </summary>
 public sealed class DetachedSettingsServices(IProcessRunner? processes = null) : ISettingsServices
 {
-    public const string NotWiredSentence = "Testing comes with the answers module, which this build doesn’t have yet.";
+    public const string NotWiredSentence = "Le test demande le module de réponses, absent de cette version.";
 
     public IModelDownload Kokoro { get; } = new DetachedModelDownload("350 MB");
 
@@ -440,16 +440,16 @@ public sealed class DetachedSettingsServices(IProcessRunner? processes = null) :
 
     public static string VoiceTitle(string voiceId) => voiceId switch
     {
-        "automatic" => "Automatic",
-        "account" => "Free voice (ElevenLabs)",
+        "automatic" => "Automatique",
+        "account" => "Voix gratuite (ElevenLabs)",
         "openai" => "OpenAI",
-        "elevenlabs" => "ElevenLabs (your key)",
+        "elevenlabs" => "ElevenLabs (votre clé)",
         "google" => "Google Cloud",
         "gemini" => "Google Gemini",
         "polly" => "Amazon Polly",
         "sarvam" => "Sarvam",
-        "kokoro" => "Kokoro (on this PC)",
-        _ => "This PC",
+        "kokoro" => "Kokoro (sur ce PC)",
+        _ => "Ce PC",
     };
 
     private static readonly string[] AllVoiceIds = ["automatic", "account", "openai", "elevenlabs", "google", "gemini", "polly", "sarvam", "kokoro", "mac"];
@@ -487,22 +487,22 @@ public sealed class DetachedSettingsServices(IProcessRunner? processes = null) :
         string sentence;
         if (picked != "automatic" && picked != speaking)
         {
-            var standIn = speaking == "account" ? "the free voice" : "this PC’s voice";
-            sentence = picked == "kokoro" ? $"{standIn} until Kokoro is downloaded." : $"{standIn}: {VoiceTitle(picked)} needs its key under Clés API.";
+            var standIn = speaking == "account" ? "la voix gratuite" : "la voix de ce PC";
+            sentence = picked == "kokoro" ? $"{standIn} jusqu’au téléchargement de Kokoro." : $"{standIn} : {VoiceTitle(picked)} demande sa clé dans Clés API.";
         }
         else
         {
             sentence = speaking switch
             {
-                "openai" => "OpenAI, on your own key.",
-                "elevenlabs" => "ElevenLabs, on your own key.",
-                "google" => "Google Cloud, on your own key.",
-                "gemini" => "Google Gemini, on your own key.",
-                "polly" => "Amazon Polly, on your own key.",
-                "sarvam" => "Sarvam, on your own key.",
-                "kokoro" => "Kokoro, on this PC. Free, offline, nothing counted.",
-                "account" => "ElevenLabs, through OpenClicky.",
-                _ => "this PC’s voice. Free, offline, nothing counted.",
+                "openai" => "OpenAI, avec votre propre clé.",
+                "elevenlabs" => "ElevenLabs, avec votre propre clé.",
+                "google" => "Google Cloud, avec votre propre clé.",
+                "gemini" => "Google Gemini, avec votre propre clé.",
+                "polly" => "Amazon Polly, avec votre propre clé.",
+                "sarvam" => "Sarvam, avec votre propre clé.",
+                "kokoro" => "Kokoro, sur ce PC. Gratuit, hors ligne, sans décompte.",
+                "account" => "ElevenLabs, par le service hérité d’OpenClicky.",
+                _ => "la voix de ce PC. Gratuite, hors ligne, sans décompte.",
             };
         }
         return new VoicePickerState

@@ -49,7 +49,7 @@ public sealed class AudioCapture : IAudioCapture
             using var enumerator = new MMDeviceEnumerator();
             var wantsEchoCancellation = options.PreferEchoCancellation;
             device = ResolveDevice(enumerator, options.DeviceId, wantsEchoCancellation)
-                ?? throw new AudioCaptureException(AudioCaptureFailure.NoDevice, "no microphone is connected");
+                ?? throw new AudioCaptureException(AudioCaptureFailure.NoDevice, "aucun microphone n’est branché");
 
             var notes = new List<string> { $"microphone {MicrophoneDevices.SafeName(device)}" };
             var echoCancellationApplied = false;
@@ -194,17 +194,17 @@ public sealed class AudioCapture : IAudioCapture
         var hresult = exception.HResult;
         if (hresult == AccessDeniedHResult || exception is UnauthorizedAccessException)
         {
-            return new AudioCaptureException(AudioCaptureFailure.AccessDenied, "windows is not letting openclicky use the microphone", exception);
+            return new AudioCaptureException(AudioCaptureFailure.AccessDenied, "Windows ne laisse pas PleyCompanion utiliser le microphone", exception);
         }
         if (hresult == DeviceInUseHResult)
         {
-            return new AudioCaptureException(AudioCaptureFailure.DeviceInUse, "another app has the microphone to itself", exception);
+            return new AudioCaptureException(AudioCaptureFailure.DeviceInUse, "une autre application utilise le microphone en exclusivité", exception);
         }
         if (hresult == DeviceInvalidatedHResult)
         {
-            return new AudioCaptureException(AudioCaptureFailure.NoDevice, "the microphone was disconnected", exception);
+            return new AudioCaptureException(AudioCaptureFailure.NoDevice, "le microphone a été débranché", exception);
         }
-        return new AudioCaptureException(AudioCaptureFailure.Other, $"the microphone could not start ({exception.Message})", exception);
+        return new AudioCaptureException(AudioCaptureFailure.Other, $"le microphone n’a pas pu démarrer ({exception.Message})", exception);
     }
 
     private void OnDataAvailable(object? sender, WaveInEventArgs eventArgs)

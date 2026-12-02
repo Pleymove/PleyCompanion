@@ -88,7 +88,7 @@ internal sealed class SmartDictationWindow : Window
         brand.Children.Add(Text(" / ", 14, "Pley.Border"));
         brand.Children.Add(Text("dictée intelligente", 14, "Pley.Text", FontWeights.SemiBold));
         titles.Children.Add(brand);
-        titles.Children.Add(Caption("La reconnaissance reste sur ton PC. Seules les retouches par l’IA passent par le fournisseur que tu as choisi."));
+        titles.Children.Add(Caption("La reconnaissance reste sur votre PC. Seules les retouches par l’IA passent par le fournisseur que vous avez choisi."));
         header.Children.Add(titles);
         var close = new Button { Content = Glyph("", 12), Style = (Style)FindResource("Pley.QuietButton"), VerticalAlignment = VerticalAlignment.Top };
         AutomationProperties.SetName(close, "Fermer");
@@ -111,8 +111,8 @@ internal sealed class SmartDictationWindow : Window
         // Insertion.
         copyOnlyBox = Input("Applications en copie seule");
         content.Children.Add(Section("Insertion", null,
-            Labeled("Aperçu avant insertion", previewChips, "Le texte attend dans la bulle de dictée ; « paste » l’insère. Sans aperçu, il est inséré tout de suite, et le presse-papiers d’avant est remis."),
-            Labeled("Applications en copie seule", copyOnlyBox, "Noms de processus séparés par des virgules (par exemple Teams.exe). Le texte y est copié au lieu d’être collé ; colle-le avec Ctrl + V.")));
+            Labeled("Aperçu avant insertion", previewChips, "Le texte attend dans la bulle de dictée ; « Coller » l’insère. Sans aperçu, il est inséré tout de suite, et le presse-papiers d’avant est remis."),
+            Labeled("Applications en copie seule", copyOnlyBox, "Noms de processus séparés par des virgules (par exemple Teams.exe). Le texte y est copié au lieu d’être collé ; collez-le avec Ctrl + V.")));
 
         // Traduction.
         content.Children.Add(Section("Traduction", "La langue de « Traduire la sélection ».", languageChips));
@@ -257,7 +257,7 @@ internal sealed class SmartDictationWindow : Window
         {
             return mode == DictationModeKind.Raw
                 ? "Rien ne quitte le PC."
-                : "Comme avant : l’IA n’intervient que si « nettoyer mes mots avec l’IA » est activé et que le style de l’application le demande.";
+                : "Comme avant : l’IA n’intervient que si « Nettoyer mes mots avec l’IA » est activé et que le style de l’application le demande.";
         }
         var settings = DictationSettings.Shared;
         if (!DictationEngineResolver.WantsModelPolish(settings))
@@ -380,7 +380,7 @@ internal sealed class SmartDictationWindow : Window
             confirmingClear = true;
             clearConfirmation.Start();
             PaintClear();
-            status.Text = "Clique encore pour effacer toutes les dictées, épinglées comprises. C’est définitif.";
+            status.Text = "Cliquez encore pour effacer toutes les dictées, épinglées comprises. C’est définitif.";
             return;
         }
         confirmingClear = false;

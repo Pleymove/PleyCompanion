@@ -62,7 +62,7 @@ public sealed class OrbWindow : Window
         this.settings = settings;
         this.screens = screens;
         dispatcher = Dispatcher.CurrentDispatcher;
-        Title = "OpenClicky orb";
+        Title = "Orbe PleyCompanion";
         FloatingWindowSupport.Configure(this, clickThrough: false);
         hintText = Text("", 10, Brushes.Gray, FontWeights.Medium);
         hintText.HorizontalAlignment = HorizontalAlignment.Center;
@@ -350,7 +350,7 @@ public sealed class OrbWindow : Window
         var close = SmallButton(Glyph(Icons.Close, 8, primaryBrush), () => model.IsBoxOpen = false);
         DockPanel.SetDock(close, Dock.Right);
         footer.Children.Add(close);
-        var copy = SmallButton(Text("copy", 11, primaryBrush), () =>
+        var copy = SmallButton(Text("Copier", 11, primaryBrush), () =>
         {
             try { Clipboard.SetText(text); }
             catch (System.Runtime.InteropServices.COMException) { return; }
@@ -360,7 +360,7 @@ public sealed class OrbWindow : Window
         footer.Children.Add(copy);
         if (model.OnPasteFromBox is { } paste)
         {
-            var pasteButton = SmallButton(Text("paste", 11, primaryBrush), paste);
+            var pasteButton = SmallButton(Text("Coller", 11, primaryBrush), paste);
             DockPanel.SetDock(pasteButton, Dock.Right);
             footer.Children.Add(pasteButton);
         }

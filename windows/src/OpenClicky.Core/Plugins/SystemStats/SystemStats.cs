@@ -17,8 +17,8 @@ public static class SystemStatsPlugin
 {
     /// <summary>A ring, its name and the long figure under it.</summary>
     public static IslandComponent Component { get; } = new(
-        IslandPluginRegistry.SystemId, "System", "", 84, IsPlugin: true,
-        SettingsDetail: "CPU, memory, disk and battery at a glance, sampled only while the island shows them.");
+        IslandPluginRegistry.SystemId, "Système", "", 84, IsPlugin: true,
+        SettingsDetail: "Processeur, mémoire, disque et batterie en un coup d’œil, mesurés seulement quand l’encoche les affiche.");
 }
 
 /// <summary>One reading of the PC. Bytes are bytes; fractions run 0…1.</summary>
@@ -43,11 +43,11 @@ public static class SystemStatsFormatter
     public static string Percent(double fraction) => $"{(int)Math.Round(Math.Clamp(fraction, 0, 1) * 100, MidpointRounding.AwayFromZero)}%";
 
     /// <summary>Whole gigabytes (1 GB = 2^30 bytes), rounded.</summary>
-    public static string Gigabytes(long bytes) => $"{WholeGigabytes(bytes)} GB";
+    public static string Gigabytes(long bytes) => $"{WholeGigabytes(bytes)} Go";
 
     public static string Memory(long used, long total) => $"{WholeGigabytes(used)} / {Gigabytes(total)}";
 
-    public static string Disk(long free) => $"{Gigabytes(free)} free";
+    public static string Disk(long free) => $"{Gigabytes(free)} libres";
 
     public static string Battery(double level, bool isCharging) => isCharging ? $"{Percent(level)} ⚡" : Percent(level);
 
@@ -71,13 +71,13 @@ public sealed record SystemTile(string Id, string Caption, double Fraction, stri
         var diskFraction = snapshot.DiskTotal > 0 ? 1 - (double)snapshot.DiskFree / snapshot.DiskTotal : 0;
         var tiles = new List<SystemTile>
         {
-            new("cpu", "cpu", snapshot.Cpu, SystemStatsFormatter.Percent(snapshot.Cpu), $"{SystemStatsFormatter.Percent(snapshot.Cpu)} busy", SystemStatsTone.IsWarning(snapshot.Cpu)),
-            new("memory", "memory", memoryFraction, SystemStatsFormatter.Percent(memoryFraction), SystemStatsFormatter.Memory(snapshot.MemoryUsed, snapshot.MemoryTotal), SystemStatsTone.IsWarning(memoryFraction)),
-            new("disk", "disk", diskFraction, SystemStatsFormatter.Percent(diskFraction), SystemStatsFormatter.Disk(snapshot.DiskFree), SystemStatsTone.IsWarning(diskFraction)),
+            new("cpu", "processeur", snapshot.Cpu, SystemStatsFormatter.Percent(snapshot.Cpu), $"{SystemStatsFormatter.Percent(snapshot.Cpu)} utilisé", SystemStatsTone.IsWarning(snapshot.Cpu)),
+            new("memory", "mémoire", memoryFraction, SystemStatsFormatter.Percent(memoryFraction), SystemStatsFormatter.Memory(snapshot.MemoryUsed, snapshot.MemoryTotal), SystemStatsTone.IsWarning(memoryFraction)),
+            new("disk", "disque", diskFraction, SystemStatsFormatter.Percent(diskFraction), SystemStatsFormatter.Disk(snapshot.DiskFree), SystemStatsTone.IsWarning(diskFraction)),
         };
         if (snapshot.Battery is { } battery)
         {
-            tiles.Add(new("battery", "battery", battery.Level, SystemStatsFormatter.Percent(battery.Level),
+            tiles.Add(new("battery", "batterie", battery.Level, SystemStatsFormatter.Percent(battery.Level),
                 SystemStatsFormatter.Battery(battery.Level, battery.IsCharging), SystemStatsTone.IsBatteryWarning(battery.Level)));
         }
         return tiles;

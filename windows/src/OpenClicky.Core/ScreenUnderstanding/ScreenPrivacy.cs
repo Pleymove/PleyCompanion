@@ -143,7 +143,7 @@ public static class ScreenPrivacyPolicy
     /// <summary>What Pley says when it did not look.</summary>
     public static string SpokenSentence(ScreenWithheldReason reason) => reason switch
     {
-        ScreenWithheldReason.Paused => "Je ne regarde pas ton écran en ce moment.",
+        ScreenWithheldReason.Paused => "Je ne regarde pas votre écran en ce moment.",
         _ => "Je ne regarde pas cette application.",
     };
 

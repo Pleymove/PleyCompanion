@@ -120,7 +120,7 @@ public static class GuidedStepClickCheck
 {
     /// <summary>Farther than this from the pointed spot (points: DIPs on Windows) is off target.</summary>
     public const double OffTargetDistance = 120;
-    public const string OffTargetCaption = "that wasn't the spot i pointed at, let me look";
+    public const string OffTargetCaption = "Ce n’est pas l’endroit que je montrais, je regarde";
 
     public abstract record Verdict
     {

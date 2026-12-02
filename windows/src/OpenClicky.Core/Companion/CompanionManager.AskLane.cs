@@ -197,7 +197,7 @@ public sealed partial class CompanionManager
             Overlay.ShowLiveCaption(AskSendPause.Caption);
             if (!await AskSendPause.WaitOutAsync(seconds, cancellationToken)) return;
             SetAskIslandStatus(null);
-            ShowAskCaption($"“{transcript}” · thinking…", 30);
+            ShowAskCaption($"« {transcript} » · je réfléchis…", 30);
         }
         // Nothing can answer yet (no key, no plan, no account): start the free guest the welcome
         // tour would have made, so the question is answered instead of refused. Before the capture,
@@ -244,7 +244,7 @@ public sealed partial class CompanionManager
             && AccountCapabilities.Current().UsesAgent && openClickyAgentClient.IsToolInstalled;
         if (agentLaneRuns)
         {
-            AgentActivityText = "deciding…";
+            AgentActivityText = "Je réfléchis…";
             DrawStageController.Shared.ClearIfShowing("a question for the agent");
             var lane = await openClickyAgentClient.ClassifyLaneAsync(transcript, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -576,7 +576,7 @@ public sealed partial class CompanionManager
         {
             // A key or plan the person set up refused: say which and why, in text.
             AppLog.Write($"ask: {providerError.AnswerSource.RawValue()} refused ({providerError.Status})");
-            ShowAskCaption($"{providerError.AnswerSource.DisplayName()} couldn’t answer: {providerError.VendorMessage}", 8);
+            ShowAskCaption($"{providerError.AnswerSource.DisplayName()} n’a pas pu répondre : {providerError.VendorMessage}", 8);
         }
         else if (error is ProviderRouteUnavailableException unavailable)
         {
@@ -736,7 +736,7 @@ public sealed partial class CompanionManager
 
     /// <summary>Spoken when the agent lane fails (the synthesizer every new question stops).</summary>
     private void SpeakCreditsErrorFallback() =>
-        SpeakWithSystemVoice("something went wrong talking to the openclicky backend. check the backend and your token in the settings file.");
+        SpeakWithSystemVoice("Un problème est survenu avec l’agent. Vérifiez sa configuration dans les paramètres, puis réessayez.");
 
     // MARK: - Guided steps
 
@@ -946,7 +946,7 @@ public sealed partial class CompanionManager
         Overlay.ClearDetectedElementLocation();
         // A cancelled answer skips its own reset to idle.
         VoiceState = CompanionVoiceState.Idle;
-        ShowAskCaption("stopped", 1.5);
+        ShowAskCaption("Arrêté", 1.5);
         Overlay.ScheduleTransientHideIfNeeded();
         return true;
     }

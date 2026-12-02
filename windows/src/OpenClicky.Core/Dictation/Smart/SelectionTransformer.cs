@@ -34,7 +34,7 @@ public static class SelectionTransformer
     public const int MaximumCharacters = 12_000;
     public static readonly TimeSpan ModelTimeout = TimeSpan.FromSeconds(30);
 
-    public const string ModelOffMessage = "Active « nettoyer mes mots avec l’IA » dans les paramètres de la dictée pour transformer un texte.";
+    public const string ModelOffMessage = "Activez « Nettoyer mes mots avec l’IA » dans les paramètres de la dictée pour transformer un texte.";
 
     private static readonly Regex WrapperTags = new(@"^\s*<texte>\s*|\s*</texte>\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
@@ -67,16 +67,16 @@ public static class SelectionTransformer
     {
         if (selection is null || selection.Trim().Length == 0)
         {
-            return new(SelectionTransformOutcome.NothingSelected, "", "Sélectionne d’abord un texte dans l’application, puis relance.");
+            return new(SelectionTransformOutcome.NothingSelected, "", "Sélectionnez d’abord un texte dans l’application, puis relancez.");
         }
         if (selection.Length > MaximumCharacters)
         {
-            return new(SelectionTransformOutcome.TooLong, "", $"La sélection dépasse {MaximumCharacters:N0} caractères. Sélectionne un passage plus court.");
+            return new(SelectionTransformOutcome.TooLong, "", $"La sélection dépasse {MaximumCharacters:N0} caractères. Sélectionnez un passage plus court.");
         }
         if (!wantsModel) return new(SelectionTransformOutcome.ModelOff, "", ModelOffMessage);
         if (polisher is null)
         {
-            return new(SelectionTransformOutcome.NoModel, "", "Aucun fournisseur IA n’est configuré : ajoute une clé (Claude, OpenAI…) dans les paramètres.");
+            return new(SelectionTransformOutcome.NoModel, "", "Aucun fournisseur IA n’est configuré : ajoutez une clé (Claude, OpenAI…) dans les paramètres.");
         }
         if (!NetworkReachability.IsOnline) return new(SelectionTransformOutcome.Offline, "", "Pas de connexion : la transformation demande le fournisseur IA.");
         return null;

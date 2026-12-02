@@ -115,7 +115,7 @@ public sealed record SettingsTourStep(DictationDestination Destination, string? 
     /// <summary>About a minute in all: what someone needs to find their way, in sidebar order where it can be.</summary>
     public static IReadOnlyList<SettingsTourStep> All { get; } =
     [
-        new(DictationDestination.Of(DictationSettingsPage.Dictation), null, "six pages (Échap arrête la visite)", "settings-tour-intro"),
+        new(DictationDestination.Of(DictationSettingsPage.Dictation), null, "toutes les pages (Échap arrête la visite)", "settings-tour-intro"),
         new(DictationDestination.Of(DictationSettingsPage.Dictation), "keyboard.dictationKey", "la touche à maintenir", "settings-tour-dictation"),
         new(DictationDestination.Of(DictationSettingsPage.Dictation), "dictation.language", "votre langue", "settings-tour-language"),
         new(DictationDestination.Of(DictationSection.Words), null, "tout ce que vous avez dit", "settings-tour-words"),

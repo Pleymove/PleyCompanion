@@ -554,7 +554,7 @@ public class RealtimeTurnTests : IDisposable
         socket.Receive("""{"type":"response.function_call_arguments.done","call_id":"w","name":"write_in_place","arguments":"{\"text\":\"Could you send it, please?\"}"}""");
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("function_call_output"))));
         Assert.Equal(["select all", "insert Could you send it, please?", "copy hey can u send it"], host.Steps);
-        Assert.Contains(socket.SentTexts, text => text.Contains("it's in place") && text.Contains("never read the new text out"));
+        Assert.Contains(socket.SentTexts, text => text.Contains("C’est remplacé") && text.Contains("never read the new text out"));
     }
 
     private sealed class RecordingWriteInPlaceHost(WritingFieldSnapshot snapshot) : IWriteInPlaceHost

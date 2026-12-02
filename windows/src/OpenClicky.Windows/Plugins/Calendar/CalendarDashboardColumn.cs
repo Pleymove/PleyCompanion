@@ -143,7 +143,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         cell.Margin = new Thickness(1, 0, 1, 0);
         cell.MouseEnter += (_, _) => { if (!isSelected) cell.Background = IslandDashUi.HoverFillBrush; };
         cell.MouseLeave += (_, _) => cell.Background = restingFill;
-        AutomationProperties.SetItemStatus(cell, (isSelected ? "selected, " : "") + (day.Events.Count == 0 ? "no events" : $"{day.Events.Count} events"));
+        AutomationProperties.SetItemStatus(cell, (isSelected ? "sélectionné, " : "") + (day.Events.Count == 0 ? "aucun événement" : day.Events.Count == 1 ? "1 événement" : $"{day.Events.Count} événements"));
         return cell;
     }
 
@@ -154,20 +154,20 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         switch (Store.Access)
         {
             case CalendarAccess.Unknown:
-                return Message("Reading your calendar…");
+                return Message("Lecture de votre agenda…");
             case CalendarAccess.Denied:
-                return Message("Calendar access is off for OpenClicky. Turn it on in Windows Settings.",
-                    IslandDashUi.PillButton("Open privacy settings", () => _ = Store.RequestAccessAsync()));
+                return Message("L’accès à l’agenda est désactivé pour PleyCompanion. Activez-le dans Paramètres › Confidentialité et sécurité › Calendrier.",
+                    IslandDashUi.PillButton("Ouvrir les paramètres de confidentialité", () => _ = Store.RequestAccessAsync()));
             case CalendarAccess.Unavailable:
-                return Message("Windows didn't share its calendar with OpenClicky.",
-                    IslandDashUi.PillButton("Try again", () => _ = Store.RefreshAsync()));
+                return Message("Windows n’a pas partagé son agenda avec PleyCompanion.",
+                    IslandDashUi.PillButton("Réessayer", () => _ = Store.RefreshAsync()));
         }
         if (selected is null || selected.Events.Count == 0)
         {
             var isToday = selected is null || CalendarSchedule.LocalDate(selected.Start, zone) == CalendarSchedule.LocalDate(DateTimeOffset.Now, zone);
             var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             row.Children.Add(Glyph(CalendarGlyph, 15, DimText));
-            var words = Text(isToday ? "No events today" : "Nothing planned", 15, DimText, FontWeights.SemiBold);
+            var words = Text(isToday ? "Aucun événement aujourd’hui" : "Rien de prévu", 15, DimText, FontWeights.SemiBold);
             words.Margin = new Thickness(8, 0, 0, 0);
             row.Children.Add(words);
             return row;
@@ -202,7 +202,7 @@ internal sealed class CalendarDashboardColumn : Grid, IIslandContent
         words.Children.Add(time);
         row.Children.Add(words);
         var hover = IslandDashUi.HoverFillBrush;
-        var border = Clickable(row, () => Store.Open(item), "open in Calendar", Brushes.Transparent, new CornerRadius(6));
+        var border = Clickable(row, () => Store.Open(item), "Ouvrir dans Calendrier", Brushes.Transparent, new CornerRadius(6));
         border.Padding = new Thickness(4, 3, 4, 3);
         border.Opacity = isPast ? 0.5 : 1;
         // Clickable dims to 0.85 under the pointer; a past event keeps its own dimming, lit by the fill instead.

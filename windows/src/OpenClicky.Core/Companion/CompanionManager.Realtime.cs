@@ -53,7 +53,7 @@ public sealed partial class CompanionManager
             {
                 didGreetRealtime = true;
                 var languageName = ReplyLanguage.EnglishName(ReplyLanguage.CurrentCode);
-                RealtimeVoiceClient.RequestResponse($"Greet the user in {languageName} in one short sentence as OpenClicky.");
+                RealtimeVoiceClient.RequestResponse($"Greet the user in {languageName} in one short sentence as {AssistantName.Introduced}.");
             }
         }
         catch (Exception error)
@@ -112,7 +112,7 @@ public sealed partial class CompanionManager
         {
             if (!UsesRealtimeVoice || VoiceState != CompanionVoiceState.Processing) return;
             VoiceState = CompanionVoiceState.Idle;
-            Overlay.StreamCursorCaption($"Didn't catch that. Hold {TalkKeysCaption} while you talk.", holdSeconds: 5);
+            Overlay.StreamCursorCaption($"Je n’ai pas compris. Maintenez {TalkKeysCaption} pendant que vous parlez.", holdSeconds: 5);
             Overlay.ScheduleTransientHideIfNeeded();
         };
         client.OnConnectionLost = reason =>
@@ -121,7 +121,7 @@ public sealed partial class CompanionManager
             AppLog.Write($"realtime connection lost: {reason}");
             if (VoiceState == CompanionVoiceState.Idle) return;
             VoiceState = CompanionVoiceState.Idle;
-            Overlay.StreamCursorCaption($"Lost the connection to {client.ProviderName}. Press again to reconnect.", holdSeconds: 6);
+            Overlay.StreamCursorCaption($"Connexion à {client.ProviderName} perdue. Appuyez de nouveau pour vous reconnecter.", holdSeconds: 6);
             Overlay.ScheduleTransientHideIfNeeded();
         };
         client.ScreenContextProvider = CaptureCursorScreenContextAsync;
@@ -151,7 +151,7 @@ public sealed partial class CompanionManager
         };
         client.OnAgentTask = async task =>
         {
-            AgentActivityText = "starting agent…";
+            AgentActivityText = "Démarrage de l’agent…";
             var screenCaptures = await CaptureScreensQuietlyAsync(CancellationToken.None);
             try
             {
@@ -200,7 +200,7 @@ public sealed partial class CompanionManager
         AppLog.Write("realtime: stopped (esc)");
         RealtimeVoiceClient.StopSpeaking();
         VoiceState = CompanionVoiceState.Idle;
-        ShowAskCaption("stopped", 1.5);
+        ShowAskCaption("Arrêté", 1.5);
         Overlay.ScheduleTransientHideIfNeeded();
     }
 
@@ -318,7 +318,7 @@ public sealed partial class CompanionManager
             AppLog.Write($"realtime unavailable: {error.Message}");
             VoiceState = CompanionVoiceState.Idle;
             LastQuestionFailed = true;
-            SpeakWithSystemVoice("Realtime voice is unavailable right now.");
+            SpeakWithSystemVoice("La voix en temps réel n’est pas disponible pour le moment.");
             // Why, on screen: "check the backend" sent people looking at the network when the answer was a rejected key.
             Overlay.StreamCursorCaption(error.Message, holdSeconds: 12);
         }

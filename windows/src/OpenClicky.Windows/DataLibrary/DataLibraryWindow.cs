@@ -148,7 +148,7 @@ internal sealed class DataLibraryWindow : Window
         total.Children.Add(totalText);
         refreshButton = QuietButton(IconLabel("", "Actualiser"), "Mesurer de nouveau (F5)");
         refreshButton.Click += async (_, _) => await MeasureAsync();
-        var folderButton = QuietButton(IconLabel("", "Ouvrir le dossier des données"), "Ouvrir le dossier des données dans l’Explorateur");
+        var folderButton = QuietButton(IconLabel("", "Ouvrir le dossier des données"), "Ouvrir le dossier des données dans l’Explorateur de fichiers");
         folderButton.Margin = new Thickness(8, 0, 0, 0);
         folderButton.Click += (_, _) => OpenDataFolder();
         var summary = new DockPanel { Margin = new Thickness(22, 14, 22, 6), LastChildFill = true };
@@ -802,7 +802,7 @@ internal sealed class DataLibraryWindow : Window
         reminder.TextWrapping = TextWrapping.Wrap;
         reminder.Margin = new Thickness(0, 10, 0, 0);
         backupResult.Children.Add(reminder);
-        var reveal = QuietButton(IconLabel("", "Afficher le fichier"), "Afficher la sauvegarde dans l’Explorateur");
+        var reveal = QuietButton(IconLabel("", "Afficher le fichier"), "Afficher la sauvegarde dans l’Explorateur de fichiers");
         reveal.HorizontalAlignment = HorizontalAlignment.Left;
         reveal.Margin = new Thickness(0, 10, 0, 0);
         var path = result.Path;
@@ -1046,7 +1046,7 @@ internal sealed class DataLibraryWindow : Window
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 10, 0, 0);
             restoreResult.Children.Add(note);
-            var reveal = QuietButton(IconLabel("", "Afficher la copie de sécurité"), "Afficher la copie de sécurité dans l’Explorateur");
+            var reveal = QuietButton(IconLabel("", "Afficher la copie de sécurité"), "Afficher la copie de sécurité dans l’Explorateur de fichiers");
             reveal.HorizontalAlignment = HorizontalAlignment.Left;
             reveal.Margin = new Thickness(0, 8, 0, 0);
             reveal.Click += async (_, _) => await RevealAsync(safetyPath);
@@ -1143,7 +1143,7 @@ internal sealed class DataLibraryWindow : Window
             AppLog.Write($"data window: a file couldn't be shown ({error.GetType().Name})");
             shown = false;
         }
-        if (!shown && !closed) status.Text = "Le fichier est introuvable ou l’Explorateur n’a pas pu s’ouvrir.";
+        if (!shown && !closed) status.Text = "Le fichier est introuvable ou l’Explorateur de fichiers n’a pas pu s’ouvrir.";
     }
 
     private void OpenDataFolder()

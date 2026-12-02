@@ -64,11 +64,11 @@ public class IslandTextsTests
     public void TheEngineWarningSaysTheRealReason()
     {
         var download = IslandEngineWarning.Make("Parakeet", "needs its 465 MB download", "open dictation settings")!;
-        Assert.StartsWith("parakeet needs its 465 MB download", download.Message);
-        Assert.EndsWith("dictation stays off until then.", download.Message);
-        Assert.Equal("PARAKEET CAN'T HEAR YOU YET", download.Heading);
+        Assert.StartsWith("Parakeet needs its 465 MB download", download.Message);
+        Assert.EndsWith("La dictée reste désactivée en attendant.", download.Message);
+        Assert.Equal("PARAKEET NE VOUS ENTEND PAS ENCORE", download.Heading);
         var sentence = IslandEngineWarning.Make("Parakeet", "parakeet doesn't hear hindi", "open language settings")!;
-        Assert.StartsWith("parakeet doesn't hear hindi.", sentence.Message);
+        Assert.StartsWith("Parakeet doesn't hear hindi.", sentence.Message);
         Assert.Null(IslandEngineWarning.Make("OpenClicky", null, "x"));
     }
 
@@ -121,8 +121,8 @@ public class PermissionPromptTests
         Assert.Null(PermissionPromptController.NextStep(new PermissionStatus(Microphone: true)));
         Assert.Equal(PermissionStep.OnlineSpeech, PermissionPromptController.NextStep(new PermissionStatus(Microphone: true, OnlineSpeech: false)));
         Assert.Equal(new[] { PermissionStep.Microphone }, PermissionSteps.Relevant(new PermissionStatus()));
-        Assert.Equal("step 1 of 1", new PermissionPrompt(PermissionStep.Microphone, new PermissionStatus()).ProgressLabel);
-        Assert.Equal("step 2 of 2", new PermissionPrompt(PermissionStep.OnlineSpeech, new PermissionStatus(true, false)).ProgressLabel);
+        Assert.Equal("Étape 1 sur 1", new PermissionPrompt(PermissionStep.Microphone, new PermissionStatus()).ProgressLabel);
+        Assert.Equal("Étape 2 sur 2", new PermissionPrompt(PermissionStep.OnlineSpeech, new PermissionStatus(true, false)).ProgressLabel);
     }
 
     [Fact]
@@ -131,12 +131,12 @@ public class PermissionPromptTests
         var requested = new List<PermissionStep>();
         var controller = new PermissionPromptController { PerformRequest = requested.Add };
         controller.Update(new PermissionStatus(Microphone: true, OnlineSpeech: false));
-        Assert.Equal("turn on", controller.CurrentPrompt!.ButtonTitle);
-        Assert.Contains("microsoft", controller.CurrentPrompt.Detail);
+        Assert.Equal("Activer", controller.CurrentPrompt!.ButtonTitle);
+        Assert.Contains("Microsoft", controller.CurrentPrompt.Detail);
         controller.Grant();
         Assert.Equal(new[] { PermissionStep.OnlineSpeech }, requested);
         Assert.Equal(PermissionPromptStage.Waiting, controller.CurrentPrompt!.Stage);
-        Assert.Contains("in settings", controller.CurrentPrompt.Detail);
+        Assert.Contains("dans Paramètres", controller.CurrentPrompt.Detail);
         // The poll reads the switch as on.
         controller.Update(new PermissionStatus(Microphone: true));
         Assert.Null(controller.CurrentPrompt);
@@ -161,12 +161,12 @@ public class PermissionPromptTests
         var requested = new List<PermissionStep>();
         var controller = new PermissionPromptController { PerformRequest = requested.Add };
         controller.Update(new PermissionStatus());
-        Assert.Equal("grant", controller.CurrentPrompt!.ButtonTitle);
-        Assert.Equal("only while you hold a shortcut or go hands-free.", controller.CurrentPrompt.Detail);
+        Assert.Equal("Autoriser", controller.CurrentPrompt!.ButtonTitle);
+        Assert.Equal("Uniquement quand vous maintenez un raccourci ou passez en mains libres.", controller.CurrentPrompt.Detail);
         controller.Grant();
         Assert.Equal(new[] { PermissionStep.Microphone }, requested);
         Assert.Equal(PermissionPromptStage.Waiting, controller.CurrentPrompt!.Stage);
-        Assert.Equal("open", controller.CurrentPrompt.ButtonTitle);
+        Assert.Equal("Ouvrir", controller.CurrentPrompt.ButtonTitle);
         // The poll keeps the stage while the same permission is still missing.
         controller.Update(new PermissionStatus());
         Assert.Equal(PermissionPromptStage.Waiting, controller.CurrentPrompt!.Stage);
@@ -206,23 +206,23 @@ public class FirstRunTourCardsTests
     public void TheCardsShowTheWindowsKeys()
     {
         var dictate = FirstRunTourCards.Make(FirstRunTourStep.Dictate, Inputs);
-        Assert.Equal("hold right ctrl or right alt and say something", dictate.Title);
+        Assert.Equal("Maintenez Ctrl droit ou Alt droit et dites quelque chose", dictate.Title);
         Assert.Equal(new[] { "R Ctrl" }, dictate.Keys);
         Assert.Equal(0, dictate.PracticeIndex);
         Assert.Equal("Microphone Array", dictate.MicrophoneName);
         var talk = FirstRunTourCards.Make(FirstRunTourStep.Talk, Inputs);
         Assert.Equal(new[] { "R Ctrl", "Win" }, talk.Keys);
-        Assert.Contains("hold right ctrl + windows", talk.Detail);
-        Assert.Equal("next", talk.PrimaryTitle);
-        Assert.Contains("no right ctrl? right alt is just right of the space bar.", dictate.Detail);
+        Assert.Contains("Maintenez Ctrl droit + Windows", talk.Detail);
+        Assert.Equal("Suivant", talk.PrimaryTitle);
+        Assert.Contains("Pas de Ctrl droit ? Alt droit se trouve juste à droite de la barre d’espace.", dictate.Detail);
         var rightAlt = Inputs with { DictationKey = DictationHotkey.RightAlt };
-        Assert.Equal("hold right Alt and say something", FirstRunTourCards.Make(FirstRunTourStep.Dictate, rightAlt).Title);
-        Assert.DoesNotContain("no right ctrl", FirstRunTourCards.Make(FirstRunTourStep.Dictate, rightAlt).Detail);
+        Assert.Equal("Maintenez Alt droit et dites quelque chose", FirstRunTourCards.Make(FirstRunTourStep.Dictate, rightAlt).Title);
+        Assert.DoesNotContain("Pas de Ctrl droit", FirstRunTourCards.Make(FirstRunTourStep.Dictate, rightAlt).Detail);
         Assert.Equal(new[] { "Ctrl", "Win" }, FirstRunTourCards.Make(FirstRunTourStep.Talk, rightAlt).Keys);
-        Assert.Contains("hold ctrl + windows", FirstRunTourCards.Make(FirstRunTourStep.Act, rightAlt).Detail);
-        Assert.Contains("add a note", FirstRunTourCards.Make(FirstRunTourStep.Act, Inputs).Detail);
-        Assert.Contains("open notepad", FirstRunTourCards.Make(FirstRunTourStep.Act, Inputs with { UsesAgent = false }).Detail);
-        Assert.Equal("add email", FirstRunTourCards.Make(FirstRunTourStep.Talk, Inputs with { CanAsk = false }).PrimaryTitle);
+        Assert.Contains("Maintenez Ctrl + Windows", FirstRunTourCards.Make(FirstRunTourStep.Act, rightAlt).Detail);
+        Assert.Contains("Ajoute une note", FirstRunTourCards.Make(FirstRunTourStep.Act, Inputs).Detail);
+        Assert.Contains("Ouvre le Bloc-notes", FirstRunTourCards.Make(FirstRunTourStep.Act, Inputs with { UsesAgent = false }).Detail);
+        Assert.Equal("Configurer", FirstRunTourCards.Make(FirstRunTourStep.Talk, Inputs with { CanAsk = false }).PrimaryTitle);
     }
 
     [Fact]
@@ -230,14 +230,14 @@ public class FirstRunTourCardsTests
     {
         var email = FirstRunTourCards.Make(FirstRunTourStep.Account, Inputs with { AccountCardAsksForEmail = true });
         Assert.Equal(FirstRunTourFieldKind.Email, email.Field);
-        Assert.Equal("start", email.PrimaryTitle);
+        Assert.Equal("Commencer", email.PrimaryTitle);
         var code = FirstRunTourCards.Make(FirstRunTourStep.Account, Inputs with { AccountCardAsksForEmail = true, NeedsCode = true });
         Assert.Equal(FirstRunTourFieldKind.Code, code.Field);
-        Assert.Equal("confirm", code.PrimaryTitle);
+        Assert.Equal("Confirmer", code.PrimaryTitle);
         Assert.Null(FirstRunTourCards.Make(FirstRunTourStep.Account, Inputs).Field);
         var openAtLogin = FirstRunTourCards.Make(FirstRunTourStep.OpenAtLogin, Inputs with { StatusIsGood = true, Status = "✓" });
         Assert.Null(openAtLogin.PrimaryTitle);
-        Assert.Equal("close", openAtLogin.SecondaryTitle);
+        Assert.Equal("Fermer", openAtLogin.SecondaryTitle);
     }
 }
 
@@ -316,13 +316,13 @@ public class AgentResultCardModelTests
         card.BeginLoading("thread-1");
         Assert.Equal("…", card.StatusLabel);
         card.Status = "completed";
-        Assert.Equal("Done", card.StatusLabel);
+        Assert.Equal("Terminé", card.StatusLabel);
         card.Status = "interrupted";
-        Assert.Equal("Interrupted", card.StatusLabel);
+        Assert.Equal("Interrompu", card.StatusLabel);
         card.Status = "error";
         Assert.Equal(AgentResultStatusKind.Error, card.StatusKind);
         card.IsWorking = true;
-        Assert.Equal("Working", card.StatusLabel);
+        Assert.Equal("En cours", card.StatusLabel);
     }
 
     [Fact]

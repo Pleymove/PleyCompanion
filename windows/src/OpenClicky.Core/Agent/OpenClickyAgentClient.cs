@@ -119,7 +119,7 @@ public sealed class OpenClickyAgentException(string message, Exception? inner = 
     /// doesn't carry it).
     /// </summary>
     public const string ToolMissingMessage =
-        "agents run through the openclicky command-line tool, which isn't on this pc. questions, pointing and quick actions still work.";
+        "Les tâches d’agent passent par l’outil en ligne de commande openclicky, absent de ce PC. Les questions, le pointage et les actions rapides fonctionnent toujours.";
 }
 
 /// <summary>
@@ -205,7 +205,7 @@ public sealed class OpenClickyAgentEventCollector(Action<string>? onEvent = null
                 Result.Text = finalMessage.Length == 0 ? streamedText.ToString() : finalMessage;
                 break;
             case "error":
-                Result.ErrorMessage = AgentJson.String(json["message"]) ?? "unknown error";
+                Result.ErrorMessage = AgentJson.String(json["message"]) ?? "erreur inconnue";
                 break;
         }
     }
@@ -329,7 +329,7 @@ public sealed class OpenClickyAgentClient
         var executableName = command.FirstOrDefault();
         if (string.IsNullOrEmpty(executableName))
         {
-            throw new OpenClickyAgentException($"cliCommand is empty in {OpenClickyConfiguration.SettingsFilePath}");
+            throw new OpenClickyAgentException($"cliCommand est vide dans {OpenClickyConfiguration.SettingsFilePath}");
         }
         var executable = processRunner.ResolveExecutable(executableName)
             ?? throw new OpenClickyAgentException(OpenClickyAgentException.ToolMissingMessage);
@@ -357,12 +357,12 @@ public sealed class OpenClickyAgentClient
         }
         catch (ProcessRunnerException exception)
         {
-            throw new OpenClickyAgentException($"failed to launch {string.Join(" ", cliCommand())}: {exception.Message}", exception);
+            throw new OpenClickyAgentException($"Impossible de lancer {string.Join(" ", cliCommand())} : {exception.Message}", exception);
         }
         if (result.ExitCode != 0)
         {
             var errorText = result.StandardError.Trim();
-            throw new OpenClickyAgentException(errorText.Length == 0 ? $"openclicky exited with status {result.ExitCode}" : errorText);
+            throw new OpenClickyAgentException(errorText.Length == 0 ? $"openclicky s’est arrêté avec le code {result.ExitCode}" : errorText);
         }
         return result.StandardOutput;
     }
@@ -386,7 +386,7 @@ public sealed class OpenClickyAgentClient
             }
             catch (ProcessRunnerException exception)
             {
-                throw new OpenClickyAgentException($"failed to launch {string.Join(" ", cliCommand())}: {exception.Message}", exception);
+                throw new OpenClickyAgentException($"Impossible de lancer {string.Join(" ", cliCommand())} : {exception.Message}", exception);
             }
             await using (process.ConfigureAwait(false))
             {
@@ -422,7 +422,7 @@ public sealed class OpenClickyAgentClient
                 var result = collector.Result;
                 if (terminationStatus != 0 && result.ErrorMessage is null)
                 {
-                    result.ErrorMessage = collector.LastStandardErrorLine ?? $"openclicky exited with status {terminationStatus}";
+                    result.ErrorMessage = collector.LastStandardErrorLine ?? $"openclicky s’est arrêté avec le code {terminationStatus}";
                 }
                 if (result.ErrorMessage is { } errorMessage && terminationStatus != 0)
                 {
@@ -447,7 +447,7 @@ internal static class AgentJson
     public static JsonNode? Parse(string text)
     {
         try { return JsonNode.Parse(text); }
-        catch (JsonException exception) { throw new OpenClickyAgentException($"openclicky printed unreadable JSON: {exception.Message}", exception); }
+        catch (JsonException exception) { throw new OpenClickyAgentException($"openclicky a renvoyé un JSON illisible : {exception.Message}", exception); }
     }
 
     public static JsonObject? TryParseObject(string line)

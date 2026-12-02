@@ -19,18 +19,18 @@ internal sealed partial class SettingsRowFactory
 {
     public static string HudPlacementTitle(HUDPlacement placement) => placement switch
     {
-        HUDPlacement.Notch => "Top of the screen",
-        HUDPlacement.Left => "Left edge",
-        HUDPlacement.Right => "Right edge",
-        _ => "Hidden",
+        HUDPlacement.Notch => "En haut de l’écran",
+        HUDPlacement.Left => "Bord gauche",
+        HUDPlacement.Right => "Bord droit",
+        _ => "Masquée",
     };
 
     public static string HudPlacementDetail(HUDPlacement placement) => placement switch
     {
-        HUDPlacement.Notch => "Hangs from the top of the screen. Hover it to open.",
-        HUDPlacement.Left => "A drawer on the left edge of every screen. Hover the handle to open.",
-        HUDPlacement.Right => "A drawer on the right edge of every screen. Hover the handle to open.",
-        _ => "Nothing on screen until you use a shortcut. The tray icon opens the panel.",
+        HUDPlacement.Notch => "Suspendue en haut de l’écran. Survolez-la pour l’ouvrir.",
+        HUDPlacement.Left => "Un tiroir sur le bord gauche de chaque écran. Survolez la poignée pour l’ouvrir.",
+        HUDPlacement.Right => "Un tiroir sur le bord droit de chaque écran. Survolez la poignée pour l’ouvrir.",
+        _ => "Rien à l’écran tant que vous n’utilisez pas un raccourci. L’icône de la zone de notification ouvre le panneau.",
     };
 
     private UIElement? GeneralRow(SettingsItem item, string query)
@@ -52,16 +52,16 @@ internal sealed partial class SettingsRowFactory
                 {
                     // Forced on while the island is hidden: the tray icon is then the only way into the panel.
                     var isForcedOn = companion.HudPlacement == HUDPlacement.Hidden;
-                    var detail = isForcedOn ? "Always on while OpenClicky is hidden, so you can still reach it." : item.Detail;
+                    var detail = isForcedOn ? "Toujours affichée quand PleyCompanion est masqué, pour que vous puissiez toujours y accéder." : item.Detail;
                     return Ui.Card(Ui.Row(item.Title, detail, query,
                         Ui.Toggle(companion.IsTrayIconVisible || isForcedOn, companion.SetTrayIconVisible, isEnabled: !isForcedOn)));
                 }, Changes.Of(companion, nameof(ICompanionSettings.IsTrayIconVisible), nameof(ICompanionSettings.HudPlacement)));
             case "general.openAtLogin":
                 return LoginItemRow(item, query);
             case "general.walkthrough":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Replay…", companion.ReplayWelcomeTour)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Revoir…", companion.ReplayWelcomeTour)));
             case "general.settingsTour":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Play", actions.StartSettingsTour)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Lancer", actions.StartSettingsTour)));
             case "general.reduceMotion":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ReduceAnimation, isOn => Settings.ReduceAnimation = isOn, nameof(DictationSettings.ReduceAnimation));
             case "updates.panel":
@@ -107,7 +107,7 @@ internal sealed partial class SettingsRowFactory
             stack.Children.Add(picture);
             stack.Children.Add(caption);
             var button = new Button { Content = stack, Template = Ui.TransparentButtonTemplate(), Cursor = Cursors.Hand, Margin = new Thickness(4, 0, 4, 0) };
-            Ui.AutomationProperties(button, isSelected ? $"{color.Title()}, selected" : color.Title());
+            Ui.AutomationProperties(button, isSelected ? $"{color.Title()}, sélectionnée" : color.Title());
             var picked = color;
             button.Click += (_, _) => Settings.AppIconColor = picked;
             tiles.Children.Add(button);
@@ -128,7 +128,7 @@ internal sealed partial class SettingsRowFactory
 
     private static Button AppearanceTile(DictationAppearance appearance, bool isSelected, Action choose)
     {
-        var label = appearance switch { DictationAppearance.Light => "Light", DictationAppearance.Dark => "Dark", _ => "Auto" };
+        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Auto" };
         var light = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
         var dark = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         var picture = new Grid { Width = 68, Height = 46, ClipToBounds = true };
@@ -157,7 +157,7 @@ internal sealed partial class SettingsRowFactory
         stack.Children.Add(picture);
         stack.Children.Add(caption);
         var button = new Button { Content = stack, Template = Ui.TransparentButtonTemplate(), Cursor = Cursors.Hand, Margin = new Thickness(6, 0, 6, 0) };
-        Ui.AutomationProperties(button, isSelected ? $"{label}, selected" : label);
+        Ui.AutomationProperties(button, isSelected ? $"{label}, sélectionné" : label);
         button.Click += (_, _) => choose();
         return button;
     }

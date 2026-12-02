@@ -171,16 +171,16 @@ public class AppConnectPromptTests
             SkillId = "gmail", AppName = "Gmail", Integration = "gmail",
             ExamplePrompts = ["How do I write an email?", "Where is search?", "How do I filter / advanced search?", "Where are my drafts?", "Fifth"],
         };
-        Assert.Equal("connect gmail to openclicky?", prompt.Headline);
-        Assert.Equal("clicky could act in your gmail account when you ask.", prompt.Detail);
-        Assert.Equal("never for gmail", prompt.NeverButtonTitle);
-        Assert.Equal("don't ask again; Gmail's skill is left out of what clicky knows", prompt.NeverButtonHelp);
+        Assert.Equal("Connecter Gmail à PleyCompanion ?", prompt.Headline);
+        Assert.Equal("L’assistant pourra agir dans votre compte Gmail quand vous le lui demandez.", prompt.Detail);
+        Assert.Equal("Jamais pour Gmail", prompt.NeverButtonTitle);
+        Assert.Equal("Ne plus demander ; la compétence Gmail est retirée de ce que l’assistant connaît", prompt.NeverButtonHelp);
         Assert.Equal(4, prompt.ExampleChips.Count);
         Assert.Equal("“How do I write an email?”", prompt.ExampleChips[0]);
 
         var notice = prompt with { Stage = AppConnectPromptStage.ComposioMissing };
-        Assert.Equal("gmail skill is on", notice.Headline);
-        Assert.Equal("account actions need composio: set COMPOSIO_MCP_URL in shell.json.", notice.Detail);
+        Assert.Equal("La compétence Gmail est activée", notice.Headline);
+        Assert.Equal("Les actions dans un compte passent par Composio : renseignez COMPOSIO_MCP_URL dans shell.json.", notice.Detail);
         Assert.NotEqual(prompt, notice);
         Assert.Equal(prompt, prompt with { ExamplePrompts = prompt.ExamplePrompts.ToList() });
     }

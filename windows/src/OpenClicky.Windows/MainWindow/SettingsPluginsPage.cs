@@ -58,8 +58,8 @@ internal sealed partial class SettingsRowFactory
             name.VerticalAlignment = VerticalAlignment.Center;
             name.Opacity = settings.IsEnabled(id, registry) ? 1 : 0.5;
             var position = index;
-            var up = OrderButton("", $"Move {component.Title} up", position > 0, () => Move(order, position, -1));
-            var down = OrderButton("", $"Move {component.Title} down", position < order.Count - 1, () => Move(order, position, 1));
+            var up = OrderButton("", $"Monter {component.Title}", position > 0, () => Move(order, position, -1));
+            var down = OrderButton("", $"Descendre {component.Title}", position < order.Count - 1, () => Move(order, position, 1));
             var line = Ui.HStack(6, name, up, down);
             line.HorizontalAlignment = HorizontalAlignment.Right;
             if (index > 0) line.Margin = new Thickness(0, 4, 0, 0);

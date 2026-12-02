@@ -66,9 +66,9 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("dictation.openWords", "Your words", "Chaque dictée, avec recherche. Essayez la dictée ici.",
+            Item("dictation.openWords", SettingsSectionTitles.Display(DictationSection.Words.SidebarTitle()), "Chaque dictée, avec recherche. Essayez la dictée ici.",
                 ["history", "takes", "try"], DictationDestination.Of(DictationSection.Words)),
-            Item("dictation.openWriting", "How it writes", "Dictionnaire, extraits et styles par application.",
+            Item("dictation.openWriting", SettingsSectionTitles.Display(DictationSection.Writing.SidebarTitle()), "Dictionnaire, extraits et styles par application.",
                 ["dictionary", "snippets", "styles"], DictationDestination.Of(DictationSection.Writing)),
             Item("dictation.openOrb", "L’orbe", "Style, thème, taille et moment où elle apparaît.",
                 ["orb", "pill", "look", "theme", "size"], DictationDestination.Of(DictationSettingsPage.Orb)),
@@ -119,7 +119,7 @@ public sealed class SettingsCatalog
                 ["tray", "notification area", "system tray", "icon", "taskbar", "menu bar"]),
             Item("general.appIcon", "Icône de l’application", "Sa couleur sur cette fenêtre, la barre des tâches et la zone de notification. Le menu Démarrer garde l’icône d’origine.",
                 ["icon", "colour", "color", "taskbar", "tray", "app icon", "signal", "ultraviolet", "sunset", "paper", "aqua", "purple", "blue", "pink", "red"]),
-            Item("general.openAtLogin", "Ouvrir à l’ouverture de session", $"So {dictationKeyName} always works.",
+            Item("general.openAtLogin", "Ouvrir à l’ouverture de session", $"Pour que {dictationKeyName} fonctionne toujours.",
                 ["startup", "launch", "restart", "login", "log in", "sign in", "boot"]),
             Item("general.walkthrough", "Visite d’accueil", "L’assistant montre depuis l’encoche comment dicter, poser une question et confier une tâche.",
                 ["onboarding", "setup", "replay", "tour", "first run"]),
@@ -354,7 +354,7 @@ public sealed class SettingsCatalog
         // its switch would do nothing, so the row shows the way to a key instead.
         if (usesRealtime)
         {
-            items.Add(Item("clicky.fastVoice", "Fast voice", "Fast voice", "Répond instantanément, par OpenAI Realtime ou Gemini Live.",
+            items.Add(Item("clicky.fastVoice", "Fast voice", "Voix rapide", "Répond instantanément, par OpenAI Realtime ou Gemini Live.",
                 ["realtime", "voice", "fast", "openai", "gemini", "live"]));
         }
         // Hands-free works on every lane that can answer: instantly with fast voice, otherwise the standard lane
@@ -387,7 +387,7 @@ public sealed class SettingsCatalog
         }
         else
         {
-            items.Add(Item("clicky.fastVoiceNeedsKey", "Fast voice", "Fast voice", FastVoiceNeedsKeyDetail,
+            items.Add(Item("clicky.fastVoiceNeedsKey", "Fast voice", "Voix rapide", FastVoiceNeedsKeyDetail,
                 ["realtime", "voice", "fast", "openai", "gemini", "key"]));
         }
         // Mission 2 (advanced voice assistant): how answers are given, and the local conversation history (off by default).
@@ -411,7 +411,7 @@ public sealed class SettingsCatalog
             "Avec Pley Sync, vos souvenirs passent d’un PC à l’autre par votre propre dossier synchronisé. Rien ne passe par un serveur de PleyCompanion.",
             ["sync", "synchroniser", "synchronisation", "appareils", "pc", "pley sync", "onedrive"]));
         // "Check my email" and "draft an email": which inbox they go to.
-        items.Add(Item("clicky.emailApp", "Doing things", "Email", EmailAppDetail,
+        items.Add(Item("clicky.emailApp", "Doing things", "Messagerie", EmailAppDetail,
             ["email", "mail", "gmail", "outlook", "inbox", "draft"]));
         items.Add(new SettingsItem
         {
@@ -498,7 +498,7 @@ public sealed class SettingsCatalog
 
     /// <summary>The fast voice picker's choices (RealtimeProviderRow on the Mac): automatic, then each vendor.</summary>
     public static IReadOnlyList<(string Id, string Title)> RealtimeProviderChoices { get; } =
-        [("auto", "Automatic"), ("openai", "OpenAI Realtime"), ("gemini", "Gemini Live")];
+        [("auto", "Automatique"), ("openai", "OpenAI Realtime"), ("gemini", "Gemini Live")];
 
     /// <summary>The picker's choice for a saved `realtimeProvider`; anything unknown shows as automatic.</summary>
     public static string RealtimeProviderChoice(string? setting) =>
@@ -515,7 +515,7 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("orb.visible", "", "Afficher l’orbe", $"Off: {dictationKeyName} still works everywhere, just without narration.",
+            Item("orb.visible", "", "Afficher l’orbe", $"Désactivé : {dictationKeyName} fonctionne toujours partout, simplement sans indication à l’écran.",
                 ["orb", "pill", "hide", "visible"]),
             Item("orb.look", "Look", "Style", "Pilule, classique ou pixel.", ["pill", "classic", "pixel", "style", "shape", "look"]),
             Item("orb.theme", "Look", "Thème", "Noir, corail ou brume.", ["colour", "color", "black", "coral", "mist"]),
@@ -543,12 +543,12 @@ public sealed class SettingsCatalog
         var key = dictationKey.KeycapLabel();
         return itemId switch
         {
-            "keyboard.dictate" => new([key], "hold"),
-            "keyboard.edit" => new([key, "Ctrl"], "hold"),
-            "keyboard.cancel" => new(["Esc"], $"or {key} twice"),
-            "keyboard.talk" => new(dictationKey.TalkKeycapLabels(), "hold"),
-            "keyboard.type" => new(["Ctrl"], "tap twice"),
-            "keyboard.handsFree" => new([key, "Ctrl"], "tap twice"),
+            "keyboard.dictate" => new([key], "maintenir"),
+            "keyboard.edit" => new([key, "Ctrl"], "maintenir"),
+            "keyboard.cancel" => new(["Échap"], $"ou {key} deux fois"),
+            "keyboard.talk" => new(dictationKey.TalkKeycapLabels(), "maintenir"),
+            "keyboard.type" => new(["Ctrl"], "deux appuis"),
+            "keyboard.handsFree" => new([key, "Ctrl"], "deux appuis"),
             _ => new([], null),
         };
     }
@@ -575,7 +575,7 @@ public sealed class SettingsCatalog
                 ["ctrl", "composer", "island", "text", "control twice"]),
             // Hands-free runs on fast voice or, without a realtime key, on the standard lane; with nothing that
             // can answer the keys would do nothing, so it isn't listed.
-            Item("keyboard.handsFree", "Clicky", "Hands-free", "Écoute continue. Les mêmes touches l’arrêtent.",
+            Item("keyboard.handsFree", "Clicky", "Mains libres", "Écoute continue. Les mêmes touches l’arrêtent.",
                 ["always on", "realtime", "listening", "hands free"], () => usesRealtime || OpenClickyConfiguration.IsConfiguredFor(shellSettings())),
         ];
     }
@@ -587,7 +587,7 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "account.keys", Section = "Your keys",
-            Title = "Your keys", Detail = "Clés des fournisseurs d’IA (ils répondent, corrigent et parlent) et des services vocaux.",
+            Title = "Vos clés", Detail = "Clés des fournisseurs d’IA (ils répondent, corrigent et parlent) et des services vocaux.",
             Keywords = ["api key", "byok", "own key", "provider", "add key", "openai", "openaiApiKey", "anthropic", "claude",
                         "anthropicApiKey", "openrouter", "llama", "deepseek", "gemini", "google", "ai studio", "groq",
                         "mistral", "xai", "grok", "sarvam", "saaras", "elevenlabs", "polly", "google cloud", "voice", "test"],
@@ -600,13 +600,13 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "account.claudeCodePlan", Section = "Subscriptions",
-            Title = "Claude Code (your Claude plan)", Detail = "Répondre par Claude Code, connecté à votre abonnement Claude.",
+            Title = "Claude Code (votre abonnement Claude)", Detail = "Répondre par Claude Code, connecté à votre abonnement Claude.",
             Keywords = ["claude code", "claude plan", "pro", "max", "subscription", "anthropic"],
         },
         new()
         {
             Id = "account.codexPlan", Section = "Subscriptions",
-            Title = "Codex (your ChatGPT plan)", Detail = "Répondre par Codex, connecté avec ChatGPT.",
+            Title = "Codex (votre abonnement ChatGPT)", Detail = "Répondre par Codex, connecté avec ChatGPT.",
             Keywords = ["codex", "chatgpt", "plus", "pro", "subscription", "openai"],
         },
         new()
@@ -629,17 +629,17 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("account.profile", "", "Account", "Sign in or out. A free account adds AI polish and spoken answers; dictation on this PC works without one.",
+            Item("account.profile", "", "Compte", "Connexion et déconnexion au service hérité d’OpenClicky. PleyCompanion fonctionne sans compte ; la dictée sur ce PC n’en a jamais besoin.",
                 ["account", "sign in", "sign up", "sign out", "log in", "log out", "create", "email", "code", "free"]),
-            Item("account.plan", "Plan & usage", "Free allowance", "How much of this month’s free allowance is used.",
+            Item("account.plan", "Plan & usage", "Quota gratuit", "La part du quota gratuit de ce mois déjà utilisée.",
                 ["billing", "allowance", "usage", "plan", "cost", "price", "limit"]),
-            Item("account.usage.sarvam", "Plan & usage", "Sarvam", "Billed by Sarvam to your key.", ["sarvam", "billing", "engine", "dashboard"],
+            Item("account.usage.sarvam", "Plan & usage", "Sarvam", "Facturé par Sarvam sur votre clé.", ["sarvam", "billing", "engine", "dashboard"],
                 () => !string.IsNullOrWhiteSpace(shellSettings().SarvamKey)),
-            Item("account.usage.backend", "Plan & usage", "OpenAI and AssemblyAI", "Through OpenClicky.",
+            Item("account.usage.backend", "Plan & usage", "OpenAI et AssemblyAI", "Par le service hérité d’OpenClicky.",
                 ["openai", "assemblyai", "allowance", "metered", "engine"]),
-            Item("account.backendHost", "Backend", "Host", "Where OpenClicky’s model calls go. Change it in shell.json.",
+            Item("account.backendHost", "Backend", "Serveur", "L’adresse du service hérité d’OpenClicky. Modifiable dans shell.json.",
                 ["backend", "server", "url", "host", "shell.json"]),
-            Item("account.backendToken", "Backend", "Session token", "Written when you sign in.", ["token", "bearer", "shell.json", "session"]),
+            Item("account.backendToken", "Backend", "Jeton de session", "Écrit lors de la connexion.", ["token", "bearer", "shell.json", "session"]),
         ];
     }
 
@@ -722,7 +722,7 @@ public sealed class SettingsCatalog
 
     /// <summary>The version line, "Version 0.9.0 (312) · Open source, MIT".</summary>
     public static string VersionLine(string shortVersion, string buildNumber) =>
-        string.IsNullOrEmpty(buildNumber) ? $"Version {shortVersion} · Open source, MIT" : $"Version {shortVersion} ({buildNumber}) · Open source, MIT";
+        string.IsNullOrEmpty(buildNumber) ? $"Version {shortVersion} · Logiciel libre, MIT" : $"Version {shortVersion} ({buildNumber}) · Logiciel libre, MIT";
 
     public IReadOnlyList<SettingsItem> AboutItems()
     {

@@ -62,7 +62,7 @@ public sealed class RegionTextTests
         var title = RegionText.NoteTitle("Une très longue première ligne qui dépasse largement soixante caractères au total", now);
         Assert.EndsWith("…", title);
         Assert.True(title.Length <= 61);
-        Assert.StartsWith("Zone de l'écran · 2 déc", RegionText.NoteTitle("", now));
+        Assert.StartsWith("Zone de l’écran · 2 déc", RegionText.NoteTitle("", now));
     }
 
     [Fact]

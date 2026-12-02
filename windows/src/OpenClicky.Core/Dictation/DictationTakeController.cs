@@ -49,11 +49,14 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     // MARK: what the orb and the pointer say
 
     /// <summary>What the orb says when a Hey Clicky edit is asked for with the clean-up switch off.</summary>
-    public const string HeyClickyNeedsCleanUpMessage = "hey clicky needs “clean up my words with ai” on (styles)";
+    public const string HeyClickyNeedsCleanUpMessage = "Pour modifier à la voix, activez « Nettoyer mes mots avec l’IA » (Styles)";
 
     /// <summary>What the pointer says when a take starts with no text box focused.</summary>
-    public const string NoTextBoxPointerMessage = "you're not in a text box. click into one and your words will go there.";
-    public const string NoTextBoxOrbHint = "click into a text box for your words";
+    public const string NoTextBoxPointerMessage = "Vous n’êtes pas dans une zone de texte. Cliquez dans l’une d’elles et vos mots y iront.";
+    public const string NoTextBoxOrbHint = "Cliquez dans une zone de texte pour y mettre vos mots";
+
+    /// <summary>A take that heard nothing usable; such a take is not written to history.</summary>
+    public const string DidNotCatchMessage = "Je n’ai pas compris";
 
     /// <summary>Below this the whole take was room noise: a microphone that hears nothing, whose silence the offline recogniser wrote down as "no".</summary>
     public const double SilentTakeLevel = 0.03;
@@ -64,9 +67,9 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// <summary>The rewrites the box offers: Kivi's casual and formal keys, as chips, plus shorter.</summary>
     public static IReadOnlyList<(string Label, string Instruction)> QuickRewrites { get; } =
     [
-        ("formal", "Rewrite it formally: full sentences, full forms, no slang, polite."),
-        ("casual", "Rewrite it casually: lowercase, shorthand welcome, light punctuation, warm."),
-        ("shorter", "Make it shorter: the fewest words that still say it, nothing added."),
+        ("formel", "Rewrite it formally: full sentences, full forms, no slang, polite."),
+        ("décontracté", "Rewrite it casually: lowercase, shorthand welcome, light punctuation, warm."),
+        ("plus court", "Make it shorter: the fewest words that still say it, nothing added."),
     ];
 
     /// <summary>
@@ -219,6 +222,8 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
 
     private static string Short(Guid id) => id.ToString("D").ToUpperInvariant()[..8];
 
+    private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
     private static readonly string[] EngineSettingNames = [nameof(DictationSettings.Engine), nameof(DictationSettings.LanguageCode)];
 
     private void Bind()
@@ -274,7 +279,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         After(TimeSpan.FromSeconds(0.2), () =>
         {
             if (!IsTakeInProgress || takeId != endedTakeId || takeReceivedFinalTranscript || Capture.IsDictationInProgress) return;
-            FailTake("didn't catch that", endedTakeId);
+            FailTake(DidNotCatchMessage, endedTakeId);
         });
     });
 
@@ -296,8 +301,8 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
 
     /// <summary>The hint pill under a resting orb ("tooltips" in Settings → the orb).</summary>
     public string IdleHint => Settings.TapKeepsListening
-        ? $"tap / hold {Settings.DictationKey.KeycapLabel()} to talk"
-        : $"hold {Settings.DictationKey.KeycapLabel()} to talk";
+        ? $"Appuyez ou maintenez {Settings.DictationKey.KeycapLabel()} pour parler"
+        : $"Maintenez {Settings.DictationKey.KeycapLabel()} pour parler";
 
     // MARK: keyboard
 
@@ -338,17 +343,17 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                         // person never meant, so the take stays a dictation — but typing stops here,
                         // since what is said from now on is an instruction and must never be typed.
                         // What was heard before Ctrl and not typed yet goes to the clipboard at release.
-                        MarkLiveTypingStopped(session, "too late for an edit", takeId);
+                        MarkLiveTypingStopped(session, "Trop tard pour une modification", takeId);
                         session.EditKeyJoinedAfterTyping = true;
-                        Orb.Hint = "already typing, stopped here. let go, then start an edit";
+                        Orb.Hint = "Saisie déjà commencée, arrêtée ici. Relâchez, puis lancez une modification";
                         return true;
                     }
                     takeMode = TakeMode.Edit;
                     // An edit's words are an instruction, not text: nothing of it may be typed.
-                    StopLiveTyping("the take became a hey clicky edit", takeId);
+                    StopLiveTyping("La dictée est devenue une modification à la voix", takeId);
                     Orb.Phase = DictationOrbPhase.EditListening;
                     // With the clean-up off the edit is refused when the key comes up; say so now.
-                    Orb.Hint = DictationEngineResolver.WantsModelPolish(Settings) ? "say your edit, then let go" : HeyClickyNeedsCleanUpMessage;
+                    Orb.Hint = DictationEngineResolver.WantsModelPolish(Settings) ? "Dites votre modification, puis relâchez" : HeyClickyNeedsCleanUpMessage;
                 }
                 return true;
 
@@ -366,19 +371,19 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                     {
                         // The key was held for a shortcut (right Ctrl + C), not to talk: finishing
                         // would paste room noise or end in "didn't catch that".
-                        CancelTake("cancelled, that was a shortcut");
+                        CancelTake("Annulé, c’était un raccourci");
                     }
                     else if (shortcutEvent.WasTap && !Settings.TapKeepsListening)
                     {
                         // Hold to talk: a tap is too short to have said anything. Quietly: no error
                         // sound or "cancelled", just the resting hint that says to hold the key.
-                        CancelTake("a tap (hold the key to talk)", quiet: true);
+                        CancelTake("Appui bref (maintenez la touche pour parler)", quiet: true);
                     }
                     else if (shortcutEvent.WasTap)
                     {
                         // A tap: keep listening until the next tap (or a double tap cancels).
                         takeIsToggle = true;
-                        Orb.Hint = $"say it, then tap {Settings.DictationKey.KeycapLabel()}";
+                        Orb.Hint = $"Parlez, puis appuyez sur {Settings.DictationKey.KeycapLabel()}";
                     }
                     else
                     {
@@ -416,7 +421,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 BeginTake(TakeMode.Dictate);
                 if (State == TakeState.Idle) return;
                 takeIsToggle = true;
-                Orb.Hint = "say it, then tap the orb";
+                Orb.Hint = "Parlez, puis touchez l’orbe";
                 break;
             case TakeState.Starting or TakeState.Listening:
                 StopTake();
@@ -500,7 +505,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         {
             Orb.Phase = takeMode == TakeMode.Edit ? DictationOrbPhase.EditListening : DictationOrbPhase.Listening;
             if (Orb.Hint is null || Orb.Hint == IdleHint)
-                Orb.Hint = takeMode == TakeMode.Edit ? "say your edit, then let go" : Settings.TapKeepsListening ? "tap / release to transcribe" : "release to transcribe";
+                Orb.Hint = takeMode == TakeMode.Edit ? "Dites votre modification, puis relâchez" : Settings.TapKeepsListening ? "Appuyez ou relâchez pour transcrire" : "Relâchez pour transcrire";
         }
         Play(DictationEarcon.Start);
     }
@@ -558,7 +563,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 After(TimeSpan.FromSeconds(0.2), () =>
                 {
                     if (takeId != thisTakeId || !IsTakeInProgress || takeReceivedFinalTranscript || Capture.IsDictationInProgress) return;
-                    FailTake("couldn't open the microphone", thisTakeId);
+                    FailTake("Impossible d’ouvrir le microphone", thisTakeId);
                 });
                 return;
             }
@@ -574,7 +579,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         catch (Exception error)
         {
             AppLog.Write($"take {Short(thisTakeId)} could not start: {error.GetType().Name}");
-            if (takeId == thisTakeId && IsTakeInProgress) FailTake("couldn't open the microphone", thisTakeId);
+            if (takeId == thisTakeId && IsTakeInProgress) FailTake("Impossible d’ouvrir le microphone", thisTakeId);
         }
     }
 
@@ -586,7 +591,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         var heldFor = (Now - takeStartedAt).TotalSeconds;
         AppLog.Write($"take {Short(thisTakeId)} stopped after {heldFor.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s");
         Play(DictationEarcon.Stop);
-        Orb.Phase = DictationOrbPhase.Working(takeMode == TakeMode.Edit ? "finishing your edit" : "moving your words");
+        Orb.Phase = DictationOrbPhase.Working(takeMode == TakeMode.Edit ? "Modification en cours" : "Insertion de vos mots");
         Orb.Hint = null;
         if (State == TakeState.Starting && pendingStartTask is not null)
         {
@@ -595,7 +600,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             pendingStartTask = null;
             Capture.CancelCurrentDictation(preserveDraftText: false);
             State = TakeState.Finishing;
-            FailTake("didn't catch that", thisTakeId);
+            FailTake(DidNotCatchMessage, thisTakeId);
             return;
         }
         State = TakeState.Finishing;
@@ -655,12 +660,12 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             if (heardButUntyped.Length > 0)
             {
                 host.CopyToClipboard(heardButUntyped);
-                failureLine = $"{message}. the rest is copied, press Ctrl+V";
+                failureLine = $"{message}. Le reste est copié, appuyez sur Ctrl+V";
             }
             if (historyNote is not null) failureLine += $" · {historyNote}";
             Orb.Phase = DictationOrbPhase.Failed(failureLine);
         }
-        else if (!Settings.Incognito && !message.StartsWith("didn't catch", StringComparison.Ordinal))
+        else if (!Settings.Incognito && !message.StartsWith(DidNotCatchMessage, StringComparison.Ordinal))
         {
             var record = MakeRecord(failedTakeId, takeStartedAt, takeMode == TakeMode.Edit ? Dictation.TakeMode.Edit : Dictation.TakeMode.Dictate, TakeStatus.Failed,
                 heardSoFar, "", fieldAtPress.AppProcessName, fieldAtPress.AppName, (Now - takeStartedAt).TotalSeconds, failureReason: message);
@@ -679,7 +684,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 {
                     AudioStore.Retain(failedTakeId, pcm);
                     RetryableTakeId = failedTakeId;
-                    Orb.Phase = DictationOrbPhase.Failed($"{message} · take saved, retry from history");
+                    Orb.Phase = DictationOrbPhase.Failed($"{message} · dictée gardée, réessayez depuis l’historique");
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -735,7 +740,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         }
         if (raw.Length == 0)
         {
-            FailTake("didn't catch that", thisTakeId);
+            FailTake(DidNotCatchMessage, thisTakeId);
             return;
         }
         // Words from a take the microphone never heard a voice in are the engine's guess at
@@ -743,7 +748,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         if (loudestLevelThisTake is { } loudest && levelSamplesThisTake >= 10 && loudest < SilentTakeLevel && liveTypingAtFinish?.HasTyped != true)
         {
             AppLog.Write($"take {Short(thisTakeId)} heard only silence (loudest {loudest.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}); dropped {raw.Length} characters");
-            FailTake("didn't catch that. check the microphone", thisTakeId);
+            FailTake($"{DidNotCatchMessage}. Vérifiez le microphone", thisTakeId);
             return;
         }
         var duration = (Now - takeStartedAt).TotalSeconds;
@@ -807,12 +812,12 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         Orb.BoxText = outputText;
         Orb.LiveTranscript = "";
         var showBox = (pasteOutcome == TakePasteOutcome.Posted && Settings.OrbOpensBoxWhenPasteUnverified) || Settings.OrbRestsExpanded || previewed;
-        Orb.BoxReason = landed ? "your last take" : pasteMessage;
+        Orb.BoxReason = landed ? "Votre dernière dictée" : pasteMessage;
         Orb.QuickRewrites = QuickRewriteLabels(polisher);
         Orb.IsBoxOpen = showBox;
         ScheduleBoxClose(previewed ? PreviewLingerTime : null);
         Play(landed ? DictationEarcon.Complete : DictationEarcon.Notify);
-        if (formattingDegraded && landed) pasteMessage = SmartMode.NeedsModel() ? $"inséré · mode {SmartMode.Label()} indisponible, nettoyé localement" : "moved to text box · cleaned up locally";
+        if (formattingDegraded && landed) pasteMessage = SmartMode.NeedsModel() ? $"Inséré · mode {SmartMode.Label()} indisponible, nettoyé localement" : "Inséré · nettoyé localement";
         if (historyNote is not null) pasteMessage += $" · {historyNote}";
         Orb.Phase = DictationOrbPhase.Done(pasteMessage);
         AppLog.Write($"take {Short(thisTakeId)} done: {outputText.Length} chars, paste={pasteOutcome}{(pasteOutcome == TakePasteOutcome.LeftOnPasteboard ? $" ({deliveryMessage})" : "")}, engine={Settings.Engine.Id()}, degraded={formattingDegraded}");
@@ -828,7 +833,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     private async Task<string?> ApplyHeyClickyEditAsync(string instruction, FocusedFieldSnapshot field, TakeFormattingContext context,
                                                         ITakePolisher? polisher, Guid thisTakeId)
     {
-        Orb.Phase = DictationOrbPhase.Working("finishing your edit");
+        Orb.Phase = DictationOrbPhase.Working("Modification en cours");
         // The selection would go to a model: only with "clean up my words with ai" on, the switch
         // the privacy page names as what keeps words on this PC.
         if (!DictationEngineResolver.WantsModelPolish(Settings))
@@ -838,13 +843,13 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         }
         if (polisher is null)
         {
-            FailTake($"hey clicky needs a model: {DictationEngineResolver.HowToGetAModelSentence}", thisTakeId);
+            FailTake($"La modification à la voix a besoin d’un modèle : {DictationEngineResolver.HowToGetAModelSentence}", thisTakeId);
             return null;
         }
         var selection = field.SelectedText ?? LastTake?.DisplayText ?? "";
         if (selection.Length == 0)
         {
-            FailTake("select some text first, or dictate something to edit", thisTakeId);
+            FailTake("Sélectionnez d’abord un texte, ou dictez quelque chose à modifier", thisTakeId);
             return null;
         }
         try
@@ -853,7 +858,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         }
         catch (Exception error)
         {
-            if (IsCurrent(thisTakeId)) FailTake($"couldn't finish your edit: {error.Message}", thisTakeId);
+            if (IsCurrent(thisTakeId)) FailTake($"Impossible de terminer la modification : {error.Message}", thisTakeId);
             return null;
         }
     }
@@ -867,12 +872,12 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// </summary>
     private async Task<(TakePasteOutcome Outcome, string Message)> DeliverWhereTheTakeBeganAsync(string outputText, FocusedFieldSnapshot fieldAtPress, Guid thisTakeId)
     {
-        const string pastedMessage = "moved to text box";
+        const string pastedMessage = "Inséré dans la zone de texte";
         if (HoldsTakesOnTheIsland)
         {
             // The tour's practice take: shown on the island, never typed into the app in front
             // (a new user's first words went into their terminal).
-            return (TakePasteOutcome.LeftInOrb, "practice take, kept here");
+            return (TakePasteOutcome.LeftInOrb, "Dictée d’essai, gardée ici");
         }
         // The take began outside any text box and the pointer asked for one: a text box focused now
         // is the one the person clicked into for these words, so they go there. Nothing at press was
@@ -906,16 +911,16 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         {
             // Not copied either: a password should not sit on the clipboard (Windows' clipboard
             // history and sync can keep it). It stays in history only.
-            return (TakePasteOutcome.LeftInOrb, "not pasting into a password field");
+            return (TakePasteOutcome.LeftInOrb, "Pas de collage dans un champ de mot de passe");
         }
         if (field.AppProcessName is { } appAtPress && host.FrontAppProcessName() is { } appInFrontNow
             && !string.Equals(appAtPress, appInFrontNow, StringComparison.OrdinalIgnoreCase))
         {
-            return (TakePasteOutcome.LeftOnPasteboard, "the app changed. copied, press Ctrl+V");
+            return (TakePasteOutcome.LeftOnPasteboard, "L’application a changé. Copié, appuyez sur Ctrl+V");
         }
         if (!followsTheTextBoxClickedDuringTheTake && await FocusMovedSincePressAsync())
         {
-            return (TakePasteOutcome.LeftOnPasteboard, "the focus moved. copied, press Ctrl+V");
+            return (TakePasteOutcome.LeftOnPasteboard, "Le focus a changé. Copié, appuyez sur Ctrl+V");
         }
         // Dictée intelligente : une application où l'insertion directe ne marche pas reçoit le texte par le presse-papiers.
         if (SmartPreferences.IsCopyOnly(field.AppProcessName))
@@ -925,18 +930,18 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         // Editable, or unknown (the app exposes nothing): try the paste.
         if (!(field.IsEditable || !host.IsAccessibilityTrusted() || field.Role is null))
         {
-            return (TakePasteOutcome.LeftOnPasteboard, "no text box. copied, press Ctrl+V");
+            return (TakePasteOutcome.LeftOnPasteboard, "Aucune zone de texte. Copié, appuyez sur Ctrl+V");
         }
         if (host.Paste(outputText) == TextInsertionOutcome.LeftOnClipboard)
         {
             // Windows drops keystrokes sent to an app that runs as administrator.
-            return (TakePasteOutcome.LeftOnPasteboard, "copied, press Ctrl+V (the app in front didn't take the paste)");
+            return (TakePasteOutcome.LeftOnPasteboard, "Copié, appuyez sur Ctrl+V (l’application au premier plan n’a pas accepté le collage)");
         }
         return await host.VerifyPasteAsync(outputText, field) switch
         {
             PasteLandingResult.Verified => (TakePasteOutcome.Verified, pastedMessage),
             PasteLandingResult.Posted => (TakePasteOutcome.Posted, pastedMessage),
-            PasteLandingResult.NoTarget => (TakePasteOutcome.LeftOnPasteboard, "couldn't see it land. copied, press Ctrl+V"),
+            PasteLandingResult.NoTarget => (TakePasteOutcome.LeftOnPasteboard, "Insertion non confirmée. Copié, appuyez sur Ctrl+V"),
             _ => (TakePasteOutcome.LeftOnPasteboard, pastedMessage),
         };
     }
@@ -1125,10 +1130,10 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// </summary>
     private async Task<string?> LiveTypingStopReasonAsync(LiveTypingSession session)
     {
-        if (await host.ReadFocusedTextTargetAsync(CancellationToken.None) is not { } focusedNow) return "the text field lost focus";
-        if (focusedNow.ProcessId != session.FocusedTargetAtPress.ProcessId) return "the app changed";
-        if (!focusedNow.IsSameElement(session.FocusedTargetAtPress) || !focusedNow.AcceptsLiveTyping) return "the focus moved";
-        if (await host.IsSecureInputOnAsync(CancellationToken.None)) return "secure input came on";
+        if (await host.ReadFocusedTextTargetAsync(CancellationToken.None) is not { } focusedNow) return "Le champ de texte a perdu le focus";
+        if (focusedNow.ProcessId != session.FocusedTargetAtPress.ProcessId) return "L’application a changé";
+        if (!focusedNow.IsSameElement(session.FocusedTargetAtPress) || !focusedNow.AcceptsLiveTyping) return "Le focus a changé";
+        if (await host.IsSecureInputOnAsync(CancellationToken.None)) return "Une saisie sécurisée a commencé";
         return null;
     }
 
@@ -1151,14 +1156,14 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         var text = LivePhraseFormatter.TextToType(phraseWords, session.FormattingContext, session.TypedText);
         if (LivePhraseFormatter.ContainsControlCharacters(text))
         {
-            MarkLiveTypingStopped(session, "a line break can't be typed safely", thisTakeId);
+            MarkLiveTypingStopped(session, "Un saut de ligne ne peut pas être tapé sans risque", thisTakeId);
             return LivePhraseTypingResult.Stopped;
         }
         if (text.Length > 0)
         {
             if (!host.TypeText(text))
             {
-                MarkLiveTypingStopped(session, "keystrokes could not be posted", thisTakeId);
+                MarkLiveTypingStopped(session, "Les frappes n’ont pas pu être envoyées", thisTakeId);
                 return LivePhraseTypingResult.Stopped;
             }
             session.TypedText += text;
@@ -1198,7 +1203,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         {
             // Where the typed words end in the final cannot be told: typing on could skip or repeat
             // words, so everything after the last match goes to the clipboard instead.
-            MarkLiveTypingStopped(session, "the words were heard differently", thisTakeId);
+            MarkLiveTypingStopped(session, "Les mots ont été compris autrement", thisTakeId);
         }
         var remainingWords = alignment.RemainingWords(finalWords);
         if (session.StoppedReason is null && remainingWords.Count > 0)
@@ -1206,13 +1211,13 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             // The dictation key is up by now; a modifier still held is someone else's.
             if (await TypeLivePhraseAsync(remainingWords, session, thisTakeId) == LivePhraseTypingResult.DeferredForHeldModifier)
             {
-                MarkLiveTypingStopped(session, "a modifier key was held", thisTakeId);
+                MarkLiveTypingStopped(session, "Une touche de modification était enfoncée", thisTakeId);
             }
             if (!IsCurrent(thisTakeId)) return;
         }
 
         var pasteOutcome = TakePasteOutcome.Posted;
-        var message = "typed as you spoke";
+        var message = "Tapé pendant que vous parliez";
         var untypedText = "";
         if (session.StoppedReason is { } reason)
         {
@@ -1223,7 +1228,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             {
                 host.CopyToClipboard(untypedForClipboard);
                 pasteOutcome = TakePasteOutcome.LeftOnPasteboard;
-                message = $"{reason}. the rest is copied, press Ctrl+V";
+                message = $"{reason}. Le reste est copié, appuyez sur Ctrl+V";
             }
         }
         LogLiveTypedTotal(session, thisTakeId);
@@ -1243,7 +1248,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         var untypedForBox = untypedText.Trim();
         Orb.BoxText = untypedForBox.Length == 0 ? session.TypedText : untypedForBox;
         Orb.LiveTranscript = "";
-        Orb.BoxReason = pasteOutcome == TakePasteOutcome.Posted ? "your last take" : message;
+        Orb.BoxReason = pasteOutcome == TakePasteOutcome.Posted ? "Votre dernière dictée" : message;
         Orb.QuickRewrites = QuickRewriteLabels(polisherForThisTake);
         // The rest is on the clipboard and the orb says so; the box opens only when asked for.
         Orb.IsBoxOpen = Settings.OrbRestsExpanded;
@@ -1261,7 +1266,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         if (Settings.Incognito) return null;
         var record = MakeRecord(thisTakeId, takeStartedAt, Dictation.TakeMode.Dictate, status,
             string.Join(" ", session.TypedRawWords), session.TypedText, fieldAtPress.AppProcessName, fieldAtPress.AppName,
-            (Now - takeStartedAt).TotalSeconds, TakePasteOutcome.Posted, $"{reason} · words typed before it stay");
+            (Now - takeStartedAt).TotalSeconds, TakePasteOutcome.Posted, $"{reason} · les mots déjà tapés restent");
         var historyNote = WriteToHistory("interrupted take", thisTakeId, store => store.Insert(record));
         HistoryVersion += 1;
         return historyNote;
@@ -1286,7 +1291,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             AppLog.Write($"take {Short(writtenTakeId)} not saved to history ({whatIsWritten}): {error.Message}");
             if (hasShownHistoryWriteFailure) return null;
             hasShownHistoryWriteFailure = true;
-            return "not saved to history";
+            return "non enregistrée dans l’historique";
         }
     }
 
@@ -1305,13 +1310,13 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             var context = MakeFormattingContext(LastTake?.AppProcessName, LastTake?.AppName);
             var rewritten = await HeyClickyEditor.EditAsync(text, rewrite.Instruction, context, polisher);
             Orb.BoxText = rewritten;
-            Orb.BoxReason = $"{label} · paste or copy";
+            Orb.BoxReason = $"{Capitalized(label)} · collez ou copiez";
             Orb.IsBoxOpen = true;
             if (LastTake is { } last && !Settings.Incognito)
             {
                 if (WriteToHistory("quick rewrite", last.Id, store => store.Revise(last.Id, rewritten, $"quick-{label}")) is { } historyNote)
                 {
-                    Orb.BoxReason = $"{label} · paste or copy · {historyNote}";
+                    Orb.BoxReason = $"{Capitalized(label)} · collez ou copiez · {historyNote}";
                 }
                 LastTake = last with { FormattedText = rewritten };
                 HistoryVersion += 1;
@@ -1320,7 +1325,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         }
         catch (Exception error)
         {
-            Orb.BoxReason = $"couldn't rewrite: {error.Message}";
+            Orb.BoxReason = $"Réécriture impossible : {error.Message}";
         }
         finally
         {
@@ -1335,7 +1340,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         if (Orb.BoxText is not { Length: > 0 } text) return;
         if (host.FrontAppProcessName() is { } front && IsOwnProcessName(front))
         {
-            Orb.BoxReason = "click into the app you want it in, then paste";
+            Orb.BoxReason = "Cliquez dans l’application voulue, puis collez";
             return;
         }
         Orb.BoxReason = host.Paste(text) == TextInsertionOutcome.Typed ? "pasted" : "copied, press Ctrl+V";
@@ -1421,14 +1426,14 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// <summary>Asks the configured model a question over the takes that match it (history → "press enter to ask").</summary>
     public async Task<string> AskHistoryAsync(string question, CancellationToken cancellationToken = default)
     {
-        if (host.MakePolisher() is not { } polisher) return $"asking needs a model: {DictationEngineResolver.HowToGetAModelSentence}.";
+        if (host.MakePolisher() is not { } polisher) return $"Pour poser une question, il faut un modèle : {DictationEngineResolver.HowToGetAModelSentence}.";
         var candidates = HistoryMatches(question);
         if (candidates.Count == 0)
         {
             try { candidates = TakeStore?.Recent(60) ?? []; }
             catch (Exception) { candidates = []; }
         }
-        if (candidates.Count == 0) return "nothing in history to ask about yet.";
+        if (candidates.Count == 0) return "L’historique ne contient encore aucune dictée à interroger.";
         var context = string.Join("\n", candidates.Take(60).Select(take =>
         {
             var when = take.CreatedAt.ToLocalTime().ToString("ddd d MMM, h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
@@ -1443,7 +1448,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         }
         catch (Exception error)
         {
-            return $"couldn't ask right now: {error.Message}";
+            return $"Impossible de poser la question pour l’instant : {error.Message}";
         }
     }
 
@@ -1465,7 +1470,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             return;
         }
         IsRetrying = true;
-        Orb.Phase = DictationOrbPhase.Working("retrying your recording");
+        Orb.Phase = DictationOrbPhase.Working("Nouvel essai sur votre enregistrement");
         try
         {
             var provider = DictationEngineResolver.MakeProvider(Settings.Engine, Settings, providerFactory);
@@ -1476,7 +1481,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 SpaceStore.Space.Dictionary.Select(term => term.Written).ToList(), pauseBetweenSlices: RetryPauseBetweenSlices);
             if (raw.Trim().Length == 0)
             {
-                Orb.Phase = DictationOrbPhase.Failed("didn't catch that");
+                Orb.Phase = DictationOrbPhase.Failed(DidNotCatchMessage);
                 ScheduleIdle(TimeSpan.FromSeconds(2.5));
                 return;
             }
@@ -1491,17 +1496,17 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             AudioStore.Discard(id);
             if (RetryableTakeId == id) RetryableTakeId = null;
             Orb.BoxText = formatted.Text;
-            Orb.BoxReason = "retried · copy from here";
+            Orb.BoxReason = "Nouvel essai · copiez depuis ici";
             Orb.IsBoxOpen = true;
             ScheduleBoxClose();
             Play(DictationEarcon.Complete);
-            Orb.Phase = DictationOrbPhase.Done("retried · copy from the box" + (historyNote is null ? "" : $" · {historyNote}"));
+            Orb.Phase = DictationOrbPhase.Done("Nouvel essai · copiez depuis la bulle" + (historyNote is null ? "" : $" · {historyNote}"));
             AppLog.Write($"take {Short(id)} retried: {formatted.Text.Length} chars");
             ScheduleIdle(TimeSpan.FromSeconds(2.5));
         }
         catch (Exception error)
         {
-            Orb.Phase = DictationOrbPhase.Failed($"couldn't retry: {error.Message}");
+            Orb.Phase = DictationOrbPhase.Failed($"Nouvel essai impossible : {error.Message}");
             AppLog.Write($"take {Short(id)} retry failed: {error.GetType().Name}");
             ScheduleIdle(TimeSpan.FromSeconds(3));
         }

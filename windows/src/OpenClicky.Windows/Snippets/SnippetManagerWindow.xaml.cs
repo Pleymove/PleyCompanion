@@ -254,7 +254,7 @@ public partial class SnippetManagerWindow : Window
             Status.Text = "Aucune modification à enregistrer.";
             return;
         }
-        if (SaveQuietly()) Status.Text = store.LastSaveError ?? "Extrait enregistré sur cet ordinateur.";
+        if (SaveQuietly()) Status.Text = store.LastSaveError ?? "Extrait enregistré sur ce PC.";
     }
 
     /// <summary>Saves the editor if it changed; false (with the errors shown) when it could not.</summary>

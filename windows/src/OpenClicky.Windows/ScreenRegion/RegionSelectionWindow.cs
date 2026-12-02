@@ -104,8 +104,8 @@ public sealed class RegionSelectionWindow : IScreenRegionSurface
             Child = new TextBlock
             {
                 Text = request.PresetAction is { } preset
-                    ? $"Sélectionne la zone à traiter : {RegionActions.Info(preset).Title.ToLowerInvariant()}  ·  Entrée : tout l'écran  ·  Échap : annuler"
-                    : "Sélectionne une zone de l'écran  ·  Entrée : tout l'écran  ·  Échap : annuler",
+                    ? $"Sélectionnez la zone à traiter : {RegionActions.Info(preset).Title.ToLowerInvariant()}  ·  Entrée : tout l’écran  ·  Échap : annuler"
+                    : "Sélectionnez une zone de l’écran  ·  Entrée : tout l’écran  ·  Échap : annuler",
                 Foreground = Brushes.White, FontSize = 14,
             },
         };

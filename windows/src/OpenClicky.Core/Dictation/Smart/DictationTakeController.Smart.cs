@@ -14,8 +14,8 @@ namespace OpenClicky.Core.Dictation;
 public sealed partial class DictationTakeController
 {
     /// <summary>Ce que l'orbe dit quand une dictée attend dans l'aperçu.</summary>
-    public const string PreviewMessage = "aperçu · clique « paste » pour insérer";
-    public const string CopyOnlyMessage = "copié pour cette application · colle avec Ctrl+V";
+    public const string PreviewMessage = "Aperçu · cliquez sur « Coller » pour insérer";
+    public const string CopyOnlyMessage = "Copié pour cette application · collez avec Ctrl+V";
     /// <summary>L'aperçu reste plus longtemps que la boîte d'une dictée déjà insérée.</summary>
     public static readonly TimeSpan PreviewLingerTime = TimeSpan.FromSeconds(45);
 
@@ -71,8 +71,8 @@ public sealed partial class DictationTakeController
         if (IsTakeInProgress) return;
         var needsAi = mode.NeedsModel() && !DictationEngineResolver.WantsModelPolish(Settings);
         Orb.Phase = DictationOrbPhase.Done(needsAi
-            ? $"mode {mode.Label()} · active l’IA pour l’utiliser, sinon correction locale"
-            : $"mode de dictée : {mode.Label()}");
+            ? $"Mode {mode.Label()} · activez l’IA pour l’utiliser, sinon correction locale"
+            : $"Mode de dictée : {mode.Label()}");
         ScheduleIdle(TimeSpan.FromSeconds(2.5));
     }
 
@@ -131,7 +131,7 @@ public sealed partial class DictationTakeController
             var appAtStart = host.FrontAppProcessName();
             if (appAtStart is not null && IsOwnProcessName(appAtStart))
             {
-                return ShowTransformResult(new(SelectionTransformOutcome.NothingSelected, "", "Clique dans l’application qui contient le texte, sélectionne-le, puis relance."));
+                return ShowTransformResult(new(SelectionTransformOutcome.NothingSelected, "", "Cliquez dans l’application qui contient le texte, sélectionnez-le, puis relancez."));
             }
             var field = await host.ReadFocusedFieldAsync(cancellationToken);
             var targetAtStart = await host.ReadFocusedTextTargetAsync(cancellationToken);
@@ -170,12 +170,12 @@ public sealed partial class DictationTakeController
             else if (host.Paste(result.Text) == TextInsertionOutcome.LeftOnClipboard)
             {
                 outcome = TakePasteOutcome.LeftOnPasteboard;
-                line = "résultat copié, colle avec Ctrl+V (l’application n’a pas accepté le collage)";
+                line = "Résultat copié, collez avec Ctrl+V (l’application n’a pas accepté le collage)";
             }
             else
             {
                 outcome = TakePasteOutcome.Posted;
-                line = $"{kind.Label().ToLowerInvariant()} · fait";
+                line = $"{kind.Label()} · fait";
             }
 
             var record = MakeRecord(Guid.NewGuid(), Now, Dictation.TakeMode.Edit, TakeStatus.Complete, selection!, result.Text,
@@ -215,14 +215,14 @@ public sealed partial class DictationTakeController
                                                                   FocusedTextTarget? targetAtStart, string? selectionReadByUiAutomation)
     {
         var appNow = host.FrontAppProcessName();
-        if (appAtStart is not null && appNow is not null && !string.Equals(appAtStart, appNow, StringComparison.OrdinalIgnoreCase)) return "l’application a changé";
+        if (appAtStart is not null && appNow is not null && !string.Equals(appAtStart, appNow, StringComparison.OrdinalIgnoreCase)) return "L’application a changé";
         var targetNow = await host.ReadFocusedTextTargetAsync(CancellationToken.None);
         var fieldNow = await host.ReadFocusedFieldAsync(CancellationToken.None);
-        if (targetNow is { IsSecure: true } || fieldNow.IsSecure || await host.IsSecureInputOnAsync(CancellationToken.None)) return "un champ de mot de passe a le focus";
-        if (targetAtStart is { RuntimeId: not null } && (targetNow is null || !targetNow.IsSameElement(targetAtStart))) return "le champ a changé";
-        if (fieldAtStart.ProcessId is { } pidAtStart && fieldNow.ProcessId is { } pidNow && pidAtStart != pidNow) return "l’application a changé";
-        if (fieldAtStart.RuntimeId is not null && !string.Equals(fieldAtStart.RuntimeId, fieldNow.RuntimeId, StringComparison.Ordinal)) return "le champ a changé";
-        if (selectionReadByUiAutomation is not null && !string.Equals(selectionReadByUiAutomation, fieldNow.SelectedText, StringComparison.Ordinal)) return "la sélection a changé";
+        if (targetNow is { IsSecure: true } || fieldNow.IsSecure || await host.IsSecureInputOnAsync(CancellationToken.None)) return "Un champ de mot de passe a le focus";
+        if (targetAtStart is { RuntimeId: not null } && (targetNow is null || !targetNow.IsSameElement(targetAtStart))) return "Le champ a changé";
+        if (fieldAtStart.ProcessId is { } pidAtStart && fieldNow.ProcessId is { } pidNow && pidAtStart != pidNow) return "L’application a changé";
+        if (fieldAtStart.RuntimeId is not null && !string.Equals(fieldAtStart.RuntimeId, fieldNow.RuntimeId, StringComparison.Ordinal)) return "Le champ a changé";
+        if (selectionReadByUiAutomation is not null && !string.Equals(selectionReadByUiAutomation, fieldNow.SelectedText, StringComparison.Ordinal)) return "La sélection a changé";
         return null;
     }
 
@@ -250,7 +250,7 @@ public sealed partial class DictationTakeController
         host.CopyToClipboard(text);
         if (!IsTakeInProgress)
         {
-            Orb.Phase = DictationOrbPhase.Done("dernière dictée copiée · colle avec Ctrl+V");
+            Orb.Phase = DictationOrbPhase.Done("Dernière dictée copiée · collez avec Ctrl+V");
             ScheduleIdle(TimeSpan.FromSeconds(2.5));
         }
         return true;

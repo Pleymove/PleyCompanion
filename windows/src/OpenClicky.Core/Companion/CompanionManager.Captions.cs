@@ -96,7 +96,7 @@ public sealed partial class CompanionManager
         if (VoiceState != CompanionVoiceState.Idle || pointerPresence != PointerPresence.Always || preferences.GetString(PointerPresenceKey) is not null) return;
         AppLog.Write($"pointer: hides until a shake now, after {useCount} uses");
         SetPointerPresence(newPresence);
-        ShowQuietNotice("from now on i'll stay out of the way. shake the mouse when you want me. you can change this in settings, clicky.");
+        ShowQuietNotice("Désormais, je reste discret. Secouez la souris quand vous avez besoin de moi. Vous pouvez changer cela dans Paramètres › Assistant.");
     }
 
     // MARK: - The window
@@ -122,34 +122,14 @@ public sealed partial class CompanionManager
 
     // MARK: - Quitting
 
-    private bool isQuitting;
-
     /// <summary>
-    /// Quits with a goodbye: a short chime and a line typed into the island that tells how to bring
-    /// OpenClicky back (no voice). A second quit while the goodbye shows quits at once.
+    /// Quits at once (the island's power button, the tray's Quitter). The goodbye line typed into the island before
+    /// quitting is gone: it told, in English, how to bring OpenClicky back, and only delayed the exit by up to 4.5 s.
     /// </summary>
-    public void QuitWithFarewell()
+    public void Quit()
     {
-        if (isQuitting)
-        {
-            host.Quit();
-            return;
-        }
-        isQuitting = true;
-        var farewell = Farewell.Random();
         Island.CloseTextComposer();
-        Island.ShowGoodbye(farewell.Text);
         StopSystemVoice();
-        services.Earcons.Play(DictationEarcon.Goodbye);
-        // Long enough to type the line (30 ms a character) and read it, never long enough to feel stuck.
-        var typingSeconds = farewell.Text.Length * 0.03;
-        var lingerSeconds = Math.Min(Math.Max(typingSeconds + 1.6, 2.6), 4.5);
-        _ = QuitLaterAsync(lingerSeconds);
-    }
-
-    private async Task QuitLaterAsync(double seconds)
-    {
-        await Task.Delay(TimeSpan.FromSeconds(seconds));
         host.Quit();
     }
 }

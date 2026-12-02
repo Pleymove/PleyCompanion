@@ -128,7 +128,7 @@ public static class GuidedStepStatus
     public const double EndedHoldSeconds = 4;
 
     /// <summary>« Étape 2 · à toi de jouer · Échap pour arrêter »</summary>
-    public static string Waiting(int step) => $"Étape {Numbered(step)} · à toi de jouer · Échap pour arrêter";
+    public static string Waiting(int step) => $"Étape {Numbered(step)} · à vous de jouer · Échap pour arrêter";
 
     /// <summary>« Étape 2 faite · je regarde l’écran… »</summary>
     public static string Looking(int step) => $"Étape {Numbered(step)} faite · je regarde l’écran…";

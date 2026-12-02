@@ -29,12 +29,19 @@ public sealed record IslandEngineWarning(string Heading, string Message, string 
     public static IslandEngineWarning? Make(string engineDisplayName, string? unavailableReason, string buttonTitle)
     {
         if (unavailableReason is null) return null;
-        var heading = $"{engineDisplayName.ToUpperInvariant()} CAN'T HEAR YOU YET";
-        var message = unavailableReason.StartsWith("needs", StringComparison.Ordinal)
-            ? $"{engineDisplayName.ToLowerInvariant()} {unavailableReason}. dictation stays off until then."
-            : $"{unavailableReason}. dictation stays off until then.";
+        var heading = $"{engineDisplayName.ToUpperInvariant()} NE VOUS ENTEND PAS ENCORE";
+        var saysWhatTheEngineNeeds = unavailableReason.StartsWith("needs", StringComparison.Ordinal)
+            || unavailableReason.StartsWith("nécessite", StringComparison.Ordinal)
+            || unavailableReason.StartsWith("a besoin", StringComparison.Ordinal);
+        var message = saysWhatTheEngineNeeds
+            ? $"{engineDisplayName} {unavailableReason}. {DictationStaysOff}"
+            : $"{Capitalized(unavailableReason)}. {DictationStaysOff}";
         return new IslandEngineWarning(heading, message, buttonTitle);
     }
+
+    private const string DictationStaysOff = "La dictée reste désactivée en attendant.";
+
+    private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }
 
 public static class IslandTexts
@@ -90,12 +97,12 @@ public static class IslandTexts
         [HandsFreeOnKey] = "Écoute continue activée",
         [PinnedKey] = "Encoche épinglée : cliquez ailleurs ou sur la poignée pour la fermer",
         [ScreenPausedKey] = "Pley ne regarde pas l’écran",
-        [PermissionLaterKey] = "plus tard",
+        [PermissionLaterKey] = "Plus tard",
         [PermissionLaterToolTipKey] = "Masquer ces cartes jusqu’au prochain démarrage de PleyCompanion",
-        [ConnectKey] = "connecter",
-        [NotNowKey] = "pas maintenant",
-        [OpenShellJsonKey] = "ouvrir shell.json",
-        [OkKey] = "ok",
+        [ConnectKey] = "Connecter",
+        [NotNowKey] = "Pas maintenant",
+        [OpenShellJsonKey] = "Ouvrir shell.json",
+        [OkKey] = "OK",
         [ChangeKey] = "changer",
         [AccessibleNameKey] = "Encoche PleyCompanion",
         [UnreadBadgeKey] = "Un résultat de l’agent vous attend",
@@ -229,5 +236,5 @@ public static class IslandTexts
     public static string VoicePillName(string engineDisplayName) => $"Dictée entendue par {engineDisplayName}";
 
     /// <summary>The tour's microphone line, before "changer".</summary>
-    public static string MicrophoneLine(string microphoneName) => $"j’écoute avec {microphoneName} · ";
+    public static string MicrophoneLine(string microphoneName) => $"J’écoute avec {microphoneName} · ";
 }

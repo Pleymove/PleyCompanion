@@ -45,15 +45,15 @@ internal static class WindowsUserName
 internal sealed class AccountSheet : SheetWindow
 {
     private AccountSheet(Window owner, DictationSettings settings, OpenClickyAuthSession auth, Action? onUseOwnKey)
-        : base(owner, settings, "Account", 460)
+        : base(owner, settings, "Compte", 460)
     {
         var form = new EmailAccountForm(auth, onSignedIn: Close, onUseOwnKey: onUseOwnKey is null ? null : () => { Close(); onUseOwnKey(); });
         var body = Ui.VStack(14,
-            Ui.Text("your free openclicky account", 20, SettingsLook.TextPrimary, FontWeights.SemiBold),
-            Ui.Text("polished dictation and spoken answers, on us: up to $10 of use a month once your email is confirmed.", SettingsLook.CaptionSize, SettingsLook.TextSecondary),
+            Ui.Text("Votre compte OpenClicky gratuit", 20, SettingsLook.TextPrimary, FontWeights.SemiBold),
+            Ui.Text("Dictée corrigée et réponses à voix haute offertes par le service hérité d’OpenClicky, jusqu’à 10 $ d’utilisation par mois une fois votre e-mail confirmé.", SettingsLook.CaptionSize, SettingsLook.TextSecondary),
             form);
         SetBody(body, new Thickness(28, 6, 28, 20));
-        AddFooterButton("not now", Close, isCancel: true);
+        AddFooterButton("Pas maintenant", Close, isCancel: true);
         Closed += (_, _) => form.CancelWork();
     }
 
@@ -116,8 +116,8 @@ internal sealed class EmailAccountForm : ContentControl
     private StackPanel EmailStep(EmailFlowState state)
     {
         var isSending = state is EmailFlowState.SendingState;
-        var field = new WpfUi.TextBox { PlaceholderText = "your email", Text = email, MinWidth = 220 };
-        var continueButton = Ui.Button(isSending ? "one moment…" : "continue", SubmitEmail, WpfUi.ControlAppearance.Primary,
+        var field = new WpfUi.TextBox { PlaceholderText = "Votre adresse e-mail", Text = email, MinWidth = 220 };
+        var continueButton = Ui.Button(isSending ? "Un instant…" : "Continuer", SubmitEmail, WpfUi.ControlAppearance.Primary,
             isEnabled: !isSending && EmailAccountFormRules.CanSubmitEmail(email));
         continueButton.IsDefault = true;
         field.TextChanged += (_, _) =>
@@ -130,9 +130,9 @@ internal sealed class EmailAccountForm : ContentControl
         continueButton.Margin = new Thickness(8, 0, 0, 0);
         row.Children.Add(continueButton);
         row.Children.Add(field);
-        var stack = Ui.VStack(10, row, Ui.Text("no password. we'll send a link to confirm it's you.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
+        var stack = Ui.VStack(10, row, Ui.Text("Aucun mot de passe. Un lien vous sera envoyé pour confirmer qu’il s’agit bien de vous.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
         if (state is EmailFlowState.FailedState failed) stack.Children.Add(Spaced(Ui.Text(failed.Message, SettingsLook.CaptionSize, SettingsLook.Danger)));
-        if (onUseOwnKey is not null) stack.Children.Add(Spaced(Ui.LinkButton("use my own key instead", onUseOwnKey)));
+        if (onUseOwnKey is not null) stack.Children.Add(Spaced(Ui.LinkButton("Utiliser plutôt ma propre clé", onUseOwnKey)));
         Dispatcher.BeginInvoke(() => field.Focus(), System.Windows.Threading.DispatcherPriority.Input);
         return stack;
     }
@@ -142,7 +142,7 @@ internal sealed class EmailAccountForm : ContentControl
         var isChecking = state is EmailFlowState.CheckingCodeState;
         var isSending = state is EmailFlowState.SendingState;
         var field = new WpfUi.TextBox { PlaceholderText = "123456", Text = code, Width = 130, MaxLength = 7 };
-        var signInButton = Ui.Button(isChecking ? "checking…" : "sign in", SubmitCode, WpfUi.ControlAppearance.Primary,
+        var signInButton = Ui.Button(isChecking ? "Vérification…" : "Se connecter", SubmitCode, WpfUi.ControlAppearance.Primary,
             isEnabled: !isChecking && EmailAccountFormRules.CanSubmitCode(code));
         signInButton.IsDefault = true;
         field.TextChanged += (_, _) =>
@@ -151,12 +151,12 @@ internal sealed class EmailAccountForm : ContentControl
             signInButton.IsEnabled = !isChecking && EmailAccountFormRules.CanSubmitCode(code);
         };
         var stack = Ui.VStack(10,
-            Ui.Text($"you already have an account. we sent a 6-digit code to {address}.", 13, SettingsLook.TextPrimary),
+            Ui.Text($"Vous avez déjà un compte. Un code à 6 chiffres a été envoyé à {address}.", 13, SettingsLook.TextPrimary),
             Ui.HStack(8, field, signInButton));
         if (auth.LastErrorText is { } codeError) stack.Children.Add(Spaced(Ui.Text(codeError, SettingsLook.CaptionSize, SettingsLook.Danger)));
         var links = Ui.HStack(14,
-            Ui.LinkButton(isSending ? "sending…" : "send a new code", SendNewCode),
-            Ui.LinkButton("use a different email", () =>
+            Ui.LinkButton(isSending ? "Envoi…" : "Envoyer un nouveau code", SendNewCode),
+            Ui.LinkButton("Utiliser une autre adresse", () =>
             {
                 work.Cancel();
                 auth.ResetFlow();
@@ -268,17 +268,17 @@ internal sealed class AccountProfileRow : ContentControl
         if (auth.AccountEmail is { } accountEmail)
         {
             text.Children.Add(Ui.Text(accountEmail, 15, SettingsLook.TextPrimary, FontWeights.SemiBold));
-            text.Children.Add(Ui.Text("Signing out keeps your history on this PC.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
+            text.Children.Add(Ui.Text("La déconnexion conserve votre historique sur ce PC.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
             if (billing.Summary?.IsUnconfirmed == true)
             {
                 var note = Ui.HStack(6,
-                    Ui.Text(resendNote ?? "Unconfirmed. Check your inbox for the code.", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
-                    Ui.LinkButton("Resend", Resend));
+                    Ui.Text(resendNote ?? "Non confirmée. Cherchez le code dans votre boîte de réception.", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
+                    Ui.LinkButton("Renvoyer", Resend));
                 note.Margin = new Thickness(0, 6, 0, 0);
                 text.Children.Add(note);
                 if (auth.ConfirmByCodeSupported) text.Children.Add(new GuestConfirmationCodeField(auth, billing.Refresh) { Margin = new Thickness(0, 8, 0, 0) });
             }
-            action = Ui.Button("Sign Out", () =>
+            action = Ui.Button("Se déconnecter", () =>
             {
                 auth.SignOut();
                 ShellSettingsRevision.NoteChanged();
@@ -287,10 +287,10 @@ internal sealed class AccountProfileRow : ContentControl
         else
         {
             var isGuest = auth.IsGuestWithoutEmail;
-            text.Children.Add(Ui.Text(isGuest ? "Trying OpenClicky" : "Not signed in", 15, SettingsLook.TextPrimary, FontWeights.SemiBold));
+            text.Children.Add(Ui.Text(isGuest ? "Essai d’OpenClicky" : "Non connecté", 15, SettingsLook.TextPrimary, FontWeights.SemiBold));
             text.Children.Add(Ui.Text(isGuest
-                ? "Free on OpenClicky’s credits, on this PC. Add your email to keep the account, or your own key for more."
-                : "A free account adds AI polish and spoken answers. Dictation on this PC works without one.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
+                ? "Gratuit sur les crédits d’OpenClicky, sur ce PC. Ajoutez votre e-mail pour garder le compte, ou votre propre clé pour aller plus loin."
+                : "PleyCompanion fonctionne sans compte. La dictée sur ce PC n’en a jamais besoin.", SettingsLook.CaptionSize, SettingsLook.TextSecondary));
             // Signed out by a dead sign-in, not by the person: say why, where they look.
             if (!isGuest && auth.SessionExpiredNotice is { } expired)
             {
@@ -298,7 +298,7 @@ internal sealed class AccountProfileRow : ContentControl
                 expiredText.Margin = new Thickness(0, 4, 0, 0);
                 text.Children.Add(expiredText);
             }
-            action = Ui.Button(isGuest ? "Add Email…" : "Sign In…", () =>
+            action = Ui.Button(isGuest ? "Ajouter un e-mail…" : "Se connecter…", () =>
                 AccountSheet.Show(actions.OwnerWindow, services.Settings, auth, onUseOwnKey: () => actions.ShowSettings(DictationSettingsPage.Account)),
                 WpfUi.ControlAppearance.Primary);
         }
@@ -326,7 +326,7 @@ internal sealed class AccountProfileRow : ContentControl
             var sent = await services.Auth.ResendLinkAsync();
             await Dispatcher.InvokeAsync(() =>
             {
-                resendNote = sent ? "Sent. Check your inbox." : "Couldn’t send it. Try again in a minute.";
+                resendNote = sent ? "Envoyé. Consultez votre boîte de réception." : "Envoi impossible. Réessayez dans une minute.";
                 Render();
             });
         });
@@ -339,7 +339,7 @@ internal sealed class GuestConfirmationCodeField : StackPanel
     private readonly OpenClickyAuthSession auth;
     private readonly Action onConfirmed;
     private readonly AccountWorkSlot work = new();
-    private readonly WpfUi.TextBox field = new() { PlaceholderText = "code from the email", Width = 170, MaxLength = 7 };
+    private readonly WpfUi.TextBox field = new() { PlaceholderText = "Code reçu par e-mail", Width = 170, MaxLength = 7 };
     private readonly WpfUi.Button confirmButton;
     private readonly TextBlock errorText = Ui.Text("", SettingsLook.CaptionSize, SettingsLook.Danger);
 
@@ -347,7 +347,7 @@ internal sealed class GuestConfirmationCodeField : StackPanel
     {
         this.auth = auth;
         this.onConfirmed = onConfirmed;
-        confirmButton = Ui.Button("confirm", Confirm, isEnabled: false);
+        confirmButton = Ui.Button("Confirmer", Confirm, isEnabled: false);
         field.TextChanged += (_, _) => confirmButton.IsEnabled = !work.IsRunning && EmailAccountFormRules.CanSubmitCode(field.Text);
         field.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Confirm(); };
         Children.Add(Ui.HStack(8, field, confirmButton));
@@ -361,7 +361,7 @@ internal sealed class GuestConfirmationCodeField : StackPanel
     {
         var digits = new string(field.Text.Where(character => !char.IsWhiteSpace(character)).ToArray());
         if (!EmailAccountFormRules.CanSubmitCode(digits) || work.IsRunning) return;
-        confirmButton.Content = "checking…";
+        confirmButton.Content = "Vérification…";
         confirmButton.IsEnabled = false;
         errorText.Visibility = Visibility.Collapsed;
         work.Start(async _ =>
@@ -369,7 +369,7 @@ internal sealed class GuestConfirmationCodeField : StackPanel
             var message = await auth.ConfirmEmailAsync(digits);
             await Dispatcher.InvokeAsync(() =>
             {
-                confirmButton.Content = "confirm";
+                confirmButton.Content = "Confirmer";
                 confirmButton.IsEnabled = true;
                 if (message is not null)
                 {

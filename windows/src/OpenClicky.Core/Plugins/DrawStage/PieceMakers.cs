@@ -80,15 +80,15 @@ public static partial class PieceMakers
     /// <summary>Every maker, from the one that needs least to the one that needs most.</summary>
     public static readonly IReadOnlyList<PieceMakerChoice> Choices =
     [
-        new(PieceMakerKind.DrawingModel, "Your drawing model",
-            "Builds each piece from the figure's own parts. Works on any PC; best with a strong model (Claude, GPT, a 30B+ local one).", GraphicsGrade.Low),
-        new(PieceMakerKind.LlamaMeshOllama, "LLaMA-Mesh in Ollama",
-            "Writes each piece as a mesh. About 5 GB (Q4) to 9 GB (Q8): ollama pull hf.co/bartowski/LLaMA-Mesh-GGUF:Q8_0", GraphicsGrade.Medium),
-        new(PieceMakerKind.LlamaMeshLMStudio, "LLaMA-Mesh in LM Studio",
-            "The same model in LM Studio: search for LLaMA-Mesh and load it.", GraphicsGrade.Medium),
-        new(PieceMakerKind.Hunyuan3D, "Hunyuan3D-2 server",
-            "Realistic textured pieces from Tencent's Hunyuan3D-2 (python api_server.py). Shape alone about 6 GB, with textures about 16-24 GB. "
-            + "With an OpenAI key, a picture of each piece is made first with OpenAI's image model, charged to that key.", GraphicsGrade.High),
+        new(PieceMakerKind.DrawingModel, "Votre modèle de dessin",
+            "Construit chaque pièce à partir des parties de la figure. Fonctionne sur tout PC ; idéal avec un modèle puissant (Claude, GPT, un modèle local de 30B ou plus).", GraphicsGrade.Low),
+        new(PieceMakerKind.LlamaMeshOllama, "LLaMA-Mesh dans Ollama",
+            "Écrit chaque pièce sous forme de maillage. Environ 5 Go (Q4) à 9 Go (Q8) : ollama pull hf.co/bartowski/LLaMA-Mesh-GGUF:Q8_0", GraphicsGrade.Medium),
+        new(PieceMakerKind.LlamaMeshLMStudio, "LLaMA-Mesh dans LM Studio",
+            "Le même modèle dans LM Studio : recherchez LLaMA-Mesh et chargez-le.", GraphicsGrade.Medium),
+        new(PieceMakerKind.Hunyuan3D, "Serveur Hunyuan3D-2",
+            "Pièces réalistes et texturées avec Hunyuan3D-2 de Tencent (python api_server.py). Forme seule : environ 6 Go ; avec textures : environ 16 à 24 Go. "
+            + "Avec une clé OpenAI, une image de chaque pièce est d’abord créée par le modèle d’images d’OpenAI, facturé sur cette clé.", GraphicsGrade.High),
     ];
 
     /// <summary>The grade of a graphics card with <paramref name="videoMemoryGB"/> of its own memory (null: none found).</summary>
@@ -102,9 +102,9 @@ public static partial class PieceMakers
     /// <summary>The maker to suggest for a grade, and a sentence saying why.</summary>
     public static (PieceMakerKind Kind, string Why) Recommend(GraphicsGrade grade) => grade switch
     {
-        GraphicsGrade.High => (PieceMakerKind.Hunyuan3D, "This card can make realistic textured pieces with Hunyuan3D-2; LLaMA-Mesh in Ollama is the quick option."),
-        GraphicsGrade.Medium => (PieceMakerKind.LlamaMeshOllama, "This card runs LLaMA-Mesh well (Q4 or Q8 in Ollama); Hunyuan3D-2 fits for shapes without textures."),
-        _ => (PieceMakerKind.DrawingModel, "Without a big graphics card, your drawing model builds the pieces from parts; LLaMA-Mesh also runs on the processor, slowly."),
+        GraphicsGrade.High => (PieceMakerKind.Hunyuan3D, "Cette carte graphique peut créer des pièces réalistes et texturées avec Hunyuan3D-2 ; LLaMA-Mesh dans Ollama est l’option rapide."),
+        GraphicsGrade.Medium => (PieceMakerKind.LlamaMeshOllama, "Cette carte graphique fait bien tourner LLaMA-Mesh (Q4 ou Q8 dans Ollama) ; Hunyuan3D-2 convient pour des formes sans textures."),
+        _ => (PieceMakerKind.DrawingModel, "Sans grosse carte graphique, votre modèle de dessin construit les pièces à partir de leurs parties ; LLaMA-Mesh tourne aussi sur le processeur, lentement."),
     };
 
     public static PieceMakerKind KindFrom(string? raw) => raw switch

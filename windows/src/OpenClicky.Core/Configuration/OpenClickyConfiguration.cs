@@ -248,7 +248,7 @@ public static class OpenClickyConfiguration
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new SettingsFileReading.Unreadable($"it can't be opened ({exception.Message})");
+            return new SettingsFileReading.Unreadable($"il ne peut pas être ouvert ({exception.Message})");
         }
         // An empty file has nothing in it to lose.
         if (string.IsNullOrWhiteSpace(text)) return new SettingsFileReading.Readable(new OpenClickyShellSettings(), new JsonObject());
@@ -261,7 +261,7 @@ public static class OpenClickyConfiguration
         {
             jsonObject = null;
         }
-        if (jsonObject is null) return new SettingsFileReading.Unreadable("it isn't valid json");
+        if (jsonObject is null) return new SettingsFileReading.Unreadable("ce n’est pas du JSON valide");
         try
         {
             return new SettingsFileReading.Readable(OpenClickyShellSettings.Decode(text), jsonObject);
@@ -269,11 +269,11 @@ public static class OpenClickyConfiguration
         catch (JsonException exception) when (!string.IsNullOrEmpty(exception.Path))
         {
             var fieldPath = exception.Path.StartsWith("$.", StringComparison.Ordinal) ? exception.Path[2..] : exception.Path.TrimStart('$');
-            return new SettingsFileReading.Unreadable($"\"{fieldPath}\" has the wrong kind of value");
+            return new SettingsFileReading.Unreadable($"« {fieldPath} » n’a pas le bon type de valeur");
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return new SettingsFileReading.Unreadable($"it doesn't read ({exception.Message})");
+            return new SettingsFileReading.Unreadable($"il est illisible ({exception.Message})");
         }
     }
 
@@ -281,7 +281,7 @@ public static class OpenClickyConfiguration
     public static string? SettingsFileProblem { get; private set; }
 
     public static string UnreadableSettingsFileSentence(string reason) =>
-        $"your settings file ({SettingsFilePath}) has a mistake in it: {reason}. openclicky won't change it until it's fixed.";
+        $"Votre fichier de réglages ({SettingsFilePath}) contient une erreur : {reason}. PleyCompanion ne le modifiera pas tant qu’elle ne sera pas corrigée.";
 
     private static bool IsRealSettingsFile(string filePath) =>
         string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(SettingsFilePath), StringComparison.OrdinalIgnoreCase);
@@ -300,23 +300,29 @@ public static class OpenClickyConfiguration
         SettingsFileUnreadable?.Invoke(sentence);
     }
 
-    /// <summary>Seeds the French voice profile once, before any settings singleton is read.</summary>
-    public static void InitializeNewWindowsProfile() => InitializeNewWindowsProfile(OpenClickyPaths.AppDataDirectory);
+    /// <summary>True when this launch found no profile at all and created a new one (set by
+    /// <see cref="InitializeNewWindowsProfile()"/>): the welcome tour starts on its own only then (0.14).</summary>
+    public static bool StartedWithNewProfile { get; private set; }
 
-    internal static void InitializeNewWindowsProfile(string appDataDirectory)
+    /// <summary>Seeds the French voice profile once, before any settings singleton is read.</summary>
+    public static void InitializeNewWindowsProfile() =>
+        StartedWithNewProfile = InitializeNewWindowsProfile(OpenClickyPaths.AppDataDirectory);
+
+    /// <returns>True when the folder held no profile (a brand-new one), even if a file could not be written.</returns>
+    internal static bool InitializeNewWindowsProfile(string appDataDirectory)
     {
         var shellFile = Path.Combine(appDataDirectory, "shell.json");
         var preferencesFile = Path.Combine(appDataDirectory, "preferences.json");
         if (File.Exists(shellFile) || File.Exists(preferencesFile)
             || Directory.Exists(Path.Combine(appDataDirectory, "Models"))
-            || File.Exists(Path.Combine(appDataDirectory, "dictation.sqlite"))) return;
+            || File.Exists(Path.Combine(appDataDirectory, "dictation.sqlite"))) return false;
 
         if (!Update(shellFile, shell =>
         {
             shell.Language = "fr";
             shell.TranscriptionProvider = "parakeet";
             shell.SpeechVoice = "kokoro";
-        })) return;
+        })) return true;
 
         var preferences = new Preferences(preferencesFile);
         preferences.Set(Dictation.DictationSettings.Keys.Language, "fr-FR");
@@ -324,6 +330,7 @@ public static class OpenClickyConfiguration
         preferences.Set(Companion.CompanionManager.RealtimeVoiceEnabledKey, false);
         // The Éclat in the Pley violet, for new profiles only (0.13.0); older profiles keep their pointer.
         Pointing.PointerLookDefaults.ApplyToNewProfile(preferences);
+        return true;
     }
 
     public static void EnsureSettingsFileExists()
