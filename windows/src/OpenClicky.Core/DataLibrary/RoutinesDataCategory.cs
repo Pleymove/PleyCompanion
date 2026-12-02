@@ -169,15 +169,15 @@ public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionR
 
     /// <summary>Only routines that can be trusted: a file that could not be read (locked, too large, too new) reads as
     /// fewer or no routines, and the other PCs must not remove theirs because of it. A damaged file set aside is the
-    /// exception: the store starts empty and writable, and <see cref="SyncRecoveryMark"/> has Pley Sync take the
+    /// exception: the store starts empty and writable, and <see cref="SyncRecoveryMarks"/> has Pley Sync take the
     /// routines back from the other PCs.</summary>
     public override bool CanSync =>
         store() is { IsLoaded: true, IsReadOnly: false } routines && (routines.LoadProblem is null || routines.BrokenFilePath is not null)
         && actions() is not null;
 
     /// <summary>routines.json.broken-20261202-090000 (RoutineStore.MoveAside), still there after a restart.</summary>
-    public override string? SyncRecoveryMark =>
-        store() is { } routines ? Sync.SetAsideFiles.Latest(routines.FilePath, Path.GetFileName(routines.FilePath) + ".broken-*") : null;
+    public override IReadOnlyList<string>? SyncRecoveryMarks =>
+        store() is { } routines ? Sync.SetAsideFiles.All(routines.FilePath, Path.GetFileName(routines.FilePath) + ".broken-*") : null;
 
     protected override bool Remove(Routine mine) => store() is { } routines && routines.Delete(mine.Id);
 

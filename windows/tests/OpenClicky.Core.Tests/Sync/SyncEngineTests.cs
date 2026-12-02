@@ -265,6 +265,15 @@ public sealed class SyncEngineTests : IDisposable
         Assert.Equal(["Soirée", "Travail"], a.Profile.Routines.All.Select(routine => routine.Name).Order());
         Assert.Equal(["Soirée", "Travail"], b.Profile.Routines.All.Select(routine => routine.Name).Order());
 
+        // Revue Codex : a second damaged file whose copy has an older name (the clock was set back) is seen too.
+        foreach (var routine in b.Profile.Routines.All.ToList()) Assert.True(b.Profile.Routines.Delete(routine.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "routines.json.broken-20261201-080000"), "{ abîmé");
+        var again = b.Sync();
+        Assert.Equal(0, again.Removed);
+        Assert.Equal(2, again.Added);
+        Settle();
+        Assert.Equal(2, a.Profile.Routines.All.Count);
+
         // Recovered once: a removal made afterwards travels as usual.
         Assert.True(b.Profile.Routines.Delete(b.Profile.Routines.All.Single(routine => routine.Name == "Soirée").Id));
         Settle();
@@ -332,12 +341,12 @@ public sealed class SyncEngineTests : IDisposable
         var category = new RoutinesDataCategory(() => damaged, () => a.Profile.Actions, StoreThreads.Inline);
         // Set aside, empty and writable: synchronised, to take the routines back.
         Assert.True(category.CanSync);
-        Assert.Equal(Path.GetFileName(damaged.BrokenFilePath), category.SyncRecoveryMark);
+        Assert.Equal([Path.GetFileName(damaged.BrokenFilePath)!], category.SyncRecoveryMarks!);
 
         var restarted = new RoutineStore(file);
         Assert.Null(restarted.LoadProblem);
-        Assert.Equal(Path.GetFileName(damaged.BrokenFilePath), new RoutinesDataCategory(() => restarted, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMark);
-        Assert.Null(new RoutinesDataCategory(() => a.Profile.Routines, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMark);
+        Assert.Equal([Path.GetFileName(damaged.BrokenFilePath)!], new RoutinesDataCategory(() => restarted, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMarks!);
+        Assert.Empty(new RoutinesDataCategory(() => a.Profile.Routines, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMarks!);
     }
 
     [Fact]

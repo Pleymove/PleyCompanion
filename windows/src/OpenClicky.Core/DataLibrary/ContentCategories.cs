@@ -152,8 +152,8 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
     // Pley Sync: a store that could not read notes.json is read-only, and never synchronised.
     public override bool CanSync => !store.IsReadOnly;
 
-    /// <summary>notes.json.illisible-20261202-090000 (PleyNotesStore.SetAside).</summary>
-    public override string? SyncRecoveryMark => Sync.SetAsideFiles.Latest(store.FilePath, Path.GetFileName(store.FilePath) + ".illisible-*");
+    /// <summary>notes.json.illisible-20261202-090000 and the like (PleyNotesStore.SetAside).</summary>
+    public override IReadOnlyList<string>? SyncRecoveryMarks => Sync.SetAsideFiles.All(store.FilePath, Path.GetFileName(store.FilePath) + ".illisible-*");
 
     // Pley Sync: a note removed on another PC goes to this PC's bin too (30 days to get it back).
     protected override bool Remove(Note mine) => !store.IsReadOnly && store.MoveToBin(mine.Id);
@@ -173,7 +173,7 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
 public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeThread) : ItemCategory<Snippet>(storeThread)
 {
     /// <summary>The copy of an unreadable file, or of one with damaged entries, kept beside it before the store went on.</summary>
-    public override string? SyncRecoveryMark => Sync.SetAsideFiles.LatestUnreadableCopy(store.FilePath);
+    public override IReadOnlyList<string>? SyncRecoveryMarks => Sync.SetAsideFiles.UnreadableCopies(store.FilePath);
 
     public override string Id => "snippets";
     public override string Title => "Extraits";
@@ -260,7 +260,7 @@ public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeTh
 public sealed class QuicklinksDataCategory(QuicklinkStore store, StoreThread storeThread) : ItemCategory<Quicklink>(storeThread)
 {
     /// <summary>The copy of an unreadable file, or of one with damaged entries, kept beside it before the store went on.</summary>
-    public override string? SyncRecoveryMark => Sync.SetAsideFiles.LatestUnreadableCopy(store.FilePath);
+    public override IReadOnlyList<string>? SyncRecoveryMarks => Sync.SetAsideFiles.UnreadableCopies(store.FilePath);
 
     public const string Format = "pleycompanion-quicklinks";
     public const int Version = 1;

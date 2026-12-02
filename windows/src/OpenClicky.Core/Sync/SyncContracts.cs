@@ -56,15 +56,20 @@ public sealed record SyncActionResult(string Key, bool Succeeded, string? Proble
 /// <summary>Finds the copies of a damaged file that a store set aside beside it.</summary>
 public static class SetAsideFiles
 {
-    /// <summary>The newest file matching <paramref name="pattern"/> in the folder of <paramref name="filePath"/> (names
-    /// carry a sortable date), null when none or the folder can't be read.</summary>
-    public static string? Latest(string filePath, string pattern)
+    /// <summary>At most this many copies are looked at (the newest by name).</summary>
+    public const int MaxCopies = 100;
+
+    /// <summary>The names of the files matching <paramref name="pattern"/> in the folder of <paramref name="filePath"/>,
+    /// sorted; empty when none, null when the folder can't be read (nothing is concluded then). Every name counts, not
+    /// only the newest: a clock set back can give a new copy an older name.</summary>
+    public static IReadOnlyList<string>? All(string filePath, string pattern)
     {
         try
         {
             var directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
-            if (directory is null || !Directory.Exists(directory)) return null;
-            return Directory.EnumerateFiles(directory, pattern).Select(Path.GetFileName).Max(StringComparer.Ordinal);
+            if (directory is null) return null;
+            if (!Directory.Exists(directory)) return [];
+            return Directory.EnumerateFiles(directory, pattern).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).TakeLast(MaxCopies).ToList();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -73,8 +78,8 @@ public static class SetAsideFiles
     }
 
     /// <summary>« name.illisible-*.ext » beside « name.ext » (snippets, links).</summary>
-    public static string? LatestUnreadableCopy(string filePath) =>
-        Latest(filePath, $"{Path.GetFileNameWithoutExtension(filePath)}.illisible-*{Path.GetExtension(filePath)}");
+    public static IReadOnlyList<string>? UnreadableCopies(string filePath) =>
+        All(filePath, $"{Path.GetFileNameWithoutExtension(filePath)}.illisible-*{Path.GetExtension(filePath)}");
 }
 
 /// <summary>A category that can be synchronised between PCs.</summary>
@@ -87,10 +92,11 @@ public interface ISyncableCategory : DataLibrary.IDataCategory
     /// is skipped, so an empty store is never read as « everything was removed ».</summary>
     bool CanSync { get; }
 
-    /// <summary>Names the copy of a damaged file that the store set aside before starting empty (null when there is
-    /// none). When a new one appears, Pley Sync takes this category's items back from the other PCs instead of sending
-    /// their removal: what a damaged file lost is never removed elsewhere, even after a restart.</summary>
-    string? SyncRecoveryMark { get; }
+    /// <summary>Names the copies of a damaged file that the store set aside before starting empty (empty when there are
+    /// none, null when they can't be listed). When a new one appears, Pley Sync takes this category's items back from
+    /// the other PCs instead of sending their removal: what a damaged file lost is never removed elsewhere, even after
+    /// a restart.</summary>
+    IReadOnlyList<string>? SyncRecoveryMarks { get; }
 
     /// <summary>This PC's items and entry; called off the interface thread (the category marshals to its store).</summary>
     SyncSnapshot TakeSyncSnapshot(bool includeSecretLooking, CancellationToken cancellationToken);

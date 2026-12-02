@@ -86,9 +86,6 @@ public sealed class SyncEngine
     public const int FormatVersion = 1;
     public const int MaxRemoteEntries = 200_000;
 
-    /// <summary>Damaged-file copies remembered per category (older ones are long handled).</summary>
-    public const int MaxRecoveryMarks = 10;
-
     /// <summary>How long a recovery keeps reading every other PC's file while one stays unreadable.</summary>
     public static readonly TimeSpan PendingRecoveryLifetime = TimeSpan.FromDays(7);
 
@@ -362,12 +359,14 @@ public sealed class SyncEngine
                 }
                 // A damaged file set aside since the last synchronisation (this run or before a restart): what it lost
                 // comes back from the other PCs, never removed there.
-                if (category.SyncRecoveryMark is { } mark && !state.HandledRecoveries(category.Id).Contains(mark, StringComparer.Ordinal))
+                if (category.SyncRecoveryMarks is { } marks)
                 {
-                    var handled = state.HandledRecoveries(category.Id);
-                    handled.Add(mark);
-                    if (handled.Count > MaxRecoveryMarks) handled.RemoveRange(0, handled.Count - MaxRecoveryMarks);
-                    if (!starting)
+                    var handled = state.Recovered.GetValueOrDefault(category.Id) ?? [];
+                    var fresh = marks.Any(mark => !handled.Contains(mark, StringComparer.Ordinal));
+                    // Exactly the copies there now: one removed by the person is forgotten, one that comes back is new.
+                    if (marks.Count == 0) state.Recovered.Remove(category.Id);
+                    else state.Recovered[category.Id] = marks.ToList();
+                    if (fresh && !starting)
                     {
                         recover = true;
                         AppLog.Write($"sync: {category.Id} restarted from a damaged file, taking its items back from the other PCs");
@@ -770,14 +769,11 @@ public sealed class SyncEngine
         public DateTimeOffset? LastWrittenAt { get; set; }
         public DateTimeOffset? LastSync { get; set; }
 
-        /// <summary>Per category, the damaged-file copies already recovered from (ISyncableCategory.SyncRecoveryMark).</summary>
+        /// <summary>Per category, the damaged-file copies already recovered from (ISyncableCategory.SyncRecoveryMarks).</summary>
         public Dictionary<string, List<string>> Recovered { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Categories taking their items back from the other PCs, until every file was read once.</summary>
         public Dictionary<string, DateTimeOffset> PendingRecovery { get; } = new(StringComparer.Ordinal);
-
-        public List<string> HandledRecoveries(string categoryId) =>
-            Recovered.TryGetValue(categoryId, out var marks) ? marks : Recovered[categoryId] = [];
     }
 
     /// <summary>When this PC last synchronised, null when never.</summary>
@@ -811,7 +807,7 @@ public sealed class SyncEngine
             }
             foreach (var (id, remote) in file.Remotes) state.Remotes[id] = remote;
             foreach (var (id, since) in file.PendingRecovery ?? []) state.PendingRecovery[id] = since;
-            foreach (var (id, marks) in file.Recovered ?? []) state.Recovered[id] = marks.Where(mark => mark.Length is > 0 and <= 260).TakeLast(MaxRecoveryMarks).ToList();
+            foreach (var (id, marks) in file.Recovered ?? []) state.Recovered[id] = marks.Where(mark => mark.Length is > 0 and <= 260).TakeLast(SetAsideFiles.MaxCopies).ToList();
             return state;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
