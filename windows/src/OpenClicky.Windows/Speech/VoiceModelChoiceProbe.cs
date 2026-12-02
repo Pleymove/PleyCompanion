@@ -60,7 +60,8 @@ internal static class VoiceModelChoiceProbe
             report.WriteLine(FormattableString.Invariant($"Piper Tom spoke {reader.TotalTime.TotalSeconds:F2} s in {generation.TotalMilliseconds:F0} ms."));
         }
 
-        foreach (var (recognizer, mustHear) in new[] { (canary, new[] { "préparé", "clé" }), (whisper, new[] { "bonjour" }) })
+        // « clé » is not checked: Canary writes the other correct spelling, « clef » (CI run 46919859268).
+        foreach (var (recognizer, mustHear) in new[] { (canary, new[] { "préparé", "café" }), (whisper, new[] { "bonjour" }) })
         {
             runtime.SelectRecognizer(recognizer.Model, settings);
             OpenClickyConfiguration.Reload();
