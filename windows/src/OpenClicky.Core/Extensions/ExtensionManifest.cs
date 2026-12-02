@@ -141,7 +141,8 @@ public static partial class ExtensionManifestReader
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return Refused("Le fichier extension.json doit contenir un objet.");
 
-            var schema = root.TryGetProperty("schema", out var schemaElement) && schemaElement.TryGetInt32(out var number) ? number : 0;
+            // TryGetInt32 throws on a string or null: check the kind first, so « "schema": "1" » is only an invalid manifest.
+            var schema = root.TryGetProperty("schema", out var schemaElement) && schemaElement.ValueKind == JsonValueKind.Number && schemaElement.TryGetInt32(out var number) ? number : 0;
             if (schema < 1) errors.Add("Le champ « schema » est obligatoire (1).");
             else if (schema > CurrentSchema) errors.Add($"Cette extension utilise le format {schema}, trop récent pour cette version de PleyCompanion (format {CurrentSchema}).");
 

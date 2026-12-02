@@ -40,25 +40,50 @@ public sealed class ExtensionStateStore
     private Shape shape = new();
     private bool readOnly;
 
+    private readonly Action<string>? log;
+    private bool loaded;
+
     /// <param name="path">extensions.json; "" keeps everything in memory (tests).</param>
-    public ExtensionStateStore(string path, Action<string>? log = null)
+    /// <param name="loadNow">False leaves the file unread until <see cref="Load"/> (the app calls it on a worker thread at startup).</param>
+    public ExtensionStateStore(string path, Action<string>? log = null, bool loadNow = true)
     {
         this.path = path;
-        if (path.Length == 0 || !File.Exists(path)) return;
-        try
+        this.log = log;
+        if (loadNow) Load();
+    }
+
+    /// <summary>True once the file was read (or found missing); until then every extension reads as never decided.</summary>
+    public bool IsLoaded
+    {
+        get { lock (gate) return loaded; }
+    }
+
+    /// <summary>Reads extensions.json once; later calls do nothing. Never throws.</summary>
+    public void Load()
+    {
+        lock (gate)
         {
-            if (new FileInfo(path).Length > MaxBytes) { readOnly = true; log?.Invoke("extensions: extensions.json is too large, ignored"); return; }
-            var read = JsonSerializer.Deserialize<Shape>(File.ReadAllText(path), Json);
-            if (read is null) return;
-            shape = read;
-            shape.Extensions = new Dictionary<string, ExtensionDecision>(shape.Extensions ?? new(), StringComparer.Ordinal);
-            readOnly = shape.Version > CurrentVersion;
-        }
-        catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            // Never overwrite what could not be read: the person may want it back.
-            readOnly = true;
-            log?.Invoke($"extensions: extensions.json does not read ({error.GetType().Name}); kept as is, decisions not saved");
+            if (loaded) return;
+            loaded = true;
+            if (path.Length == 0 || !File.Exists(path)) return;
+            try
+            {
+                if (new FileInfo(path).Length > MaxBytes) { readOnly = true; log?.Invoke("extensions: extensions.json is too large, ignored"); return; }
+                var read = JsonSerializer.Deserialize<Shape>(File.ReadAllText(path), Json);
+                if (read is null) return;
+                // Decisions made before the file was read (in the first moments after startup) win over the file's.
+                var earlier = shape.Extensions;
+                shape = read;
+                shape.Extensions = new Dictionary<string, ExtensionDecision>(shape.Extensions ?? new(), StringComparer.Ordinal);
+                foreach (var (id, decision) in earlier) shape.Extensions[id] = decision;
+                readOnly = shape.Version > CurrentVersion;
+            }
+            catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // Never overwrite what could not be read: the person may want it back.
+                readOnly = true;
+                log?.Invoke($"extensions: extensions.json does not read ({error.GetType().Name}); kept as is, decisions not saved");
+            }
         }
     }
 
@@ -76,6 +101,8 @@ public sealed class ExtensionStateStore
         {
             if (!shape.Extensions.TryGetValue(id, out var decision)) shape.Extensions[id] = decision = new ExtensionDecision();
             change(decision);
+            // Not read yet (a change in the first moments after startup): read it first, so nothing in it is lost.
+            if (!loaded) Load();
             Save();
         }
     }

@@ -49,7 +49,10 @@ internal sealed class ExtensionsModule
         PleyNotesService notes, Dispatcher dispatcher, Preferences preferences, Action<string> notice, Action openSettings, Action startDictation,
         Action<string> copyText)
     {
-        var host = new ExtensionHost(new ExtensionStateStore(StateFile, AppLog.Write), new ActionRegistry(), AppVersion.ShortVersion, AppLog.Write)
+        // extensions.json and the local manifests are read on a worker thread: nothing is read from disk at startup on the UI
+        // thread. Until then built-in extensions are on (their default) and local ones off.
+        var state = new ExtensionStateStore(StateFile, AppLog.Write, loadNow: false);
+        var host = new ExtensionHost(state, new ActionRegistry(), AppVersion.ShortVersion, AppLog.Write)
         {
             OpenUrl = desktop.OpenUrl,
         };
@@ -74,7 +77,11 @@ internal sealed class ExtensionsModule
         host.Adopt(modules, module.Launcher);
         host.Confirm = (action, description) => dispatcher.InvokeAsync(() => ExtensionsWindow.AskSensitive(action, description)).Task;
         host.Failed += message => dispatcher.BeginInvoke(() => notice(message));
-        _ = Task.Run(() => host.LoadLocal(LocalDirectory));
+        _ = Task.Run(() =>
+        {
+            state.Load();
+            host.LoadLocal(LocalDirectory);
+        }).ContinueWith(task => AppLog.Write($"extensions: loading failed: {task.Exception?.GetBaseException().GetType().Name}"), TaskContinuationOptions.OnlyOnFaulted);
         return module;
     }
 

@@ -108,8 +108,16 @@ internal sealed class ExtensionsWindow : Window
         reloadButton.Click += async (_, _) =>
         {
             status.Text = "Lecture des extensions locales…";
-            await Task.Run(() => host.LoadLocal(ExtensionsModule.LocalDirectory));
-            status.Text = "Extensions locales relues.";
+            try
+            {
+                await Task.Run(() => host.LoadLocal(ExtensionsModule.LocalDirectory));
+                status.Text = "Extensions locales relues.";
+            }
+            catch (Exception error)
+            {
+                AppLog.Write($"extensions: reload failed: {error.GetType().Name}");
+                status.Text = "Les extensions locales n’ont pas pu être relues.";
+            }
         };
         var leftButtons = new StackPanel();
         leftButtons.Children.Add(folderButton);

@@ -293,3 +293,62 @@ public sealed class ExtensionAdoptTests
         Assert.Same(modules.Providers.Single(p => p.Id == "nouveau"), target.Providers.Single(p => p.Id == "nouveau"));
     }
 }
+
+public sealed class ExtensionReviewTests : IDisposable
+{
+    private readonly string folder = Path.Combine(Path.GetTempPath(), "pley-ext-review-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { Directory.Delete(folder, recursive: true); } catch (DirectoryNotFoundException) { }
+    }
+
+    [Theory]
+    [InlineData("\"1\"")]
+    [InlineData("null")]
+    [InlineData("1.5")]
+    [InlineData("[]")]
+    public void ASchemaOfTheWrongKindIsOnlyAnInvalidManifest(string schema)
+    {
+        var json = ExtensionManifestTests.Wikipedia.Replace("\"schema\": 1", $"\"schema\": {schema}").Replace("{setting:langue}.", "fr.");
+        Assert.Contains(ExtensionManifestReader.Read(json).Errors, e => e.Contains("schema"));
+    }
+
+    [Fact]
+    public void OneOddManifestNeverStopsTheOthers()
+    {
+        void Write(string id, string json)
+        {
+            Directory.CreateDirectory(Path.Combine(folder, id));
+            File.WriteAllText(Path.Combine(folder, id, ExtensionManifestReader.FileName), json);
+        }
+        Write("exemple.a", ExtensionManifestTests.Wikipedia.Replace("\"schema\": 1", "\"schema\": \"1\""));
+        Write("exemple.wikipedia", ExtensionManifestTests.Wikipedia.Replace("{setting:langue}.", "fr."));
+        var host = new ExtensionHost(new ExtensionStateStore(""), new ActionRegistry(), "0.13.0");
+        host.LoadLocal(folder);
+        Assert.Equal(ExtensionStatus.Invalid, host.Find("exemple.a")!.Status);
+        Assert.Equal(ExtensionStatus.Disabled, host.Find("exemple.wikipedia")!.Status);
+    }
+
+    [Fact]
+    public void DecisionsCanBeReadLaterWithoutLosingAny()
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, "extensions.json");
+        var first = new ExtensionStateStore(path);
+        first.Update("pley.a", d => d.Enabled = false);
+
+        var later = new ExtensionStateStore(path, loadNow: false);
+        Assert.False(later.IsLoaded);
+        Assert.Null(later.Get("pley.a"));
+        later.Load();
+        Assert.False(later.Get("pley.a")!.Enabled);
+
+        // A change before the file was read keeps what the file held.
+        var early = new ExtensionStateStore(path, loadNow: false);
+        early.Update("pley.b", d => d.Enabled = false);
+        var reread = new ExtensionStateStore(path);
+        Assert.False(reread.Get("pley.a")!.Enabled);
+        Assert.False(reread.Get("pley.b")!.Enabled);
+    }
+}

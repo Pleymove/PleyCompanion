@@ -162,6 +162,13 @@ public sealed class ExtensionHost
                     {
                         entry.Errors = ["Le fichier extension.json ne peut pas être lu."];
                     }
+                    catch (Exception error)
+                    {
+                        // One odd manifest never stops the others from loading.
+                        entry.Manifest = null;
+                        entry.Errors = ["Le fichier extension.json n’a pas pu être analysé."];
+                        log($"extensions: {name} failed to parse: {error.GetType().Name}");
+                    }
                     found.Add(entry);
                 }
             }
