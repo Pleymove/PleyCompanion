@@ -18,6 +18,10 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or !$env:RUNNER_TEMP -or
     (Test-Path $profileDirectory) -or (Test-Path $installDirectory) -or (Test-Path $preservedDirectory)) {
     throw 'The upgrade smoke test needs an unused PleyCompanion profile on a GitHub-hosted Windows runner.'
 }
+# The welcome tour never starts on its own in a GitHub Actions run, unless the run asks for it (0.14): this script
+# checks the real behaviour, the tour on a brand-new profile only and never after an upgrade. Builds older than 0.14
+# ignore the variable.
+$env:PLEY_TEST_WELCOME_TOUR = '1'
 
 function Install-PleyCompanion([string] $Setup, [string] $LogFile) {
     $process = Start-Process -FilePath (Resolve-Path $Setup).Path -PassThru -Wait -ArgumentList @(
@@ -29,9 +33,12 @@ function Install-PleyCompanion([string] $Setup, [string] $LogFile) {
     }
 }
 
-function Assert-StartsWithoutTour {
+# Launches the installed app until it reports that startup is ready, then checks whether the welcome tour started on
+# its own: never expected on an existing profile; expected on a brand-new one (-ExpectTour), a moment after startup.
+function Assert-WelcomeTourAtStart([switch] $ExpectTour) {
     $process = Start-Process -FilePath $executable -PassThru
     $log = Join-Path $profileDirectory 'Logs/app.log'
+    $tourPattern = 'welcome tour: starts on its own|tour: (meet|dictate)'
     try {
         for ($iteration = 0; $iteration -lt 60; $iteration++) {
             if ($process.HasExited) { throw "PleyCompanion exited at startup with code $($process.ExitCode)." }
@@ -41,9 +48,21 @@ function Assert-StartsWithoutTour {
         if (!(Test-Path $log) -or !(Select-String -Quiet -LiteralPath $log -SimpleMatch 'launch: ready')) {
             throw 'PleyCompanion did not report that startup was ready.'
         }
-        # Give any tour waiting for WPF startup or for the permission poll time to open.
-        Start-Sleep -Seconds 2
-        if (Select-String -Quiet -LiteralPath $log -Pattern 'tour: (meet|dictate)') { throw 'The welcome tour started automatically.' }
+        if ($ExpectTour) {
+            # The tour opens 2 s after startup (CompanionManager.StartWelcomeTourSoonAsync); allow a slow runner.
+            for ($iteration = 0; $iteration -lt 30; $iteration++) {
+                if (Select-String -Quiet -LiteralPath $log -SimpleMatch 'welcome tour: starts on its own (new profile)') { break }
+                Start-Sleep -Milliseconds 500
+            }
+            if (!(Select-String -Quiet -LiteralPath $log -SimpleMatch 'welcome tour: starts on its own (new profile)')) {
+                throw 'The welcome tour did not start on its own on a brand-new profile.'
+            }
+        }
+        else {
+            # Give any tour waiting for WPF startup, its 2 s delay or the permission poll time to open.
+            Start-Sleep -Seconds 6
+            if (Select-String -Quiet -LiteralPath $log -Pattern $tourPattern) { throw 'The welcome tour started automatically.' }
+        }
     }
     finally {
         if (!$process.HasExited) { Stop-Process -Id $process.Id; $process.WaitForExit() }
@@ -95,7 +114,7 @@ foreach ($record in $hashes) {
         throw "The installer altered $(Split-Path $record.Path -Leaf)."
     }
 }
-Assert-StartsWithoutTour
+Assert-WelcomeTourAtStart
 $upgradedShell = Get-Content -LiteralPath $shell -Raw | ConvertFrom-Json
 $upgradedPreferences = Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json
 if ($upgradedShell.language -ne 'fr' -or $upgradedShell.speechVoice -ne 'piper-siwis' -or $upgradedShell.token -ne 'ci-fake-token' -or
@@ -125,7 +144,7 @@ $chosen.Remove('pointer.lookDecided')
 $chosen['pointer.color'] = 'blue'
 $chosen['pointer.style'] = 'ring'
 $chosen | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $preferences -Encoding utf8NoBOM
-Assert-StartsWithoutTour
+Assert-WelcomeTourAtStart
 $chosenAfter = Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json
 if ($chosenAfter.'pointer.color' -ne 'blue' -or $chosenAfter.'pointer.style' -ne 'ring' -or $chosenAfter.'pointer.lookDecided' -ne $true) {
     throw "A profile that chose Blue/Ring changed look: $($chosenAfter.'pointer.color')/$($chosenAfter.'pointer.style')."
@@ -133,7 +152,7 @@ if ($chosenAfter.'pointer.color' -ne 'blue' -or $chosenAfter.'pointer.style' -ne
 'Upgraded profile that chose Blue/Ring: kept Blue/Ring.'
 
 Move-Item -LiteralPath $profileDirectory -Destination $preservedDirectory
-Assert-StartsWithoutTour
+Assert-WelcomeTourAtStart -ExpectTour
 $freshShell = Get-Content -LiteralPath $shell -Raw | ConvertFrom-Json
 $freshPreferences = Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json
 if ($freshShell.language -ne 'fr' -or $freshShell.speechVoice -ne 'kokoro' -or $freshShell.transcriptionProvider -ne 'parakeet' -or
@@ -144,4 +163,4 @@ if ($freshShell.language -ne 'fr' -or $freshShell.speechVoice -ne 'kokoro' -or $
 if ($freshPreferences.'pointer.color' -ne 'violet' -or $freshPreferences.'pointer.style' -ne 'eclat' -or $freshPreferences.'pointer.lookDecided' -ne $true) {
     throw "The new installation did not start with the violet Éclat: $($freshPreferences.'pointer.color')/$($freshPreferences.'pointer.style')."
 }
-'Fresh launch. French local voice defaults, the violet Éclat pointer, with no automatic welcome tour.'
+'Fresh launch. French local voice defaults, the violet Éclat pointer, and the welcome tour started on its own (never after an upgrade).'

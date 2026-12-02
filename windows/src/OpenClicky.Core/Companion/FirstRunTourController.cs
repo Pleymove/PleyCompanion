@@ -87,6 +87,17 @@ public sealed class FirstRunTourController
     public static bool ShouldStartOnLaunch(bool profileIsNew, bool isFinished, bool isAutomatedRun) =>
         profileIsNew && !isFinished && !isAutomatedRun;
 
+    /// <summary>Environment variable with which a CI script lets the tour start on its own anyway, to check that
+    /// behaviour on a real installation (windows/scripts/test-upgrade.ps1).</summary>
+    public const string TestWelcomeTourVariable = "PLEY_TEST_WELCOME_TOUR";
+
+    /// <summary>
+    /// A GitHub Actions run, where the tour never starts on its own (probes and captures use blank profiles),
+    /// unless the run sets <see cref="TestWelcomeTourVariable"/> to 1. Outside GitHub Actions the variable does nothing.
+    /// </summary>
+    public static bool IsAutomatedRun(Func<string, string?> environment) =>
+        environment("GITHUB_ACTIONS") == "true" && environment(TestWelcomeTourVariable) != "1";
+
     /// <summary>The first launch of a new profile: the whole tour, as « Revoir la visite guidée » plays it.</summary>
     public void StartForNewProfile()
     {

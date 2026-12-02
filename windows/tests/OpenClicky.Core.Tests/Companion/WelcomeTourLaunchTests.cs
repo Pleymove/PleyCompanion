@@ -15,4 +15,17 @@ public class WelcomeTourLaunchTests
         Assert.False(FirstRunTourController.ShouldStartOnLaunch(profileIsNew: true, isFinished: true, isAutomatedRun: false));
         Assert.False(FirstRunTourController.ShouldStartOnLaunch(profileIsNew: true, isFinished: false, isAutomatedRun: true));
     }
+
+    [Fact]
+    public void OnlyGitHubActionsCountsAsAnAutomatedRunUnlessTheTourTestAsksForIt()
+    {
+        static Func<string, string?> Environment(params (string Name, string Value)[] variables) =>
+            name => variables.FirstOrDefault(variable => variable.Name == name).Value;
+
+        Assert.False(FirstRunTourController.IsAutomatedRun(Environment()));
+        Assert.True(FirstRunTourController.IsAutomatedRun(Environment(("GITHUB_ACTIONS", "true"))));
+        Assert.False(FirstRunTourController.IsAutomatedRun(Environment(("GITHUB_ACTIONS", "true"), ("PLEY_TEST_WELCOME_TOUR", "1"))));
+        Assert.True(FirstRunTourController.IsAutomatedRun(Environment(("GITHUB_ACTIONS", "true"), ("PLEY_TEST_WELCOME_TOUR", "0"))));
+        Assert.False(FirstRunTourController.IsAutomatedRun(Environment(("PLEY_TEST_WELCOME_TOUR", "1"))));
+    }
 }
