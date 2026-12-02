@@ -71,10 +71,15 @@ public static class DiagnosticAnonymizer
         "api.openai.com", "generativelanguage.googleapis.com", "localhost", "127.0.0.1", "[::1]",
     ];
 
-    // A path runs until a quote, a colon (no Windows path holds one past the drive), a bracket, a comma, a semicolon
-    // or the end of the line. Spaces are part of it, so "C:\Users\Jean Dupont\x.txt" is masked whole. An apostrophe
-    // between letters (o'brien) and a "(x86)" followed by a separator stay inside. A URL after a space ends it too.
-    private const string PathPiece = @"(?:(?!\s[A-Za-z][A-Za-z0-9+.\-]{0,15}://)[^\r\n""'()\[\],;:<>|*?]|(?<=[\p{L}\p{N}])'(?=[\p{L}\p{N}])|\([^()\r\n""]*\)(?=[\\/]))";
+    // A path runs until a quote, a colon (no Windows path holds one past the drive), an unbalanced parenthesis, a comma
+    // or semicolon followed by a space (how a log lists things), or the end of the line. Spaces, brackets and a comma
+    // or semicolon inside a name are part of it: "C:\Users\Jean Dupont\x.txt" and "D:\Dossiers\[2026] bilan;v2.txt"
+    // are masked whole. An apostrophe between letters (o'brien) and any balanced parenthesis,
+    // "(x86)" or "(VIH).txt" (Codex review, PR #47), stay inside. A URL after a space ends it.
+    private const string PathPiece = @"(?:(?!\s[A-Za-z][A-Za-z0-9+.\-]{0,15}://)[^\r\n""'():<>|*?,;]|[,;](?!\s)|(?<=[\p{L}\p{N}])'(?=[\p{L}\p{N}])|\([^()\r\n""]*\))";
+
+    private static readonly Regex TruncatedPathPattern = new(
+        Regex.Escape(PathPlaceholder) + @"[\p{L}\p{N}(\[._\-]", Options, RuleTimeout);
 
     private static readonly Regex EnvironmentPathPattern = new(
         @"(?<prefix>%(?:USERPROFILE|LOCALAPPDATA|APPDATA|HOMEPATH|TEMP|TMP|ONEDRIVE)%)[\\/]+(?<rest>" + PathPiece + "+)",
@@ -191,6 +196,9 @@ public static class DiagnosticAnonymizer
         if (string.IsNullOrEmpty(text)) return true;
         try
         {
+            // A path placeholder glued to more of a name ("<chemin>(VIH).txt") means a path was cut short: not clean.
+            if (TruncatedPathPattern.IsMatch(text)) return false;
+
             // Placeholders become "<>": a user called "chemin" is not found in "<chemin>", and "Bearer <secret>" does
             // not turn into "Bearer" followed by the next word.
             var stripped = text;

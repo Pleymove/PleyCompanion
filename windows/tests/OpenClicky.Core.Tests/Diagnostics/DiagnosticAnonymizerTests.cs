@@ -243,4 +243,34 @@ public class DiagnosticAnonymizerTests
         var context = DiagnosticScrubContext.Current();
         Assert.False(string.IsNullOrEmpty(context.AppDataDirectory));
     }
+
+    [Theory]
+    [InlineData(@"error: cannot open D:\Patients\(VIH).txt", "error: cannot open <chemin>")]
+    [InlineData(@"error: cannot open D:\Dossiers\[2026] bilan;v2,final.docx", "error: cannot open <chemin>")]
+    [InlineData(@"saved C:\Users\jdupont\Documents\Analyse (confidentiel).pdf", @"saved %USERPROFILE%\<chemin>")]
+    [InlineData(@"failed (D:\notes\santé.txt)", "failed (<chemin>)")]
+    public void NamesWithParenthesesBracketsAndCommasAreMaskedWhole(string line, string expected)
+    {
+        var scrubbed = Scrub(line);
+        Assert.Equal(expected, scrubbed);
+        Assert.True(DiagnosticAnonymizer.LooksClean(scrubbed, Context));
+    }
+
+    [Fact]
+    public void APathCutShortIsNotClean()
+    {
+        Assert.False(DiagnosticAnonymizer.LooksClean("cannot open <chemin>(VIH).txt", Context));
+        Assert.True(DiagnosticAnonymizer.LooksClean("cannot open <chemin> (2 tries)", Context));
+    }
+
+    [Fact]
+    public void TheExportOfAPathWithParenthesesKeepsNoPartOfTheName()
+    {
+        var report = new DiagnosticReport(DateTimeOffset.Now, [],
+            [new DiagnosticLogEntry(DateTimeOffset.Now, "notes", @"cannot open D:\Patients\(VIH).txt", 1)]);
+        var text = DiagnosticExport.Build(report, Context);
+        var json = DiagnosticExport.Build(report, Context, json: true);
+        Assert.DoesNotContain("VIH", text);
+        Assert.DoesNotContain("VIH", json);
+    }
 }

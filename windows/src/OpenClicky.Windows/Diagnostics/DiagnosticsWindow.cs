@@ -53,8 +53,8 @@ internal sealed class DiagnosticsWindow : Window
 
         var buttons = new WrapPanel { Margin = new Thickness(24, 4, 24, 8) };
         buttons.Children.Add(Button("Actualiser", (_, _) => _ = RefreshAsync()));
-        buttons.Children.Add(Button("Copier le rapport anonymisé", (_, _) => CopyAnonymized()));
-        buttons.Children.Add(Button("Exporter…", (_, _) => ExportAnonymized()));
+        buttons.Children.Add(Button("Copier le rapport anonymisé", (_, _) => _ = CopyAnonymizedAsync()));
+        buttons.Children.Add(Button("Exporter…", (_, _) => _ = ExportAnonymizedAsync()));
         buttons.Children.Add(Button("Ouvrir le dossier des journaux", (_, _) => OpenLogs()));
 
         var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -113,9 +113,9 @@ internal sealed class DiagnosticsWindow : Window
         }
     }
 
-    private void CopyAnonymized()
+    private async Task CopyAnonymizedAsync()
     {
-        if (Anonymized() is not { } text) return;
+        if (await AnonymizedAsync() is not { } text) return;
         try
         {
             Clipboard.SetText(text);
@@ -127,9 +127,13 @@ internal sealed class DiagnosticsWindow : Window
         }
     }
 
-    private void ExportAnonymized()
+    /// <summary>
+    /// The file is written off the UI thread (Codex review, PR #47): a slow or unreachable network folder chosen in the
+    /// dialog must not freeze the launcher and every other window, which share this thread.
+    /// </summary>
+    private async Task ExportAnonymizedAsync()
     {
-        if (Anonymized() is not { } text) return;
+        if (await AnonymizedAsync() is not { } text) return;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             FileName = DiagnosticExport.FileName(DateTimeOffset.Now),
@@ -137,32 +141,46 @@ internal sealed class DiagnosticsWindow : Window
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
         if (dialog.ShowDialog(this) != true) return;
+        var path = dialog.FileName;
+        status.Text = "Enregistrement…";
         try
         {
-            File.WriteAllText(dialog.FileName, text);
+            await Task.Run(() => File.WriteAllTextAsync(path, text));
             status.Text = "Rapport anonymisé enregistré.";
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             status.Text = "Le fichier n’a pas pu être écrit. Choisissez un autre dossier.";
         }
+        catch (Exception error)
+        {
+            AppLog.Write($"diagnostics: export failed: {error.GetType().Name}");
+            status.Text = "Le fichier n’a pas pu être écrit.";
+        }
     }
 
-    /// <summary>The anonymized report, or null (and why, on screen) when there is none yet or it is not clean.</summary>
-    private string? Anonymized()
+    /// <summary>The anonymized report (built on a worker), or null (and why, on screen) when there is none yet or it is not clean.</summary>
+    private async Task<string?> AnonymizedAsync()
     {
-        if (report is null)
+        if (report is not { } current)
         {
             status.Text = "Le diagnostic est encore en lecture.";
             return null;
         }
         try
         {
-            return DiagnosticExport.Build(report, DiagnosticScrubContext.Current());
+            var context = DiagnosticScrubContext.Current();
+            return await Task.Run(() => DiagnosticExport.Build(current, context));
         }
         catch (InvalidOperationException)
         {
             status.Text = "Export refusé : une donnée personnelle n’a pas pu être retirée. Rien n’a été copié.";
+            return null;
+        }
+        catch (Exception error)
+        {
+            AppLog.Write($"diagnostics: anonymization failed: {error.GetType().Name}");
+            status.Text = "Le rapport anonymisé n’a pas pu être préparé.";
             return null;
         }
     }
