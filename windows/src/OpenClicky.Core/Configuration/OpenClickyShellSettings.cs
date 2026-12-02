@@ -129,6 +129,15 @@ public sealed class OpenClickyShellSettings
     /// "off" keeps the microphone deaf while the answer plays, "on" listens for a voice clearly louder than the answer.</summary>
     [JsonPropertyName("handsFreeInterrupt")] public string? HandsFreeInterrupt { get; set; }
 
+    /// <summary>Advanced voice assistant (Conversations/VoiceConversationChoices.cs): continuous listening stops after
+    /// this many quiet minutes (null is 10, "off" never), how long a silence ends a turn (null is normal), how answers
+    /// are given (null is automatic), and the local conversation history (null is off) with its retention (null is 30 days).</summary>
+    [JsonPropertyName("handsFreeIdleMinutes")] public string? HandsFreeIdleMinutes { get; set; }
+    [JsonPropertyName("handsFreeEndOfSpeech")] public string? HandsFreeEndOfSpeech { get; set; }
+    [JsonPropertyName("answerMode")] public string? AnswerMode { get; set; }
+    [JsonPropertyName("conversationHistory")] public string? ConversationHistory { get; set; }
+    [JsonPropertyName("conversationRetentionDays")] public string? ConversationRetentionDays { get; set; }
+
     /// <summary>Voice-only keys: ElevenLabs, Google Cloud TTS, Amazon Polly ("accessKeyId:secretKey[:region]").</summary>
     [JsonPropertyName("elevenLabsApiKey")] public string? ElevenLabsApiKey { get; set; }
     [JsonPropertyName("googleCloudApiKey")] public string? GoogleCloudApiKey { get; set; }

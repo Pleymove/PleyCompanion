@@ -51,9 +51,11 @@ public sealed partial class CompanionManager
     {
         var text = written?.Markdown ?? spoken;
         lastAnswerForNotes = (question, text);
+        // Mission 2: the answer mode can always show it (written, mixed) or only when the model asks (spoken).
+        var answerMode = Conversations.AnswerModeChoice.Current();
         var route = WrittenAnswerPolicy.Route(
-            calledTool: written is not null,
-            isLongOrStructured: longAnswersToo && AnswerDisplayPolicy.ShouldFloat(spoken),
+            calledTool: written is not null || answerMode is Conversations.AnswerMode.Written or Conversations.AnswerMode.Mixed,
+            isLongOrStructured: answerMode != Conversations.AnswerMode.Spoken && longAnswersToo && AnswerDisplayPolicy.ShouldFloat(spoken),
             longAnswersInWindow: preferences.GetBool(AnswerDisplayPolicy.PreferenceKey, true),
             cannotHear: TeacherPlugin.TheyCannotHear(lastQuestionWasTyped),
             lessonShown: TeacherPlugin.QuestionHasLesson,

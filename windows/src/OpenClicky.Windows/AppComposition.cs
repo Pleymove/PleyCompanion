@@ -60,11 +60,14 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Launcher.LauncherWindow launcher;
     private readonly PleyNotesService notes;
     private readonly Extensions.ExtensionsModule extensions;
+    private readonly Routines.RoutinesModule routines;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
     private readonly DataLibrary.DataLibraryModule dataLibrary;
+    /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
+    private readonly Conversations.ConversationsModule conversations;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -230,6 +233,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
+        conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
+        providers.Register(conversations.LauncherProvider);
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
@@ -257,6 +263,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
             Companion.ShowQuietNotice, () => Companion.ShowSettings(), () => Companion.DictationTakeController?.OrbClicked(), CopyText);
         tools.Register(new("extensions", "Gérer les extensions", () => extensions.ShowWindow()));
+        // Routines (Core/Routines, Mission 6): chains of registry actions, launched by name or alias from Alt + Espace.
+        routines = Routines.RoutinesModule.Create(extensions, preferences, dispatcher);
+        tools.Register(new("routines", "Gérer les routines", () => routines.ShowEditor()));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -553,6 +562,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
         try { dataLibrary.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: data library not stopped cleanly: {error.Message}"); }
+        try { conversations.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
