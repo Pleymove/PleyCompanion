@@ -177,6 +177,25 @@ public sealed class TakeStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Dictée intelligente : efface les dictées plus anciennes que <paramref name="cutoff"/> (et leurs
+    /// révisions), sauf les épinglées. Renvoie le nombre de dictées effacées.
+    /// </summary>
+    public int DeleteOlderThan(DateTimeOffset cutoff, bool keepPinned = true)
+    {
+        lock (queue)
+        {
+            var pinnedFilter = keepPinned ? " AND pinned = 0" : "";
+            using (var revisions = Prepare($"DELETE FROM take_revisions WHERE take_id IN (SELECT id FROM takes WHERE created_at < $1{pinnedFilter})", Seconds(cutoff)))
+            {
+                Step(revisions);
+            }
+            using var statement = Prepare($"DELETE FROM takes WHERE created_at < $1{pinnedFilter}", Seconds(cutoff));
+            try { return statement.ExecuteNonQuery(); }
+            catch (SqliteException error) { throw new TakeStoreException($"sqlite step failed: {error.Message}", error); }
+        }
+    }
+
     public void DeleteAll()
     {
         lock (queue)
