@@ -42,6 +42,8 @@ internal sealed record DataLibraryInputs
     public Func<RoutineStore?>? Routines { get; init; }
     public Func<ActionRegistry?>? RoutineActions { get; init; }
     public Func<ConversationStore?>? Conversations { get; init; }
+    /// <summary>Pley Memory (0.14): created after the library, read when « Mes données » needs it.</summary>
+    public Func<OpenClicky.Core.PleyMemory.MemoryStore?>? Memory { get; init; }
 }
 
 internal sealed class DataLibraryModule : IDisposable
@@ -103,6 +105,7 @@ internal sealed class DataLibraryModule : IDisposable
             Routines = inputs.Routines,
             RoutineActions = inputs.RoutineActions,
             Conversations = inputs.Conversations,
+            Memory = inputs.Memory,
         }, AppVersion.ShortVersion);
         var module = new DataLibraryModule(library, dispatcher);
         // A retention changed (here or in the clipboard's window): prune now rather than tomorrow.

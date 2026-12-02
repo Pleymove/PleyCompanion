@@ -132,7 +132,8 @@ public sealed partial class CompanionManager
         client.WriteInPlaceHost = services.WriteInPlace;
         client.OnWroteInPlace = () => LastSuccessfulQuickActionAt = DateTimeOffset.Now;
         client.InstructionsProvider = () =>
-            AskLanePrompts.ComposeTalkInstructions(AskLanePrompts.WithReplyLanguage(client.BaseInstructions + PluginPromptLines()), TalkSkillsBlock());
+            AskLanePrompts.ComposeTalkInstructions(AskLanePrompts.WithReplyLanguage(client.BaseInstructions + PluginPromptLines()), TalkSkillsBlock())
+                + MemoryPromptLines(null);
         client.PluginToolDefinitions = () => TeacherPlugin.IsEnabled ? TeacherPlugin.RealtimeToolDefinitions() : [];
         // With the drawing stage on, the Teacher's draw and picture tools are drawn on the stage instead of its board.
         client.OnPluginToolCall = (toolName, arguments, capture) => Task.FromResult(DrawingStageIsOn

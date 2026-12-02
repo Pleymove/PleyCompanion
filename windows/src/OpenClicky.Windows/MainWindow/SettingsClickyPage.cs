@@ -306,6 +306,8 @@ internal sealed partial class SettingsRowFactory
                             OpenClickyConfiguration.Update(shell => shell.ConversationHistory = isOn ? "on" : null);
                             ShellSettingsRevision.NoteChanged();
                         })))), Changes.Shell);
+            case "clicky.memory":
+                return PleyMemoryRow(item, query);
             case "clicky.realtimeProvider":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(SettingsCatalog.RealtimeProviderChoices, SettingsCatalog.RealtimeProviderChoice(OpenClickyConfiguration.Settings.RealtimeProvider), choice =>
@@ -411,5 +413,27 @@ internal sealed partial class SettingsRowFactory
         {
             AppLog.Write($"voice: preview failed: {error.Message}");
         }
+    }
+
+    /// <summary>Pley Memory (0.14): « Ouvrir » and the switch, redrawn when the memory's switch changes in its window.</summary>
+    private LiveContent PleyMemoryRow(SettingsItem item, string query)
+    {
+        var preferences = services.Preferences;
+        const string key = OpenClicky.Core.PleyMemory.MemorySettings.EnabledKey;
+        return new LiveContent(
+            () => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                Ui.HStack(8,
+                    Ui.Button("Ouvrir", () => OpenClicky.Core.PleyMemory.PleyMemoryHub.Window?.Show()),
+                    Ui.Toggle(preferences.GetBool(key), isOn =>
+                    {
+                        if (isOn) preferences.Set(key, true);
+                        else preferences.Remove(key);
+                    })))),
+            changed =>
+            {
+                void OnChanged(string changedKey) { if (changedKey == key) changed(); }
+                preferences.Changed += OnChanged;
+                return new PreferenceSubscription(() => preferences.Changed -= OnChanged);
+            });
     }
 }

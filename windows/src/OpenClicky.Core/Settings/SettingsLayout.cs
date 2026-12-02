@@ -50,7 +50,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
             { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
-            "clicky.answerMode", "clicky.conversationHistory"])
+            "clicky.answerMode", "clicky.conversationHistory", "clicky.memory"])
             { Intro = "Des réponses instantanées, et une écoute sans touche." },
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },

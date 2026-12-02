@@ -69,6 +69,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly ScreenRegion.ScreenRegionModule screenRegion;
     /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
     private readonly Conversations.ConversationsModule conversations;
+    /// <summary>Pley Memory (0.14): local memories and the Obsidian vault, off by default.</summary>
+    private readonly PleyMemory.PleyMemoryModule pleyMemory;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -240,6 +242,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
         conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
         providers.Register(conversations.LauncherProvider);
+        // Pley Memory (0.14, PleyMemory/PleyMemoryModule.cs): off by default; memories and the Obsidian vault stay on this PC.
+        pleyMemory = PleyMemory.PleyMemoryModule.Create(preferences, dispatcher, CopyText);
+        providers.Register(pleyMemory.LauncherProvider);
+        tools.Register(new("memory", "Ouvrir Pley Memory", () => pleyMemory.Show()));
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
@@ -258,6 +264,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             Routines = () => routines?.Store,
             RoutineActions = () => extensions?.Host.Actions,
             Conversations = () => conversations?.Store,
+            Memory = () => pleyMemory?.Service.Store,
         });
         providers.Register(dataLibrary.Provider);
         tools.Register(new("data", "Mes données", () => dataLibrary.Show()));
@@ -574,6 +581,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: screen region not stopped cleanly: {error.Message}"); }
         try { conversations.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
+        try { pleyMemory.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
