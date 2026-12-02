@@ -151,6 +151,14 @@ public sealed class ScreenMarker
         Marked?.Invoke(Current);
     }
 
+    /// <summary>A zone chosen another way (the screen region selection, 0.14) becomes the mark for the next question, without
+    /// the drawn loop and without the « now ask about it » caption: its question is already on its way.</summary>
+    public void SetWithoutDrawing(PixelRect bounds, DateTimeOffset at)
+    {
+        Surface?.HideMark();
+        Current = bounds is { Width: >= 1, Height: >= 1 } ? new MarkedArea(bounds, at) : null;
+    }
+
     /// <summary>The mark for a question asked now: null when there is none or it has waited too long (it is then cleared).</summary>
     public MarkedArea? ForQuestion(DateTimeOffset now)
     {
