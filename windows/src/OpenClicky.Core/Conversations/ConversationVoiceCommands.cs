@@ -28,13 +28,13 @@ public static partial class ConversationVoiceCommands
     [GeneratedRegex(Lead + @"(?:(?:commence|commencer|demarre|demarrer|lance|lancer|ouvre|ouvrir|on (?:commence|demarre|passe a))\s+(?:une\s+)?)?(?:nouvelle|autre) conversation" + Please)]
     private static partial Regex NewConversationPattern();
 
-    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|parle|parler)\s+(?:moi\s+|-moi\s+)?(?:(?:a l'oral|a voix haute|oralement)\s+et\s+(?:par ecrit|a l'ecrit)|(?:par ecrit|a l'ecrit)\s+et\s+(?:a l'oral|oralement)|en mixte|en mode mixte)" + Please)]
+    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|parle|parler)(?:\s*-?moi)?\s+(?:(?:a l'oral|a voix haute|oralement)\s+et\s+(?:par ecrit|a l'ecrit)|(?:par ecrit|a l'ecrit)\s+et\s+(?:a l'oral|oralement)|en mixte|en mode mixte)" + Please)]
     private static partial Regex MixedPattern();
 
-    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|ecris|ecrire)\s+(?:moi\s+|-moi\s+)?(?:seulement\s+|uniquement\s+)?(?:par ecrit|a l'ecrit|en mode ecrit|sans (?:la )?voix|en silence)" + Please)]
+    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|ecris|ecrire)(?:\s*-?moi)?\s+(?:seulement\s+|uniquement\s+)?(?:par ecrit|a l'ecrit|en mode ecrit|sans (?:la )?voix|en silence)" + Please)]
     private static partial Regex WrittenPattern();
 
-    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|parle|parler)\s+(?:moi\s+|-moi\s+)?(?:seulement\s+|uniquement\s+)?(?:a l'oral|oralement|a voix haute|en mode oral|avec (?:la|ta) voix)" + Please)]
+    [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses|parle|parler)(?:\s*-?moi)?\s+(?:seulement\s+|uniquement\s+)?(?:a l'oral|oralement|a voix haute|en mode oral|avec (?:la|ta) voix)" + Please)]
     private static partial Regex SpokenPattern();
 
     [GeneratedRegex(Lead + @"(?:repond|reponds|repondre|reponse|reponses)\s+(?:en mode\s+)?(?:automatique|auto)" + Please)]

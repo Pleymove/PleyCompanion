@@ -20,7 +20,8 @@ public sealed partial class CompanionManager
 {
     private readonly object standardHandsFreeLock = new();
     private IAudioCapture? standardHandsFreeCapture;
-    private readonly UtteranceDetector standardHandsFreeDetector = new();
+    /// <summary>Made again each time hands-free starts, with the chosen end of speech (shell.json "handsFreeEndOfSpeech").</summary>
+    private UtteranceDetector standardHandsFreeDetector = new();
     /// <summary>Samples waiting to fill a 20 ms frame (the capture's buffers are not frame-aligned).</summary>
     private readonly List<float> standardHandsFreePending = [];
     private bool isStandardHandsFreeOn;
@@ -53,6 +54,7 @@ public sealed partial class CompanionManager
         if (isStandardHandsFreeOn) return;
         isStandardHandsFreeOn = true;
         standardHandsFreeQuietSince = DateTimeOffset.Now;
+        lock (standardHandsFreeLock) standardHandsFreeDetector = new UtteranceDetector(Conversations.EndOfSpeechChoice.CurrentSilenceFrames());
         _ = OpenStandardHandsFreeMicrophoneAsync();
     }
 
@@ -257,12 +259,14 @@ public sealed partial class CompanionManager
         {
             case UtteranceDetector.Event.Started:
                 AppLog.Write("hands-free (standard): speech started");
+                NoteHandsFreeActivity();
                 ShowAskCaption("listening…", 30);
                 break;
             case UtteranceDetector.Event.Discarded:
                 Overlay.DismissCursorCaption();
                 break;
             case UtteranceDetector.Event.Finished finished:
+                TurnLatency.Begin(Conversations.VoiceTurnMark.SpeechEnded);
                 isStandardHandsFreeTranscribing = true;
                 SetStandardHandsFreeAccepting(false);
                 ShowAskCaption("transcribing…", 30);
@@ -297,6 +301,15 @@ public sealed partial class CompanionManager
                 Overlay.DismissCursorCaption();
                 return;
             }
+            // The assistant's own answer heard back through the loudspeakers is never asked (Mission 2).
+            if (IsEchoOfLastAnswer(heard))
+            {
+                AppLog.Write($"hands-free (standard): {heard.Length} chars dropped, the answer's own echo");
+                TurnLatency.Cancel();
+                Overlay.DismissCursorCaption();
+                return;
+            }
+            TurnLatency.Mark(Conversations.VoiceTurnMark.TranscriptReady);
             if (HandsFreeSignOff.IsSignOff(heard))
             {
                 SetAlwaysListening(false);

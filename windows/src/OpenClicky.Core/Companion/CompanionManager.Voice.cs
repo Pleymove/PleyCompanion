@@ -152,6 +152,8 @@ public sealed partial class CompanionManager
         Overlay.DismissCursorCaption();
         TeacherPlugin.ClearBoardForNewQuestion();
         lastQuestionWasTyped = true;
+        // A typed question has no recognition: its measure starts when it is known (Mission 2).
+        TurnLatency.Begin(Conversations.VoiceTurnMark.TranscriptReady);
         LastTranscript = trimmedText;
         AppLog.Write($"ask: typed request ({trimmedText.Length} chars)");
 
@@ -197,9 +199,10 @@ public sealed partial class CompanionManager
     private void AnnounceHandsFreeChange(string how)
     {
         var dictationKeyLabel = DictationSettings.DictationKey.KeycapLabel();
+        // In French since Mission 2 (2 December 2026); the commands are recognised on this PC.
         var feedback = IsAlwaysListening
-            ? $"hands-free is on. just talk, i'm listening. tap {dictationKeyLabel} + ctrl twice to stop."
-            : $"hands-free is off. hold {TalkKeysCaption} to talk.";
+            ? $"Conversation continue activée : parlez, je vous écoute. Touchez deux fois {dictationKeyLabel} + Ctrl, ou dites « arrête l’écoute », pour l’arrêter."
+            : $"Conversation continue désactivée. Maintenez {TalkKeysCaption} pour parler.";
         Overlay.ShowCaption(feedback, 6);
         AppLog.Write($"hands-free {(IsAlwaysListening ? "on" : "off")} {how}{(UsesRealtimeVoice ? "" : " (standard lane)")}");
     }
@@ -270,6 +273,7 @@ public sealed partial class CompanionManager
                 // Esc while it was still listening or transcribing: the words go nowhere.
                 if (askPressWasStopped) return;
                 LastTranscript = finalTranscript;
+                TurnLatency.Mark(Conversations.VoiceTurnMark.TranscriptReady);
                 askOutcome = AskOutcome.Resolved;
                 var question = finalTranscript.Trim();
                 AppLog.Write($"ask: heard {question.Length} chars");
@@ -291,6 +295,7 @@ public sealed partial class CompanionManager
         pendingKeyboardShortcutStart?.Cancel();
         pendingKeyboardShortcutStart = null;
         BuddyDictationManager.StopPushToTalkFromKeyboardShortcut();
+        TurnLatency.Begin(Conversations.VoiceTurnMark.SpeechEnded);
         AppLog.Write("ask: ctrl+win released");
         if (askOutcome != AskOutcome.Listening) return;
         askOutcome = AskOutcome.Transcribing;

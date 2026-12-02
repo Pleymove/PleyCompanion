@@ -317,6 +317,8 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         Island.IsAlwaysListening = isOn;
         WarmUpRealtimeVoice();
         ApplyHandsFreeLane();
+        // Continuous listening stops by itself after the chosen quiet time (CompanionManager.Conversation.cs).
+        UpdateHandsFreeIdleWatch(isOn);
     }
 
     private bool isTrayIconVisible;

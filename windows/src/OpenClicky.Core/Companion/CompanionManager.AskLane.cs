@@ -95,6 +95,13 @@ public sealed partial class CompanionManager
             VoiceState = CompanionVoiceState.Idle;
             return;
         }
+        // « Nouvelle conversation », « réponds par écrit »…: done on this PC, nothing is sent (CompanionManager.Conversation).
+        if (!isGuidedStepContinuation && TryConversationCommand(transcript))
+        {
+            IsAskInFlight = false;
+            VoiceState = CompanionVoiceState.Idle;
+            return;
+        }
         // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
         if (!isGuidedStepContinuation && TryNoteCommand(transcript))
         {
@@ -133,9 +140,11 @@ public sealed partial class CompanionManager
         catch (Exception error) when (AskLaneFailures.IsCancellation(error) || cancellationToken.IsCancellationRequested)
         {
             // The person spoke again: the response was interrupted.
+            TurnLatency.Cancel();
         }
         catch (Exception error)
         {
+            TurnLatency.Cancel();
             await SayWhyTheQuestionFailedAsync(error);
         }
 
@@ -283,9 +292,13 @@ public sealed partial class CompanionManager
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
+        // Mission 2: in written mode nothing is said, the answer window shows it (AnswerModeChoice).
+        var answerMode = Conversations.AnswerModeChoice.Current();
+        var speaksAnswer = Conversations.AnswerModeChoice.Speaks(answerMode);
         var answerSpeaker = MakeAnswerSpeaker(
             onVoiceStarts: () =>
             {
+                TurnLatency.Mark(Conversations.VoiceTurnMark.FirstSound);
                 VoiceState = CompanionVoiceState.Responding;
                 Overlay.DismissCursorCaption();
                 AppLog.Write("ask: voice started");
@@ -298,6 +311,8 @@ public sealed partial class CompanionManager
         var askStartedAt = DateTimeOffset.UtcNow;
         AnsweringSourceName = claudeRoute.AnsweringSource?.ShortName();
         AppLog.Write($"ask: sending to claude ({screenCaptures.Count} screen(s))");
+        TurnLatency.SetRoute($"{AnsweringSourceName ?? "?"}, {(speaksAnswer ? "voix" : "écrit")}");
+        TurnLatency.Mark(Conversations.VoiceTurnMark.RequestSent);
 
         string fullResponseText;
         IReadOnlyList<Answers.ClaudeToolCall> toolCalls;
@@ -309,7 +324,11 @@ public sealed partial class CompanionManager
                 historyForApi,
                 AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
                 askTools,
-                accumulatedAnswer => services.MainThread.Post(() => answerSpeaker.Receive(accumulatedAnswer)),
+                accumulatedAnswer =>
+                {
+                    TurnLatency.Mark(Conversations.VoiceTurnMark.FirstToken);
+                    if (speaksAnswer) services.MainThread.Post(() => answerSpeaker.Receive(accumulatedAnswer));
+                },
                 cancellationToken,
                 maxTokens: Answers.WrittenAnswer.MaximumOutputTokens);
         }
@@ -320,6 +339,7 @@ public sealed partial class CompanionManager
             throw;
         }
         AppLog.Write($"ask: answer {fullResponseText.Length} chars in {(DateTimeOffset.UtcNow - askStartedAt).TotalSeconds:0.0} s");
+        TurnLatency.Mark(Conversations.VoiceTurnMark.AnswerComplete);
         // Stopped (esc, the island, a new question) while the answer was coming in: nothing it asked
         // for may run. Each call is checked too, since a rewrite or an action awaits.
         if (cancellationToken.IsCancellationRequested)
@@ -381,7 +401,16 @@ public sealed partial class CompanionManager
             playbackCancellation.Cancel();
             return;
         }
-        answerSpeaker.Finish(toolOutcomes);
+        if (speaksAnswer)
+        {
+            answerSpeaker.Finish(toolOutcomes);
+        }
+        else
+        {
+            // Written mode: nothing is said; the answer window shows it below.
+            answerSpeaker.Cancel();
+            playbackCancellation.Cancel();
+        }
 
         // The tag and the markers are stripped so they don't confuse future context. A reply that is
         // not sure what to point at never points, and is never a guide's step: the guide ends there
@@ -413,7 +442,9 @@ public sealed partial class CompanionManager
         }
         else
         {
-            if (spokenText.Length == 0) Overlay.DismissCursorCaption();
+            if (spokenText.Length == 0 || !speaksAnswer) Overlay.DismissCursorCaption();
+            // Written mode: the voice never started, so the pointer flies now.
+            if (!speaksAnswer && pointedCoordinate is not null) PointAtAnswerTag(fullResponseText, screenCaptures);
             RememberExchange(transcript, Answers.WrittenAnswer.ForHistory(spokenText, writtenAnswer));
             ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
@@ -426,6 +457,7 @@ public sealed partial class CompanionManager
         try
         {
             await answerPlayback;
+            if (speaksAnswer && !cancellationToken.IsCancellationRequested) NoteAnswerSpoken(spokenText);
         }
         catch (SpeechQueueFailure failure)
         {
@@ -441,6 +473,8 @@ public sealed partial class CompanionManager
         catch (OperationCanceledException)
         {
         }
+        if (cancellationToken.IsCancellationRequested) TurnLatency.Cancel();
+        else FinishTurnLatency();
     }
 
     /// <summary>The highlighted text in the app in front, as context for "this".</summary>
@@ -787,6 +821,8 @@ public sealed partial class CompanionManager
         {
             conversationHistory.RemoveRange(0, conversationHistory.Count - AskLanePrompts.MaximumRememberedExchanges);
         }
+        // Mission 2: also into the local history, when it is on.
+        RecordConversationExchange(userTranscript, assistantResponse);
     }
 
     // MARK: - Pure rules (AskLaneFailureTests)
