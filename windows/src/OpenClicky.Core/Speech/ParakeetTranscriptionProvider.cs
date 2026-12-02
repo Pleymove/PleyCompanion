@@ -44,9 +44,11 @@ public sealed class ParakeetTranscriptionProvider : IBuddyTranscriptionProvider
     {
         if (UnavailableExplanation is { } explanation) throw new TranscriptionProviderException(explanation);
         if (dictation() is not { } parakeet) throw new ParakeetException(ParakeetException.NotInstalledMessage);
-        parakeet.PrepareForTake();
+        // The warm-up and the take use the same language, so Whisper and Canary load once.
+        var heard = language();
+        parakeet.PrepareForTake(heard);
         IBuddyStreamingTranscriptionSession session = new ParakeetTranscriptionSession(
-            onTranscriptUpdate, onFinalTranscriptReady, onError, (pcm16, token) => parakeet.TranscribeAsync(pcm16, language(), token));
+            onTranscriptUpdate, onFinalTranscriptReady, onError, (pcm16, token) => parakeet.TranscribeAsync(pcm16, heard, token));
         return Task.FromResult(session);
     }
 }

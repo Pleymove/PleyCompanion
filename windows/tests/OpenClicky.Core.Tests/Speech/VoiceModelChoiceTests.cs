@@ -2,9 +2,13 @@
 // voices for speech. The catalog's contracts (folders, downloads, languages), the engine's language, and how a picked voice
 // resolves.
 
+using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Platform;
 using OpenClicky.Core.Speech;
 
 namespace OpenClicky.Core.Tests.Speech;
@@ -237,4 +241,150 @@ public class VoiceModelChoiceTests
     public void AMismatchedLanguageNamesTheLanguagesTheModelHears() =>
         Assert.Equal("Ce modèle n’entend pas la langue choisie pour l’assistant ou la dictée. Langues prises en charge : anglais.",
             VoiceModelPresentation.LanguageMismatch(VoiceModelCatalog.ParakeetV2English.Info));
+
+    // MARK: Licences, shown on each card before the public stable release.
+
+    private static IEnumerable<VoiceModelInfo> EveryModel =>
+        VoiceModelCatalog.Recognition.Select(model => model.Info)
+            .Append(VoiceModelCatalog.Moonshine)
+            .Concat(VoiceModelCatalog.Synthesis.Select(model => model.Info));
+
+    [Fact]
+    public void EveryModelAndVoiceShowsItsLicence()
+    {
+        foreach (var model in EveryModel)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(model.License?.Name), model.Id);
+            Assert.Equal($"Licence {model.License!.Name}", VoiceModelPresentation.LicenseFact(model));
+        }
+    }
+
+    [Fact]
+    public void TheRecommendedSetupAllowsAnyUse()
+    {
+        foreach (var model in EveryModel.Where(model => model.IsRecommended))
+        {
+            Assert.Equal(ModelCommercialUse.Allowed, model.License!.CommercialUse);
+            Assert.Null(VoiceModelPresentation.LicenseNote(model));
+        }
+        Assert.Equal(ModelCommercialUse.Allowed, VoiceModelCatalog.ParakeetV3.Info.License!.CommercialUse);
+    }
+
+    [Theory]
+    [InlineData("piper-siwis", "CC BY 4.0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-tom", "AGPL v3", ModelCommercialUse.Allowed)]
+    [InlineData("piper-gilles", "CC0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-miro", "CC BY-NC-SA 4.0", ModelCommercialUse.NonCommercial)]
+    [InlineData("piper-upmc", "CC BY-SA 4.0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-lessac", "Blizzard 2013 (recherche)", ModelCommercialUse.NonCommercial)]
+    [InlineData("kokoro", "Apache 2.0", ModelCommercialUse.Allowed)]
+    [InlineData("pocket-estelle", "CC BY 4.0 · voix CC0", ModelCommercialUse.Allowed)]
+    public void EachVoiceCarriesTheLicenceOfItsModelCard(string id, string name, ModelCommercialUse use)
+    {
+        var license = VoiceModelCatalog.Synthesis.Single(model => model.Info.Id == id).Info.License!;
+        Assert.Equal(name, license.Name);
+        Assert.Equal(use, license.CommercialUse);
+    }
+
+    [Fact]
+    public void ARestrictedLicenceSaysWhyUnderTheFacts()
+    {
+        Assert.Equal("Usage non commercial uniquement.", VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperMiro.Info));
+        Assert.Equal("Usage non commercial uniquement : enregistrements réservés à la recherche.",
+            VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperLessac.Info));
+        Assert.Equal("Usage commercial à vérifier : voix affinée à partir de la voix anglaise Lessac, dont les enregistrements sont réservés à la recherche.",
+            VoiceModelPresentation.LicenseNote(VoiceModelCatalog.Piper.Info));
+        Assert.Null(VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperTom.Info));
+        Assert.Null(VoiceModelPresentation.LicenseNote(VoiceModelCatalog.WhisperTurbo.Info));
+        Assert.Null(VoiceModelPresentation.LicenseFact(new VoiceModelInfo("x", "X", "", "", "")));
+        Assert.Null(VoiceModelPresentation.LicenseNote(new VoiceModelInfo("x", "X", "", "", "")));
+    }
+
+    // MARK: Warm-up language (Codex review of #65): Whisper and Canary load for one language, so the warm-up, the take and
+    // keeping the model ready all send the take's language, and the helper never reloads the model between them.
+
+    [Fact]
+    public async Task TheWarmUpTheTakeAndKeepingReadyUseTheSessionLanguage()
+    {
+        var runner = new RecordingHelperRunner();
+        var whisper = new LocalSttModel(new VoiceModelInfo("whisper-test", "Whisper test", "", "", ""),
+            new VoiceModelPackage("WhisperTest", "whisper-test", new ModelDownload(new Uri("https://example.invalid/w.tar.bz2"), "00", 1), _ => true))
+        { Engine = LocalSttEngine.Whisper, LanguageCodes = VoiceModelCatalog.WhisperLanguageCodes };
+        var dictation = new ParakeetDictation(whisper, runner, "PleyCompanion.exe", null);
+        try
+        {
+            var provider = new ParakeetTranscriptionProvider(() => null, () => dictation, () => "fr");
+            var session = await provider.StartStreamingSessionAsync([], _ => { }, _ => { }, _ => { });
+            await runner.WaitForRequestsAsync(1);
+            session.Cancel();
+            await dictation.TranscribeAsync([0, 0], "fr");
+            dictation.KeepReady();
+            await runner.WaitForRequestsAsync(3);
+
+            Assert.All(runner.Requests, request =>
+            {
+                Assert.Equal("whisper-test", (string?)request["modelId"]);
+                Assert.Equal("fr", (string?)request["language"]);
+            });
+        }
+        finally
+        {
+            await dictation.UnloadAsync();
+        }
+    }
+
+    private sealed class RecordingHelperRunner : IProcessRunner
+    {
+        public readonly ConcurrentQueue<JsonNode> Requests = new();
+
+        public async Task WaitForRequestsAsync(int count)
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (Requests.Count < count && DateTime.UtcNow < deadline) await Task.Delay(20);
+            Assert.True(Requests.Count >= count, $"{Requests.Count} request(s) of {count}.");
+        }
+
+        public string? ResolveExecutable(string command) => command;
+
+        public IRunningProcess Start(ProcessLaunchRequest request, CancellationToken cancellationToken = default) =>
+            new RecordingHelperProcess(this);
+
+        public Task<ProcessRunResult> RunAsync(ProcessLaunchRequest request, string? standardInput = null, TimeSpan? timeout = null,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class RecordingHelperProcess(RecordingHelperRunner runner) : IRunningProcess
+    {
+        private readonly Channel<string> output = Channel.CreateUnbounded<string>();
+        private readonly Channel<string> errors = Channel.CreateUnbounded<string>();
+        private readonly TaskCompletionSource<int> exited = new();
+
+        public int ProcessId => 42;
+        public ChannelReader<string> StandardOutputLines => output.Reader;
+        public ChannelReader<string> StandardErrorLines => errors.Reader;
+
+        public Task WriteLineAsync(string line, CancellationToken cancellationToken = default)
+        {
+            runner.Requests.Enqueue(JsonNode.Parse(line)!);
+            output.Writer.TryWrite("{\"text\":\"\"}");
+            return Task.CompletedTask;
+        }
+
+        public void CloseStandardInput() { }
+
+        public void Kill()
+        {
+            output.Writer.TryComplete();
+            errors.Writer.TryComplete();
+            exited.TrySetResult(-1);
+        }
+
+        public Task<int> WaitForExitAsync(CancellationToken cancellationToken = default) => exited.Task.WaitAsync(cancellationToken);
+
+        public ValueTask DisposeAsync()
+        {
+            Kill();
+            return ValueTask.CompletedTask;
+        }
+    }
 }
