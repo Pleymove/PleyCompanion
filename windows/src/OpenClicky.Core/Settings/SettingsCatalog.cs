@@ -322,6 +322,9 @@ public sealed class SettingsCatalog
             Item(OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey, "Les annotations suivent les éléments",
                 "Une annotation reste accrochée à son élément quand la fenêtre défile ou se déplace, et disparaît quand l’élément n’est plus identifiable. Utilise l’Automatisation de l’interface Windows, sur ce PC.",
                 ["annotations", "suivre", "défilement", "accrocher", "élément", "follow", "scroll", "anchor", "track"]),
+            Item(OpenClicky.Core.Annotations.AnnotationIntent.FingerprintPreferenceKey, "Relire la zone après un défilement",
+                "Dans une fenêtre que Windows ne décrit pas (jeu, bureau à distance, image), une annotation se masque après un défilement ou un clic. Avec ce réglage, la petite zone de l’annotation est relue une fois sur ce PC, et l’annotation revient si rien n’a changé. Aucune image n’est gardée ni envoyée.",
+                ["annotations", "empreinte", "relire", "défilement", "jeu", "bureau à distance", "image", "fingerprint", "scroll", "remote"]),
             Item("clicky.markerShortcut", "Entourer l’écran avec", "Touches pour entourer une partie de l’écran et poser une question dessus, quand les réponses dessinées sont activées. Word utilise Ctrl+Alt+M pour les commentaires.",
                 ["entourer", "marquer", "raccourci", "marker", "mark", "circle", "highlight", "shortcut", "hotkey", "keys", "ctrl+alt+m", "screen", "ask about"]),
         ];

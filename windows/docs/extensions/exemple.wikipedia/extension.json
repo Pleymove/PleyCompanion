@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "exemple.wikipedia",
+  "name": "Wikipédia",
+  "description": "Cherche un article sur Wikipédia.",
+  "version": "1.0.0",
+  "icon": "E721",
+  "author": "Exemple",
+  "minAppVersion": "0.13.0",
+  "permissions": ["web.open", "clipboard.write", "notes.write"],
+  "settings": [
+    { "key": "titreNote", "label": "Titre des notes créées", "type": "text", "default": "Recherche Wikipédia" }
+  ],
+  "commands": [
+    {
+      "id": "rechercher",
+      "title": "Rechercher sur Wikipédia",
+      "subtitle": "wiki <mots> ouvre la recherche",
+      "keywords": ["wiki"],
+      "run": { "type": "openUrl", "url": "https://fr.wikipedia.org/w/index.php?search={query}" },
+      "actions": [
+        { "title": "Copier la recherche", "run": { "type": "copyText", "text": "{query}" } },
+        { "title": "Garder dans une note", "run": { "type": "action", "action": "notes.create", "arguments": { "title": "{setting:titreNote}", "text": "{query}" } } }
+      ]
+    }
+  ]
+}

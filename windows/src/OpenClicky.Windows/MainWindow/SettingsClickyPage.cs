@@ -43,6 +43,8 @@ internal sealed partial class SettingsRowFactory
                 return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.PreferenceKey, true);
             case OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey:
                 return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.FollowPreferenceKey, true);
+            case OpenClicky.Core.Annotations.AnnotationIntent.FingerprintPreferenceKey:
+                return PreferenceToggleRow(item, query, OpenClicky.Core.Annotations.AnnotationIntent.FingerprintPreferenceKey, false);
             case "clicky.pointerColor":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(PointerLook.Colors.Select(color => (color.Name, color.Title)),
