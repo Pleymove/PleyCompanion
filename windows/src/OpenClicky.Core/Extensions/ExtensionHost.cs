@@ -233,6 +233,9 @@ public sealed class ExtensionHost
         if (!target.Has(declarative.Id)) target.Register(declarative);
     }
 
+    /// <summary>A provider added after <see cref="Adopt"/> (a module built later), guarded under a built-in extension.</summary>
+    public ILauncherProvider Wrap(string extensionId, ILauncherProvider provider) => new GuardedLauncherProvider(this, extensionId, provider);
+
     // MARK: - State
 
     public IReadOnlyList<ExtensionInfo> Extensions

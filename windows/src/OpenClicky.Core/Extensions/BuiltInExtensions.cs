@@ -39,6 +39,7 @@ public static class BuiltInExtensions
     public const string Quicklinks = "pley.liens-rapides";
     public const string Snippets = "pley.extraits";
     public const string Files = "pley.fichiers";
+    public const string Routines = "pley.routines";
 
     /// <summary>The built-in extensions need at least the version they shipped with.</summary>
     public const string MinAppVersion = "0.13.0";
@@ -89,6 +90,12 @@ public static class BuiltInExtensions
         "Cherche tes fichiers par l’index de Windows, hors des dossiers exclus.", "",
         [ExtensionPermission.FilesRead, ExtensionPermission.ClipboardWrite],
         Command("fichiers", "Rechercher des fichiers", "Tapez au moins deux lettres", ""));
+
+    public static ExtensionManifest RoutinesManifest { get; } = Manifest(Routines, "Routines",
+        "Enchaîne plusieurs actions autorisées (applications, sites, dossiers, notes) en une commande, avec aperçu et annulation.", "\uE945",
+        [ExtensionPermission.AppsLaunch, ExtensionPermission.WebOpen, ExtensionPermission.FilesRead, ExtensionPermission.NotesWrite,
+         ExtensionPermission.ClipboardWrite, ExtensionPermission.PleyApp],
+        Command("lancer", "Lancer une routine", "Tapez le nom ou l’alias d’une routine", "\uE945", "routine"));
 
     public static ExtensionManifest SystemManifest { get; } = Manifest(SystemCommands, "Commandes système",
         "Ouvre des applications, des sites, des dossiers et des fichiers, et les fenêtres de PleyCompanion. Fournit les actions des routines.", "",
@@ -243,6 +250,7 @@ public static class BuiltInExtensions
         ["system"] = SystemCommands,
         ["windows"] = SystemCommands,
         ["audio"] = SystemCommands,
+        ["routines"] = Routines,
     };
 
     /// <summary>
