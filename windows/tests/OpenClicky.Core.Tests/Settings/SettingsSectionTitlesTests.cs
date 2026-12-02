@@ -58,6 +58,15 @@ public class SettingsSectionTitlesTests
     public void NullIsShownAsNothing() => Assert.Equal("", SettingsSectionTitles.Display(null));
 
     [Fact]
+    public void SearchFindsASectionByItsEnglishKeyOrItsFrenchTitle()
+    {
+        var row = new SettingsItem { Id = "clicky.alwaysListening", Page = DictationSettingsPage.Clicky, Section = "Hands-free", Title = "Écoute permanente" };
+        Assert.True(row.Matches("mains libres"));
+        Assert.True(row.Matches("hands-free"));
+        Assert.False(row.Matches("vos clés"));
+    }
+
+    [Fact]
     public void TheKeysThemselvesStayEnglish()
     {
         // The layout still groups rows by the English names: translating is only for drawing.
