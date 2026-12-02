@@ -272,6 +272,37 @@ public sealed class SyncEngineTests : IDisposable
     }
 
     [Fact]
+    public void ARecoveryWaitsForAFileThatCouldNotBeReadYet()
+    {
+        // Revue Codex : the other PC's file, unchanged, is unreadable for a while (being downloaded) during the recovery.
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Travail")).Succeeded);
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Soirée")).Succeeded);
+        ConnectBoth();
+        foreach (var routine in b.Profile.Routines.All.ToList()) Assert.True(b.Profile.Routines.Delete(routine.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "routines.json.broken-20261202-100000"), "{ abîmé");
+
+        var bId = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(b.Profile.Root, "sync", "etat.json")))!["deviceId"]!.GetValue<string>();
+        var aFile = Directory.GetFiles(Path.Combine(shared, "PleyCompanion Sync", "appareils")).Single(file => Path.GetFileNameWithoutExtension(file) != bId);
+        var original = File.ReadAllBytes(aFile);
+        var written = File.GetLastWriteTimeUtc(aFile);
+        var damaged = original.ToArray();
+        damaged[^1] ^= 0xFF;
+        File.WriteAllBytes(aFile, damaged);
+        File.SetLastWriteTimeUtc(aFile, written);
+
+        var during = b.Sync();
+        Assert.Equal(0, during.Removed);
+        Assert.Empty(b.Profile.Routines.All);
+
+        File.WriteAllBytes(aFile, original);
+        File.SetLastWriteTimeUtc(aFile, written);
+        Assert.Equal(2, b.Sync().Added);
+        Settle();
+        Assert.Equal(2, a.Profile.Routines.All.Count);
+        Assert.Equal(2, b.Profile.Routines.All.Count);
+    }
+
+    [Fact]
     public void SnippetsAndNotesSetAsideComeBackToo()
     {
         Assert.True(a.Profile.Snippets.Add(new SnippetDraft("Signature", "Cordialement", null, "sig;")).Succeeded);

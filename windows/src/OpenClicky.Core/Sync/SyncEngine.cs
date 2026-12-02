@@ -89,6 +89,9 @@ public sealed class SyncEngine
     /// <summary>Damaged-file copies remembered per category (older ones are long handled).</summary>
     public const int MaxRecoveryMarks = 10;
 
+    /// <summary>How long a recovery keeps reading every other PC's file while one stays unreadable.</summary>
+    public static readonly TimeSpan PendingRecoveryLifetime = TimeSpan.FromDays(7);
+
     private static readonly byte[] CheckText = "pleycompanion-sync-check"u8.ToArray();
 
     private readonly Preferences preferences;
@@ -371,6 +374,14 @@ public sealed class SyncEngine
                         problems.Add($"{category.Title} : le fichier était abîmé. Les éléments des autres PC sont récupérés, rien n’y est supprimé.");
                     }
                 }
+                if (recover) state.PendingRecovery[category.Id] = at;
+                // Until every other PC's file was read once since (one may be unreadable for a while), all of them are
+                // merged again for this category, changed or not; given up after a week (a file that never reads).
+                if (state.PendingRecovery.TryGetValue(category.Id, out var since))
+                {
+                    if (at - since > PendingRecoveryLifetime) state.PendingRecovery.Remove(category.Id);
+                    else mergeAll.Add(category.Id);
+                }
                 if (recover)
                 {
                     // Forget what disappeared here: the other PCs' versions come back as new items.
@@ -387,11 +398,22 @@ public sealed class SyncEngine
 
             // 2. The other PCs' changes.
             var touched = new HashSet<string>(StringComparer.Ordinal);
+            var unread = false;
+            var failedCategories = new HashSet<string>(StringComparer.Ordinal);
             foreach (var remote in remotes)
             {
-                if (remote.Document is null && (remote.Changed || mergeAll.Count == 0)) continue;
+                if (remote.Document is null && remote.Changed)
+                {
+                    unread = true;
+                    continue;
+                }
+                if (remote.Document is null && mergeAll.Count == 0) continue;
                 var document = remote.Document ?? ReadDevice(remote, key, header.FolderId, out _);
-                if (document is null) continue;
+                if (document is null)
+                {
+                    unread = true;
+                    continue;
+                }
                 var failed = false;
                 var name = Text(document, "deviceName") ?? "Un autre PC";
                 foreach (var category in chosen)
@@ -406,6 +428,7 @@ public sealed class SyncEngine
                     removed += outcome.Removed;
                     copies += outcome.Copies;
                     failed |= outcome.Failed;
+                    if (outcome.Failed) failedCategories.Add(category.Id);
                     problems.AddRange(outcome.Problems.Select(problem => $"{name} › {category.Title} : {problem}"));
                     if (outcome.Applied) touched.Add(category.Id);
                 }
@@ -422,6 +445,10 @@ public sealed class SyncEngine
                 var known = state.Remotes.GetValueOrDefault(remote.Id) ?? new RemoteState();
                 state.Remotes[remote.Id] = known with { Length = remote.Length, Modified = remote.Modified, Problem = remote.Problem, Retry = false };
             }
+
+            // A recovery is done once every other PC's file was read and applied.
+            if (!unread)
+                foreach (var id in state.PendingRecovery.Keys.Where(id => !failedCategories.Contains(id)).ToList()) state.PendingRecovery.Remove(id);
 
             // 3. What applying changed here (a conflict copy, a store's normalisation) is scanned again, then sent.
             foreach (var category in chosen.Where(category => touched.Contains(category.Id)))
@@ -730,6 +757,7 @@ public sealed class SyncEngine
         [JsonPropertyName("lastWrittenAt")] public DateTimeOffset? LastWrittenAt { get; set; }
         [JsonPropertyName("lastSync")] public DateTimeOffset? LastSync { get; set; }
         [JsonPropertyName("recovered")] public Dictionary<string, List<string>>? Recovered { get; set; }
+        [JsonPropertyName("pendingRecovery")] public Dictionary<string, DateTimeOffset>? PendingRecovery { get; set; }
     }
 
     private sealed class SyncState
@@ -744,6 +772,9 @@ public sealed class SyncEngine
 
         /// <summary>Per category, the damaged-file copies already recovered from (ISyncableCategory.SyncRecoveryMark).</summary>
         public Dictionary<string, List<string>> Recovered { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>Categories taking their items back from the other PCs, until every file was read once.</summary>
+        public Dictionary<string, DateTimeOffset> PendingRecovery { get; } = new(StringComparer.Ordinal);
 
         public List<string> HandledRecoveries(string categoryId) =>
             Recovered.TryGetValue(categoryId, out var marks) ? marks : Recovered[categoryId] = [];
@@ -779,6 +810,7 @@ public sealed class SyncEngine
                 state.Categories[id] = ledger;
             }
             foreach (var (id, remote) in file.Remotes) state.Remotes[id] = remote;
+            foreach (var (id, since) in file.PendingRecovery ?? []) state.PendingRecovery[id] = since;
             foreach (var (id, marks) in file.Recovered ?? []) state.Recovered[id] = marks.Where(mark => mark.Length is > 0 and <= 260).TakeLast(MaxRecoveryMarks).ToList();
             return state;
         }
@@ -801,6 +833,7 @@ public sealed class SyncEngine
             })),
             Remotes = new Dictionary<string, RemoteState>(state.Remotes),
             Recovered = state.Recovered.Where(pair => pair.Value.Count > 0).ToDictionary(pair => pair.Key, pair => pair.Value.ToList()),
+            PendingRecovery = state.PendingRecovery.Count > 0 ? new Dictionary<string, DateTimeOffset>(state.PendingRecovery) : null,
         };
         try
         {
