@@ -101,6 +101,7 @@ public sealed class ScreenRegionControllerTests
     private sealed class FakeHost : IScreenRegionHost
     {
         public ScreenDecision Decision = new ScreenDecision.Send([new PixelRect(5, 5, 10, 10)]);
+        public bool Paused;
         public IReadOnlyList<PixelRect>? MasksAsked;
         public bool CaptureFails;
         public bool AiAvailable { get; set; } = true;
@@ -113,7 +114,7 @@ public sealed class ScreenRegionControllerTests
         public bool SaveFails;
         public int Saved;
 
-        public Task<ScreenDecision> DecidePrivacyAsync(CancellationToken cancellationToken) => Task.FromResult(Decision);
+        public Task<RegionPrivacy> DecidePrivacyAsync(CancellationToken cancellationToken) => Task.FromResult(new RegionPrivacy(Paused, Decision));
 
         public Task<CompanionScreenCapture?> CaptureCursorScreenAsync(IReadOnlyList<PixelRect> masks, CancellationToken cancellationToken)
         {
@@ -212,20 +213,34 @@ public sealed class ScreenRegionControllerTests
     }
 
     [Fact]
-    public async Task APausedScreenOpensWithOnlyLocalActions()
+    public async Task APausedScreenOpensWithOnlyLocalActionsAndKeepsTheMasks()
     {
         var (controller, host, surface, _) = Make();
-        host.Decision = new ScreenDecision.Withhold(ScreenWithheldReason.Paused);
+        host.Paused = true;
         await controller.StartAsync();
-        Assert.Empty(host.MasksAsked!);
+        Assert.Equal([new PixelRect(5, 5, 10, 10)], host.MasksAsked);
         Assert.All(surface.Request!.Menu, entry => Assert.Equal(entry.Action.Locality == RegionActionLocality.Local, entry.IsEnabled));
+    }
+
+    [Theory]
+    [InlineData(ScreenWithheldReason.ExcludedApp)]
+    [InlineData(ScreenWithheldReason.PrivateBrowsing)]
+    public async Task APauseNeverLiftsTheRefusalOfAProtectedWindow(ScreenWithheldReason reason)
+    {
+        var (controller, host, surface, _) = Make();
+        host.Paused = true;
+        host.Decision = new ScreenDecision.Withhold(reason);
+        await controller.StartAsync(RegionActionKind.SaveCapture);
+        Assert.Null(host.MasksAsked);
+        Assert.Null(surface.Request);
+        Assert.Equal([RegionActions.RefusedSentence], host.Notices);
     }
 
     [Fact]
     public async Task APresetAiActionWhilePausedIsRefusedWithItsReason()
     {
         var (controller, host, surface, _) = Make();
-        host.Decision = new ScreenDecision.Withhold(ScreenWithheldReason.Paused);
+        host.Paused = true;
         await controller.StartAsync(RegionActionKind.Translate);
         Assert.Null(surface.Request);
         Assert.Equal([RegionActions.PausedReason], host.Notices);

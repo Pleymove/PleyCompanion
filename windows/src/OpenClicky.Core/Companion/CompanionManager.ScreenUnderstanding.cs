@@ -153,9 +153,10 @@ public sealed partial class CompanionManager
 
     /// <summary>What a question may send of the screen now: decided before any capture from the windows on screen
     /// (PleyCompanion's own left out), the password fields of the window in front and the settings in preferences.json.</summary>
-    private async Task<ScreenDecision> DecideScreenPrivacyAsync(CancellationToken cancellationToken)
+    private async Task<ScreenDecision> DecideScreenPrivacyAsync(CancellationToken cancellationToken, bool ignoringPause = false)
     {
         var settings = ScreenPrivacySettings.Load(preferences);
+        if (ignoringPause) settings = settings with { Paused = false };
         IReadOnlyList<OnScreenWindowInfo> visible;
         try
         {

@@ -10,14 +10,23 @@
 
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.ScreenRegion;
 using OpenClicky.Core.ScreenUnderstanding;
 
 namespace OpenClicky.Core.Companion;
 
 public sealed partial class CompanionManager
 {
-    /// <summary>The screen privacy decision for the windows on screen now, for the region selection.</summary>
-    public Task<ScreenDecision> DecideScreenPrivacyForRegionAsync(CancellationToken cancellationToken) => DecideScreenPrivacyAsync(cancellationToken);
+    /// <summary>
+    /// The screen privacy for the region selection: the pause on one side, and on the other the protections decided as if
+    /// the screen were not paused, so that a pause never lifts the refusal of an excluded app or a private window, nor the masks.
+    /// </summary>
+    public async Task<RegionPrivacy> DecideScreenPrivacyForRegionAsync(CancellationToken cancellationToken)
+    {
+        var paused = ScreenPrivacySettings.Load(preferences).Paused;
+        var protection = await DecideScreenPrivacyAsync(cancellationToken, ignoringPause: true);
+        return new RegionPrivacy(paused, protection);
+    }
 
     /// <summary>Asks <paramref name="question"/> about <paramref name="onScreen"/> (global physical pixels) on the ask lane. Call on
     /// the UI thread.</summary>

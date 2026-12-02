@@ -148,7 +148,7 @@ public sealed class ScreenRegionModule : IDisposable
     {
         public bool AiAvailable => true;
 
-        public Task<ScreenDecision> DecidePrivacyAsync(CancellationToken cancellationToken) => companion.DecideScreenPrivacyForRegionAsync(cancellationToken);
+        public Task<RegionPrivacy> DecidePrivacyAsync(CancellationToken cancellationToken) => companion.DecideScreenPrivacyForRegionAsync(cancellationToken);
 
         public Task<CompanionScreenCapture?> CaptureCursorScreenAsync(IReadOnlyList<PixelRect> masks, CancellationToken cancellationToken) =>
             platform.ScreenCapture.CaptureCursorScreenAsync(new ScreenCaptureOptions

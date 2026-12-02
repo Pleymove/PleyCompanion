@@ -40,8 +40,8 @@ public interface IScreenRegionSurface
 /// <summary>What the actions need from the OS and the rest of the app. Its methods may be called from any thread.</summary>
 public interface IScreenRegionHost
 {
-    /// <summary>The screen privacy decision for the windows on screen now.</summary>
-    Task<ScreenDecision> DecidePrivacyAsync(CancellationToken cancellationToken);
+    /// <summary>The screen privacy for the windows on screen now: the pause, and the protections decided as if it were off.</summary>
+    Task<RegionPrivacy> DecidePrivacyAsync(CancellationToken cancellationToken);
 
     /// <summary>The monitor under the pointer, native size, PNG, with <paramref name="masks"/> painted over.</summary>
     Task<CompanionScreenCapture?> CaptureCursorScreenAsync(IReadOnlyList<PixelRect> masks, CancellationToken cancellationToken);
@@ -98,11 +98,11 @@ public sealed class ScreenRegionController
         if (surface.IsOpen || Interlocked.Exchange(ref starting, 1) == 1) return;
         try
         {
-            var decision = await host.DecidePrivacyAsync(cancellationToken);
-            var access = RegionActions.Access(decision);
+            var privacy = await host.DecidePrivacyAsync(cancellationToken);
+            var access = privacy.Access;
             if (access == RegionAccess.Refused)
             {
-                log($"screen region: refused ({(decision as ScreenDecision.Withhold)?.Reason})");
+                log($"screen region: refused ({(privacy.Protection as ScreenDecision.Withhold)?.Reason})");
                 host.ShowNotice(RegionActions.RefusedSentence);
                 return;
             }
@@ -113,7 +113,8 @@ public sealed class ScreenRegionController
                 host.ShowNotice(disabled.DisabledReason!);
                 return;
             }
-            var masks = decision is ScreenDecision.Send send ? send.Masks : [];
+            // The masks hold during a pause too: a saved capture or a copied text never shows a protected window.
+            var masks = privacy.Masks;
             var capture = await host.CaptureCursorScreenAsync(masks, cancellationToken);
             if (capture is null)
             {
@@ -182,8 +183,10 @@ public sealed class ScreenRegionController
                     }
                     break;
                 case RegionActionKind.SaveCapture:
-                    var png = host.CropPng(capture.ImageData, area);
-                    var path = png is null ? null : host.SaveCapture(png, clock());
+                    // Decoding, cropping, encoding and the disk stay off the UI thread, which called this.
+                    var now = clock();
+                    var path = await Task.Run(() => host.CropPng(capture.ImageData, area) is { } png ? host.SaveCapture(png, now) : null)
+                        .ConfigureAwait(false);
                     log($"screen region: capture {(path is null ? "not saved" : "saved")}");
                     host.ShowNotice(path is null ? RegionCaptureFiles.FailedSentence : RegionCaptureFiles.SavedSentence);
                     break;
@@ -202,7 +205,7 @@ public sealed class ScreenRegionController
     /// <summary>The zone's text by the local OCR, or null (said) when there is none or it failed.</summary>
     private async Task<string?> ReadTextAsync(CompanionScreenCapture capture, PixelRect area)
     {
-        var crop = host.CropPng(capture.ImageData, area);
+        var crop = await Task.Run(() => host.CropPng(capture.ImageData, area)).ConfigureAwait(false);
         if (crop is null)
         {
             host.ShowNotice(RegionText.OcrFailedSentence);

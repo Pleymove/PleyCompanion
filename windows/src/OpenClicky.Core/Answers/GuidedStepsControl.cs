@@ -52,10 +52,24 @@ public static class GuidedStepClickPolicy
         return !guideUnderWay || personAskedToClick;
     }
 
-    /// <summary>"Don't click", « ne clique pas »: never a request to act, whatever follows.</summary>
+    /// <summary>The French verbs of acting for someone, in the forms said or typed; the same list for asking and refusing.</summary>
+    private const string FrenchActVerbs =
+        "clique|cliques|cliquez|cliquer|clic|appuie|appuies|appuyez|appuyer|fais|faites|faire|ouvre|ouvres|ouvrez|ouvrir"
+        + "|selectionne|selectionnes|selectionnez|selectionner|coche|coches|cochez|cocher";
+
+    /// <summary>The English verbs of acting for someone, for asking and refusing alike.</summary>
+    private const string EnglishActVerbs = "click|press|tap|do|open|select|hit|check";
+
+    /// <summary>
+    /// "Don't click", « ne clique pas », « clique pas pour moi », « ne sélectionne jamais à ma place », « ne pas cliquer »:
+    /// never a request to act, whatever follows. Every verb that can ask is also one that can refuse, with or without « ne »
+    /// (a « clique pas ici » next to a request also refuses: when in doubt, no click).
+    /// </summary>
     private static readonly Regex Negation = new(
-        @"\b(ne|n) (le |la |les |l |y |me |m )?(clique|cliques|cliquez|cliquer|fais|faites|appuie|appuies|appuyez|ouvre|ouvrez)\b.{0,20}\b(pas|jamais)\b"
-        + @"|\b(don t|dont|do not|never|please don t) (click|press|tap|do)\b",
+        @"\b(ne|n) (le |la |les |l |y |me |m )?(" + FrenchActVerbs + @")\b.{0,20}\b(pas|jamais|plus)\b"
+        + @"|\b(" + FrenchActVerbs + @")\b( (le|la|les|l|y|ca|dessus|rien))? (pas|jamais|plus|rien)\b"
+        + @"|\bne (pas|jamais|plus) (le |la |les |l |y )?(" + FrenchActVerbs + @")\b"
+        + @"|\b(don t|dont|do not|never|please don t) (" + EnglishActVerbs + @")\b",
         RegexOptions.CultureInvariant);
 
     private static readonly Regex[] ActForMe =

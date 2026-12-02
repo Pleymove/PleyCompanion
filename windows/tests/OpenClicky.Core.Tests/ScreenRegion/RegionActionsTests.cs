@@ -48,6 +48,18 @@ public sealed class RegionActionsTests
     }
 
     [Fact]
+    public void ThePauseOnlyStopsWhatLeavesThePcAndKeepsTheProtections()
+    {
+        var masks = new List<PixelRect> { new(1, 2, 3, 4) };
+        Assert.Equal(RegionAccess.Full, new RegionPrivacy(false, new ScreenDecision.Send(masks)).Access);
+        Assert.Equal(RegionAccess.LocalOnly, new RegionPrivacy(true, new ScreenDecision.Send(masks)).Access);
+        Assert.Equal(masks, new RegionPrivacy(true, new ScreenDecision.Send(masks)).Masks);
+        Assert.Equal(RegionAccess.Refused, new RegionPrivacy(true, new ScreenDecision.Withhold(ScreenWithheldReason.ExcludedApp)).Access);
+        Assert.Equal(RegionAccess.Refused, new RegionPrivacy(true, new ScreenDecision.Withhold(ScreenWithheldReason.PrivateBrowsing)).Access);
+        Assert.Empty(new RegionPrivacy(false, new ScreenDecision.Withhold(ScreenWithheldReason.ExcludedApp)).Masks);
+    }
+
+    [Fact]
     public void PausedScreenLeavesOnlyLocalActions()
     {
         var menu = RegionActions.Menu(RegionAccess.LocalOnly, aiAvailable: true, ocrAvailable: true);

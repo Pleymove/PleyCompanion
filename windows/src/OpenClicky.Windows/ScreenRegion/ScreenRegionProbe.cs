@@ -141,7 +141,7 @@ internal static class ScreenRegionProbe
                     host.Asked.Count == 1 ? $"{host.Asked[0].Zone}" : "aucune question");
 
                 // 6. Paused screen: only the local actions.
-                host.Decision = new ScreenDecision.Withhold(ScreenWithheldReason.Paused);
+                host.Paused = true;
                 await controller.StartAsync();
                 await Until(() => window.HandleForProbe != 0, TimeSpan.FromSeconds(5));
                 await Settle();
@@ -158,12 +158,12 @@ internal static class ScreenRegionProbe
                 await Settle();
                 Check("Échap ferme la sélection sans rien faire", !window.IsOpen && host.Asked.Count == 1);
 
-                // 7. An excluded app in front: never opened.
+                // 7. An excluded app in front, the screen still paused: never opened (the pause does not lift the refusal).
                 host.Decision = new ScreenDecision.Withhold(ScreenWithheldReason.ExcludedApp);
                 var capturesBefore = host.Captures;
                 await controller.StartAsync();
                 await Settle();
-                Check("application exclue au premier plan : rien n'est capturé ni ouvert", !window.IsOpen && host.Captures == capturesBefore
+                Check("application exclue au premier plan, même écran en pause : rien n'est capturé ni ouvert", !window.IsOpen && host.Captures == capturesBefore
                     && host.Notices.LastOrDefault() == RegionActions.RefusedSentence);
 
                 report["notices"] = host.Notices;
@@ -247,6 +247,7 @@ internal static class ScreenRegionProbe
     private sealed class ProbeHost(CompanionScreenCapture capture, string folder) : IScreenRegionHost
     {
         public ScreenDecision Decision = new ScreenDecision.Send([]);
+        public bool Paused;
         public int Captures;
         public string? Copied;
         public string? SavedPath;
@@ -256,7 +257,7 @@ internal static class ScreenRegionProbe
 
         public bool AiAvailable => true;
 
-        public Task<ScreenDecision> DecidePrivacyAsync(CancellationToken cancellationToken) => Task.FromResult(Decision);
+        public Task<RegionPrivacy> DecidePrivacyAsync(CancellationToken cancellationToken) => Task.FromResult(new RegionPrivacy(Paused, Decision));
 
         public Task<CompanionScreenCapture?> CaptureCursorScreenAsync(IReadOnlyList<PixelRect> masks, CancellationToken cancellationToken)
         {

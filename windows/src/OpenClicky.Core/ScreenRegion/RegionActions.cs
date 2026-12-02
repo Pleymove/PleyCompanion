@@ -6,6 +6,7 @@
 using System.Globalization;
 using System.Text;
 using OpenClicky.Core.Launcher;
+using OpenClicky.Core.Platform;
 using OpenClicky.Core.ScreenUnderstanding;
 
 namespace OpenClicky.Core.ScreenRegion;
@@ -73,6 +74,20 @@ public enum RegionAccess
 
     /// <summary>An excluded app (a password manager) or a private window is in front: no selection at all.</summary>
     Refused,
+}
+
+/// <summary>
+/// The screen privacy for a selection, in two halves that never mix: <paramref name="Paused"/> (« Ne pas regarder l'écran »)
+/// only stops what would leave the PC, while <paramref name="Protection"/>, decided as if the screen were not paused, keeps
+/// refusing an excluded app or a private window in front and keeps the masks of the others even during a pause.
+/// </summary>
+public sealed record RegionPrivacy(bool Paused, ScreenDecision Protection)
+{
+    public RegionAccess Access => Protection is ScreenDecision.Withhold ? RegionAccess.Refused
+        : Paused ? RegionAccess.LocalOnly : RegionAccess.Full;
+
+    /// <summary>The areas painted over in the capture (excluded apps, private windows, password fields).</summary>
+    public IReadOnlyList<PixelRect> Masks => Protection is ScreenDecision.Send send ? send.Masks : [];
 }
 
 public static class RegionActions
