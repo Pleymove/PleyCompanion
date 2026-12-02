@@ -1,0 +1,273 @@
+// The person's Obsidian vault: a folder of Markdown notes on this PC, chosen by them, read and written as plain files
+// (no plugin, no Obsidian process, no network). Pley Memory can:
+//   - read it: the notes are indexed off the interface thread (bounded: MaximumNotes notes, the first
+//     MaximumNoteCharacters characters of each), and the few that match a question give an excerpt to the answer;
+//   - write it: the memory goes to « <vault>/<folder>/Pley Memory.md », and lines added or changed there in Obsidian
+//     come back into the memory.
+// Never read: hidden folders (.obsidian, .trash, .git), links and junctions (so nothing outside the vault is reached),
+// files over MaximumFileBytes, Pley Memory's own file, and any note marked private in its front matter
+// (« pley: false », « private: true », « prive: true ») or tagged #prive / #private. Never written: anything but the
+// memory file, and only inside the vault.
+
+using System.Text;
+using System.Text.RegularExpressions;
+using OpenClicky.Core.Configuration;
+
+namespace OpenClicky.Core.PleyMemory;
+
+/// <summary>One note of the vault, as indexed.</summary>
+/// <param name="RelativePath">Its path inside the vault, with « / » (« Projets/Maison.md »).</param>
+/// <param name="Title">Its file name without « .md ».</param>
+/// <param name="Text">Its first characters, without the front matter.</param>
+public sealed record VaultNote(string RelativePath, string Title, string Text, DateTimeOffset Modified);
+
+/// <summary>A note that matches a question, and the part of it that does.</summary>
+public sealed record VaultExcerpt(string RelativePath, string Title, string Excerpt, int Score);
+
+/// <summary>What checking a chosen folder found.</summary>
+public sealed record VaultCheck(bool IsUsable, bool LooksLikeObsidian, string? Problem)
+{
+    /// <summary>One French line for the window.</summary>
+    public string Sentence => Problem ?? (LooksLikeObsidian ? "Coffre Obsidian reconnu." : "Dossier accepté. Il ne contient pas de dossier .obsidian : est-ce bien un coffre ?");
+}
+
+/// <summary>The notes of a vault, read once and searched many times.</summary>
+public sealed record VaultIndex(string VaultPath, IReadOnlyList<VaultNote> Notes, DateTimeOffset BuiltAt, bool IsTruncated, int SkippedPrivate)
+{
+    public static VaultIndex Empty(string vaultPath) => new(vaultPath, [], DateTimeOffset.MinValue, false, 0);
+}
+
+public static partial class ObsidianVault
+{
+    public const string MemoryFileName = "Pley Memory.md";
+    public const int MaximumNotes = 2000;
+    public const int MaximumNoteCharacters = 4000;
+    public const long MaximumFileBytes = 1_000_000;
+    public const int MaximumDepth = 12;
+    public const int ExcerptLength = 600;
+
+    /// <summary>A folder name inside the vault (« PleyCompanion », « Assistant/Mémoire »), or null when it is empty or
+    /// unsafe: rooted, with « .. », a hidden segment, or characters Windows refuses.</summary>
+    public static string? CleanFolderName(string? folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return null;
+        var segments = folder.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length == 0 || segments.Length > 4) return null;
+        if (folder.TrimStart().StartsWith('/') || folder.TrimStart().StartsWith('\\') || folder.Contains(':')) return null;
+        char[] refused = ['<', '>', ':', '"', '|', '?', '*'];
+        foreach (var segment in segments)
+        {
+            if (segment is "." or ".." || segment.StartsWith('.') || segment.Length > 80) return null;
+            if (segment.IndexOfAny(refused) >= 0 || segment.Any(char.IsControl)) return null;
+            if (segment.EndsWith('.') || segment.EndsWith(' ')) return null;
+        }
+        return string.Join('/', segments);
+    }
+
+    /// <summary>Whether a folder can be used as a vault: it exists, is a folder with a full path, and is not a drive's root.</summary>
+    public static VaultCheck Check(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return new(false, false, "Aucun coffre choisi.");
+        try
+        {
+            if (!Path.IsPathFullyQualified(path)) return new(false, false, "Le chemin du coffre doit être complet.");
+            var full = Path.GetFullPath(path);
+            if (!Directory.Exists(full)) return new(false, false, "Ce dossier n’existe pas ou n’est pas accessible.");
+            if (Path.GetPathRoot(full) is { } root && string.Equals(Path.TrimEndingDirectorySeparator(root), Path.TrimEndingDirectorySeparator(full), StringComparison.OrdinalIgnoreCase))
+                return new(false, false, "Choisissez le dossier du coffre, pas la racine d’un disque.");
+            var appData = Path.TrimEndingDirectorySeparator(Path.GetFullPath(OpenClickyPaths.AppDataDirectory));
+            if (IsInside(full, appData) || string.Equals(Path.TrimEndingDirectorySeparator(full), appData, StringComparison.OrdinalIgnoreCase))
+                return new(false, false, "Le coffre ne peut pas être dans le dossier de données de PleyCompanion.");
+            return new(true, Directory.Exists(Path.Combine(full, ".obsidian")), null);
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+        {
+            return new(false, false, "Ce dossier n’est pas accessible.");
+        }
+    }
+
+    /// <summary>The memory file's full path, or null when the vault or the folder is not safe.</summary>
+    public static string? MemoryFilePath(string vaultPath, string? folder)
+    {
+        if (!Check(vaultPath).IsUsable) return null;
+        var clean = CleanFolderName(folder) ?? MemorySettings.DefaultVaultFolder;
+        var vault = Path.TrimEndingDirectorySeparator(Path.GetFullPath(vaultPath));
+        var file = Path.GetFullPath(Path.Combine([vault, .. clean.Split('/'), MemoryFileName]));
+        return IsInside(file, vault) ? file : null;
+    }
+
+    /// <summary>Whether <paramref name="path"/> is strictly inside <paramref name="folder"/> (both full paths).</summary>
+    public static bool IsInside(string path, string folder)
+    {
+        var root = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Reads the vault's notes. Off the interface thread; never throws for an unreadable file or folder.</summary>
+    public static VaultIndex BuildIndex(string vaultPath, string? memoryFolder = null, CancellationToken cancellationToken = default, DateTimeOffset? now = null)
+    {
+        var check = Check(vaultPath);
+        if (!check.IsUsable) return VaultIndex.Empty(vaultPath);
+        var vault = Path.TrimEndingDirectorySeparator(Path.GetFullPath(vaultPath));
+        var ownFile = MemoryFilePath(vault, memoryFolder);
+        var notes = new List<VaultNote>();
+        var truncated = false;
+        var skippedPrivate = 0;
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            MaxRecursionDepth = MaximumDepth,
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+            MatchCasing = MatchCasing.CaseInsensitive,
+        };
+        IEnumerable<string> files;
+        try { files = Directory.EnumerateFiles(vault, "*.md", options); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return VaultIndex.Empty(vaultPath); }
+        try
+        {
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var relative = Path.GetRelativePath(vault, file);
+                if (relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(segment => segment.StartsWith('.'))) continue;
+                if (ownFile is not null && string.Equals(Path.GetFullPath(file), ownFile, StringComparison.OrdinalIgnoreCase)) continue;
+                if (notes.Count >= MaximumNotes) { truncated = true; break; }
+                var note = ReadNote(file, relative.Replace('\\', '/'));
+                if (note is null) continue;
+                if (note.Value.IsPrivate) { skippedPrivate++; continue; }
+                notes.Add(note.Value.Note);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { truncated = true; }
+        return new VaultIndex(vaultPath, notes, now ?? DateTimeOffset.Now, truncated, skippedPrivate);
+    }
+
+    private static (VaultNote Note, bool IsPrivate)? ReadNote(string file, string relative)
+    {
+        try
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            string text;
+            using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
+            {
+                var buffer = new char[MaximumNoteCharacters + 2000];
+                var read = reader.ReadBlock(buffer, 0, buffer.Length);
+                text = new string(buffer, 0, read);
+            }
+            var (frontMatter, body) = SplitFrontMatter(text);
+            var isPrivate = IsPrivate(frontMatter, body);
+            if (body.Length > MaximumNoteCharacters) body = body[..MaximumNoteCharacters];
+            var title = Path.GetFileNameWithoutExtension(file);
+            return (new VaultNote(relative, title, body.Trim(), info.LastWriteTimeUtc), isPrivate);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The YAML front matter (between the first two « --- » lines) and the rest.</summary>
+    public static (string FrontMatter, string Body) SplitFrontMatter(string text)
+    {
+        var normalized = text.Replace("\r\n", "\n");
+        if (!normalized.StartsWith("---\n", StringComparison.Ordinal)) return ("", normalized);
+        var end = normalized.IndexOf("\n---", 4, StringComparison.Ordinal);
+        if (end < 0) return ("", normalized);
+        var afterEnd = normalized.IndexOf('\n', end + 4);
+        var body = afterEnd < 0 ? "" : normalized[(afterEnd + 1)..];
+        return (normalized[4..end], body);
+    }
+
+    /// <summary>Whether a note asked to stay out of PleyCompanion.</summary>
+    public static bool IsPrivate(string frontMatter, string body)
+    {
+        if (PrivateFrontMatter().IsMatch(frontMatter)) return true;
+        if (PrivateTagList().IsMatch(frontMatter)) return true;
+        return PrivateTag().IsMatch(body);
+    }
+
+    [GeneratedRegex(@"(?im)^\s*(?:pley|pley-memory|pleycompanion)\s*:\s*(?:false|non|no|off)\s*$|^\s*(?:private|prive|privé)\s*:\s*(?:true|oui|yes|on)\s*$")]
+    private static partial Regex PrivateFrontMatter();
+
+    [GeneratedRegex(@"(?im)^\s*tags?\s*:.*\b(?:prive|privé|private)\b")]
+    private static partial Regex PrivateTagList();
+
+    [GeneratedRegex(@"(?i)(?:^|\s)#(?:prive|privé|private)\b")]
+    private static partial Regex PrivateTag();
+
+    /// <summary>The notes that best match a question: at most <paramref name="maximum"/>, each with an excerpt around its first match.</summary>
+    public static IReadOnlyList<VaultExcerpt> Search(VaultIndex index, string? question, int maximum = 3)
+    {
+        var roots = MemoryRelevance.Roots(MemoryRelevance.Words(question));
+        if (roots.Count == 0 || index.Notes.Count == 0) return [];
+        // One shared word is enough for a short question; a longer one needs two, so a common word alone doesn't pull notes in.
+        var needed = roots.Count >= 4 ? 2 : 1;
+        var scored = new List<(VaultNote Note, int Score)>();
+        foreach (var note in index.Notes)
+        {
+            var titleScore = MemoryRelevance.Score(roots, note.Title);
+            var bodyScore = MemoryRelevance.Score(roots, note.Text);
+            var score = titleScore * 3 + bodyScore;
+            if (Math.Max(titleScore, bodyScore) >= needed) scored.Add((note, score));
+        }
+        return scored
+            .OrderByDescending(entry => entry.Score)
+            .ThenByDescending(entry => entry.Note.Modified)
+            .Take(maximum)
+            .Select(entry => new VaultExcerpt(entry.Note.RelativePath, entry.Note.Title, Excerpt(entry.Note.Text, roots), entry.Score))
+            .ToList();
+    }
+
+    /// <summary>About <see cref="ExcerptLength"/> characters of the note, around the first word of the question it holds.</summary>
+    public static string Excerpt(string text, IReadOnlyList<string> roots)
+    {
+        var clean = text.Trim();
+        if (clean.Length <= ExcerptLength) return clean;
+        var folded = Notes.NoteSearch.Fold(clean);
+        var first = roots.Select(root => folded.IndexOf(root, StringComparison.Ordinal)).Where(index => index >= 0).DefaultIfEmpty(0).Min();
+        var start = Math.Max(0, first - ExcerptLength / 3);
+        if (start > 0)
+        {
+            var space = clean.IndexOf(' ', start);
+            if (space > 0 && space < first) start = space + 1;
+        }
+        var length = Math.Min(ExcerptLength, clean.Length - start);
+        return (start > 0 ? "…" : "") + clean.Substring(start, length).Trim() + (start + length < clean.Length ? "…" : "");
+    }
+
+    /// <summary>Writes the memory file (creating its folder), only inside the vault. Returns null on success, else why (French).</summary>
+    public static string? WriteMemoryFile(string vaultPath, string? folder, string markdown)
+    {
+        if (MemoryFilePath(vaultPath, folder) is not { } file) return "Le coffre ou le dossier choisi n’est pas utilisable.";
+        try
+        {
+            var directory = Path.GetDirectoryName(file)!;
+            Directory.CreateDirectory(directory);
+            // A junction or link in the way would lead outside the vault: refused.
+            if (new DirectoryInfo(directory).Attributes.HasFlag(FileAttributes.ReparsePoint)) return "Le dossier choisi est un lien : il n’est pas utilisé.";
+            if (File.Exists(file) && new FileInfo(file).Attributes.HasFlag(FileAttributes.ReparsePoint)) return "Le fichier de mémoire est un lien : il n’est pas remplacé.";
+            AtomicFile.WriteAllBytes(file, Encoding.UTF8.GetBytes(markdown));
+            return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return "Le fichier n’a pas pu être écrit dans le coffre.";
+        }
+    }
+
+    /// <summary>The memory file's text, or null when there is none or it can't be read.</summary>
+    public static string? ReadMemoryFile(string vaultPath, string? folder)
+    {
+        if (MemoryFilePath(vaultPath, folder) is not { } file) return null;
+        try
+        {
+            var info = new FileInfo(file);
+            if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            return File.ReadAllText(file, Encoding.UTF8);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+}
