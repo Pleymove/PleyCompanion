@@ -27,7 +27,7 @@ public sealed class DataLibraryLauncherProvider(Action<DataLibrarySection> open)
     [
         new("data:overview", "Mes données", "Espace disque, sauvegarde, conservation et effacement de vos données", "", DataLibrarySection.Overview,
             ["Mes données", "Données personnelles", "Espace disque", "Stockage", "Effacer mes données", "Confidentialité des données", "Data"]),
-        new("data:backup", "Sauvegarder mes données", "Notes, extraits, liens, dessins, mots et réglages dans un fichier, sans aucune clé", "", DataLibrarySection.Backup,
+        new("data:backup", "Sauvegarder mes données", "Notes, extraits, liens, dessins, mots, routines et réglages dans un fichier, sans aucune clé", "", DataLibrarySection.Backup,
             ["Sauvegarder mes données", "Sauvegarde", "Exporter mes données", "Export", "Backup"]),
         new("data:restore", "Restaurer une sauvegarde", "Ouvrir une sauvegarde, voir ce qu’elle change et choisir quoi restaurer", "", DataLibrarySection.Restore,
             ["Restaurer une sauvegarde", "Restauration", "Importer mes données", "Import", "Restore"]),

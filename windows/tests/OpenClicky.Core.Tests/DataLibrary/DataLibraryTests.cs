@@ -5,11 +5,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenClicky.Core.ClipHistory;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Conversations;
 using OpenClicky.Core.DataLibrary;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Extensions;
 using OpenClicky.Core.Notes;
 using OpenClicky.Core.Quicklinks;
+using OpenClicky.Core.Routines;
 using OpenClicky.Core.Snippets;
+using OpenClicky.Core.Tests.Routines;
 using Xunit;
 using Library = OpenClicky.Core.DataLibrary.DataLibrary;
 
@@ -34,6 +38,8 @@ internal sealed class Profile : IDisposable
         Takes = new TakeStore(Path.Combine(Root, "dictation.sqlite"));
         FailedTakes = new TakeAudioStore(Path.Combine(Root, "TakeAudio"));
         DrawingsFolder = Path.Combine(Root, "Videos");
+        Routines = new RoutineStore(Path.Combine(Root, "routines.json"));
+        Conversations = new ConversationStore(new ConversationFileStorage(Path.Combine(Root, "conversations.json")));
         Library = StandardCategories.Create(new StandardDataSources
         {
             Preferences = Preferences,
@@ -51,6 +57,11 @@ internal sealed class Profile : IDisposable
             DictationHistory = () => Takes,
             DictationDatabaseFile = Path.Combine(Root, "dictation.sqlite"),
             FailedTakes = FailedTakes,
+            Routines = () => Routines,
+            RoutineActions = () => Actions,
+            RoutinesFile = Path.Combine(Root, "routines.json"),
+            Conversations = () => Conversations,
+            ConversationsFile = Path.Combine(Root, "conversations.json"),
         }, "0.14.0-test");
     }
 
@@ -65,6 +76,10 @@ internal sealed class Profile : IDisposable
     public TakeStore Takes { get; }
     public TakeAudioStore FailedTakes { get; }
     public string DrawingsFolder { get; }
+    public RoutineStore Routines { get; }
+    /// <summary>The actions this profile's app knows (a test can take them away).</summary>
+    public ActionRegistry? Actions { get; set; } = new FakeActions().Registry;
+    public ConversationStore Conversations { get; }
     public Library Library { get; }
     public string ShellFile => Path.Combine(Root, "shell.json");
 
@@ -93,7 +108,7 @@ public sealed class DataLibraryTests : IDisposable
         target.Dispose();
     }
 
-    private static readonly string[] Content = ["notes", "snippets", "quicklinks", "drawings", "words", "settings"];
+    private static readonly string[] Content = ["notes", "snippets", "quicklinks", "drawings", "words", "routines", "settings"];
 
     private void FillSource()
     {
@@ -374,6 +389,94 @@ public sealed class DataLibraryTests : IDisposable
         Assert.Equal(100_000, target.Notes.Notes.Single().Content.Length);
     }
 
+    private static Routine WorkRoutine(string? alias = "tr", string url = "https://mail.example.com") => new()
+    {
+        Id = Routine.NewId(),
+        Name = "Mode Travail",
+        Alias = alias,
+        Description = "Le matin",
+        Steps =
+        [
+            FakeActions.Step(RoutineActionIds.WebOpen, args: ("url", url)),
+            FakeActions.Step(RoutineActionIds.Wait, continueOnError: true, label: "Pause", args: ("seconds", "2")),
+        ],
+    };
+
+    [Fact]
+    public void RoutinesTravelWithTheirStepsAndIdentity()
+    {
+        var saved = source.Routines.Save(WorkRoutine()).Routine!;
+        BackUp();
+        using (var plan = target.Library.Open(backupPath).Plan!)
+        {
+            Assert.Equal(1, plan.Categories.Single(category => category.CategoryId == "routines").New);
+            target.Library.Restore(plan, ["routines"], DuplicatePolicy.KeepMine);
+        }
+        var restored = Assert.Single(target.Routines.All);
+        Assert.Equal(saved.Id, restored.Id);
+        Assert.Equal("tr", restored.Alias);
+        Assert.Equal(["https://mail.example.com"], restored.Steps.Where(step => step.ActionId == RoutineActionIds.WebOpen).Select(step => step.Arguments["url"]));
+        Assert.True(restored.Steps[1].ContinueOnError);
+        Assert.Equal("Pause", restored.Steps[1].Label);
+
+        // Changed here since: a conflict; « Garder les deux » adds a copy without the alias, « Remplacer » brings it back.
+        Assert.True(target.Routines.Save(restored with { Description = "Le soir" }).Succeeded);
+        using (var plan = target.Library.Open(backupPath).Plan!)
+        {
+            Assert.Equal(1, plan.Categories.Single(category => category.CategoryId == "routines").Conflicts);
+            target.Library.Restore(plan, ["routines"], DuplicatePolicy.KeepBoth);
+        }
+        Assert.Equal(2, target.Routines.All.Count);
+        Assert.Null(target.Routines.All.Single(routine => routine.Id != saved.Id).Alias);
+        using (var plan = target.Library.Open(backupPath).Plan!)
+            target.Library.Restore(plan, ["routines"], DuplicatePolicy.ReplaceMine);
+        Assert.Equal("Le matin", target.Routines.Find(saved.Id)!.Description);
+    }
+
+    [Fact]
+    public void ARoutineIsCheckedAgainstTheActionsThisAppHas()
+    {
+        source.Routines.Save(WorkRoutine());
+        BackUp();
+        target.Actions = new ActionRegistry();
+        using (var plan = target.Library.Open(backupPath).Plan!)
+        {
+            var routines = plan.Categories.Single(category => category.CategoryId == "routines");
+            Assert.Equal(0, routines.New);
+            Assert.Contains(routines.Rejected, reason => reason.Contains("Mode Travail") && reason.Contains("Étape 1"));
+            target.Library.Restore(plan, ["routines"], DuplicatePolicy.KeepMine);
+        }
+        Assert.Empty(target.Routines.All);
+    }
+
+    [Fact]
+    public void ATakenAliasDoesNotStopARoutineAndASecretInAnArgumentStaysHome()
+    {
+        source.Routines.Save(WorkRoutine());
+        source.Routines.Save(WorkRoutine(alias: null, url: $"https://api.example.com/?key={Profile.OpenAiKey}") with { Name = "Clé" });
+        var export = BackUp();
+        Assert.Contains(export.LeftOut, reason => reason.Contains("Clé"));
+        Assert.DoesNotContain(Profile.OpenAiKey, AllText(backupPath));
+        Assert.True(target.Routines.Save(WorkRoutine() with { Name = "Autre" }).Succeeded);
+        using (var plan = target.Library.Open(backupPath).Plan!)
+            target.Library.Restore(plan, ["routines"], DuplicatePolicy.KeepMine);
+        Assert.Null(target.Routines.All.Single(routine => routine.Name == "Mode Travail").Alias);
+    }
+
+    [Fact]
+    public void ConversationsAreMeasuredErasedAndNeverBackedUp()
+    {
+        source.Conversations.Append(ConversationStore.NewId(), "Quelle heure est-il ?", "Il est 9 h.");
+        Assert.True(source.Conversations.Save());
+        var usage = source.Library.Measure().Single(result => result.Category.Id == "conversations").Usage;
+        Assert.Equal(1, usage.Items);
+        Assert.True(usage.Bytes > 0);
+        Assert.False(source.Library.Find("conversations")!.CanBackUp);
+        Assert.True(source.Library.Clear("conversations").Problem is null);
+        Assert.Empty(source.Conversations.Conversations);
+        Assert.False(File.Exists(Path.Combine(source.Root, "conversations.json")));
+    }
+
     [Fact]
     public void SelectiveRestoreTouchesOnlyTheChosenCategories()
     {
@@ -419,10 +522,10 @@ public sealed class DataLibraryTests : IDisposable
     {
         FillSource();
         BackUp();
-        AddEntry(backupPath, "routines", "routines/routines.json", "{\"format\":\"x\"}");
+        AddEntry(backupPath, "agenda", "agenda/agenda.json", "{\"format\":\"x\"}");
         var (plan, problem) = target.Library.Open(backupPath);
         Assert.Null(problem);
-        using (plan) Assert.Contains("Routines", plan!.UnknownCategories);
+        using (plan) Assert.Contains("Agenda", plan!.UnknownCategories);
     }
 
     // MARK: - Settings
@@ -793,7 +896,7 @@ public sealed class DataLibraryTests : IDisposable
         manifestEntry.Delete();
         var bytes = Encoding.UTF8.GetBytes(text);
         using (var entryStream = archive.CreateEntry(name).Open()) entryStream.Write(bytes);
-        manifest.Categories.Add(new BackupManifestCategory { Id = category, Title = "Routines" });
+        manifest.Categories.Add(new BackupManifestCategory { Id = category, Title = char.ToUpperInvariant(category[0]) + category[1..] });
         manifest.Entries.Add(new BackupManifestEntry { Path = name, Size = bytes.Length, Sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() });
         using var write = archive.CreateEntry(BackupFormat.ManifestEntry).Open();
         JsonSerializer.Serialize(write, manifest);

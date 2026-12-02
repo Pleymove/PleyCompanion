@@ -13,10 +13,12 @@ Une ligne par catégorie de données, avec sa taille sur le disque et son nombre
 | Liens rapides | `quicklinks.json` | oui | oui | |
 | Dessins | `Vidéos\PleyCompanion` | projets, vidéos et images ; **pas** les animations HTML | oui, vers la corbeille de Windows | |
 | Mots et styles de dictée | `dictation\*.json` | oui | dictionnaire et raccourcis vocaux (les styles restent) | |
+| Routines | `routines.json` | oui, chaque routine revérifiée à l’import (`RoutineValidator`, actions connues de cette version) | oui | |
 | Réglages | `preferences.json`, `shell.json` | oui, **sans aucun secret** (voir plus bas) | non | |
 | Historique du presse-papiers | `clipboard\` (chiffré) | jamais | oui | réglage existant du presse-papiers (30 jours par défaut) |
 | Historique des dictées | `dictation.sqlite` | jamais | oui | `dictation.history.retentionDays`, 0 = jusqu’à effacement (par défaut, comportement inchangé) |
 | Audio des dictées échouées | `TakeAudio\` | jamais | oui | 100 au plus (inchangé) |
+| Conversations | `conversations.json` | jamais | oui, par le store de l’assistant (oubliées aussitôt) | réglage de l’assistant vocal (`conversationRetentionDays`) |
 | Journaux | `Logs\` | jamais | oui (fichiers en cours gardés) | |
 | Cache des dessins | `DrawStage\` (WebView2) | jamais | oui (fichiers en cours gardés) | |
 | Copies de sécurité | `Sauvegardes\` | jamais | oui | 5 dernières |
@@ -27,7 +29,7 @@ Les historiques sont élagués deux minutes après le démarrage, puis une fois 
 
 ## Le fichier de sauvegarde
 
-`Sauvegarde PleyCompanion AAAA-MM-JJ HH.mm.pleysauvegarde` : une archive ZIP avec un `manifest.json` (format `pleycompanion-backup`, version 1, date, version de l’application, catégories, et pour chaque fichier sa taille et son SHA-256), puis un dossier par catégorie. Chaque catégorie écrit son propre petit JSON versionné (`pleycompanion-notes`, `pleycompanion-snippets`, `pleycompanion-quicklinks`, `pleycompanion-words`, `pleycompanion-settings`), indépendant du fichier interne de son module.
+`Sauvegarde PleyCompanion AAAA-MM-JJ HH.mm.pleysauvegarde` : une archive ZIP avec un `manifest.json` (format `pleycompanion-backup`, version 1, date, version de l’application, catégories, et pour chaque fichier sa taille et son SHA-256), puis un dossier par catégorie. Chaque catégorie écrit son propre petit JSON versionné (`pleycompanion-notes`, `pleycompanion-snippets`, `pleycompanion-quicklinks`, `pleycompanion-words`, `pleycompanion-routines`, `pleycompanion-settings`), indépendant du fichier interne de son module.
 
 ### Ce qui n’est jamais sauvegardé
 
@@ -35,7 +37,7 @@ Les historiques sont élagués deux minutes après le démarrage, puis une fois 
 - De `shell.json`, seuls les choix de voix, de langue, de fournisseur et de dessin voyagent (liste blanche `PortableShellFields`). Les adresses de serveurs, la commande de l’agent, ses dossiers autorisés, l’e-mail du compte restent sur le PC.
 - Les préférences qui décrivent le PC plutôt que la personne : état des mises à jour et du canal, positions de fenêtres, migrations, visites guidées (`LocalOnlyPrefixes`).
 - Les notes et extraits dont le texte ressemble à une clé : laissés de côté et nommés dans le résumé, sauf si la case « Inclure les notes et extraits qui ressemblent à une clé ou un mot de passe » est cochée.
-- Les historiques (presse-papiers, dictées), les journaux, les caches et les modèles.
+- Les historiques (presse-papiers, dictées, conversations), les extensions, les journaux, les caches et les modèles.
 
 ## Restaurer
 
@@ -48,7 +50,7 @@ Chaque élément importé repasse par la validation de son module, comme s’il 
 
 ## Ajouter une catégorie (pour les autres modules)
 
-Implémenter `IDataCategory` (ou dériver `ItemCategory<T>` pour une liste d’éléments avec identité), puis `DataLibrary.Register(...)`. Un historique implémente `IRetainedDataCategory` avec sa clé de conservation. Les appels aux stores passent par `StoreThread` (le dispatcher WPF dans l’application). Prévus : routines (Mission 6), conversations (Mission 2), réglages de la dictée intelligente (Mission 1).
+Implémenter `IDataCategory` (ou dériver `ItemCategory<T>` pour une liste d’éléments avec identité), puis `DataLibrary.Register(...)`. Un historique implémente `IRetainedDataCategory` avec sa clé de conservation. Les appels aux stores passent par `StoreThread` (le dispatcher WPF dans l’application). Branchés depuis : routines (Mission 6) et conversations (Mission 2). Prévu : réglages de la dictée intelligente (`dictation\smart-dictation.json`, Mission 1). Les extensions (dossiers, `extensions.json`) ne sont jamais sauvegardées.
 
 ## Fichiers
 

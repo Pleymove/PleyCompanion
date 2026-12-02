@@ -250,6 +250,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             ClipboardHistory = clipHistory.Store,
             DictationHistory = takeStore,
             FailedTakes = Companion.DictationTakeController?.AudioStore ?? new TakeAudioStore(),
+            // Created further down: read only when « Mes données » measures, backs up or restores.
+            Routines = () => routines?.Store,
+            RoutineActions = () => extensions?.Host.Actions,
+            Conversations = () => conversations?.Store,
         });
         providers.Register(dataLibrary.Provider);
         tools.Register(new("data", "Mes données", () => dataLibrary.Show()));

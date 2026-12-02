@@ -14,6 +14,7 @@
 
 using OpenClicky.Core.ClipHistory;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Conversations;
 using OpenClicky.Core.Dictation;
 
 namespace OpenClicky.Core.DataLibrary;
@@ -137,5 +138,48 @@ public sealed class FailedTakesDataCategory(TakeAudioStore store) : IDataCategor
         var (_, files, _) = DiskUsage.Measure([store.DirectoryPath]);
         store.DiscardAll();
         return new DataClearResult(files);
+    }
+}
+
+/// <summary>
+/// The voice assistant's saved conversations (Core/Conversations, conversations.json, only while the person turned the
+/// history on). Never exported; erased through the live store so the assistant forgets them at once. How long they are
+/// kept is the assistant's own setting (Paramètres › Assistant vocal), which it applies itself.
+/// </summary>
+public sealed class ConversationsDataCategory(Func<ConversationStore?> store, string filePath, StoreThread storeThread) : IDataCategory
+{
+    public string Id => "conversations";
+    public string Title => "Conversations";
+    public string Description => "Les échanges gardés avec l’assistant vocal, si l’historique est activé. Durée réglée dans les paramètres de l’assistant. Jamais exportés.";
+    public string Glyph => "";
+    public DataCategoryKind Kind => DataCategoryKind.History;
+    public bool CanBackUp => false;
+    public bool CanClear => true;
+    public string ClearWarning => "Effacer toutes les conversations gardées ? L’assistant les oubliera aussitôt.";
+
+    public DataUsage Measure(CancellationToken cancellationToken)
+    {
+        var (bytes, _, complete) = DiskUsage.Measure([filePath], cancellationToken);
+        int? count = store() is { } conversations ? storeThread.Run(() => conversations.Conversations.Count) : null;
+        return new DataUsage(bytes, count, complete ? null : "Le fichier n’a pas pu être mesuré");
+    }
+
+    public CategoryExportResult Export(BackupWriter writer, CancellationToken cancellationToken) => new(0, []);
+    public CategoryPreview Preview(BackupContents backup, CancellationToken cancellationToken) =>
+        CategoryPreview.Failed(Id, Title, "Un historique n’est jamais sauvegardé ni restauré.");
+    public CategoryRestoreResult Restore(BackupContents backup, DuplicatePolicy policy, CancellationToken cancellationToken) => new(Id, Title, 0, 0, 0, []);
+
+    public DataClearResult Clear()
+    {
+        if (store() is not { } conversations)
+        {
+            // No live history (turned off): the file alone goes, if there is one.
+            if (!File.Exists(filePath)) return DataClearResult.Nothing;
+            try { File.Delete(filePath); return new DataClearResult(1); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return new DataClearResult(0, "Le fichier des conversations n’a pas pu être effacé."); }
+        }
+        var count = storeThread.Run(() => conversations.Conversations.Count);
+        storeThread(conversations.DeleteAll);
+        return new DataClearResult(count);
     }
 }

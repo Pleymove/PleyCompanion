@@ -3,16 +3,19 @@
 //  PleyCompanion (Mes données)
 //
 //  The categories PleyCompanion registers at start, in the window's order, from the stores the app already has.
-//  A module that keeps data of its own (routines, conversations…) registers its category after these:
+//  A module that keeps data of its own registers its category after these:
 //  `DataLibrary.Register(new MyCategory(…))`. Anything in %LOCALAPPDATA%\PleyCompanion no category claims is
 //  measured under « Autres fichiers », so the total is always the real one.
 //
 
 using OpenClicky.Core.ClipHistory;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Conversations;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Extensions;
 using OpenClicky.Core.Notes;
 using OpenClicky.Core.Quicklinks;
+using OpenClicky.Core.Routines;
 using OpenClicky.Core.Snippets;
 
 namespace OpenClicky.Core.DataLibrary;
@@ -36,6 +39,13 @@ public sealed record StandardDataSources
     public Func<TakeStore?>? DictationHistory { get; init; }
     public string DictationDatabaseFile { get; init; } = OpenClickyPaths.DictationDatabaseFile;
     public TakeAudioStore? FailedTakes { get; init; }
+    /// <summary>The routines' live store and the actions they run through (both may be built after the library).</summary>
+    public Func<RoutineStore?>? Routines { get; init; }
+    public Func<ActionRegistry?>? RoutineActions { get; init; }
+    public string RoutinesFile { get; init; } = RoutineStore.DefaultFilePath;
+    /// <summary>The voice assistant's live conversation history (may be built after the library).</summary>
+    public Func<ConversationStore?>? Conversations { get; init; }
+    public string ConversationsFile { get; init; } = ConversationFileStorage.DefaultPath;
 }
 
 public static class StandardCategories
@@ -50,12 +60,14 @@ public static class StandardCategories
         if (sources.Quicklinks is { } quicklinks) library.Register(new QuicklinksDataCategory(quicklinks, thread));
         if (sources.DrawingsFolder is { } drawings) library.Register(new DrawingsDataCategory(drawings, sources.RecycleFiles));
         if (sources.Words is { } words) library.Register(new WordsDataCategory(words, thread));
+        if (sources.Routines is { } routines && sources.RoutineActions is { } actions) library.Register(new RoutinesDataCategory(routines, actions, thread));
         library.Register(new SettingsDataCategory(sources.Preferences, sources.ShellSettingsFile, thread, sources.ShellSettingsChanged));
 
         if (sources.ClipboardHistory is { } clipboard && sources.ClipboardHistoryDirectory is { } clipboardDirectory)
             library.Register(new ClipboardHistoryDataCategory(clipboard, clipboardDirectory, sources.Preferences, thread));
         if (sources.DictationHistory is { } takes) library.Register(new DictationHistoryDataCategory(takes, sources.DictationDatabaseFile));
         if (sources.FailedTakes is { } failed) library.Register(new FailedTakesDataCategory(failed));
+        if (sources.Conversations is { } conversations) library.Register(new ConversationsDataCategory(conversations, sources.ConversationsFile, thread));
 
         var root = sources.AppDataDirectory;
         library.Register(new FolderCategory("logs", "Journaux", "Le journal technique de l’application, utile pour signaler un problème. Sans texte dicté ni clé.",
@@ -89,6 +101,8 @@ public static class StandardCategories
         if (sources.Words is { } words) yield return words.DirectoryPath;
         if (sources.ClipboardHistoryDirectory is { } clipboard) yield return clipboard;
         if (sources.FailedTakes is { } failed) yield return failed.DirectoryPath;
+        if (sources.Routines is not null) yield return sources.RoutinesFile;
+        if (sources.Conversations is not null) yield return sources.ConversationsFile;
     }
 }
 

@@ -11,10 +11,13 @@
 using System.Windows.Threading;
 using OpenClicky.Core.ClipHistory;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Conversations;
 using OpenClicky.Core.DataLibrary;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Extensions;
 using OpenClicky.Core.Notes;
 using OpenClicky.Core.Quicklinks;
+using OpenClicky.Core.Routines;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Snippets;
 using CoreDataLibrary = OpenClicky.Core.DataLibrary.DataLibrary;
@@ -35,6 +38,10 @@ internal sealed record DataLibraryInputs
     public ClipHistoryStore? ClipboardHistory { get; init; }
     public TakeStore? DictationHistory { get; init; }
     public TakeAudioStore? FailedTakes { get; init; }
+    /// <summary>Built after the library in the composition: read when a category needs them.</summary>
+    public Func<RoutineStore?>? Routines { get; init; }
+    public Func<ActionRegistry?>? RoutineActions { get; init; }
+    public Func<ConversationStore?>? Conversations { get; init; }
 }
 
 internal sealed class DataLibraryModule : IDisposable
@@ -93,6 +100,9 @@ internal sealed class DataLibraryModule : IDisposable
             ClipboardHistoryDirectory = inputs.ClipboardHistory is null ? null : FileClipHistoryStorage.DefaultDirectory,
             DictationHistory = inputs.DictationHistory is { } takes ? () => takes : null,
             FailedTakes = inputs.FailedTakes,
+            Routines = inputs.Routines,
+            RoutineActions = inputs.RoutineActions,
+            Conversations = inputs.Conversations,
         }, AppVersion.ShortVersion);
         var module = new DataLibraryModule(library, dispatcher);
         // A retention changed (here or in the clipboard's window): prune now rather than tomorrow.
