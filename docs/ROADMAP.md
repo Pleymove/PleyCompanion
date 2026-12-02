@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 2 décembre 2026, 11 h (0.13.0-beta.1 à beta.8 publiées sur le canal Bêta, la prochaine version de la 0.13.0 sera la stable, intégration dans la PR #21). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 2 décembre 2026, 12 h 15 (0.13.0-beta.4 à beta.8 et 0.14.0-beta.1 publiées sur le canal Bêta ; bêtas 1 à 3 de la 0.13.0 retirées des Releases par Pierre, tags et historique conservés). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -58,6 +58,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 | Version | Objectif | Base |
 |---|---|---|
 | 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), annotations qui suivent les éléments et réponses écrites en Markdown (beta.6), lanceur complet, calculatrice, presse-papiers, recherche de fichiers, bibliothèque des dessins, Pley Notes v2 et Estelle plus rapide (beta.7), retour des dessins à l’écran (correctif P1), Parakeet gardé prêt et interruption d’Estelle (beta.8), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.14.0 | Dictée intelligente, assistant vocal avancé, sélection d’une zone de l’écran et OCR, launcher système et fenêtres, routines et extensions, Mes données, refonte visuelle, import Raycast (beta.1) ; Pley Memory et Pley Sync en cours | branche `integration/0.14`, section ci-dessous |
 | ✅ 0.13.1 | Encoche premium et interactions, publiée dans la beta.5 | [dossier](../windows/docs/premium-island.md), [PR #25](https://github.com/Pleymove/PleyCompanion/pull/25) |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
@@ -124,7 +125,7 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), l
 
 Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`.
 
-La bêta 8 était la dernière bêta possible avant la prochaine version stable (au plus 8 après une stable, pour que Velopack voie toujours la dernière stable) : la suite de la 0.13.0 est la stable, après les tests de Pierre sur la bêta 8. Le correctif de la PR #57 est reporté dans la branche `integration/0.14`. En attente de décision : option B du suivi de secours des annotations ([étude](etudes/suivi-de-secours.md)).
+La bêta 8 atteignait la limite de 8 bêtas après une stable (Velopack ne lit que les 10 dernières publications). Le 2 décembre à 11 h 23, Pierre a choisi de retirer des Releases les bêtas 1 à 3 de la 0.13.0 (tags et commits conservés) pour livrer la 0.14 en bêta, et a autorisé à l’avenir le retrait d’anciennes préversions devenues inutiles si cette limite bloque, en préservant les mises à jour des utilisateurs. La stable 0.13.0 attend toujours sa validation. Le correctif de la PR #57 est reporté dans `integration/0.14`. Option B du suivi de secours des annotations validée par Pierre et livrée dans la 0.14.0-beta.1, désactivée par défaut ([étude](etudes/suivi-de-secours.md)).
 
 Plan d’origine :
 
@@ -164,6 +165,14 @@ Plan d’origine :
 - Boucle d’animation arrêtée au repos, sonde CPU et captures avant/après dans la CI.
 
 **Dépendances.** Le curseur passe avant la compréhension de l’écran. Il réutilise le système de pointage actuel (balise `[POINT]`, `OverlayModel.PointAt`, vols existants) sans le modifier. Pour préparer la 0.13.2, il ajoute lui-même à `OverlayModel` deux entrées facultatives, `TargetBounds` (rectangle) et `TargetConfidence` (niveau de confiance), vides par défaut. Tant qu’elles sont vides, le curseur pointe comme aujourd’hui avec l’onde d’arrivée. Le cadre autour de la cible et l’anneau « je pense que c’est ici » sont dessinés et testés avec des valeurs de démonstration, puis alimentés pour de vrai par la 0.13.2.
+
+### 🚧 0.14.0 · Missions du 2 décembre
+
+Missions lancées par Pierre le 2 décembre 2026 à 7 h 32, chacune sur sa branche et sa PR vers `integration/0.14` (créée depuis la bêta 7), intégrées après CI Windows verte et revue. Cette branche ne vise pas encore `main` ; la PR #21 (0.13.0) n’est pas fusionnée.
+
+- [`v0.14.0-beta.1`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.14.0-beta.1) (12 h 14, 2 décembre, commit 754e4b3) : dictée intelligente (PR #53), assistant vocal avancé (PR #51), sélection d’une zone de l’écran, OCR et guidage pas à pas (PR #52), launcher système, fenêtres et filtres (PR #49), routines et extensions intégrées (PR #50), Mes données et Diagnostic (PR #54), refonte visuelle commune (PR #48), mesure et fiabilisation (PR #46, #47, #55, #56), option B du suivi de secours des annotations, import des Snippets et Quicklinks Raycast (PR #58), plus tout le contenu de la 0.13.0-beta.8. CI complète verte (run 46865619715), vraie mise à jour bêta 8 → 0.14.0-beta.1 et 0.12.10 → 0.14.0-beta.1 vérifiées par GitHub Releases, canal Stable resté sur la 0.12.10 (runs 46869178439 et 46869439532).
+- En cours pour la beta.2 : Pley Memory avec intégration Obsidian (PR #59) et Pley Sync (PR #60), désactivés par défaut, intégrés après la revue Codex.
+- Six bêtas sont publiées depuis la 0.12.10 : deux bêtas restent possibles avant d’avoir à retirer d’anciennes préversions.
 
 ### 📋 0.13.1 · Encoche premium et interactions
 
