@@ -113,6 +113,7 @@ But : garder un dessin pour le **rouvrir plus tard dans PleyCompanion**, le rejo
 | `format`, `version` | `"pleycompanion.drawing"`, `1` |
 | `app`, `saved` | version de PleyCompanion, date UTC |
 | `title`, `canvas` | titre, taille du canevas `{w, h}` |
+| `thumbnail` | miniature facultative pour la bibliothèque : JPEG ou PNG en `data:` (256 Ko au plus), placée avant les phrases pour être lue sans le reste |
 | `lines` | phrases : `text`, `seconds`, `pauseBefore`, `audio` facultatif `{type, base64}` |
 | `program` | le programme de dessin écrit par le modèle |
 | `recording` | l’enregistrement (traits, photos, pièces 3D), même forme que dans l’export HTML |
@@ -121,7 +122,16 @@ Ce qui n’y est jamais : la capture d’écran, les questions posées, la posit
 
 Lecture (`DrawingProject.Read`, testée) : format et version vérifiés, limites (400 phrases, 4 000 caractères par phrase, programme de 512 Ko, sons de 24 Mo), sons acceptés seulement s’ils sont de vrais WAV, MP3, Ogg ou FLAC, enregistrement nettoyé comme pour l’export.
 
-À la réouverture (prochaine étape, pas encore dans l’interface) : le dessin est rejoué depuis `recording`, sans rien exécuter. Le `program` ne sert qu’à une question complémentaire, et il ne s’exécute que dans le Web Worker confiné de la scène, comme un programme fraîchement généré. Un projet venu d’ailleurs n’a donc pas plus de droits qu’une réponse de Claude.
+Chaque enregistrement (image, vidéo ou animation) écrit désormais aussi le projet, avec sa miniature, à côté des autres fichiers.
+
+## Bibliothèque des dessins et réouverture (décembre 2026)
+
+- **Bibliothèque** (`DrawingLibrary.cs`, fenêtre `DrawingLibraryWindow`) : une carte par dessin de `Vidéos\PleyCompanion` (miniature, titre, date, ce qu’il contient), regroupant ses fichiers de même nom. Seuls le projet et les fichiers nommés « Titre AAAA-MM-JJ HH.mm.ss » sont listés. La liste ne lit que le début de chaque projet (titre, date, miniature), hors du fil de l’interface. Actions : **Ouvrir à l’écran** (Entrée, double clic), **Lire** (animation ou vidéo), **Exporter** (vidéo, animation ou image, refaites depuis le projet), **Renommer** (F2 : tous les fichiers et le titre du projet, sans écraser un autre dessin), **Afficher** dans l’Explorateur, **Supprimer** (deux clics ; les fichiers vont dans la corbeille de Windows). **Ouvrir un fichier…** (Ctrl + O) ouvre un `.pleydessin` venu d’ailleurs.
+- **Ouverture** : on l’ouvre par la bibliothèque, par le launcher ou en disant « ouvre mes dessins ». Le projet est relu comme une donnée non fiable (`DrawingLibrary.ReadProject` : 96 Mo au plus, puis `DrawingProject.Read`) et doit contenir son enregistrement. Le dessin est redessiné depuis `recording` sur l’écran du pointeur, phrase par phrase avec sa propre voix. Il reste ensuite affiché comme un dessin terminé : une question complémentaire le complète, et il peut être enregistré de nouveau. Échap, une nouvelle question ou le bouton Fermer arrêtent la reprise : le dessin est alors terminé d’un coup et gardé pour la question.
+- **Confinement** : rien n’est demandé au réseau (les photos et pièces 3D d’un enregistrement sont des `data:`, les adresses sont retirées au nettoyage). Le `program` d’un projet n’est exécuté que dans le Web Worker confiné de la scène, en mode silencieux (il ne dessine rien, seuls ses noms servent à une question complémentaire). Un projet venu d’ailleurs n’a donc pas plus de droits qu’une réponse de Claude. Limite connue : lors d’une question complémentaire, ce programme est envoyé à Claude avec la question, comme pour un dessin fait dans la session.
+- **Launcher** (`DrawingsLauncherProvider`, catégorie « Dessins ») : un dessin se retrouve par son titre dans Alt + Espace. Entrée l’ouvre à l’écran, Ctrl + Entrée copie le chemin, Ctrl + K propose Lire l’animation, Lire la vidéo, Exporter en vidéo, Exporter l’animation, Renommer (Ctrl + E), Afficher dans le dossier (Ctrl + Maj + C) et Supprimer (Ctrl + Maj + Suppr, confirmé). Taper « dessins » affiche la bibliothèque et les derniers dessins. La recherche lit un index en mémoire, rafraîchi en arrière-plan après chaque enregistrement.
+- **Qualité** (`DrawingVideoQuality.cs`, à brancher dans Paramètres › Dessins) : `drawings.videoResolution` (720, 1080 par défaut ou 1440 lignes), `drawings.videoVoice` (voix dans la vidéo) et `drawings.animationVoice` (voix dans l’animation), en plus de `drawings.videoFramesPerSecond` (30 ou 60).
+- **Annulation** : le bandeau de progression a un bouton **Annuler** (comme Échap). Il reste cliquable pendant l’enregistrement de la vidéo, car il est hors du cadre filmé. Une vidéo annulée est supprimée et le dessin reste affiché.
 
 ## Fonctions conservées
 
@@ -140,6 +150,8 @@ $app = "$env:LOCALAPPDATA\PleyCompanion.Windows\current"
 ```
 
 Le premier trace la réponse française d’exemple sur l’écran, le second un réacteur en 3D coupé.
+
+Avec `--save` (réponse `reply:`), le dessin est enregistré en image et en vidéo, puis la bibliothèque est vérifiée : le projet est listé avec sa miniature, relu comme un fichier ouvert, redessiné depuis son enregistrement et exporté de nouveau en animation (lignes `smoke: library:` et `smoke: reopen:` du journal).
 
 ## Limites connues
 

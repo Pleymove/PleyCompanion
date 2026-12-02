@@ -108,6 +108,9 @@ public sealed class DrawStageController
     /// <summary>The drawing's close button was clicked: it goes, as with esc.</summary>
     public event Action? CloseRequested;
 
+    /// <summary>The Annuler button of a save in progress was clicked: the save stops.</summary>
+    public event Action? SaveCancelRequested;
+
     /// <summary>Saves a drawing to disk; set by the composition root. Without one, drawings can't be saved.</summary>
     public IDrawingSaver? Saver { get; set; }
 
@@ -146,6 +149,11 @@ public sealed class DrawStageController
     /// <summary>A program is being drawn (from <see cref="Begin"/> until it is cleared).</summary>
     public bool IsShowing { get; private set; }
 
+    /// <summary>What the stage shows, as a number that changes each time a drawing starts on it (<see cref="Begin"/>,
+    /// <see cref="PlayRecording"/>, <see cref="Continue"/>) or it is cleared: work that outlives its drawing (a save
+    /// stopped while another drawing was opened) checks it before touching the stage again.</summary>
+    public int Showing { get; private set; }
+
     /// <summary>The program said line <c>k</c> (a say()), as soon as its statement ran: a voice can start fetching its audio.</summary>
     public event Action<int, string>? LineAdded;
 
@@ -172,6 +180,7 @@ public sealed class DrawStageController
         bool keepPlace = false, bool frames = false)
     {
         IsShowing = true;
+        Showing++;
         Current = null;
         Send(DrawStageMessages.BeginStream(canvasWidth, canvasHeight, pace, keepPlace,
             Configuration.OpenClickyConfiguration.Settings.DrawingScriptFont?.Trim(), frames));
@@ -185,6 +194,7 @@ public sealed class DrawStageController
     {
         if (DrawingRecording.Clean(recordingJson) is not { } recording) return false;
         IsShowing = true;
+        Showing++;
         Current = null;
         Send(DrawStageMessages.PlayRecording(recording, program, keepPlace, frames));
         Surface?.Present(frame, scale);
@@ -195,6 +205,7 @@ public sealed class DrawStageController
     public void Continue(PixelRect frame, double scale, DrawStagePace pace = DrawStagePace.Estimate)
     {
         IsShowing = true;
+        Showing++;
         Current = null;
         Send(DrawStageMessages.ContinueStream(pace));
         Surface?.Present(frame, scale);
@@ -287,6 +298,7 @@ public sealed class DrawStageController
     {
         Logged?.Invoke($"stage cleared ({reason})");
         IsShowing = false;
+        Showing++;
         Current = null;
         waiting.Clear();
         if (IsReady) Surface?.Post(DrawStageMessages.Simple("clear"));
@@ -408,6 +420,9 @@ public sealed class DrawStageController
                 break;
             case "close":
                 CloseRequested?.Invoke();
+                break;
+            case "cancelSave":
+                SaveCancelRequested?.Invoke();
                 break;
             case "bounds" when message.Bounds is { } bounds:
                 measuring?.TrySetResult(bounds);
