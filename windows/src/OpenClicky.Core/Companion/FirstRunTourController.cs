@@ -79,6 +79,23 @@ public sealed class FirstRunTourController
         WaitForPermissions(FirstRunTourStep.Meet);
     }
 
+    /// <summary>
+    /// Whether the tour starts on its own at launch: only on a brand-new profile (no preferences file yet), never on an
+    /// existing one (an update, a profile restored from a backup), never once finished, and never in an automated run
+    /// (the CI's probes and captures start the app on throwaway profiles).
+    /// </summary>
+    public static bool ShouldStartOnLaunch(bool profileIsNew, bool isFinished, bool isAutomatedRun) =>
+        profileIsNew && !isFinished && !isAutomatedRun;
+
+    /// <summary>The first launch of a new profile: the whole tour, as « Revoir la visite guidée » plays it.</summary>
+    public void StartForNewProfile()
+    {
+        if (IsFinished || step is not null) return;
+        AppLog.Write("welcome tour: starts on its own (new profile)");
+        Observe();
+        WaitForPermissions(FirstRunTourStep.Meet);
+    }
+
     private void WaitForPermissions(FirstRunTourStep firstStep)
     {
         permissionWait?.Cancel();

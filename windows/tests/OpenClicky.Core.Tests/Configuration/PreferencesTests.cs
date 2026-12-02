@@ -95,4 +95,14 @@ public sealed class PreferencesTests : IDisposable
         var reloaded = new Preferences(FilePath);
         for (var index = 0; index < 50; index++) Assert.Equal(index, reloaded.GetInt($"key.{index}", -1));
     }
+
+    [Fact]
+    public void OnlyAMissingFileIsANewProfile()
+    {
+        var first = new Preferences(FilePath);
+        Assert.True(first.WasNew);
+        first.Set("dictation.engine", "parakeet");
+        Assert.False(new Preferences(FilePath).WasNew);
+        Assert.False(Preferences.InMemory().WasNew);
+    }
 }

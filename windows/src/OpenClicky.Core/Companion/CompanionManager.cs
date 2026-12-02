@@ -542,6 +542,18 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         if (ConnectorsAreEnabled) StartAppConnectPrompts();
         // Keep the Realtime voice session warm so talking is instant.
         if (AllPermissionsGranted) WarmUpRealtimeVoice();
+        // A brand-new profile meets the welcome tour once, a moment after the island is up (0.14).
+        if (FirstRunTourController.ShouldStartOnLaunch(preferences.WasNew, FirstRunTour.IsFinished,
+                isAutomatedRun: Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true"))
+        {
+            _ = StartWelcomeTourSoonAsync();
+        }
+    }
+
+    private async Task StartWelcomeTourSoonAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        services.MainThread.Post(FirstRunTour.StartForNewProfile);
     }
 
     private void OnCredentialsChanged() => services.MainThread.Post(() =>
