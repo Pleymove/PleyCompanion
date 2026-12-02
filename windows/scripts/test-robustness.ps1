@@ -132,7 +132,7 @@ try {
     $primary = Start-Process -FilePath $App -PassThru
     $firstStart = Wait-Ready $primary 0
     $measurements.firstStartMs = $firstStart
-    Check 'premier démarrage (profil neuf) jusqu’à « launch: ready » en moins de 20 s' ($firstStart -ge 0 -and $firstStart -lt 20000) "$firstStart ms"
+    Check "premier démarrage (profil neuf) jusqu’à « launch: ready » en moins de 20 s" ($firstStart -ge 0 -and $firstStart -lt 20000) "$firstStart ms"
 
     Start-Sleep -Seconds 15
     $samples = @()
@@ -171,7 +171,7 @@ try {
     $beforeExplorer = Log-Length
     $explorer = @(Get-Process -Name explorer -ErrorAction SilentlyContinue)
     if ($explorer.Count -eq 0) {
-        Check 'redémarrage de l’Explorateur' $true 'pas d’Explorateur sur ce runner : cas documenté pour un vrai PC'
+        Check "redémarrage de l’Explorateur" $true "pas d’Explorateur sur ce runner : cas documenté pour un vrai PC"
     } else {
         $explorer | Stop-Process -Force
         Start-Sleep -Seconds 3
@@ -212,7 +212,7 @@ try {
     $primary = Start-Process -FilePath $App -PassThru
     $warmStart = Wait-Ready $primary $offset
     $measurements.warmStartAfterCrashMs = $warmStart
-    Check 'redémarrage après le crash (verrou d’instance abandonné repris) en moins de 10 s' ($warmStart -ge 0 -and $warmStart -lt 10000) "$warmStart ms"
+    Check "redémarrage après le crash (verrou d’instance abandonné repris) en moins de 10 s" ($warmStart -ge 0 -and $warmStart -lt 10000) "$warmStart ms"
     Check 'une seule instance après le redémarrage' ((Get-AppProcesses).Count -eq 1)
     Stop-Process -Id $primary.Id -Force
     $primary.WaitForExit(5000) | Out-Null
