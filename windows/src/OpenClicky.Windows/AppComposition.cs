@@ -219,6 +219,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         providers.Register(new OpenClicky.Core.Calculation.CalculatorLauncherProvider());
         // File search through the Windows index (replaces the launcher's built-in file search).
         providers.Register(FileSearch.FileSearchModule.Create(platform.DesktopActions, preferences));
+        // Drawings library: saved drawings and animations, reopened only through the confined stage.
+        var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
+        providers.Register(drawings.Provider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>

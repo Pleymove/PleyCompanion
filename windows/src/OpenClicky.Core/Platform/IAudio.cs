@@ -99,6 +99,13 @@ public interface IAudioPlayer
     /// <summary>Raw PCM16 mono at <paramref name="sampleRate"/>.</summary>
     Task PlayPcm16ToCompletionAsync(byte[] pcm16, int sampleRate, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// PCM16 mono still being generated, played as it arrives; returns when the last sample has played. A player
+    /// that cannot read progressively waits for the whole piece and plays it as one WAV.
+    /// </summary>
+    async Task PlayProgressiveToCompletionAsync(OpenClicky.Core.Speech.ProgressiveAudio audio, CancellationToken cancellationToken = default) =>
+        await PlayToCompletionAsync(await audio.ToWavAsync(cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+
     bool IsPlaying { get; }
 
     void StopPlayback();

@@ -22,6 +22,7 @@ using System.Threading.Channels;
 using NAudio.MediaFoundation;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using OpenClicky.Core.Plugins.DrawStage;
 using OpenClicky.Windows.Platform;
 
 namespace OpenClicky.Windows.Plugins.DrawStage;
@@ -42,17 +43,23 @@ internal sealed class DrawingVideoWriter
 
     /// <param name="crop">The drawing's box in a whole capture's pixels (a frame captured whole is cut to it).</param>
     /// <param name="length">How long the video is (its sound is cut there).</param>
+    /// <param name="resolution">The largest video, as its height (DrawingVideoQuality: 720, 1080 or 1440).</param>
     public DrawingVideoWriter(string path, Rectangle crop, int framesPerSecond, IReadOnlyList<(double At, byte[] Audio)> voice, double length,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int resolution = DrawingVideoQuality.DefaultResolution)
     {
         Crop = crop;
         FramesPerSecond = framesPerSecond;
+        (Width, Height) = DrawingVideoQuality.VideoSize(crop.Width, crop.Height, resolution);
         writing = Task.Factory.StartNew(() => Write(path, voice, length, cancellationToken), cancellationToken,
             TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
 
     public Rectangle Crop { get; }
     public int FramesPerSecond { get; }
+
+    /// <summary>The video's size: the drawing's box, made smaller when the resolution asks for it.</summary>
+    public int Width { get; }
+    public int Height { get; }
 
     /// <summary>Frames written so far.</summary>
     public int Written { get; private set; }
@@ -79,9 +86,7 @@ internal sealed class DrawingVideoWriter
 
     private void Write(string path, IReadOnlyList<(double At, byte[] Audio)> voice, double length, CancellationToken cancellationToken)
     {
-        var scale = Math.Min(1, Math.Min(1920.0 / Crop.Width, 1080.0 / Crop.Height));
-        var width = Math.Max(2, (int)(Crop.Width * scale) & ~1);
-        var height = Math.Max(2, (int)(Crop.Height * scale) & ~1);
+        var (width, height) = (Width, Height);
 
         MediaFoundationApi.Startup();
         var attributes = MediaFoundationApi.CreateAttributes(1);

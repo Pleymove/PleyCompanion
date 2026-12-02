@@ -273,6 +273,21 @@ public static class DrawStageFrench
         return closes && (theDrawing || shortly);
     }
 
+    /// <summary>Whether <paramref name="request"/> asks for the library of saved drawings (« ouvre mes dessins », « montre la
+    /// bibliothèque des dessins », "open my drawings"): a short request with a verb that shows and the saved drawings.</summary>
+    public static bool IsLibraryRequest(string request)
+    {
+        var text = Words(request);
+        if (WordCount(text) > 8) return false;
+        var shows = ContainsAny(text, " ouvre ", " ouvrir ", " ouvrez ", " montre ", " montrer ", " montrez ", " affiche ", " afficher ",
+            " affichez ", " voir ", " open ", " show ", " see ");
+        var library = ContainsAny(text, " bibliotheque ", " galerie ", " library ", " gallery ")
+            && ContainsAny(text, " dessin ", " dessins ", " animations ", " drawing ", " drawings ");
+        var mine = ContainsAny(text, " mes dessins ", " mes animations ", " dessins enregistres ", " animations enregistrees ",
+            " my drawings ", " my animations ", " saved drawings ");
+        return shows && (library || mine);
+    }
+
     // MARK: - The Teacher's own words
 
     /// <summary>The Teacher's teaching questions, in French ("explique-moi le théorème de Pythagore", "comment fonctionne un

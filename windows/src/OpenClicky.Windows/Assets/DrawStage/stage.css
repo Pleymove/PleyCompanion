@@ -217,6 +217,34 @@ body.gliding #tools, body.gliding .grip {
   display: none;
 }
 
+/* Annuler: the one part of the pill that takes the mouse, while a save runs (the page reports it as a hit area). */
+#saving .cancel {
+  pointer-events: auto;
+  margin-left: 2px;
+  padding: 3px 10px;
+  border: 1px solid #5A5468;
+  border-radius: 8px;
+  background: #292635;
+  color: #F5F2FC;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#saving .cancel:hover {
+  border-color: #9888AB;
+  background: #332F42;
+}
+
+#saving .cancel:focus-visible {
+  outline: 2px solid #C5ACFF;
+  outline-offset: 2px;
+}
+
+#saving.done .cancel, #saving.failed .cancel {
+  display: none;
+}
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes slide { from { left: -35%; } to { left: 100%; } }
 

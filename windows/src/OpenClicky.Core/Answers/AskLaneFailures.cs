@@ -50,6 +50,20 @@ public static class AskLaneFailures
         error is BackendHttpException { Service: BackendHttpException.ServiceKind.Answers } refusal ? refusal : null;
 
     /// <summary>
+    /// <see cref="AskFailureSentence"/> for French replies (0.13.0): said in this PC's French voice instead of the English
+    /// recordings, and naming what failed (the network, an overloaded service, the screen) rather than OpenClicky's backend.
+    /// </summary>
+    public static string FrenchAskFailureSentence(Exception error)
+    {
+        if (error is AskScreenCaptureException) return "Je n’ai pas pu voir ton écran. Repose ta question.";
+        if (IsUnreachable(error)) return "Je n’arrive pas à joindre le service de réponses. Vérifie ta connexion, puis repose ta question.";
+        if (RefusedQuestion(error) is { Status: 401 or 403 }) return "Le service de réponses a refusé la clé. Vérifie-la dans les paramètres.";
+        if (RefusedQuestion(error) is { Status: 500 or 502 or 503 or 504 or 529 }) return "Le service de réponses est surchargé pour le moment. Réessaie dans quelques secondes.";
+        if (error is ClaudeApiException { Code: ClaudeAPI.MidStreamErrorCode }) return "La réponse s’est interrompue en route. Repose ta question.";
+        return "Quelque chose s’est mal passé. Repose ta question.";
+    }
+
+    /// <summary>
     /// What the companion says when a question fails for a reason that is not the account's
     /// (sign-in and limits have their own sentences). The token sentence is kept for the backend
     /// refusing the token; a capture failure or a dropped connection says what actually happened.

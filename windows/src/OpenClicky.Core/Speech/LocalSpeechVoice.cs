@@ -10,7 +10,8 @@ public class LocalSpeechVoice(LocalTtsModel model, IProcessRunner processes, str
 
     public virtual Func<int?> PickedSpeaker { get; set; } = () => null;
 
-    public void PrepareForAnswer()
+    /// <summary>The person started talking: the voice that will answer loads meanwhile.</summary>
+    public virtual void PrepareForAnswer()
     {
         if (Model.Choice != SpeechVoiceChoice.Pocket && SpeechVoiceChoices.Current() == Model.Choice) WarmUp(() => AudioAsync("ok"));
     }
