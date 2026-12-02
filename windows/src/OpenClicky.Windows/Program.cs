@@ -40,6 +40,8 @@ public static class Program
         if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (args is [Annotations.AnnotationFollowProbe.Argument, var followFolder]) return Annotations.AnnotationFollowProbe.Run(followFolder);
+        if (args is [Theme.PleyGalleryProbe.Argument, var galleryFolder]) return Theme.PleyGalleryProbe.Run(galleryFolder);
+        if (args is [Theme.PleyGallery.Argument]) return Theme.PleyGallery.ShowWindow();
         if (args is [Diagnostics.RobustnessProbe.Argument, var robustnessFolder]) return Diagnostics.RobustnessProbe.Run(robustnessFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 
