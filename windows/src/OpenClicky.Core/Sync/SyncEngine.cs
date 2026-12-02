@@ -382,7 +382,8 @@ public sealed class SyncEngine
                     if (!remote.Changed && !mergeAll.Contains(category.Id)) continue;
                     if ((document["categories"] as JsonObject)?[category.Id] is not JsonObject part) continue;
                     cancellationToken.ThrowIfCancellationRequested();
-                    var outcome = Merge(category, part, state.Categories[category.Id], state.DeviceId, at, cancellationToken);
+                    var keptHere = snapshots.TryGetValue(category.Id, out var mineNow) ? mineNow.LeftOutKeys : [];
+                    var outcome = Merge(category, part, state.Categories[category.Id], keptHere, state.DeviceId, at, cancellationToken);
                     added += outcome.Added;
                     updated += outcome.Updated;
                     removed += outcome.Removed;
@@ -446,8 +447,10 @@ public sealed class SyncEngine
     private sealed record MergeOutcome(int Added, int Updated, int Removed, int Copies, bool Failed, bool Applied, IReadOnlyList<string> Problems);
 
     /// <summary>Decides and applies one category of another PC's file against this PC's ledger.</summary>
-    private static MergeOutcome Merge(ISyncableCategory category, JsonObject part, Dictionary<string, LedgerEntry> ledger, string thisDevice,
-        DateTimeOffset at, CancellationToken cancellationToken)
+    /// <param name="keptHere">Items this PC keeps to itself (they look like a key): another PC's version neither replaces
+    /// nor removes them, and their ledger entry waits until they are published again.</param>
+    private static MergeOutcome Merge(ISyncableCategory category, JsonObject part, Dictionary<string, LedgerEntry> ledger,
+        IReadOnlyCollection<string> keptHere, string thisDevice, DateTimeOffset at, CancellationToken cancellationToken)
     {
         var problems = new List<string>();
         if (part["entry"] is not JsonNode entryNode || part["ledger"] is not JsonArray entries)
@@ -466,6 +469,7 @@ public sealed class SyncEngine
         var incoming = new Dictionary<string, (LedgerEntry Remote, LedgerEntry? Mine)>(StringComparer.Ordinal);
         foreach (var (entryKey, remote) in ReadLedger(entries))
         {
+            if (keptHere.Contains(entryKey)) continue;
             ledger.TryGetValue(entryKey, out var mine);
             // The item itself must be in the file, in the very version its ledger announces.
             var hasItem = payload.Items.TryGetValue(entryKey, out var item) && item.Hash == remote.Hash;
@@ -544,7 +548,7 @@ public sealed class SyncEngine
             var basis = Text(obj, "b");
             if (entryKey is not { Length: > 0 and <= 400 } || hash is null || !IsHash(hash) || by is null || !IsDeviceId(by) || changedAt is null) continue;
             if (basis is not null && !IsHash(basis)) continue;
-            yield return (entryKey, new LedgerEntry(hash, changedAt.Value, by, basis));
+            yield return (entryKey, new LedgerEntry(hash, changedAt.Value, by, basis) { Earlier = ReadEarlier(obj["e"] as JsonArray) });
         }
     }
 
@@ -568,6 +572,7 @@ public sealed class SyncEngine
                     ["t"] = pair.Value.ChangedAt.ToUniversalTime().ToString("O"),
                     ["by"] = pair.Value.By,
                     ["b"] = pair.Value.Base,
+                    ["e"] = pair.Value.Earlier is { } earlier ? new JsonArray(earlier.Select(hash => (JsonNode?)hash).ToArray()) : null,
                 }).ToArray());
             JsonNode? entry;
             try { entry = JsonNode.Parse(snapshot.Entry); }
@@ -693,6 +698,7 @@ public sealed class SyncEngine
         [JsonPropertyName("by")] public string By { get; set; } = "";
         [JsonPropertyName("b")] public string? Base { get; set; }
         [JsonPropertyName("g")] public bool Ghost { get; set; }
+        [JsonPropertyName("e")] public List<string>? Earlier { get; set; }
     }
 
     private sealed class StateFile
@@ -741,7 +747,11 @@ public sealed class SyncEngine
             {
                 var ledger = new Dictionary<string, LedgerEntry>(StringComparer.Ordinal);
                 foreach (var (entryKey, entry) in entries)
-                    ledger[entryKey] = new LedgerEntry(entry.Hash, entry.ChangedAt, entry.By, entry.Base) { Ghost = entry.Ghost };
+                    ledger[entryKey] = new LedgerEntry(entry.Hash, entry.ChangedAt, entry.By, entry.Base)
+                    {
+                        Ghost = entry.Ghost,
+                        Earlier = entry.Earlier is { Count: > 0 } earlier ? earlier.Where(IsShortHash).Take(SyncMerge.MaxEarlier).ToArray() : null,
+                    };
                 state.Categories[id] = ledger;
             }
             foreach (var (id, remote) in file.Remotes) state.Remotes[id] = remote;
@@ -762,6 +772,7 @@ public sealed class SyncEngine
             Categories = state.Categories.ToDictionary(pair => pair.Key, pair => pair.Value.ToDictionary(entry => entry.Key, entry => new EntryState
             {
                 Hash = entry.Value.Hash, ChangedAt = entry.Value.ChangedAt, By = entry.Value.By, Base = entry.Value.Base, Ghost = entry.Value.Ghost,
+                Earlier = entry.Value.Earlier?.ToList(),
             })),
             Remotes = new Dictionary<string, RemoteState>(state.Remotes),
         };
@@ -799,6 +810,24 @@ public sealed class SyncEngine
     private static bool IsDeviceId(string? id) => id is { Length: 32 } && id.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     private static bool IsHash(string hash) => hash.Length == 0 || (hash.Length == 32 && hash.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'));
+
+    private static bool IsShortHash(string? hash) =>
+        hash is not null && (hash.Length == 0 || (hash.Length == SyncMerge.ShortHashLength && hash.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f')));
+
+    /// <summary>Another PC's list of earlier versions; a damaged one is dropped (the item then only looks newer or
+    /// concurrent, never lost).</summary>
+    private static IReadOnlyList<string>? ReadEarlier(JsonArray? array)
+    {
+        if (array is null || array.Count == 0) return null;
+        var earlier = new List<string>();
+        foreach (var node in array.Take(SyncMerge.MaxEarlier))
+        {
+            var hash = node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+            if (!IsShortHash(hash)) return null;
+            earlier.Add(hash!);
+        }
+        return earlier;
+    }
 
     private static string? Text(JsonObject obj, string name) =>
         obj[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

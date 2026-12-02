@@ -167,7 +167,9 @@ public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionR
         return saved.Succeeded;
     }
 
-    public override bool CanSync => store() is not null && actions() is not null;
+    /// <summary>Only routines read without trouble: a file that could not be read (locked, too large, too new, set aside)
+    /// reads as fewer or no routines, and the other PCs must not remove theirs because of it.</summary>
+    public override bool CanSync => store() is { IsLoaded: true, LoadProblem: null, IsReadOnly: false } && actions() is not null;
 
     protected override bool Remove(Routine mine) => store() is { } routines && routines.Delete(mine.Id);
 

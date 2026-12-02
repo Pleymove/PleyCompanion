@@ -19,7 +19,7 @@ Tout ce qui est écrit dans le dossier est **chiffré sur le PC** avant d’y ar
 | Routines | oui | chaque routine revérifiée par `RoutineValidator` |
 | Réglages | **non** (à cocher) | sans clé API, jeton, adresse de serveur ni réglage propre au PC |
 
-Jamais synchronisés : clés API, jetons, mots de passe, historiques (presse-papiers, dictées, conversations), dessins et vidéos, modèles vocaux, journaux. Les notes et extraits dont le texte ressemble à une clé restent sur le PC, sauf si la case « Inclure les notes et extraits qui ressemblent à une clé ou un mot de passe » est cochée. Les préférences `sync.*` (dossier, nom du PC, choix) ne sont ni sauvegardées ni synchronisées.
+Jamais synchronisés : clés API, jetons, mots de passe, historiques (presse-papiers, dictées, conversations), dessins et vidéos, modèles vocaux, journaux. Les notes et extraits dont le texte ressemble à une clé restent sur le PC (une modification ou une suppression venue d’un autre PC ne les touche pas), sauf si la case « Inclure les notes et extraits qui ressemblent à une clé ou un mot de passe » est cochée. Les préférences `sync.*` (dossier, nom du PC, choix) ne sont ni sauvegardées ni synchronisées.
 
 Les catégories sont celles de « Mes données » (`windows/docs/data-library.md`) : chaque élément arrivant d’un autre PC passe par les méthodes ordinaires de son module, comme s’il était saisi à la main.
 
@@ -40,14 +40,15 @@ Chaque fichier `.pleysync` : `PLEYSYNC`, un octet de version, puis AES-256-GCM (
 
 ## La fusion
 
-Chaque PC tient un registre par élément (`%LOCALAPPDATA%\PleyCompanion\sync\etat.json`) : empreinte de la dernière version (vide une fois supprimé), date, PC qui l’a faite, et version dont elle est partie. Le registre est publié avec les éléments dans le fichier du PC.
+Chaque PC tient un registre par élément (`%LOCALAPPDATA%\PleyCompanion\sync\etat.json`) : empreinte de la dernière version (vide une fois supprimé), date, PC qui l’a faite, version dont elle est partie et jusqu’à 8 versions antérieures (empreintes courtes). Le registre est publié avec les éléments dans le fichier du PC.
 
 - **La version la plus récente gagne** (date, puis identifiant du PC : tous les PC font le même choix).
 - **Deux PC ont changé le même élément** depuis leur dernier accord : la plus récente prend la place, l’autre est gardée à côté, marquée « (copie en conflit) », une seule fois, par le PC qui perd. Les réglages n’ont pas de copie : la plus récente gagne.
+- **Un PC resté éteint** pendant plusieurs modifications, ou une modification suivie d’une suppression, les suit sans copie : la version qu’il garde est reconnue comme ancêtre. Au-delà de 8 versions manquées, une copie est gardée par prudence.
 - **Une modification l’emporte sur une suppression** faite en même temps : l’élément revient partout.
 - **Un PC qui rejoint** un dossier existant : ce qu’il avait déjà compte comme ancien. Les versions du dossier gagnent (une copie est gardée en cas de différence), ses propres éléments sont ajoutés aux autres PC.
 - **Horloges décalées** : un changement est toujours daté après la version qu’il suit, même si l’horloge du PC retarde.
-- **Suppressions en masse retenues** : si au moins 10 éléments et au moins la moitié d’une catégorie disparaissent d’un coup (ou toute une catégorie, à partir de 3), la suppression n’est pas envoyée. La fenêtre propose « Supprimer aussi sur les autres PC » ou « Récupérer depuis les autres PC ». Un module qui n’a pas pu lire ses données (notes en lecture seule, routines pas encore prêtes) n’est pas synchronisé.
+- **Suppressions en masse retenues** : si au moins 10 éléments et au moins la moitié d’une catégorie disparaissent d’un coup (ou toute une catégorie, à partir de 3), la suppression n’est pas envoyée. La fenêtre propose « Supprimer aussi sur les autres PC » ou « Récupérer depuis les autres PC ». Un module qui n’a pas pu lire ses données (notes en lecture seule, routines pas encore prêtes, illisibles, trop volumineuses ou d’une version plus récente) n’est pas synchronisé.
 - Les suppressions sont oubliées après 180 jours : un PC éteint plus longtemps peut faire revenir un élément supprimé.
 
 ## Quand
@@ -56,7 +57,7 @@ Trente secondes après le démarrage, puis toutes les 3 minutes tant que PleyCom
 
 ## Fichiers
 
-- Core : `windows/src/OpenClicky.Core/Sync/**` (chiffrement, registre et fusion, moteur, réglages, commande Alt + Espace) ; tests : `windows/tests/OpenClicky.Core.Tests/Sync/**` (36 tests, dont deux PC simulés sur un même dossier).
+- Core : `windows/src/OpenClicky.Core/Sync/**` (chiffrement, registre et fusion, moteur, réglages, commande Alt + Espace) ; tests : `windows/tests/OpenClicky.Core.Tests/Sync/**` (42 tests, dont deux PC simulés sur un même dossier).
 - Mes données : `ItemCategory<T>` implémente `ISyncableCategory` ; suppression unitaire par catégorie (`Remove`), marque « (copie en conflit) » (`BesideMark`), une note de la corbeille revient au lieu d’être doublée, préfixe `sync.` dans `LocalOnlyPrefixes`.
 - Windows : `windows/src/OpenClicky.Windows/Sync/**` (module, fenêtre, protection DPAPI).
 - Lignes d’intégration (commit séparé) : `AppComposition.cs`, `SettingsCatalog.cs`, `SettingsLayout.cs`, `SettingsPrivacyPage.cs`.

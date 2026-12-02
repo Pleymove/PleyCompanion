@@ -154,6 +154,46 @@ public sealed class SyncMergeTests
     }
 
     [Fact]
+    public void APcThatMissedSeveralChangesFollowsThemWithoutConflict()
+    {
+        // Revue Codex : B kept H1 while A made H2, then H3, then removed the item. None of it is a change made at the same time.
+        var agreed = new LedgerEntry(H1, T0, Me, null);
+        var onA = Ledger(("a", agreed), ("other", new LedgerEntry(H1, T0, Other, null)));
+        var still = new SyncItem("other", H1, "");
+        SyncMerge.Scan(onA, [new SyncItem("a", H2, ""), still], [], Other, T0.AddMinutes(1));
+        SyncMerge.Scan(onA, [new SyncItem("a", H3, ""), still], [], Other, T0.AddMinutes(2));
+        Assert.Equal(SyncDecision.Put, SyncMerge.Decide(agreed, onA["a"], true, supportsCopies: true));
+        SyncMerge.Scan(onA, [still], [], Other, T0.AddMinutes(3));
+        Assert.True(onA["a"].IsDeleted);
+        Assert.Equal(SyncDecision.Remove, SyncMerge.Decide(agreed, onA["a"], false, true));
+
+        // A real change on B, from H1, is still at the same time as A's.
+        var changedOnB = new LedgerEntry(H2, T0.AddMinutes(1), Me, H1);
+        Assert.Equal(SyncDecision.KeepMine, SyncMerge.Decide(changedOnB with { Hash = SyncHash.Of("quatre") }, onA["a"], false, true));
+    }
+
+    [Fact]
+    public void TheVersionsBeforeAreBounded()
+    {
+        var ledger = Ledger(("a", new LedgerEntry(H1, T0, Me, null)));
+        for (var i = 0; i < 20; i++) SyncMerge.Scan(ledger, [new SyncItem("a", SyncHash.Of($"v{i}"), "")], [], Me, T0.AddMinutes(i + 1));
+        Assert.Equal(SyncMerge.MaxEarlier, ledger["a"].Earlier!.Count);
+        Assert.All(ledger["a"].Earlier!, hash => Assert.Equal(SyncMerge.ShortHashLength, hash.Length));
+        // Too far back: treated as a change at the same time (a copy is kept, nothing is lost).
+        Assert.Equal(SyncDecision.PutKeepingCopy, SyncMerge.Decide(new LedgerEntry(H1, T0, Me, null), ledger["a"] with { By = Other }, true, true));
+    }
+
+    [Fact]
+    public void AKeptItemRemembersWhereItComesFrom()
+    {
+        var mine = new LedgerEntry(H2, T0.AddMinutes(1), Me, H1);
+        var removal = new LedgerEntry("", T0.AddMinutes(10), Other, H1);
+        var kept = SyncMerge.Restamp(mine, removal, Me, T0.AddMinutes(5));
+        // A third PC that still holds H1 takes the kept version as a follow-up, without a copy.
+        Assert.Equal(SyncDecision.Put, SyncMerge.Decide(new LedgerEntry(H1, T0, Other, null), kept, true, true));
+    }
+
+    [Fact]
     public void EveryPcOrdersTwoVersionsTheSameWay()
     {
         var a = new LedgerEntry(H1, T0, Me, null);

@@ -31,6 +31,11 @@ public sealed record LedgerEntry(string Hash, DateTimeOffset ChangedAt, string B
     /// <summary>Taken from another PC, but the store here keeps it under another identity: never removed elsewhere because
     /// it is missing here.</summary>
     public bool Ghost { get; init; }
+
+    /// <summary>The versions before <see cref="Base"/>, newest first (short fingerprints, at most
+    /// <see cref="SyncMerge.MaxEarlier"/>; null when none): a PC that missed several changes, or a change then a removal,
+    /// still sees that the version it holds is an ancestor, not a change made at the same time.</summary>
+    public IReadOnlyList<string>? Earlier { get; init; }
 }
 
 /// <summary>What to do with an item another PC published.</summary>
@@ -58,6 +63,12 @@ public static class SyncMerge
 {
     /// <summary>A removal of at least this many items, and at least half of them, waits for the person's go.</summary>
     public const int MassRemovalThreshold = 10;
+
+    /// <summary>How many versions before the one an item was made from are remembered.</summary>
+    public const int MaxEarlier = 8;
+
+    /// <summary>Length of a fingerprint in <see cref="LedgerEntry.Earlier"/> (64 bits are plenty to recognise an ancestor).</summary>
+    public const int ShortHashLength = 16;
 
     /// <summary>Tombstones are forgotten after this long (a PC away longer may bring a removed item back).</summary>
     public static readonly TimeSpan TombstoneLifetime = TimeSpan.FromDays(180);
@@ -94,7 +105,7 @@ public static class SyncMerge
             }
             else if (known.Hash != item.Hash)
             {
-                ledger[item.Key] = new LedgerEntry(item.Hash, After(known, now), thisDevice, known.Hash);
+                ledger[item.Key] = Follow(known, item.Hash, now, thisDevice);
                 changed++;
             }
             else if (known.Ghost)
@@ -108,14 +119,16 @@ public static class SyncMerge
         var gone = live.Where(pair => !present.Contains(pair.Key) && !leftOut.Contains(pair.Key)).Select(pair => pair.Key).ToList();
         var held = new List<string>();
         var massive = gone.Count >= MassRemovalThreshold && gone.Count * 2 >= live.Count;
-        // Everything gone at once (a store that failed to load reads as empty) is held too, however small.
+        // Everything gone at once (a store that failed to load reads as empty) is held too, however small. Under three
+        // items, emptying a category is an ordinary removal (the last snippet deleted); a store that could not be read
+        // is not synchronised at all (ISyncableCategory.CanSync).
         var emptied = items.Count == 0 && leftOut.Count == 0 && gone.Count >= 3;
         if ((massive || emptied) && !allowMassRemoval)
         {
             held.AddRange(gone);
             gone.Clear();
         }
-        foreach (var key in gone) ledger[key] = new LedgerEntry("", After(ledger[key], now), thisDevice, ledger[key].Hash);
+        foreach (var key in gone) ledger[key] = Follow(ledger[key], "", now, thisDevice);
 
         // Old tombstones are forgotten, so the ledger stays bounded.
         foreach (var key in ledger.Where(pair => pair.Value.IsDeleted && now - pair.Value.ChangedAt > TombstoneLifetime).Select(pair => pair.Key).ToList())
@@ -134,8 +147,9 @@ public static class SyncMerge
         if (mine is null) return remote.IsDeleted ? SyncDecision.Adopt : SyncDecision.Put;
         if (mine.Hash == remote.Hash) return IsNewer(remote, mine) ? SyncDecision.Adopt : SyncDecision.None;
         if (!IsNewer(remote, mine)) return SyncDecision.None;
-        // Made from this PC's version: a follow-up. Made from another one while this PC changed it too: at the same time.
-        var concurrent = remote.Base != mine.Hash;
+        // Made from this PC's version, or from a later one (this PC missed some changes): a follow-up. Made from another
+        // one while this PC changed it too: at the same time.
+        var concurrent = !Follows(remote, mine.Hash);
         if (remote.IsDeleted) return concurrent && !mine.IsDeleted ? SyncDecision.KeepMine : SyncDecision.Remove;
         if (concurrent && !mine.IsDeleted && supportsCopies) return SyncDecision.PutKeepingCopy;
         return SyncDecision.Put;
@@ -144,7 +158,30 @@ public static class SyncMerge
     /// <summary>This PC's entry stamped again (kept after a removal elsewhere, or a removal refused here): it is the
     /// newest now, made on top of the removal, so the other PCs take it back.</summary>
     public static LedgerEntry Restamp(LedgerEntry mine, LedgerEntry remote, string thisDevice, DateTimeOffset now) =>
-        new(mine.Hash, After(remote, After(mine, now)), thisDevice, "");
+        new(mine.Hash, After(remote, After(mine, now)), thisDevice, "") { Earlier = Bound(Lineage(mine).Concat(Lineage(remote))) };
+
+    /// <summary>Whether <paramref name="entry"/> was made from the version <paramref name="hash"/>, directly or not.</summary>
+    public static bool Follows(LedgerEntry entry, string hash) =>
+        entry.Base == hash || (entry.Earlier?.Contains(Short(hash), StringComparer.Ordinal) ?? false);
+
+    /// <summary>A new version made on top of <paramref name="previous"/> (empty <paramref name="hash"/>: a removal).</summary>
+    private static LedgerEntry Follow(LedgerEntry previous, string hash, DateTimeOffset now, string thisDevice) =>
+        new(hash, After(previous, now), thisDevice, previous.Hash) { Earlier = Bound(Lineage(previous)) };
+
+    /// <summary>The versions an entry was made from, newest first, short.</summary>
+    private static IEnumerable<string> Lineage(LedgerEntry entry)
+    {
+        if (entry.Base is { } basis) yield return Short(basis);
+        foreach (var earlier in entry.Earlier ?? []) yield return earlier;
+    }
+
+    private static IReadOnlyList<string>? Bound(IEnumerable<string> lineage)
+    {
+        var bounded = lineage.Distinct(StringComparer.Ordinal).Take(MaxEarlier).ToArray();
+        return bounded.Length == 0 ? null : bounded;
+    }
+
+    public static string Short(string hash) => hash.Length > ShortHashLength ? hash[..ShortHashLength] : hash;
 
     /// <summary>A change is always newer than the version it follows, even when this PC's clock is behind the other's.</summary>
     public static DateTimeOffset After(LedgerEntry previous, DateTimeOffset now) =>

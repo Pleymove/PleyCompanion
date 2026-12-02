@@ -186,6 +186,61 @@ public sealed class SyncEngineTests : IDisposable
     }
 
     [Fact]
+    public void ANoteChangedSeveralTimesThenRemovedWhileThePcWasAwayIsRemovedThere()
+    {
+        // Revue Codex : B never touched the note, it must not come back nor be doubled.
+        var note = a.Profile.Notes.Create("Brouillon", "v1");
+        a.Profile.Notes.Create("Courses", "Pain");
+        ConnectBoth();
+        a.Profile.Notes.Edit(note.Id, "Brouillon", "v2");
+        a.Sync();
+        a.Profile.Notes.Edit(note.Id, "Brouillon", "v3");
+        a.Sync();
+        a.Profile.Notes.MoveToBin(note.Id);
+        a.Sync();
+        var report = b.Sync();
+        Assert.Equal(1, report.Removed);
+        Assert.Equal(0, report.Copies);
+        Settle();
+        Assert.Equal(["Courses"], a.NoteTitles());
+        Assert.Equal(["Courses"], b.NoteTitles());
+    }
+
+    [Fact]
+    public void ANoteThatNowLooksLikeAKeyIsNeitherReplacedNorRemovedFromElsewhere()
+    {
+        // Revue Codex : the version kept here (with a key) must survive the other PC's change and removal.
+        var note = a.Profile.Notes.Create("Accès", "à remplir");
+        a.Profile.Notes.Create("Courses", "Pain");
+        ConnectBoth();
+        var secret = $"clé {Profile.AnthropicKey}";
+        Assert.True(a.Profile.Notes.Edit(note.Id, "Accès", secret));
+        a.Sync();
+        Assert.True(b.Profile.Notes.Edit(note.Id, "Accès", "autre texte"));
+        Settle();
+        Assert.Equal(secret, a.Profile.Notes.Find(note.Id)!.Content);
+        Assert.Equal("autre texte", b.Profile.Notes.Find(note.Id)!.Content);
+
+        Assert.True(b.Profile.Notes.MoveToBin(note.Id));
+        Settle();
+        Assert.Equal(secret, a.Profile.Notes.Find(note.Id) is { IsDeleted: false } kept ? kept.Content : null);
+        foreach (var file in Directory.GetFiles(shared, "*", SearchOption.AllDirectories))
+            Assert.DoesNotContain("sk-ant", Encoding.UTF8.GetString(File.ReadAllBytes(file)));
+    }
+
+    [Fact]
+    public void RoutinesThatCouldNotBeReadAreNotSynchronised()
+    {
+        // Revue Codex : a routines file written by a newer version (or unreadable) reads as no routines.
+        var file = Path.Combine(a.Profile.Root, "routines-new.json");
+        File.WriteAllText(file, """{ "version": 99, "routines": [] }""");
+        var tooNew = new RoutineStore(file);
+        Assert.NotNull(tooNew.LoadProblem);
+        Assert.False(new RoutinesDataCategory(() => tooNew, () => a.Profile.Actions, StoreThreads.Inline).CanSync);
+        Assert.True(new RoutinesDataCategory(() => a.Profile.Routines, () => a.Profile.Actions, StoreThreads.Inline).CanSync);
+    }
+
+    [Fact]
     public void ADamagedFileChangesNothing()
     {
         a.Profile.Notes.Create("Courses", "Pain");
