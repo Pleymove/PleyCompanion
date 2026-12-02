@@ -28,11 +28,17 @@ public sealed partial class SystemCommandsLauncherProvider : ILauncherProvider
 
     private readonly ISystemControl control;
     private readonly Action<string>? log;
+    private readonly Func<Action, Task> background;
 
-    public SystemCommandsLauncherProvider(ISystemControl control, Action<string>? log = null)
+    /// <param name="background">
+    /// Runs the commands that can take seconds (emptying the recycle bin, going to sleep) off the UI thread (Task.Run);
+    /// tests pass an inline runner.
+    /// </param>
+    public SystemCommandsLauncherProvider(ISystemControl control, Action<string>? log = null, Func<Action, Task>? background = null)
     {
         this.control = control;
         this.log = log;
+        this.background = background ?? (work => Task.Run(work));
     }
 
     public string Id => ProviderId;
@@ -171,11 +177,11 @@ public sealed partial class SystemCommandsLauncherProvider : ILauncherProvider
             switch (command.Kind)
             {
                 case SystemCommandKind.LockSession: Check(control.LockSession(), command); break;
-                case SystemCommandKind.Sleep: Check(control.Sleep(), command); break;
+                case SystemCommandKind.Sleep: InBackground(command, control.Sleep); break;
                 case SystemCommandKind.SignOut: Check(control.SignOut(), command); break;
                 case SystemCommandKind.Restart: Check(control.Restart(), command); break;
                 case SystemCommandKind.ShutDown: Check(control.ShutDown(), command); break;
-                case SystemCommandKind.EmptyRecycleBin: Check(control.EmptyRecycleBin(), command); break;
+                case SystemCommandKind.EmptyRecycleBin: InBackground(command, control.EmptyRecycleBin); break;
                 case SystemCommandKind.TaskManager: Check(control.OpenTaskManager(), command); break;
                 case SystemCommandKind.SettingsPage when command.SettingsAddress is { } address:
                     Check(control.OpenSettingsPage(address), command);
@@ -218,6 +224,19 @@ public sealed partial class SystemCommandsLauncherProvider : ILauncherProvider
         var size = Math.Abs(step);
         var snapped = step > 0 ? (current / size + 1) * size : (int)Math.Ceiling(current / (double)size - 1) * size;
         return Math.Clamp(snapped, 0, 100);
+    }
+
+    /// <summary>
+    /// A command that may take seconds (a full recycle bin, sleep returns only on wake-up) runs on a worker, so the
+    /// launcher and the companion stay responsive; a failure is logged (Revue Codex, PR #49).
+    /// </summary>
+    private void InBackground(SystemCommand command, Func<bool> work)
+    {
+        background(() =>
+        {
+            try { Check(work(), command); }
+            catch (Exception error) { log?.Invoke($"system command {command.Id} failed: {error.GetType().Name}: {error.Message}"); }
+        });
     }
 
     private void Check(bool done, SystemCommand command)

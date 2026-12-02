@@ -4,7 +4,9 @@
 //
 // Window rows are IsPrivate: their titles (a document name, a mail subject) never reach launcher.json. The layout
 // commands have stable ids (« windows:cmd:left-half ») so they can be favourites, aliases or global shortcuts.
-// Search runs on the launcher's thread at each keystroke: the window list is read at most once a second.
+// Search runs on the launcher's thread at each keystroke, so it never reads the window list itself: the list (and each
+// application's name, read from its executable) is read on a worker when the launcher opens (Prepare) and again at most
+// once a second while the person types; Search uses the last list read (Revue Codex, PR #49).
 
 using System.Globalization;
 using OpenClicky.Core.Launcher;
@@ -67,15 +69,24 @@ public sealed class WindowsLauncherProvider : ILauncherProvider
     private readonly IWindowManager windows;
     private readonly Func<DateTimeOffset> now;
     private readonly Action<string>? log;
-    private IReadOnlyList<SwitchableWindow> snapshot = [];
+    private readonly Func<Action, Task> background;
+    private readonly object gate = new();
+    private volatile IReadOnlyList<SwitchableWindow> snapshot = [];
     private DateTimeOffset? snapshotTakenAt;
+    private bool refreshing;
 
-    public WindowsLauncherProvider(IWindowManager windows, Func<DateTimeOffset>? now = null, Action<string>? log = null)
+    /// <param name="background">Runs a read of the window list off the UI thread (Task.Run); tests pass an inline runner.</param>
+    public WindowsLauncherProvider(IWindowManager windows, Func<DateTimeOffset>? now = null, Action<string>? log = null,
+        Func<Action, Task>? background = null)
     {
         this.windows = windows;
         this.now = now ?? (() => DateTimeOffset.UtcNow);
         this.log = log;
+        this.background = background ?? (work => Task.Run(work));
     }
+
+    /// <summary>The launcher is opening: read the window list on a worker, so it is ready when « fen » is typed.</summary>
+    public void Prepare() => Snapshot();
 
     public string Id => ProviderId;
 
@@ -132,10 +143,33 @@ public sealed class WindowsLauncherProvider : ILauncherProvider
         return rows;
     }
 
+    /// <summary>The last list read. When it is older than <see cref="SnapshotLifetime"/>, a new read starts on a worker.</summary>
     private IReadOnlyList<SwitchableWindow> Snapshot()
     {
         var at = now();
-        if (snapshotTakenAt is { } taken && at - taken < SnapshotLifetime && at >= taken) return snapshot;
+        lock (gate)
+        {
+            var fresh = snapshotTakenAt is { } taken && at - taken < SnapshotLifetime && at >= taken;
+            if (fresh || refreshing) return snapshot;
+            refreshing = true;
+            snapshotTakenAt = at;
+        }
+        try
+        {
+            background(Refresh).ContinueWith(task =>
+                log?.Invoke($"windows provider: listing failed: {task.Exception?.GetBaseException().GetType().Name}"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+        catch (Exception error)
+        {
+            log?.Invoke($"windows provider: could not start listing: {error.GetType().Name}: {error.Message}");
+            lock (gate) refreshing = false;
+        }
+        return snapshot;
+    }
+
+    private void Refresh()
+    {
         try
         {
             snapshot = windows.SwitchableWindows() ?? [];
@@ -145,8 +179,10 @@ public sealed class WindowsLauncherProvider : ILauncherProvider
             log?.Invoke($"windows provider: listing failed: {error.GetType().Name}: {error.Message}");
             snapshot = [];
         }
-        snapshotTakenAt = at;
-        return snapshot;
+        finally
+        {
+            lock (gate) refreshing = false;
+        }
     }
 
     private static int WindowScore(SwitchableWindow window, string term) =>

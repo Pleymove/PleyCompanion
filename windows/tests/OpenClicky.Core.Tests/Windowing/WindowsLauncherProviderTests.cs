@@ -39,8 +39,33 @@ public sealed class WindowsLauncherProviderTests
         windows.Open.Add(Window(0x40, "Boîte de réception - Outlook", "Outlook"));
         var time = new DateTimeOffset(2026, 12, 2, 8, 0, 0, TimeSpan.Zero);
         Func<DateTimeOffset> clock = () => time;
-        var provider = new WindowsLauncherProvider(windows, clock);
+        var provider = new WindowsLauncherProvider(windows, clock, background: Inline);
         return (provider, windows, clock, step => time += step);
+    }
+
+    /// <summary>Runs the window-list read at once, so tests see its result in the same call.</summary>
+    private static Task Inline(Action work)
+    {
+        work();
+        return Task.CompletedTask;
+    }
+
+    [Fact]
+    public void SearchNeverReadsTheWindowListOnTheCallingThread()
+    {
+        var windows = new FakeWindows();
+        windows.Open.Add(Window(0x10, "Rapport.docx - Word", "Microsoft Word"));
+        var queued = new List<Action>();
+        var provider = new WindowsLauncherProvider(windows, background: work => { queued.Add(work); return Task.CompletedTask; });
+
+        provider.Prepare();
+        Assert.Equal(0, windows.Listings);
+        Assert.Empty(provider.Search(new LauncherQuery("fen")));
+        Assert.Single(queued); // one read at a time
+
+        queued[0]();
+        Assert.Equal(1, windows.Listings);
+        Assert.Single(provider.Search(new LauncherQuery("fen")));
     }
 
     private static List<LauncherItem> Search(WindowsLauncherProvider provider, string text) =>
@@ -253,7 +278,7 @@ public sealed class WindowsLauncherProviderTests
     {
         var windows = new FakeWindows { Fail = true };
         var logged = new List<string>();
-        var provider = new WindowsLauncherProvider(windows, log: logged.Add);
+        var provider = new WindowsLauncherProvider(windows, log: logged.Add, background: Inline);
         Assert.Empty(provider.Search(new LauncherQuery("fen")));
         Assert.Empty(WindowRows(provider.Search(new LauncherQuery("code"))));
         Assert.Single(logged);

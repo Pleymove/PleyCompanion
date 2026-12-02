@@ -216,6 +216,12 @@ public interface ILauncherProvider
     /// and keeps only a row with the same id and the same title.
     /// </summary>
     LauncherItem? Find(string id) => null;
+
+    /// <summary>
+    /// The launcher is opening (on the UI thread, before the first search): start reading what Search will need on a
+    /// worker (the open windows), and return at once. Never block here.
+    /// </summary>
+    void Prepare() { }
 }
 
 /// <summary>The launcher's providers, asked in order. A failing provider is logged and skipped.</summary>
@@ -258,6 +264,16 @@ public sealed class LauncherProviderRegistry
 
     /// <summary>The slow provider registered under this id, or null (LauncherFilters).</summary>
     public IAsyncLauncherProvider? AsyncProvider(string id) => asyncProviders.FirstOrDefault(p => p.Id == id);
+
+    /// <summary>Tells every quick provider that the launcher is opening (<see cref="ILauncherProvider.Prepare"/>); failures are logged.</summary>
+    public void Prepare(Action<string>? log = null)
+    {
+        foreach (var provider in providers)
+        {
+            try { provider.Prepare(); }
+            catch (Exception error) { log?.Invoke($"launcher provider {provider.Id} failed to prepare: {error.GetType().Name}: {error.Message}"); }
+        }
+    }
 
     /// <summary>The first quick provider that claims this query as its own keyword, or null.</summary>
     public ILauncherProvider? Claimant(LauncherQuery query, Action<string>? log = null)

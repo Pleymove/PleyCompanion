@@ -103,6 +103,26 @@ public sealed class SystemCommandsLauncherTests
         Assert.Equal(["lock", "settings ms-settings:network-status", "folder Documents", "task-manager"], control.Calls);
     }
 
+    [Fact]
+    public void SlowCommandsRunOffTheCallingThread()
+    {
+        var queued = new List<Action>();
+        var slow = new SystemCommandsLauncherProvider(control, background: work => { queued.Add(work); return Task.CompletedTask; });
+        slow.Find("system:empty-recycle-bin")!.Primary.Run(Invocation);
+        slow.Find("system:sleep")!.Primary.Run(Invocation);
+        Assert.Empty(control.Calls);
+        Assert.Equal(2, queued.Count);
+        foreach (var work in queued) work();
+        Assert.Equal(["empty-bin", "sleep"], control.Calls);
+
+        // A failure on the worker is logged, never thrown into the pool.
+        var logged = new List<string>();
+        control.Throw = true;
+        var failing = new SystemCommandsLauncherProvider(control, logged.Add, work => { work(); return Task.CompletedTask; });
+        failing.Find("system:empty-recycle-bin")!.Primary.Run(Invocation);
+        Assert.Single(logged);
+    }
+
     [Theory]
     [InlineData("vol 40", 40)]
     [InlineData("volume 100", 100)]

@@ -412,6 +412,8 @@ public partial class LauncherWindow : Window
         filesOnly = false;
         filter = LauncherFilters.All;
         notice = null;
+        // Providers start their own off-thread reads (the open windows) before the first search.
+        providers.Prepare(AppLog.Write);
         ResetOverlays();
         Query.Clear();
         // Prepare the new query before Show performs its synchronous first layout. Otherwise
