@@ -43,6 +43,9 @@ public sealed class SettingsDataCategory : ItemCategory<SettingsDataCategory.Set
         "realtimeProvider", "localVoiceKeepReady", "localVoiceProgressive", "dictationKeepReady", "handsFreeInterrupt", "kokoroSpeaker",
         "geminiVoice", "voiceSeconds", "drawingSource", "drawingModel", "drawingDetail", "drawingInstructions", "drawingScriptFont",
         "markerShortcut", "pieceMaker", "pieceMakerModel", "emailApp", "useClaudeCodePlan", "useCodexPlan",
+        // 0.14 (assistant vocal avancé): whether conversations are kept, and for how long. Restored only once this
+        // version of the app knows the field (CanSetShellField).
+        "conversationHistory", "conversationRetentionDays",
     };
 
     /// <summary>Preferences that describe this PC or its history, not the person's choices: never exported nor restored.</summary>
