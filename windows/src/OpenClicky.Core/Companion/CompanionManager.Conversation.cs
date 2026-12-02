@@ -91,6 +91,7 @@ public sealed partial class CompanionManager
     /// <summary>« Nouvelle conversation »: the assistant forgets the exchanges so far; a saved conversation stays saved.</summary>
     public void StartNewConversation(bool announce = true)
     {
+        StopAnswerForConversationSwitch();
         conversationHistory.Clear();
         lastAskQuestion = null;
         currentConversationId = ConversationStore.NewId();
@@ -99,11 +100,26 @@ public sealed partial class CompanionManager
         ConversationChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Revue Codex: an answer still being written or spoken belongs to the conversation it was asked in. It is
+    /// abandoned before switching, so it never lands in the new one, and the state goes back to idle (a cancelled
+    /// answer skips its own reset, as for the island's stop button), or hands-free would wait for it forever.
+    /// </summary>
+    private void StopAnswerForConversationSwitch()
+    {
+        InterruptCurrentAnswer(includingAgentWork: false);
+        if (VoiceState is CompanionVoiceState.Processing or CompanionVoiceState.Responding)
+        {
+            VoiceState = CompanionVoiceState.Idle;
+            Overlay.ScheduleTransientHideIfNeeded();
+        }
+    }
+
     /// <summary>Resumes a saved conversation: its last exchanges become what the assistant remembers.</summary>
     public bool ResumeConversation(string id)
     {
         if (conversationStore?.Get(id) is not { } conversation) return false;
-        InterruptCurrentAnswer(includingAgentWork: false);
+        StopAnswerForConversationSwitch();
         conversationHistory.Clear();
         foreach (var exchange in conversation.Exchanges.TakeLast(Answers.AskLanePrompts.MaximumRememberedExchanges))
             conversationHistory.Add((exchange.Question, exchange.Answer));

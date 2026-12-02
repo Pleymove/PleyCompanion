@@ -236,7 +236,9 @@ public sealed partial class CompanionManager
         var cursorCapture = CursorCapture(screenCaptures);
         // A question a picture answers is answered by drawing on the screen while speaking (CompanionManager.DrawStage).
         // Drawn on the screen with the mark, so the drawing can point at it.
+        // Revue Codex: a drawn answer is always spoken, so « réponds par écrit » keeps the written lane below.
         if (!isGuidedStepContinuation && screenWithheld is null
+            && Conversations.AnswerModeChoice.Speaks(Conversations.AnswerModeChoice.Current())
             && await TryDrawingAnswerAsync(transcript, markedCapture ?? cursorCapture, conversationHistory.ToList(), cancellationToken,
                 markCloseUp, markedAreaLine))
         {

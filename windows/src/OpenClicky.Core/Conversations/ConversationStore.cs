@@ -107,6 +107,9 @@ public sealed class ConversationStore
     private readonly IConversationStorage storage;
     private readonly Func<DateTimeOffset> now;
     private readonly object gate = new();
+    // Every read, write and deletion of the file, in order: a save cannot write an older history after another save or
+    // after « Tout effacer ». Always taken before `gate`, never inside it.
+    private readonly object storageGate = new();
     private List<Conversation> conversations = [];
     private long version;
     private long savedVersion;
@@ -139,6 +142,12 @@ public sealed class ConversationStore
     /// <summary>Reads the file. Call once, off the UI thread.</summary>
     public void Load()
     {
+        lock (storageGate) LoadUnderStorageGate();
+        Changed?.Invoke();
+    }
+
+    private void LoadUnderStorageGate()
+    {
         string? text;
         try { text = storage.Read(); }
         catch (Exception)
@@ -168,7 +177,6 @@ public sealed class ConversationStore
                 Problem = setAside ? ConversationStoreProblem.Unreadable : ConversationStoreProblem.UnreadableNotSetAside;
             }
         }
-        Changed?.Invoke();
     }
 
     /// <summary>A new, empty conversation id (nothing is saved until its first exchange).</summary>
@@ -217,15 +225,22 @@ public sealed class ConversationStore
     /// <summary>Forgets every conversation; the file goes too.</summary>
     public void DeleteAll()
     {
-        lock (gate)
+        lock (storageGate)
         {
-            conversations = [];
-            version++;
-        }
-        if (CanWrite)
-        {
-            try { storage.Delete(); } catch (Exception) { }
-            lock (gate) savedVersion = version;
+            lock (gate)
+            {
+                conversations = [];
+                version++;
+            }
+            if (CanWrite)
+            {
+                try
+                {
+                    storage.Delete();
+                    lock (gate) savedVersion = version;
+                }
+                catch (Exception) { }
+            }
         }
         Changed?.Invoke();
     }
@@ -247,21 +262,24 @@ public sealed class ConversationStore
     /// <summary>Writes the history when it changed since the last save. Call off the UI thread.</summary>
     public bool Save()
     {
-        string text;
-        long savingVersion;
-        lock (gate)
+        lock (storageGate)
         {
-            if (!CanWrite || version == savedVersion) return false;
-            savingVersion = version;
-            text = JsonSerializer.Serialize(new StoredFile { Format = FormatName, Version = FormatVersion, Conversations = conversations.ToList() }, JsonOptions);
+            string text;
+            long savingVersion;
+            lock (gate)
+            {
+                if (!CanWrite || version == savedVersion) return false;
+                savingVersion = version;
+                text = JsonSerializer.Serialize(new StoredFile { Format = FormatName, Version = FormatVersion, Conversations = conversations.ToList() }, JsonOptions);
+            }
+            storage.Write(text);
+            lock (gate)
+            {
+                if (savedVersion < savingVersion) savedVersion = savingVersion;
+                if (Problem == ConversationStoreProblem.Unreadable) Problem = ConversationStoreProblem.None;
+            }
+            return true;
         }
-        storage.Write(text);
-        lock (gate)
-        {
-            if (savedVersion < savingVersion) savedVersion = savingVersion;
-            if (Problem == ConversationStoreProblem.Unreadable) Problem = ConversationStoreProblem.None;
-        }
-        return true;
     }
 
     public bool HasUnsavedChanges

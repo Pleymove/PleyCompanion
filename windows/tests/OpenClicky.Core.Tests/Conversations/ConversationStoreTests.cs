@@ -141,4 +141,57 @@ public class ConversationStoreTests
         store.Delete("a");
         Assert.Equal(2, changes);
     }
+
+    // Revue Codex : a save that is writing an older history cannot bring it back after « Tout effacer ».
+    [Fact]
+    public async Task DeleteAllWaitsForASaveInProgressAndWins()
+    {
+        var storage = new BlockingStorage();
+        var store = new ConversationStore(storage, () => Start);
+        store.Append("a1", "Une question", "Une réponse");
+        var saving = Task.Run(store.Save);
+        Assert.True(storage.WriteStarted.Wait(TimeSpan.FromSeconds(5)));
+        var deleting = Task.Run(store.DeleteAll);
+        Assert.False(deleting.Wait(TimeSpan.FromMilliseconds(200)));
+        storage.ReleaseWrite.Set();
+        Assert.True(await saving);
+        await deleting;
+        Assert.Null(storage.Text);
+        Assert.Empty(store.Conversations);
+        Assert.False(store.HasUnsavedChanges);
+        Assert.False(store.Save());
+    }
+
+    [Fact]
+    public async Task TwoSavesWriteInTheOrderOfTheirSnapshots()
+    {
+        var storage = new BlockingStorage();
+        var store = new ConversationStore(storage, () => Start);
+        store.Append("a1", "Première", "Réponse 1");
+        var first = Task.Run(store.Save);
+        Assert.True(storage.WriteStarted.Wait(TimeSpan.FromSeconds(5)));
+        store.Append("a1", "Deuxième", "Réponse 2");
+        var second = Task.Run(store.Save);
+        Assert.False(second.Wait(TimeSpan.FromMilliseconds(200)));
+        storage.ReleaseWrite.Set();
+        await Task.WhenAll(first, second);
+        Assert.Contains("Deuxième", storage.Text);
+        Assert.False(store.HasUnsavedChanges);
+    }
+
+    private sealed class BlockingStorage : IConversationStorage
+    {
+        public ManualResetEventSlim WriteStarted { get; } = new();
+        public ManualResetEventSlim ReleaseWrite { get; } = new();
+        public string? Text { get; private set; }
+        public string? Read() => Text;
+        public void Write(string text)
+        {
+            WriteStarted.Set();
+            ReleaseWrite.Wait(TimeSpan.FromSeconds(10));
+            Text = text;
+        }
+        public bool SetAside() { Text = null; return true; }
+        public void Delete() => Text = null;
+    }
 }

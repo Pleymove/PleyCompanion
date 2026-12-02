@@ -157,7 +157,8 @@ public sealed partial class CompanionManager
         LastTranscript = trimmedText;
         AppLog.Write($"ask: typed request ({trimmedText.Length} chars)");
 
-        if (!UsesRealtimeVoice)
+        // Revue Codex: the fast voice always answers aloud; a typed question asked for in writing takes the ask lane.
+        if (!UsesRealtimeVoice || !Conversations.AnswerModeChoice.Speaks(Conversations.AnswerModeChoice.Current()))
         {
             SendTranscriptToClaudeWithScreenshot(trimmedText);
             return;
