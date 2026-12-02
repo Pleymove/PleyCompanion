@@ -63,7 +63,7 @@ public static partial class MemoryVoiceCommands
     }
 
     /// <summary>« je préfère le thé » stays as said, with a capital and a full stop, so it reads well in the list.</summary>
-    private static string FirstPerson(string text)
+    public static string FirstPerson(string text)
     {
         var clean = MemoryText.Clean(text);
         if (clean.Length == 0) return clean;
