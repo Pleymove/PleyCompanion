@@ -115,6 +115,10 @@ public static class DrawStageFrench
         if (AsksToDoSomething(text)) return false;
         // A drawing named: "fais un schéma du cycle de l'eau", "un diagramme des saisons".
         if (ContainsAny(text, AskedForADrawing)) return true;
+        // An animation asked for: "fais-moi une animation du système solaire", "anime le fonctionnement d'un piston". Not one
+        // in their slides or their work ("ajoute une animation à ma diapo").
+        if (ContainsAny(text, AskedForAnAnimation) && !ContainsAny(text, AboutTheirWork) && !ContainsAny(text, Theirs)
+            && !ContainsAny(text, InTheirSlides)) return true;
         // Their own work and trouble ("pourquoi mon code plante", "explique cette erreur"): words answer those.
         if (ContainsAny(text, AboutTheirWork)) return false;
         // "Explique-moi comment…", "apprends-moi…", "explique la photosynthèse".
@@ -143,6 +147,21 @@ public static class DrawStageFrench
     private static readonly string[] AskedForADrawing =
     [
         " un dessin ", " schema ", " schemas ", " croquis ", " diagramme ", " ecorche ",
+    ];
+
+    /// <summary>An animation asked for outright (the drawing stage animates its drawings and 3D models).</summary>
+    private static readonly string[] AskedForAnAnimation =
+    [
+        " animation ", " animations ", " anime moi ", " animez moi ", " anime le ", " anime la ", " anime les ", " anime l ", " anime un ",
+        " anime une ", " animer ", " schema anime ", " dessin anime du ", " dessin anime de ", " simulation ", " simule ", " simuler ",
+        " modele 3d ", " en 3d ", " en mouvement ",
+    ];
+
+    /// <summary>Animations in their own slides or documents: steps on the PC, not a drawing.</summary>
+    private static readonly string[] InTheirSlides =
+    [
+        " powerpoint ", " diapo ", " diapos ", " diapositive ", " diapositives ", " diaporama ", " slide ", " slides ", " keynote ",
+        " canva ", " gif ", " css ", " transition ", " transitions ",
     ];
 
     private static readonly string[] AboutTheirWork =

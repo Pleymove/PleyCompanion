@@ -269,16 +269,22 @@ public sealed partial class CompanionManager
         var offersQuickActions = AskLanePrompts.OffersQuickActionsToAskLane(agentLaneRuns, claudeRoute.AnsweringSource);
         // The Teacher's board tools only while the drawing stage is off: with it on, drawings are the stage's.
         var teacherIsOn = TeacherPlugin.IsEnabled && !DrawingStageIsOn;
+        // With the stage on, a question the word lists missed can still be drawn: the model hands it to the stage
+        // (draw_on_screen) instead of writing a web page in a written answer (correctif P1 de la bêta 7).
+        var drawingCapture = markedCapture ?? cursorCapture;
+        var stageCanDraw = !isGuidedStepContinuation && screenWithheld is null && drawingCapture is not null && DrawingStageIsOn;
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> askTools =
         [
             .. AskLanePrompts.AskTools(offersQuickActions, writingTarget is not null, DesktopAction.AnthropicToolDefinitions()),
             // Windows only: with no fast voice (a free account), "click the first link" is answered here.
             .. offersQuickActions ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
+            .. stageCanDraw ? [DrawingRequestGuard.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. WrittenAnswerToolDefinitions(),
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
-            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines());
+            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines()
+                + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
@@ -329,15 +335,46 @@ public sealed partial class CompanionManager
             return;
         }
 
+        // A drawing, an animation or a 3D model is drawn on the screen by the stage, never shown as a web page's code in a
+        // written answer: the model asked for the stage (draw_on_screen), or wrote a web page the person did not ask for.
+        var calledDrawTool = toolCalls.Any(call => call.Name == DrawingRequestGuard.DrawToolName);
+        var writtenMarkdown = toolCalls.Where(call => call.Name == WrittenAnswer.ToolName)
+            .Select(call => WrittenAnswer.FromArguments(call.Arguments)?.Markdown).FirstOrDefault(markdown => markdown is not null);
+        if (DrawingRequestGuard.ShouldDrawInstead(stageCanDraw, calledDrawTool, transcript, writtenMarkdown, fullResponseText))
+        {
+            AppLog.Write($"ask: {(calledDrawTool ? "the model asked for the drawing stage" : "the answer was a web page")}; the stage draws it instead");
+            answerSpeaker.Cancel();
+            playbackCancellation.Cancel();
+            if (await TryDrawingAnswerAsync(transcript, drawingCapture, conversationHistory.ToList(), cancellationToken, markCloseUp, markedAreaLine, asked: true))
+                return;
+            cancellationToken.ThrowIfCancellationRequested();
+            // What was said before the hand-off, without a web page's code; otherwise a short sentence.
+            var said = PointTagParser.ParsePointingCoordinates(UnsureMarker.RemovingMarkers(GuidedStepMarker.RemovingMarkers(fullResponseText))).SpokenText.Trim();
+            AppLog.Write("ask: the stage could not draw it; answering in words");
+            Overlay.DismissCursorCaption();
+            LastQuestionFailed = said.Length == 0 || DrawingRequestGuard.LooksLikeWebPage(said);
+            SpeakWithSystemVoice(LastQuestionFailed ? DrawingRequestGuard.StageFailedSentence(ReplyLanguage.CurrentCode) : said);
+            if (!LastQuestionFailed) RememberExchange(transcript, said);
+            return;
+        }
+
         var toolOutcomes = new List<string>();
         WrittenAnswer? writtenAnswer = null;
         foreach (var call in toolCalls.Take(2))
         {
             if (cancellationToken.IsCancellationRequested) break;
+            if (call.Name == DrawingRequestGuard.DrawToolName) continue;
             // The answer to read: shown once the reply is complete, beside the short spoken summary.
             if (call.Name == WrittenAnswer.ToolName)
             {
-                writtenAnswer ??= WrittenAnswer.FromArguments(call.Arguments);
+                var written = WrittenAnswer.FromArguments(call.Arguments);
+                // A web page of a drawing nobody asked to see as code is never shown as raw HTML.
+                if (written is not null && !DrawingRequestGuard.MayShowWritten(transcript, written.Markdown))
+                {
+                    AppLog.Write("ask: a written answer that was a web page was not shown");
+                    continue;
+                }
+                writtenAnswer ??= written;
                 continue;
             }
             // The drawing is the answer's picture, not something to say: nothing is added to the spoken reply.
