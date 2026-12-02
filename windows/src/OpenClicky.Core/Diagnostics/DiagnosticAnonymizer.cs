@@ -191,10 +191,12 @@ public static class DiagnosticAnonymizer
         if (string.IsNullOrEmpty(text)) return true;
         try
         {
+            // Placeholders become "<>": a user called "chemin" is not found in "<chemin>", and "Bearer <secret>" does
+            // not turn into "Bearer" followed by the next word.
             var stripped = text;
             foreach (var placeholder in Placeholders)
             {
-                stripped = stripped.Replace(placeholder, " ", StringComparison.Ordinal);
+                stripped = stripped.Replace(placeholder, "<>", StringComparison.Ordinal);
             }
 
             var patterns = PatternsFor(context);
