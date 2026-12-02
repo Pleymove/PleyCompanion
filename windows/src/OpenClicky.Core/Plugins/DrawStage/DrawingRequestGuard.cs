@@ -9,7 +9,7 @@
 //  « visuel » offert au modèle était la fenêtre de réponse écrite : il y écrivait une page HTML d'animation, affichée
 //  comme du code brut. Ce fichier rassemble les règles pures qui l'empêchent :
 //
-//  - la voie des questions propose au modèle l'outil draw_on_screen quand la scène de dessin est active : l'appeler
+//  - la voie des questions propose au modèle l'outil draw_on_stage (distinct de l’outil draw_on_screen du tableau du Teacher) quand la scène de dessin est active : l'appeler
 //    confie la question à la scène (le dessin se trace et s'anime pendant que la voix l'explique) ;
 //  - une réponse écrite qui n'est qu'une page web de dessin ou d'animation (HTML, SVG, canvas, script), alors que la
 //    personne n'a pas demandé de code, n'est jamais affichée : la scène dessine la question à la place ;
@@ -29,7 +29,7 @@ namespace OpenClicky.Core.Plugins.DrawStage;
 public static partial class DrawingRequestGuard
 {
     /// <summary>L'outil que la voie des questions propose au modèle quand la scène de dessin est active.</summary>
-    public const string DrawToolName = "draw_on_screen";
+    public const string DrawToolName = "draw_on_stage";
 
     public static JsonObject AnthropicToolDefinition() => new()
     {

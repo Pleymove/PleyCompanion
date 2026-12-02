@@ -144,6 +144,14 @@ public partial class DrawingAnswerTests
     }
 
     [Fact]
+    public void TheStagesToolIsNotTheTeachersOwn()
+    {
+        // Revue Codex : the Teacher's board keeps its own draw tool (offered while the stage is off); the ask lane must never
+        // take a call to it for the stage's.
+        Assert.DoesNotContain(DrawingRequestGuard.DrawToolName, OpenClicky.Core.Plugins.Teacher.TeacherPlugin.ToolNames);
+    }
+
+    [Fact]
     public void AWebPageInTheWrittenAnswerIsDrawnInstead()
     {
         const string question = "Explique-moi le fonctionnement d’un moteur électrique avec une animation.";
