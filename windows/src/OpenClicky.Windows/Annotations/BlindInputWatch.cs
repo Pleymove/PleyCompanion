@@ -4,7 +4,10 @@
 // distance, un canevas) ne peut pas être suivie : son contenu peut défiler sans que rien ne le dise. Plutôt que de laisser
 // un tracé au mauvais endroit, une entrée qui peut avoir changé ce contenu (molette, clic, touche de navigation) dans cette
 // fenêtre masque ses tracés. Rien n'est lu du contenu ni des touches au-delà de « une touche de navigation » : seulement la
-// fenêtre visée. Les crochets n'existent que tant qu'une telle ancre est suivie.
+// fenêtre visée et l'heure de l'entrée. Les crochets n'existent que tant qu'une telle ancre est suivie.
+//
+// Avec l'option B (empreinte du contenu, désactivée par défaut), l'heure de la dernière entrée sert à relire la zone une
+// seule fois quand l'entrée est finie (BlindContentCheck, dans Core).
 
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
@@ -21,7 +24,7 @@ internal sealed class BlindInputWatch : IDisposable
 
     private readonly object gate = new();
     private readonly ConcurrentDictionary<IntPtr, int> watched = new();
-    private readonly ConcurrentDictionary<IntPtr, bool> touched = new();
+    private readonly ConcurrentDictionary<IntPtr, DateTimeOffset> touched = new();
     private MessageLoopThread? hookThread;
     private LowLevelKeyboardProc? mouseProcedure, keyboardProcedure;
     private nint mouseHook, keyboardHook;
@@ -56,13 +59,17 @@ internal sealed class BlindInputWatch : IDisposable
     /// <summary>Whether the window got an input that may have changed its content since it was first watched.</summary>
     public bool WasTouched(IntPtr root) => touched.ContainsKey(root);
 
+    /// <summary>When the window last got such an input, or null.</summary>
+    public DateTimeOffset? LastInput(IntPtr root) => touched.TryGetValue(root, out var at) ? at : null;
+
     private nint OnMouse(int code, nint message, nint data)
     {
         if (code >= 0 && (message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL || message == WM_LBUTTONDOWN))
         {
             var point = Marshal.PtrToStructure<POINT>(data);
             // The hook must return at once: the window lookup goes to the thread pool.
-            ThreadPool.QueueUserWorkItem(_ => Mark(GetAncestor(WindowFromPoint(point), GA_ROOT)));
+            var at = DateTimeOffset.UtcNow;
+            ThreadPool.QueueUserWorkItem(_ => Mark(GetAncestor(WindowFromPoint(point), GA_ROOT), at));
         }
         return CallNextHookEx(0, code, message, data);
     }
@@ -73,14 +80,18 @@ internal sealed class BlindInputWatch : IDisposable
         {
             var key = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data).vkCode;
             // Space, Page Up/Down, End, Home, arrows: the keys that scroll or move through a page.
-            if (key is >= 0x20 and <= 0x28) ThreadPool.QueueUserWorkItem(_ => Mark(GetAncestor(GetForegroundWindow(), GA_ROOT)));
+            if (key is >= 0x20 and <= 0x28)
+            {
+                var at = DateTimeOffset.UtcNow;
+                ThreadPool.QueueUserWorkItem(_ => Mark(GetAncestor(GetForegroundWindow(), GA_ROOT), at));
+            }
         }
         return CallNextHookEx(0, code, message, data);
     }
 
-    private void Mark(IntPtr root)
+    private void Mark(IntPtr root, DateTimeOffset at)
     {
-        if (root != IntPtr.Zero && watched.ContainsKey(root)) touched[root] = true;
+        if (root != IntPtr.Zero && watched.ContainsKey(root)) touched.AddOrUpdate(root, at, (_, before) => at > before ? at : before);
     }
 
     private void Stop()

@@ -102,7 +102,8 @@ internal static class AnnotationFollowProbe
         app.Startup += async (_, _) =>
         {
             using var screens = new Screens();
-            using var tracker = new UiaAnchorTracker(allowOwnProcess: true);
+            var fingerprintsOn = false;
+            using var tracker = new UiaAnchorTracker(allowOwnProcess: true, fingerprints: () => fingerprintsOn);
             var primary = screens.Primary() ?? screens.All().First();
             var frame = primary.Bounds;
             var scale = primary.Scale;
@@ -253,19 +254,7 @@ internal static class AnnotationFollowProbe
                 // ---------------------------------------------------------------- 1b. a window with nothing to follow
                 // Only painted shapes, no UI Automation element and no scrolling area under the anchor: the marks follow the
                 // window as a whole, and any input that may change its content (here the wheel) hides them for good.
-                var canvas = new Canvas { Background = new SolidColorBrush(Color.FromRgb(0x24, 0x22, 0x2E)) };
-                for (var index = 0; index < 6; index++)
-                {
-                    var shape = new Shapes.Rectangle { Width = 90, Height = 40, Fill = new SolidColorBrush(Color.FromRgb(0x5B, 0x3F, 0xD0)), RadiusX = 6, RadiusY = 6 };
-                    Canvas.SetLeft(shape, 30 + index % 3 * 120);
-                    Canvas.SetTop(shape, 40 + index / 3 * 90);
-                    canvas.Children.Add(shape);
-                }
-                var painted = new Window
-                {
-                    Title = "Fenêtre sans éléments", WindowStartupLocation = WindowStartupLocation.Manual,
-                    Left = primary.WorkAreaInDips.X + 80, Top = primary.WorkAreaInDips.Y + 80, Width = 440, Height = 320, Content = canvas,
-                };
+                var (painted, canvas) = PaintedWindow(primary);
                 painted.Show();
                 painted.Activate();
                 await Task.Delay(800);
@@ -289,6 +278,71 @@ internal static class AnnotationFollowProbe
                 painted.Close();
                 await Expect("window without elements closed: the mark is dropped", "aveugle", (s, _) => s == "lost", failures);
                 blindTracking.Dispose();
+
+                // ---------------------------------------------------------------- 1c. option B: the area read again after an input
+                // The same kind of window with « annotations.fingerprint » on. The stand-in is kept out of captures for this case,
+                // as the real drawing stage always is: its outline must never be read with the content beneath it.
+                fingerprintsOn = true;
+                var standHandle = new WindowInteropHelper(stand).Handle;
+                if (!WindowCaptureExclusion.Exclude(standHandle)) failures.Add("option B: the stage stand-in could not be kept out of captures");
+                var (sampled, shapes) = PaintedWindow(primary);
+                sampled.Title = "Fenêtre sans éléments (empreinte)";
+                sampled.Show();
+                sampled.Activate();
+                await Task.Delay(800);
+                var shapesAtStart = Local(RectOf(shapes));
+                var sampledMark = new ScreenRect(shapesAtStart.X + 150 * scale, shapesAtStart.Y + 40 * scale, 90 * scale, 40 * scale);
+                var sampledTracking = NewTracking();
+                await sampledTracking.AttachAsync("empreinte", sampledMark);
+                page.Seed("empreinte", sampledMark);
+                var samplesAtStart = tracker.Samples;
+                if (sampledTracking.Count != 1) failures.Add("option B: the painted window's anchor was not attached");
+                if (samplesAtStart == 0) failures.Add("option B: no fingerprint taken when the anchor was attached");
+                await Task.Delay(500);
+
+                void WheelOver(FrameworkElement element)
+                {
+                    var r = RectOf(element);
+                    SetCursorPos((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2));
+                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, -120, UIntPtr.Zero);
+                }
+
+                void ShiftShapes(double by)
+                {
+                    foreach (UIElement shape in shapes.Children) Canvas.SetTop(shape, Canvas.GetTop(shape) + by);
+                }
+
+                WheelOver(shapes);
+                await Task.Delay(50);
+                await Expect("option B, a wheel over the window: its area is read once the wheel is over", "empreinte",
+                    (_, _) => tracker.Samples > samplesAtStart, failures);
+                await Task.Delay(400);
+                await Expect("option B, the wheel changed nothing: the mark stays", "empreinte",
+                    (s, r) => s == "visible" && Near(r, sampledMark), failures);
+                await Task.Delay(700);
+
+                ShiftShapes(-60);
+                WheelOver(shapes);
+                await Expect("option B, the content moved after the wheel: the mark hides", "empreinte", (s, _) => s == "hidden", failures);
+                var samplesAfterChange = tracker.Samples;
+                await Task.Delay(1500);
+                if (page["empreinte"].State == "hidden") results.Add("OK     option B, the content stays changed: the mark stays hidden (1.5 s)");
+                else { results.Add("ÉCHEC  option B, changed content: the mark came back"); failures.Add("option B: the mark came back over changed content"); }
+                if (tracker.Samples == samplesAfterChange) results.Add("OK     option B, no input: the area is not read again (1.5 s)");
+                else { results.Add($"ÉCHEC  option B: {tracker.Samples - samplesAfterChange} readings without any input"); failures.Add("option B: the area was read without any input"); }
+
+                ShiftShapes(60);
+                WheelOver(shapes);
+                await Expect("option B, scrolled back to the same content: the mark is back", "empreinte",
+                    (s, r) => s == "visible" && Near(r, sampledMark), failures);
+                metrics["fingerprintSamples"] = tracker.Samples;
+                metrics["fingerprintSampleMs"] = Math.Round(tracker.LastSampleMs, 2);
+                results.Add($"option B: {tracker.Samples} readings of the area in all, the last one took {tracker.LastSampleMs:F2} ms");
+                sampled.Close();
+                await Expect("option B, window closed: the mark is dropped", "empreinte", (s, _) => s == "lost", failures);
+                sampledTracking.Dispose();
+                fingerprintsOn = false;
+                WindowCaptureExclusion.Include(standHandle);
 
                 // ---------------------------------------------------------------- 2. other applications (reported only)
                 await TryNotepad(folder, primary, NewTracking, page, Expect, Local, soft, results);
@@ -324,6 +378,25 @@ internal static class AnnotationFollowProbe
     }
 
     // ------------------------------------------------------------------------------------------ windows of the probe
+
+    /// <summary>A window with only painted shapes: no UI Automation element and no scrolling area under its anchors.</summary>
+    private static (Window Window, Canvas Canvas) PaintedWindow(ScreenInfo screen)
+    {
+        var canvas = new Canvas { Background = new SolidColorBrush(Color.FromRgb(0x24, 0x22, 0x2E)), ClipToBounds = true };
+        for (var index = 0; index < 6; index++)
+        {
+            var shape = new Shapes.Rectangle { Width = 90, Height = 40, Fill = new SolidColorBrush(Color.FromRgb(0x5B, 0x3F, 0xD0)), RadiusX = 6, RadiusY = 6 };
+            Canvas.SetLeft(shape, 30 + index % 3 * 120);
+            Canvas.SetTop(shape, 40 + index / 3 * 90);
+            canvas.Children.Add(shape);
+        }
+        var window = new Window
+        {
+            Title = "Fenêtre sans éléments", WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = screen.WorkAreaInDips.X + 80, Top = screen.WorkAreaInDips.Y + 80, Width = 440, Height = 320, Content = canvas,
+        };
+        return (window, canvas);
+    }
 
     private static (Window Window, ScrollViewer List, Button Button) TargetWindow(ScreenInfo screen)
     {
