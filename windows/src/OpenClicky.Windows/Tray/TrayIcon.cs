@@ -192,7 +192,7 @@ public sealed class TrayIcon : IDisposable
             ForeColor = !premium ? SystemColors.MenuText : ready ? PleyMenuRenderer.Success : PleyMenuRenderer.Accent,
             Padding = new Padding(6, 4, 6, 0),
         });
-        menu.Items.Add(new ToolStripLabel($"Maintiens Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter")
+        menu.Items.Add(new ToolStripLabel($"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter")
         {
             ForeColor = premium ? PleyMenuRenderer.Secondary : SystemColors.GrayText,
             Padding = new Padding(6, 0, 6, 4),
