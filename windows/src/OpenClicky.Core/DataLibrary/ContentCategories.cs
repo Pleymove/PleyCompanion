@@ -113,6 +113,7 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
 
     protected override string KeyOf(Note item) => item.Id;
     protected override string ContentOf(Note item) => item.Title + "\u0001" + item.Content;
+    protected override string VersionOf(Note item) => ContentOf(item) + "\u0001" + item.Favorite;
     protected override string TitleOf(Note item) => item.Title.Length > 0 ? item.Title : item.Content;
 
     protected override bool Add(Note incoming, bool beside)
@@ -125,7 +126,9 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
             return true;
         }
         var title = beside ? $"{incoming.Title} (importée)".Trim() : incoming.Title;
-        var created = store.Create(title, incoming.Content, NoteOrigin.Personal, isKept: true, window: store.NewWindow(isOpen: false));
+        // A normal add keeps the backup's identity, so a later restore of the same backup finds this note again.
+        var created = store.Create(title, incoming.Content, NoteOrigin.Personal, isKept: true, window: store.NewWindow(isOpen: false),
+            preferredId: beside || incoming.Id == PleyNotesStore.ScratchpadId ? null : incoming.Id);
         if (incoming.Favorite) store.SetFavorite(created.Id, true);
         return true;
     }
@@ -202,6 +205,8 @@ public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeTh
 
     protected override string KeyOf(Snippet item) => item.Id.ToString("N");
     protected override string ContentOf(Snippet item) => item.Title.ToLowerInvariant() + "\u0001" + item.Content;
+    protected override string VersionOf(Snippet item) => string.Join("\u0001", item.Title, item.Content, string.Join('\u0002', item.Keywords),
+        item.Abbreviation ?? "", item.Category ?? "", item.IsFavorite);
     protected override string TitleOf(Snippet item) => item.Title.Length > 0 ? item.Title : item.Content;
 
     private static SnippetDraft Draft(Snippet snippet, string? title = null, bool keepAbbreviation = true) =>
@@ -210,9 +215,11 @@ public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeTh
     protected override bool Add(Snippet incoming, bool beside)
     {
         var draft = beside ? Draft(incoming, $"{incoming.Title} (importé)".Trim(), keepAbbreviation: false) : Draft(incoming);
-        var change = store.Add(draft);
+        // A normal add keeps the backup's identity, so a later restore of the same backup finds this snippet again.
+        Guid? id = beside ? null : incoming.Id;
+        var change = store.Add(draft, id);
         // An abbreviation already taken here: the snippet comes without it rather than not at all.
-        if (!change.Succeeded && draft.Abbreviation is not null) change = store.Add(draft with { Abbreviation = null });
+        if (!change.Succeeded && draft.Abbreviation is not null) change = store.Add(draft with { Abbreviation = null }, id);
         return change.Succeeded;
     }
 
@@ -281,6 +288,8 @@ public sealed class QuicklinksDataCategory(QuicklinkStore store, StoreThread sto
 
     protected override string KeyOf(Quicklink item) => item.Id;
     protected override string ContentOf(Quicklink item) => item.Name.ToLowerInvariant() + "\u0001" + item.Url;
+    protected override string VersionOf(Quicklink item) => string.Join("\u0001", item.Name, item.Url, item.Icon ?? "",
+        string.Join('\u0002', item.Keywords), item.Favorite);
     protected override string TitleOf(Quicklink item) => item.Name;
     protected override string SensitiveTextOf(Quicklink item) => item.Url;
 
@@ -291,7 +300,8 @@ public sealed class QuicklinksDataCategory(QuicklinkStore store, StoreThread sto
     {
         var name = beside ? $"{incoming.Name} (importé)" : incoming.Name;
         if (name.Length > QuicklinkDraft.MaxNameLength) name = name[..QuicklinkDraft.MaxNameLength];
-        return store.Add(Draft(incoming, name)).Succeeded;
+        // A normal add keeps the backup's identity, so a later restore of the same backup finds this link again.
+        return store.Add(Draft(incoming, name), beside ? null : incoming.Id).Succeeded;
     }
 
     protected override bool Replace(Quicklink mine, Quicklink incoming) => store.Update(mine.Id, Draft(incoming)).Succeeded;

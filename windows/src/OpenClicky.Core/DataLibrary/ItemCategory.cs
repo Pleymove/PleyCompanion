@@ -71,6 +71,10 @@ public abstract class ItemCategory<T> : IDataCategory where T : class
     /// <summary>What makes two items the same for the person (title and text), compared without regard to identity.</summary>
     protected abstract string ContentOf(T item);
 
+    /// <summary>Everything a restore can bring back (content plus favourite, keywords…): two items with the same identity
+    /// are identical only when this matches, so « Remplacer » can recover a changed favourite or abbreviation.</summary>
+    protected virtual string VersionOf(T item) => ContentOf(item);
+
     /// <summary>Its name in the preview.</summary>
     protected abstract string TitleOf(T item);
 
@@ -135,7 +139,7 @@ public abstract class ItemCategory<T> : IDataCategory where T : class
             // The same identity twice in one backup: the first one counts.
             if (!seenKeys.Add(KeyOf(item))) continue;
             if (byKey.TryGetValue(KeyOf(item), out var existing))
-                plan.Add((item, ContentOf(existing) == ContentOf(item) ? Fate.Identical : Fate.Conflict, existing));
+                plan.Add((item, VersionOf(existing) == VersionOf(item) ? Fate.Identical : Fate.Conflict, existing));
             else
                 plan.Add((item, contents.Contains(ContentOf(item)) ? Fate.Identical : Fate.New, null));
         }

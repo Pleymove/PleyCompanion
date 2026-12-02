@@ -154,10 +154,7 @@ public sealed class BackupWriter : IDisposable
         if (!BackupFormat.IsSafeEntryName(path) || path == BackupFormat.ManifestEntry)
             throw new ArgumentException($"Not a backup entry name: {path}", nameof(path));
         if (!written.Add(path)) throw new ArgumentException($"Entry written twice: {path}", nameof(path));
-        // Videos and pictures are already compressed: storing them is as small and much faster.
-        var level = path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
-            ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
-        var entry = archive.CreateEntry(path, level);
+        var entry = archive.CreateEntry(path, LevelFor(path, source));
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = 0;
         using (var target = entry.Open())
@@ -173,6 +170,43 @@ public sealed class BackupWriter : IDisposable
         }
         BytesWritten += size;
         manifest.Entries.Add(new BackupManifestEntry { Path = path, Size = size, Sha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant() });
+    }
+
+    /// <summary>How an entry is stored. Videos and pictures are already compressed: storing them is as small and much
+    /// faster. Anything else is compressed, unless it compresses so well (a note of one repeated character) that the
+    /// reader would take it for a ZIP bomb: such an entry is stored, so that every backup written here opens again.</summary>
+    private static CompressionLevel LevelFor(string path, Stream source)
+    {
+        if (path.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            return CompressionLevel.NoCompression;
+        if (!source.CanSeek) return CompressionLevel.NoCompression;
+        var length = source.Length - source.Position;
+        if (length <= BackupFormat.RatioExemptBytes) return CompressionLevel.Optimal;
+        var start = source.Position;
+        var counter = new CountingStream();
+        using (var deflate = new DeflateStream(counter, CompressionLevel.Optimal, leaveOpen: true)) source.CopyTo(deflate);
+        source.Position = start;
+        // Half the reader's limit: the ZIP's own deflate may differ slightly from this estimate.
+        return counter.Length == 0 || (double)length / counter.Length > BackupFormat.MaxCompressionRatio / 2
+            ? CompressionLevel.NoCompression
+            : CompressionLevel.Optimal;
+    }
+
+    /// <summary>A stream that only counts what is written to it.</summary>
+    private sealed class CountingStream : Stream
+    {
+        private long length;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => length;
+        public override long Position { get => length; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => length += count;
+        public override void Write(ReadOnlySpan<byte> buffer) => length += buffer.Length;
     }
 
     /// <summary>Records a category as present in the backup (even with no item, so a restore knows it was chosen).</summary>

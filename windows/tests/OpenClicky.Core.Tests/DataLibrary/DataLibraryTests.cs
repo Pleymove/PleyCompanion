@@ -297,6 +297,84 @@ public sealed class DataLibraryTests : IDisposable
     }
 
     [Fact]
+    public void AChangedFavouriteKeywordOrAbbreviationIsAConflictThatReplaceRecovers()
+    {
+        FillSource();
+        BackUp();
+        var signature = source.Snippets.All.Single(snippet => snippet.Title == "Signature");
+        Assert.True(source.Snippets.Update(signature.Id, new SnippetDraft("Signature", signature.Content, ["autre"], "sg;", "Travail", true)).Succeeded);
+        var link = source.Quicklinks.Links.Single();
+        Assert.True(source.Quicklinks.Update(link.Id, new QuicklinkDraft(link.Name, link.Url, "pc dépôt", link.Icon, Favorite: true)).Succeeded);
+        var courses = source.Notes.Notes.Single(note => note.Title == "Courses");
+        source.Notes.SetFavorite(courses.Id, false);
+
+        using (var plan = source.Library.Open(backupPath).Plan!)
+        {
+            Assert.Equal(1, plan.Categories.Single(category => category.CategoryId == "snippets").Conflicts);
+            Assert.Equal(1, plan.Categories.Single(category => category.CategoryId == "quicklinks").Conflicts);
+            Assert.Equal(1, plan.Categories.Single(category => category.CategoryId == "notes").Conflicts);
+            source.Library.Restore(plan, ["notes", "snippets", "quicklinks"], DuplicatePolicy.ReplaceMine);
+        }
+        var restored = source.Snippets.All.Single(snippet => snippet.Id == signature.Id);
+        Assert.Equal("sig;", restored.Abbreviation);
+        Assert.Equal(["sig"], restored.Keywords);
+        Assert.False(restored.IsFavorite);
+        Assert.False(source.Quicklinks.Links.Single().Favorite);
+        Assert.True(source.Notes.Find(courses.Id)!.Favorite);
+        using (var again = source.Library.Open(backupPath).Plan!)
+            Assert.All(again.Categories.Where(category => category.CategoryId is "notes" or "snippets" or "quicklinks"),
+                preview => Assert.False(preview.HasChanges, $"{preview.CategoryId}: {preview.Summary}"));
+    }
+
+    [Fact]
+    public void RestoredItemsKeepTheirIdentitySoALaterRestoreFindsThem()
+    {
+        FillSource();
+        BackUp();
+        using (var plan = target.Library.Open(backupPath).Plan!)
+            target.Library.Restore(plan, Content, DuplicatePolicy.KeepMine);
+        Assert.All(source.Notes.Notes.Where(note => note.Title is "Courses" or "Réunion lundi"), note => Assert.NotNull(target.Notes.Find(note.Id)));
+        Assert.Equal(source.Snippets.All.Select(snippet => snippet.Id).Order(), target.Snippets.All.Select(snippet => snippet.Id).Order());
+        Assert.Equal(source.Quicklinks.Links.Single().Id, target.Quicklinks.Links.Single().Id);
+
+        // Edited after the restore: the same backup now offers it as a conflict, and « Remplacer » replaces it.
+        var courses = target.Notes.Notes.Single(note => note.Title == "Courses");
+        target.Notes.Edit(courses.Id, "Courses", "Pain seulement");
+        using (var plan = target.Library.Open(backupPath).Plan!)
+        {
+            var notes = plan.Categories.Single(category => category.CategoryId == "notes");
+            Assert.Equal(0, notes.New);
+            Assert.Equal(1, notes.Conflicts);
+            target.Library.Restore(plan, ["notes"], DuplicatePolicy.ReplaceMine);
+        }
+        Assert.Equal(3, target.Notes.Notes.Count);
+        Assert.Equal("Pain, lait, café", target.Notes.Find(courses.Id)!.Content);
+
+        // « Garder les deux » still adds a copy with an identity of its own.
+        target.Notes.Edit(courses.Id, "Courses", "Pain seulement");
+        using (var plan = target.Library.Open(backupPath).Plan!)
+            target.Library.Restore(plan, ["notes"], DuplicatePolicy.KeepBoth);
+        Assert.Equal(4, target.Notes.Notes.Count);
+        Assert.Single(target.Notes.Notes, note => note.Id == courses.Id);
+    }
+
+    [Fact]
+    public void AVeryRepetitiveNoteStillMakesABackupThatOpens()
+    {
+        source.Notes.Create("Répétitions", new string('a', 100_000));
+        Assert.True(source.Snippets.Add(new SnippetDraft("Long", new string('b', 50_000))).Succeeded);
+        BackUp();
+        var (plan, problem) = target.Library.Open(backupPath);
+        Assert.Null(problem);
+        using (plan)
+        {
+            Assert.Equal(1, plan!.Categories.Single(category => category.CategoryId == "notes").New);
+            target.Library.Restore(plan, ["notes"], DuplicatePolicy.KeepMine);
+        }
+        Assert.Equal(100_000, target.Notes.Notes.Single().Content.Length);
+    }
+
+    [Fact]
     public void SelectiveRestoreTouchesOnlyTheChosenCategories()
     {
         FillSource();
