@@ -59,12 +59,15 @@ public sealed partial class CompanionManager
     /// </summary>
     public void InterruptCurrentAnswer(bool includingAgentWork)
     {
+        // A press or a typed request stops a waiting step before its words arrive: « c’est fait » still finds it.
+        if (guidedStepWatcher is not null) guidedStepWaitInterruptedAt = DateTimeOffset.Now;
         StopWatchingForGuidedStep();
         host.StopSettingsTour();
         StopActiveAnswer();
         currentResponseCancellation?.Cancel();
         IsAskInFlight = false;
         SetAskIslandStatus(null);
+        guidedStepIslandStatus = null;
         if (includingAgentWork) openClickyAgentClient.Cancel();
         answerVoicePlayer.StopPlayback();
         StopSystemVoice();
@@ -88,6 +91,8 @@ public sealed partial class CompanionManager
     private void SendTranscriptToClaudeWithScreenshot(string transcript, bool isGuidedStepContinuation = false)
     {
         StopSavingTheDrawing();
+        // « C’est fait », « répète », « arrête le guide » while a step waits: handled on this PC, nothing is sent.
+        if (!isGuidedStepContinuation && TryGuidedStepCommand(transcript)) return;
         // "Save it" with a drawing up saves the drawing; nothing is asked.
         if (!isGuidedStepContinuation && TrySaveDrawing(transcript))
         {
@@ -109,7 +114,10 @@ public sealed partial class CompanionManager
             VoiceState = CompanionVoiceState.Idle;
             return;
         }
+        // Asked while a guide waited for a step or fetched one: the click tool needs their explicit go-ahead (GuidedStepClickPolicy).
+        var askedDuringAGuide = isGuidedStepContinuation || guidedStepWatcher is not null || guidedStepsGivenSoFar > 0;
         InterruptCurrentAnswer(includingAgentWork: false);
+        guidedStepWaitInterruptedAt = null;
         // Anything the person asks starts afresh; only OpenClicky's own "what's next?" continues a guide.
         if (!isGuidedStepContinuation)
         {
@@ -124,16 +132,18 @@ public sealed partial class CompanionManager
         // A guide's own "what's next?" never pauses: the person already let the task go ahead, and
         // a pause after every click would only slow the steps down.
         var pauseSeconds = AskSendPause.Seconds(DictationSettings.PauseBeforeSendingScreen, isGuidedStepContinuation);
-        _ = RunAskLaneAsync(transcript, pauseSeconds, isGuidedStepContinuation, cancellation);
+        _ = RunAskLaneAsync(transcript, pauseSeconds, isGuidedStepContinuation, askedDuringAGuide, cancellation);
     }
 
-    private async Task RunAskLaneAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, CancellationTokenSource cancellation)
+    private async Task RunAskLaneAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
+                                       CancellationTokenSource cancellation)
     {
         var cancellationToken = cancellation.Token;
         VoiceState = CompanionVoiceState.Processing;
+        var failed = false;
         try
         {
-            await AnswerAsync(transcript, pauseSeconds, isGuidedStepContinuation, cancellationToken);
+            await AnswerAsync(transcript, pauseSeconds, isGuidedStepContinuation, askedDuringAGuide, cancellationToken);
             // The marked part has had its answer: the mark goes (one asked about again is marked again).
             ScreenMarker.Shared.ClearIfCurrent(markInQuestion);
         }
@@ -144,8 +154,15 @@ public sealed partial class CompanionManager
         }
         catch (Exception error)
         {
+            failed = true;
             TurnLatency.Cancel();
             await SayWhyTheQuestionFailedAsync(error);
+        }
+        // A guide's "what's next?" that left no step waiting: the guide is over.
+        if (isGuidedStepContinuation && !cancellationToken.IsCancellationRequested && guidedStepWatcher is null)
+        {
+            EndGuidedStepStatus(failed ? GuidedStepEndReason.Stopped : GuidedStepEndReason.Finished);
+            guidedStepsGivenSoFar = 0;
         }
 
         // A notice in the system voice is still being said: the turn is over when it ends.
@@ -159,7 +176,8 @@ public sealed partial class CompanionManager
         if (currentResponseCancellation == cancellation) currentResponseCancellation = null;
     }
 
-    private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, CancellationToken cancellationToken)
+    private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
+                                   CancellationToken cancellationToken)
     {
         // Where the mouse was when they let go: what "this" points at.
         var mouseLocationAtRelease = services.Screens.CursorPosition();
@@ -280,11 +298,14 @@ public sealed partial class CompanionManager
         var offersQuickActions = AskLanePrompts.OffersQuickActionsToAskLane(agentLaneRuns, claudeRoute.AnsweringSource);
         // The Teacher's board tools only while the drawing stage is off: with it on, drawings are the stage's.
         var teacherIsOn = TeacherPlugin.IsEnabled && !DrawingStageIsOn;
+        // During a guide Clicky shows and waits: it clicks only when the person's own words ask it to.
+        var offersClick = offersQuickActions && GuidedStepClickPolicy.OffersClickTool(isGuidedStepContinuation, askedDuringAGuide,
+            GuidedStepClickPolicy.AsksToActForThem(transcript));
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> askTools =
         [
             .. AskLanePrompts.AskTools(offersQuickActions, writingTarget is not null, DesktopAction.AnthropicToolDefinitions()),
             // Windows only: with no fast voice (a free account), "click the first link" is answered here.
-            .. offersQuickActions ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
+            .. offersClick ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
             .. WrittenAnswerToolDefinitions(),
         ];
@@ -378,6 +399,12 @@ public sealed partial class CompanionManager
             }
             if (call.Name == AskLaneClick.ToolName)
             {
+                // Not offered (a guide under way): a click asked for anyway never runs.
+                if (!offersClick)
+                {
+                    AppLog.Write("ask: click not offered during a guide, ignored");
+                    continue;
+                }
                 toolOutcomes.Add(await ClickForAskLaneAsync(call.Arguments, screenCaptures, cancellationToken));
                 continue;
             }
@@ -451,6 +478,8 @@ public sealed partial class CompanionManager
             ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
         }
+        // A "what's next?" answered without a step: the guide is over (an unsure reply's own status stays).
+        if (isGuidedStepContinuation && guidedStepWatcher is null) EndGuidedStepStatus(GuidedStepEndReason.Finished);
 
         // An answer spent some of the allowance: the profile store notices crossing 80%.
         if (AccountCapabilities.Current().Kind == AccountKind.Account) AccountProfileStore.Shared.Refresh();
@@ -685,6 +714,7 @@ public sealed partial class CompanionManager
         if (guidedStepsGivenSoFar >= GuidedStepRules.MaximumSteps)
         {
             AppLog.Write($"guide: stopped after {guidedStepsGivenSoFar} steps");
+            EndGuidedStepStatus(GuidedStepEndReason.StepLimit);
             return;
         }
         StopWatchingForGuidedStep();
@@ -699,7 +729,7 @@ public sealed partial class CompanionManager
                 AppLog.Write($"guide: step {guidedStepsGivenSoFar} done ({GuidedStepClickCheck.Describe(clickCheck)}), asking for the next");
                 guidedStepWatcher = null;
                 if (clickCheck is GuidedStepClickCheck.Verdict.OffTarget) ShowAskCaption(GuidedStepClickCheck.OffTargetCaption, 4);
-                SendTranscriptToClaudeWithScreenshot(GuidedStepRules.NextStepRequest(guidedStepGoal, clickCheck), isGuidedStepContinuation: true);
+                AskForTheNextGuidedStep(GuidedStepRules.NextStepRequest(guidedStepGoal, clickCheck), GuidedStepStatus.Looking(guidedStepsGivenSoFar));
             }),
             onEnded: reason => services.MainThread.Post(() =>
             {
@@ -713,11 +743,78 @@ public sealed partial class CompanionManager
                     StopAskLane("esc during a guide");
                     return;
                 }
+                EndGuidedStepStatus(GuidedStepEndReason.GaveUp);
                 guidedStepWatcher = null;
                 guidedStepsGivenSoFar = 0;
             }));
         guidedStepWatcher = watcher;
         watcher.Start();
+        ShowGuidedStepStatus(GuidedStepStatus.Waiting(guidedStepsGivenSoFar), GuidedStepStatus.WaitingHoldSeconds);
+    }
+
+    /// <summary>When a press or a typed request stopped the step that was waiting; null otherwise.</summary>
+    private DateTimeOffset? guidedStepWaitInterruptedAt;
+    /// <summary>The step status the guide last put on the island, so only that one is replaced when the guide ends.</summary>
+    private string? guidedStepIslandStatus;
+
+    /// <summary>OpenClicky's own "what's next?" (or « répète »'s relance), with the step indicator while it looks.</summary>
+    private void AskForTheNextGuidedStep(string request, string islandStatus)
+    {
+        SendTranscriptToClaudeWithScreenshot(request, isGuidedStepContinuation: true);
+        ShowGuidedStepStatus(islandStatus, GuidedStepStatus.LookingHoldSeconds);
+    }
+
+    private void ShowGuidedStepStatus(string status, double holdSeconds)
+    {
+        ShowAskIslandStatus(status, holdSeconds);
+        guidedStepIslandStatus = status;
+    }
+
+    /// <summary>The guide ended: its step status gives way to how it ended, unless something else took the island since.</summary>
+    private void EndGuidedStepStatus(GuidedStepEndReason reason)
+    {
+        var shown = guidedStepIslandStatus;
+        guidedStepIslandStatus = null;
+        if (shown is null || Island.AskIslandStatus != shown) return;
+        ShowAskIslandStatus(GuidedStepStatus.Ended(reason), GuidedStepStatus.EndedHoldSeconds);
+    }
+
+    /// <summary>
+    /// « C’est fait », « répète », « arrête le guide »… said or typed while a step waits (GuidedStepVoiceCommand). Done
+    /// counts the step as done, as a click would (no position, so the check is unknown); Repeat asks for the same step
+    /// again; Stop ends the guide as Esc does. Returns false for anything else, which is a question as usual.
+    /// </summary>
+    private bool TryGuidedStepCommand(string transcript)
+    {
+        double? secondsSinceInterrupted = guidedStepWaitInterruptedAt is { } interruptedAt ? (DateTimeOffset.Now - interruptedAt).TotalSeconds : null;
+        if (!GuidedStepVoiceCommand.GuideIsWaiting(guidedStepWatcher is not null, secondsSinceInterrupted)
+            || GuidedStepVoiceCommand.Parse(transcript) is not { } command) return false;
+        var step = Math.Max(guidedStepsGivenSoFar, 1);
+        AppLog.Write($"guide: step {step}, command {command} (said or typed)");
+        switch (command)
+        {
+            case GuidedStepCommand.Done:
+                AskForTheNextGuidedStep(GuidedStepRules.NextStepRequest(guidedStepGoal), GuidedStepStatus.Looking(step));
+                break;
+            case GuidedStepCommand.Repeat:
+                // The same step is given again, under the same number.
+                guidedStepsGivenSoFar = Math.Max(guidedStepsGivenSoFar - 1, 0);
+                AskForTheNextGuidedStep(GuidedStepRules.RepeatStepRequest(guidedStepGoal), GuidedStepStatus.LookingAgain(step));
+                break;
+            default:
+                guidedStepsGivenSoFar = 0;
+                InterruptCurrentAnswer(includingAgentWork: false);
+                guidedStepWaitInterruptedAt = null;
+                Overlay.ClearDetectedElementLocation();
+                IsAskInFlight = false;
+                VoiceState = CompanionVoiceState.Idle;
+                var ended = GuidedStepStatus.Ended(GuidedStepEndReason.Stopped);
+                ShowAskCaption(ended, 2);
+                ShowAskIslandStatus(ended, GuidedStepStatus.EndedHoldSeconds);
+                Overlay.ScheduleTransientHideIfNeeded();
+                break;
+        }
+        return true;
     }
 
     // MARK: - Stopping the ask lane
@@ -799,6 +896,7 @@ public sealed partial class CompanionManager
         }
         guidedStepsGivenSoFar = 0;
         InterruptCurrentAnswer(includingAgentWork: true);
+        guidedStepWaitInterruptedAt = null;
         Overlay.ClearDetectedElementLocation();
         // A cancelled answer skips its own reset to idle.
         VoiceState = CompanionVoiceState.Idle;
