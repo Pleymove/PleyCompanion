@@ -59,6 +59,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly TrayIcon trayIcon;
     private readonly Launcher.LauncherWindow launcher;
     private readonly PleyNotesService notes;
+    private readonly Extensions.ExtensionsModule extensions;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
@@ -241,7 +242,12 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         });
         providers.Register(dataLibrary.Provider);
         tools.Register(new("data", "Mes données", () => dataLibrary.Show()));
-        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
+        // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
+        // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
+        extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
+            Companion.ShowQuietNotice, () => Companion.ShowSettings(), () => Companion.DictationTakeController?.OrbClicked(), CopyText);
+        tools.Register(new("extensions", "Gérer les extensions", () => extensions.ShowWindow()));
+        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
         {
