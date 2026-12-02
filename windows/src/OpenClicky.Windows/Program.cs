@@ -31,6 +31,7 @@ public static class Program
         if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
+        if (args is ["--pley-smoke-extensions", var extensionsFolder]) return Extensions.ExtensionsSmoke.Run(extensionsFolder);
         if (args is ["--pley-smoke-snippets", var snippetsFolder]) return Snippets.SnippetProbe.Run(snippetsFolder);
         if (args is [Launcher.LauncherActionsProbe.Argument, var actionsFolder]) return Launcher.LauncherActionsProbe.Run(actionsFolder);
         if (args is [Launcher.SystemCommandsProbe.Argument, var systemFolder]) return Launcher.SystemCommandsProbe.Run(systemFolder);
