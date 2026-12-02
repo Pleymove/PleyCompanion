@@ -401,6 +401,15 @@ public sealed class SettingsCatalog
         items.Add(Item("clicky.memory", "Conversations", "Pley Memory",
             "Ce que l’assistant retient pour vous (« retiens que… »), gardé sur ce PC et joint à vos questions quand c’est utile. Peut lire et écrire un coffre Obsidian. Désactivée par défaut.",
             ["mémoire", "memoire", "memory", "souvenir", "retiens", "retenir", "préférences", "obsidian", "coffre", "vault", "notes"]));
+        items.Add(Item("memory.memories", "Conversations", "Vos souvenirs",
+            "Les voir, les chercher, les corriger ou les oublier. Vous pouvez aussi dire « retiens que… » ou taper « mem » dans Alt + Espace.",
+            ["souvenirs", "mémoire", "memoire", "memory", "oublier", "modifier", "liste", "mem"]));
+        items.Add(Item("memory.obsidian", "Conversations", "Coffre Obsidian",
+            "Écrit vos souvenirs en Markdown dans un coffre et y cherche vos notes. L’assistant trouve vos coffres ou en crée un ; Obsidian reste facultatif.",
+            ["obsidian", "coffre", "vault", "markdown", "notes", "installer", "créer"]));
+        items.Add(Item("memory.sync", "Conversations", "Synchroniser entre vos PC",
+            "Avec Pley Sync, vos souvenirs passent d’un PC à l’autre par votre propre dossier synchronisé. Rien ne passe par un serveur de PleyCompanion.",
+            ["sync", "synchroniser", "synchronisation", "appareils", "pc", "pley sync", "onedrive"]));
         // "Check my email" and "draft an email": which inbox they go to.
         items.Add(Item("clicky.emailApp", "Doing things", "Email", EmailAppDetail,
             ["email", "mail", "gmail", "outlook", "inbox", "draft"]));

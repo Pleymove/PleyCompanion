@@ -232,7 +232,7 @@ internal sealed class PleyMemoryWindow : Window
         var setupButton = Quiet("", "Assistant Obsidian…", showLabel: true);
         setupButton.Margin = new Thickness(0, 0, 8, 0);
         setupButton.ToolTip = "Trouver vos coffres, en créer un, ou installer Obsidian (facultatif).";
-        setupButton.Click += (_, _) => ObsidianSetupWindow.ShowFor(this, memory, preferences, sentence => { status.Text = sentence; ShowVault(); });
+        setupButton.Click += (_, _) => ShowObsidianSetup();
         openVaultButton = Quiet("", "Ouvrir dans Obsidian", showLabel: true);
         openVaultButton.Click += (_, _) =>
         {
@@ -704,6 +704,20 @@ internal sealed class PleyMemoryWindow : Window
     }
 
     private void ApplyAppearance() => PleyAppearance.Apply(this, preferences.GetBool(DictationSettings.Keys.ReduceAnimation));
+
+    /// <summary>The Obsidian setup assistant, over this window (its button, Paramètres › Mémoire, Alt + Espace).</summary>
+    public void ShowObsidianSetup()
+    {
+        if (obsidianSetup is { IsVisible: true } open)
+        {
+            open.Activate();
+            return;
+        }
+        obsidianSetup = ObsidianSetupWindow.ShowFor(this, memory, preferences, sentence => { status.Text = sentence; ShowVault(); });
+        obsidianSetup.Closed += (_, _) => obsidianSetup = null;
+    }
+
+    private Window? obsidianSetup;
 
     private CheckBox Switch(string label, string key, bool defaultValue, Func<bool, string> sentence)
     {

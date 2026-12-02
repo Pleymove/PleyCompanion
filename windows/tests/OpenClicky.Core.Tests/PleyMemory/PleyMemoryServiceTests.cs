@@ -271,16 +271,28 @@ public sealed class PleyMemoryServiceTests : IDisposable
     }
 
     [Fact]
-    public void TheLauncherShowsNothingWhileTheMemoryIsOff()
+    public void TheLauncherShowsNoMemoryWhileTheMemoryIsOffButOffersToSwitchItOn()
     {
-        var provider = new MemoryLauncherProvider(service, () => { }, _ => { });
+        var opened = 0;
+        var provider = new MemoryLauncherProvider(service, () => opened++, _ => { });
         store.Add("Mon chat s’appelle Pixel.");
-        Assert.False(provider.ClaimsQuery(new OpenClicky.Core.Launcher.LauncherQuery("mem chat")));
-        Assert.Empty(provider.Search(new OpenClicky.Core.Launcher.LauncherQuery("mem chat")));
+        Assert.False(provider.ClaimsQuery(new OpenClicky.Core.Launcher.LauncherQuery("chat")));
+        Assert.Empty(provider.Search(new OpenClicky.Core.Launcher.LauncherQuery("chat")));
+        foreach (var typed in new[] { "mem chat", "mémoire", "souvenirs", "retiens Je bois du café" })
+        {
+            var offRows = provider.Search(new OpenClicky.Core.Launcher.LauncherQuery(typed)).ToList();
+            Assert.Equal(["memory:open", "memory:obsidian"], offRows.Select(row => row.Id));
+            Assert.DoesNotContain(offRows, row => row.Title.Contains("Pixel", StringComparison.Ordinal));
+            Assert.All(offRows, row => Assert.True(row.IsPrivate));
+        }
+        provider.Search(new OpenClicky.Core.Launcher.LauncherQuery("mem")).First().Primary.Run(null!);
+        Assert.Equal(1, opened);
+        Assert.Empty(store.Facts.Where(fact => fact.Text == "Je bois du café"));
         TurnOn();
         var rows = provider.Search(new OpenClicky.Core.Launcher.LauncherQuery("mem chat")).ToList();
         Assert.Contains(rows, row => row.Title == "Mon chat s’appelle Pixel." && row.IsPrivate);
         Assert.Contains(rows, row => row.Id == "memory:remember");
+        Assert.Contains(rows, row => row.Id == "memory:obsidian");
         Assert.All(rows, row => Assert.True(row.IsPrivate));
         var remember = provider.Search(new OpenClicky.Core.Launcher.LauncherQuery("retiens Je bois du café")).Single();
         remember.Primary.Run(null!);

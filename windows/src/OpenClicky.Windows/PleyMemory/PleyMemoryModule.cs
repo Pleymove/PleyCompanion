@@ -1,6 +1,6 @@
 // Pley Memory (0.14) on Windows: the service (Core/PleyMemory), its window, its launcher rows and the spoken commands'
 // hub. Off by default: nothing is kept or sent until the person switches it on in the window or in Paramètres ›
-// Assistant. AppComposition creates it once and disposes it on quit (the memories not yet written are saved then).
+// Mémoire. AppComposition creates it once and disposes it on quit (the memories not yet written are saved then).
 
 using System.Windows.Threading;
 using OpenClicky.Core.Configuration;
@@ -37,9 +37,13 @@ internal sealed class PleyMemoryModule : IPleyMemoryWindow, IDisposable
         return module;
     }
 
-    public void Show() => dispatcher.InvokeAsync(() =>
+    public void Show() => dispatcher.InvokeAsync(() => ShowWindow());
+
+    public void ShowObsidianSetup() => dispatcher.InvokeAsync(() => ShowWindow()?.ShowObsidianSetup());
+
+    private PleyMemoryWindow? ShowWindow()
     {
-        if (isDisposed) return;
+        if (isDisposed) return null;
         if (window is null)
         {
             window = new PleyMemoryWindow(Service, preferences, copy);
@@ -48,7 +52,8 @@ internal sealed class PleyMemoryModule : IPleyMemoryWindow, IDisposable
         }
         if (window.WindowState == System.Windows.WindowState.Minimized) window.WindowState = System.Windows.WindowState.Normal;
         window.Activate();
-    });
+        return window;
+    }
 
     public void OpenVaultNote(string vaultPath, string relativePath) => ObsidianLauncher.OpenNote(vaultPath, relativePath);
 

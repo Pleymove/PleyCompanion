@@ -1,7 +1,9 @@
-// Pley Memory in Alt + Espace, only while the memory is on: « mem » lists the memories (Enter copies one, Suppr forgets
+// Pley Memory in Alt + Espace. While the memory is on: « mem » lists the memories (Enter copies one, Suppr forgets
 // it), « mem <texte> » finds them, and the Obsidian notes that match when the vault is read, and offers to remember the
-// text, and « retiens <texte> » keeps it directly. Both are ranked by KnowledgeSearch. Rows are
-// private (never remembered by the launcher). Outside its keywords it shows nothing, so a launcher search stays quiet.
+// text, and « retiens <texte> » keeps it directly. Both are ranked by KnowledgeSearch. While it is off, its keywords
+// still answer, with no memory shown: a row that opens Pley Memory to switch it on, and the Obsidian assistant (0.14,
+// so the feature is found). Rows are private (never remembered by the launcher). Outside its keywords it shows
+// nothing, so a launcher search stays quiet.
 
 using OpenClicky.Core.Launcher;
 using OpenClicky.Core.Notes;
@@ -32,11 +34,18 @@ public sealed class MemoryLauncherProvider : ILauncherProvider
 
     private bool IsOn => memory.Settings.Enabled;
 
-    public bool ClaimsQuery(LauncherQuery query) => IsOn && Keywords.Contains(NoteSearch.Fold(query.Keyword));
+    public bool ClaimsQuery(LauncherQuery query) => Keywords.Contains(NoteSearch.Fold(query.Keyword));
 
     public IEnumerable<LauncherItem> Search(LauncherQuery query)
     {
         if (!ClaimsQuery(query)) return [];
+        if (!IsOn)
+            return
+            [
+                new LauncherItem($"{ProviderId}:open", "Activer Pley Memory", "Désactivée · l’assistant retiendra ce que vous lui demandez, sur ce PC uniquement",
+                    Glyph, Category, 20, new LauncherAction("Ouvrir", _ => showWindow())) { IsPrivate = true },
+                ObsidianRow(8),
+            ];
         var keyword = NoteSearch.Fold(query.Keyword);
         var text = query.Argument;
         var rows = new List<LauncherItem>();
@@ -57,8 +66,13 @@ public sealed class MemoryLauncherProvider : ILauncherProvider
         }
         rows.Add(new LauncherItem($"{ProviderId}:open", "Ouvrir Pley Memory", $"{memory.Store.Count} souvenir{(memory.Store.Count > 1 ? "s" : "")} sur ce PC",
             Glyph, Category, 10, new LauncherAction("Ouvrir", _ => showWindow())) { IsPrivate = true });
+        rows.Add(ObsidianRow(8));
         return rows;
     }
+
+    private static LauncherItem ObsidianRow(int score) =>
+        new($"{ProviderId}:obsidian", "Assistant Obsidian", "Trouver vos coffres, en créer un, ou installer Obsidian (facultatif)", "", Category, score,
+            new LauncherAction("Ouvrir", _ => PleyMemoryHub.Window?.ShowObsidianSetup())) { IsPrivate = true };
 
     public LauncherItem? Find(string id)
     {
