@@ -630,16 +630,23 @@ public partial class LauncherWindow : Window
         var menu = app.Kind == DesktopAppTargetKind.PackagedApp
             ? Actions(app.DisplayName, open)
             : Actions(app.DisplayName, open, null,
-                new LauncherAction("Afficher l’emplacement", _ => ExplorerReveal.Select(app.Target)) { Glyph = "\uE838" },
+                new LauncherAction("Afficher l’emplacement", _ => RevealLater(app.Target)) { Glyph = "\uE838" },
                 new LauncherAction("Copier le chemin", invocation => invocation.CopyText(app.Target)) { Shortcut = LauncherShortcut.CopyMore });
         return new(app.DisplayName, "Application", icon == null ? "\uECAA" : "", menu, icon) { Id = "apps:" + path, IconPath = path };
     }
+
+    /// <summary>Shows the item in Explorer off the UI thread: a slow or hung shell (up to 5 s) never holds the launcher.</summary>
+    private static void RevealLater(string path) => _ = Task.Run(() =>
+    {
+        try { if (!ExplorerReveal.Select(path)) AppLog.Write("launcher: Explorer could not show the item"); }
+        catch (Exception error) { AppLog.Write($"launcher: Explorer reveal failed: {error.GetType().Name}"); }
+    });
 
     private static Row FileRow(LauncherFile f) =>
         new(f.Name, $"{f.Kind} · {f.Path}", "\uE8A5",
             Actions(f.Name,
                 new LauncherAction("Ouvrir", _ => f.Open()),
-                new LauncherAction("Afficher l’emplacement", _ => f.Reveal()) { Glyph = "\uE838" },
+                new LauncherAction("Afficher l’emplacement", _ => RevealLater(f.Path)) { Glyph = "\uE838" },
                 new LauncherAction("Copier le chemin", invocation => invocation.CopyText(f.Path)) { Shortcut = LauncherShortcut.CopyMore }),
             Category: "Fichiers et dossiers")
         { Id = LauncherProviderIds.Files + ":" + f.Path };
