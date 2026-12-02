@@ -112,7 +112,8 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 return new DrawingSaved(picturePath, null, ProjectPath: await WriteProjectAsync(drawing, name, recording, thumbnail));
             }
 
-            progress(new DrawingSaveProgress("Enregistrement de la vidéo…", 0));
+            // How it will be made, said first (the settings' and the library's « Qualité des vidéos »).
+            progress(new DrawingSaveProgress($"Vidéo {DrawingVideoQuality.Summary(FramesPerSecond, Resolution, VideoWithVoice)}…", 0));
             replayed = true;
             var timeline = DrawingTimeline.Of(drawing.Lines);
             List<(double At, byte[] Audio)> voice = !VideoWithVoice ? [] : timeline.Lines.Select((line, k) => (line.Start, drawing.Lines[k].Audio))
@@ -125,7 +126,8 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
             try
             {
                 await RecordFramesAsync(drawing, recording, timeline, bounds, video, stats,
-                    done => progress(new DrawingSaveProgress("Enregistrement de la vidéo…", done)), cancellationToken);
+                    done => progress(new DrawingSaveProgress(DrawingExportProgress.Text("Enregistrement de la vidéo…", clock.Elapsed, done), done)),
+                    cancellationToken);
             }
             catch (Exception error)
             {
@@ -136,7 +138,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 if (error is ChannelClosedException && writerError is not null) ExceptionDispatchInfo.Throw(writerError);
                 throw;
             }
-            progress(new DrawingSaveProgress("Finalisation de la vidéo…", 1));
+            progress(new DrawingSaveProgress("Finalisation de la vidéo…", DrawingExportProgress.Recorded));
             await video.FinishAsync();
             AppLog.Write($"draw: video recorded frame by frame in {clock.Elapsed.TotalSeconds:0.0} s: {video.Written} frames at {FramesPerSecond} fps "
                 + $"({timeline.End:0.0} s, {voice.Count} lines of voice), from {(stats.FromRecording ? "the recording" : "the program")}, "
@@ -276,7 +278,8 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
                 stats.CaptureMilliseconds += capture.Elapsed.TotalMilliseconds;
                 if (image is null) stats.Repeated++;
                 await video.AddAsync(image, whole, cancellationToken);
-                var fraction = Math.Min(1, (n + 1) / (double)count);
+                // Only forward, and never the end while frames are still recorded (the drawing may not have finished).
+                var fraction = DrawingExportProgress.VideoFraction(n + 1, count, finishedAt, tail, most);
                 if (fraction - lastShown >= 0.01) { lastShown = fraction; done(fraction); }
             }
             stats.Extra = Math.Max(0, video.Queued - count);

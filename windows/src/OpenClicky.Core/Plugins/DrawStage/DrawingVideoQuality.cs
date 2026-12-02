@@ -33,6 +33,13 @@ public static class DrawingVideoQuality
 
     public static bool AnimationVoice(Preferences preferences) => preferences.GetBool(AnimationVoiceKey, defaultValue: true);
 
+    /// <summary>How a video will be made, in French for the library's Exporter: « 1080p · 30 images/s · avec la voix ».</summary>
+    public static string Summary(int framesPerSecond, int resolution, bool voice) =>
+        $"{ResolutionFrom(resolution)}p · {DrawingVideoRate.From(framesPerSecond)} images/s · {(voice ? "avec la voix" : "sans la voix")}";
+
+    public static string Summary(Preferences preferences) =>
+        Summary(DrawingVideoRate.Read(preferences), Resolution(preferences), VideoVoice(preferences));
+
     /// <summary>The largest video for <paramref name="resolution"/> lines: 16:9 (1920 × 1080 for 1080).</summary>
     public static (int Width, int Height) LargestSize(int resolution)
     {
