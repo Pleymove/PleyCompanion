@@ -60,6 +60,8 @@ public enum DictationSettingsPage
     Calendars,
     Recognition,
     Synthesis,
+    /// <summary>Pley Memory: what the assistant remembers, and the Obsidian vault (0.14).</summary>
+    Memory,
 }
 
 public static class DictationSettingsPages
@@ -69,7 +71,7 @@ public static class DictationSettingsPages
     /// <summary>The pages the sidebar lists, in order.</summary>
     public static IReadOnlyList<DictationSettingsPage> SidebarPages { get; } =
     [
-        DictationSettingsPage.Dictation, DictationSettingsPage.Clicky,
+        DictationSettingsPage.Dictation, DictationSettingsPage.Clicky, DictationSettingsPage.Memory,
         DictationSettingsPage.Recognition, DictationSettingsPage.Synthesis, DictationSettingsPage.Island,
         DictationSettingsPage.Account, DictationSettingsPage.Privacy, DictationSettingsPage.General,
     ];
@@ -86,6 +88,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "orb",
         DictationSettingsPage.Recognition => "recognition",
         DictationSettingsPage.Synthesis => "synthesis",
+        DictationSettingsPage.Memory => "memory",
         _ => "calendars",
     };
 
@@ -108,6 +111,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "L’orbe",
         DictationSettingsPage.Recognition => "Reconnaissance vocale",
         DictationSettingsPage.Synthesis => "Synthèse vocale",
+        DictationSettingsPage.Memory => "Mémoire",
         _ => "Agendas",
     };
 
@@ -127,6 +131,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "Le petit indicateur affiché pendant la dictée.",
         DictationSettingsPage.Recognition => "Modèles locaux de transcription pour la dictée et l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Synthesis => "Voix locales qui lisent les réponses de l’assistant. Tout reste sur ce PC.",
+        DictationSettingsPage.Memory => "Ce que l’assistant retient pour vous, et votre coffre Obsidian. Tout reste sur ce PC.",
         _ => "Les agendas affichés par l’Island.",
     };
 
@@ -142,6 +147,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "",
         DictationSettingsPage.Recognition => "",
         DictationSettingsPage.Synthesis => "",
+        DictationSettingsPage.Memory => "",
         _ => "",
     };
 
@@ -155,6 +161,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Privacy => "#5E5CE6",
         DictationSettingsPage.Recognition => "#007C84",
         DictationSettingsPage.Synthesis => "#8953C4",
+        DictationSettingsPage.Memory => "#7B5CE0",
         _ => "#8E8E93",
     };
 

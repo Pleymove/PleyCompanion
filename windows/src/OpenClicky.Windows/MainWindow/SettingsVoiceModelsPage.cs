@@ -71,13 +71,13 @@ internal sealed partial class SettingsRowFactory
     {
         var selected = ParakeetDictation.SelectedModel == model;
         var installed = recognizer.IsModelInstalled;
-        var active = ActiveRecognitionRoles(model.Info.Id, selected ? DictationEngineChoice.Parakeet : null, ParakeetFacts.Hears, installed);
-        var canUse = ParakeetFacts.Hears(Settings.Language.BareCode) && ParakeetFacts.Hears(ReplyLanguage.CurrentCode);
+        var active = ActiveRecognitionRoles(model.Info.Id, selected ? DictationEngineChoice.Parakeet : null, model.Hears, installed);
+        var canUse = model.Hears(Settings.Language.BareCode) && model.Hears(ReplyLanguage.CurrentCode);
         var pinned = selected && Settings.Engine == DictationEngineChoice.Parakeet && OpenClickyConfiguration.Settings.TranscriptionProvider == "parakeet";
         var activate = installed && canUse && !pinned
             ? Ui.Button("Utiliser", () => SetRecognition(() => runtime.SelectRecognizer(model, Settings)), WpfUi.ControlAppearance.Primary)
             : null;
-        var detail = installed && !canUse ? "Les langues de l’assistant et de la dictée doivent être prises en charge." : null;
+        var detail = installed && !canUse ? VoiceModelPresentation.LanguageMismatch(model.Info) : null;
         return DownloadCard(recognizer, item, query, recognition: true, active.Any ? active.Label : null, active.Any, activate, detail,
             () => SetRecognition(() => _ = runtime.RemoveRecognizerAsync(model)));
     }

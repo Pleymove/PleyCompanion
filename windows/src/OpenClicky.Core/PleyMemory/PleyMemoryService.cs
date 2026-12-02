@@ -31,6 +31,9 @@ public interface IPleyMemoryWindow
 
     /// <summary>Opens a note of the vault (in Obsidian when it is installed, else in the app that opens .md files).</summary>
     void OpenVaultNote(string vaultPath, string relativePath);
+
+    /// <summary>Opens the memory window with the Obsidian setup assistant on top (Paramètres › Mémoire, Alt + Espace).</summary>
+    void ShowObsidianSetup();
 }
 
 public static class PleyMemoryHub
@@ -194,7 +197,7 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
         {
             case MemoryVoiceCommand.Remember remember:
                 if (!settings.Enabled)
-                    return new("Pley Memory est désactivée. Activez-la dans Paramètres › Assistant pour que je retienne ce que vous me dites.", false);
+                    return new("Pley Memory est désactivée. Activez-la dans Paramètres › Mémoire pour que je retienne ce que vous me dites.", false);
                 return RememberOutcome(Remember(remember.Text, MemorySources.Voice));
             case MemoryVoiceCommand.ForgetLast:
                 if (lastAddedId is { } last && Store.Get(last) is { } fact && Store.Delete(last))

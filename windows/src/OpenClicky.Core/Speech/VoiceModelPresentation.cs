@@ -38,6 +38,10 @@ public static class VoiceModelPresentation
         return badges;
     }
 
+    /// <summary>Under an installed recognition model that does not hear the assistant's or the dictation's language.</summary>
+    public static string LanguageMismatch(VoiceModelInfo model) =>
+        $"Ce modèle n’entend pas la langue choisie pour l’assistant ou la dictée. Langues prises en charge : {LowerFirst(model.Languages)}.";
+
     /// <summary>The question asked before a model is removed from this PC.</summary>
     public static string RemovalQuestion(VoiceModelInfo model) =>
         $"Supprimer {model.Name} de ce PC ? Il faudra le télécharger de nouveau ({LowerFirst(model.Size)}) pour l’utiliser.";

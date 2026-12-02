@@ -15,6 +15,7 @@ public class SettingsSectionTitlesTests
     private static readonly HashSet<string> AlreadyFrench = new(StringComparer.Ordinal)
     {
         "", "Dessins", "Écran", "Mises à jour", "Fournisseurs avancés", "Recherche de fichiers", "Microphone", "Permissions",
+        "Coffre Obsidian", "Entre vos PC",
     };
 
     private static bool IsShownInFrench(string title) =>

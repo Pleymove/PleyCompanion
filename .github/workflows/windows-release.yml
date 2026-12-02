@@ -1134,7 +1134,7 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0-beta.1.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0.md `
               -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
           # A version above this one, packed with this one as its delta base.
           ./installer/build-release.ps1 -UpdateTestFeed -Version '0.14.1' -ReleaseNotes scripts/update-test-notes.md `
@@ -1187,7 +1187,7 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0-beta.1.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0.md `
               -PublishDirectory "$temp/pley-stable-publish" -ReleaseDirectory "$temp/pley-stable-release"
           ./installer/build-release.ps1 -UpdateTestFeed -Version '0.14.1-beta.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-stable-release" -PublishDirectory "$temp/pley-beta-publish" -ReleaseDirectory "$temp/pley-beta-release"

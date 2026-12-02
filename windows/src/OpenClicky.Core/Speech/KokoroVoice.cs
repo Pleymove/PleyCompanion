@@ -11,7 +11,7 @@ public sealed partial class KokoroVoice(IProcessRunner processes, string executa
 
     public const string RuntimeVersion = "1.13.8";
     public const string HelperFlag = "--openclicky-kokoro-helper";
-    public const string DownloadSizeText = "350 MB";
+    public const string DownloadSizeText = "350 Mo";
 
     public static ModelDownload ModelDownload => VoiceModelCatalog.Kokoro.Package.Download;
     public static bool IsInstalled => VoiceModelCatalog.Kokoro.Package.IsInstalled;

@@ -50,7 +50,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
             { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
-            "clicky.answerMode", "clicky.conversationHistory", "clicky.memory"])
+            "clicky.answerMode", "clicky.conversationHistory"])
             { Intro = "Des réponses instantanées, et une écoute sans touche." },
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
@@ -62,6 +62,14 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
             { IsAdvanced = true, Intro = "Ce qui change rarement." },
+    ];
+
+    // Pley Memory (0.14): a page of its own, so the memory and the Obsidian vault are found without searching.
+    private static readonly IReadOnlyList<Group> MemoryGroups =
+    [
+        new(DictationSettingsPage.Memory, "", ["clicky.memory", "memory.memories"]),
+        new(DictationSettingsPage.Memory, "Coffre Obsidian", ["memory.obsidian"]),
+        new(DictationSettingsPage.Memory, "Entre vos PC", ["memory.sync"]),
     ];
 
     private static readonly IReadOnlyList<Group> IslandGroups =
@@ -109,7 +117,7 @@ public static class SettingsLayout
 
     public static IReadOnlyList<Group> Groups { get; } =
         [
-            .. DictationGroups, .. ClickyGroups,
+            .. DictationGroups, .. ClickyGroups, .. MemoryGroups,
             new(DictationSettingsPage.Recognition, "", ["voiceModel.stt.*"]),
             new(DictationSettingsPage.Synthesis, "", ["voiceModel.tts.*"]),
             .. IslandGroups, .. AccountGroups, .. PrivacyGroups, .. GeneralGroups,

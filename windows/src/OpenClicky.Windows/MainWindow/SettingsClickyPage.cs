@@ -15,6 +15,7 @@ using OpenClicky.Core.Providers;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Speech;
+using WpfUi = Wpf.Ui.Controls;
 
 namespace OpenClicky.Windows.AppWindow;
 
@@ -308,6 +309,14 @@ internal sealed partial class SettingsRowFactory
                         })))), Changes.Shell);
             case "clicky.memory":
                 return PleyMemoryRow(item, query);
+            case "memory.memories":
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Button("Ouvrir Pley Memory", () => OpenClicky.Core.PleyMemory.PleyMemoryHub.Window?.Show(), WpfUi.ControlAppearance.Primary)));
+            case "memory.obsidian":
+                return ObsidianVaultRow(item, query);
+            case "memory.sync":
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Button("Réglages de Pley Sync", () => actions.ShowSettings(DictationSettingsPage.Privacy))));
             case "clicky.realtimeProvider":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(SettingsCatalog.RealtimeProviderChoices, SettingsCatalog.RealtimeProviderChoice(OpenClickyConfiguration.Settings.RealtimeProvider), choice =>
@@ -415,25 +424,42 @@ internal sealed partial class SettingsRowFactory
         }
     }
 
-    /// <summary>Pley Memory (0.14): « Ouvrir » and the switch, redrawn when the memory's switch changes in its window.</summary>
+    /// <summary>Pley Memory (0.14): the switch, redrawn when the memory's switch changes in its window.</summary>
     private LiveContent PleyMemoryRow(SettingsItem item, string query)
     {
         var preferences = services.Preferences;
         const string key = OpenClicky.Core.PleyMemory.MemorySettings.EnabledKey;
-        return new LiveContent(
-            () => Ui.Card(Ui.Row(item.Title, item.Detail, query,
-                Ui.HStack(8,
-                    Ui.Button("Ouvrir", () => OpenClicky.Core.PleyMemory.PleyMemoryHub.Window?.Show()),
-                    Ui.Toggle(preferences.GetBool(key), isOn =>
-                    {
-                        if (isOn) preferences.Set(key, true);
-                        else preferences.Remove(key);
-                    })))),
-            changed =>
+        return MemoryLiveRow(key, () => Ui.Card(Ui.Row(preferences.GetBool(key) ? "Pley Memory est activée" : "Activer Pley Memory", item.Detail, query,
+            Ui.Toggle(preferences.GetBool(key), isOn =>
             {
-                void OnChanged(string changedKey) { if (changedKey == key) changed(); }
-                preferences.Changed += OnChanged;
-                return new PreferenceSubscription(() => preferences.Changed -= OnChanged);
-            });
+                if (isOn) preferences.Set(key, true);
+                else preferences.Remove(key);
+            }))));
     }
+
+    /// <summary>Pley Memory (0.14): the vault in use, and the Obsidian setup assistant (find, create, optional install).</summary>
+    private LiveContent ObsidianVaultRow(SettingsItem item, string query)
+    {
+        var preferences = services.Preferences;
+        const string key = OpenClicky.Core.PleyMemory.MemorySettings.VaultKey;
+        return MemoryLiveRow(key, () =>
+        {
+            var vault = preferences.GetString(key) is { Length: > 0 } path ? path : null;
+            var detail = vault is null ? $"Aucun coffre choisi. {item.Detail}" : $"Coffre utilisé : {vault}";
+            return Ui.Card(Ui.Row(item.Title, detail, query,
+                Ui.Button(vault is null ? "Configurer Obsidian…" : "Assistant Obsidian…",
+                    () => OpenClicky.Core.PleyMemory.PleyMemoryHub.Window?.ShowObsidianSetup(),
+                    vault is null ? WpfUi.ControlAppearance.Primary : WpfUi.ControlAppearance.Secondary)));
+        });
+    }
+
+    /// <summary>A Pley Memory row redrawn when its preference changes (in the memory window, the assistant or here).</summary>
+    private LiveContent MemoryLiveRow(string key, Func<UIElement> build) =>
+        new(build, changed =>
+        {
+            var preferences = services.Preferences;
+            void OnChanged(string changedKey) { if (changedKey == key) changed(); }
+            preferences.Changed += OnChanged;
+            return new PreferenceSubscription(() => preferences.Changed -= OnChanged);
+        });
 }

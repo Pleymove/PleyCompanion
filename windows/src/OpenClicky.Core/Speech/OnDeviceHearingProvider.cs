@@ -13,7 +13,7 @@ namespace OpenClicky.Core.Speech;
 public sealed class OnDeviceHearingProvider(IOfflineSpeechRecognizer offlineRecognizer) : IBuddyTranscriptionProvider
 {
     private readonly ParakeetTranscriptionProvider parakeetProvider = new(() =>
-        ParakeetDictation.UnavailableReason(ReplyLanguage.CurrentCode));
+        ParakeetDictation.UnavailableReason(ReplyLanguage.CurrentCode), language: () => ReplyLanguage.CurrentCode);
     private readonly MoonshineTranscriptionProvider moonshineProvider = new(() =>
         DictationEngineResolver.MoonshineUnavailableReason(MoonshineFacts.IsInstalled, ReplyLanguage.CurrentCode));
     private readonly WindowsSpeechTranscriptionProvider windowsSpeechProvider = new(offlineRecognizer);

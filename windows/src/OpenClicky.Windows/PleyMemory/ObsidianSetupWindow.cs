@@ -36,10 +36,11 @@ internal sealed class ObsidianSetupWindow : Window
     private string parentFolder;
     private bool busy;
 
-    public static void ShowFor(Window owner, PleyMemoryService memory, Preferences preferences, Action<string> done)
+    public static Window ShowFor(Window owner, PleyMemoryService memory, Preferences preferences, Action<string> done)
     {
         var window = new ObsidianSetupWindow(memory, preferences, done) { Owner = owner };
         window.Show();
+        return window;
     }
 
     private ObsidianSetupWindow(PleyMemoryService memory, Preferences preferences, Action<string> done)

@@ -130,6 +130,7 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
                 SpeechVoiceChoice.Sarvam => "Sarvam, avec votre propre clé.",
                 SpeechVoiceChoice.Piper => "Piper Siwis, sur ce PC.",
                 SpeechVoiceChoice.Pocket => "Pocket TTS Estelle, sur ce PC.",
+                _ when SpeechVoiceChoices.IsDownloadedVoice(speaking) => $"{VoiceModelCatalog.FindVoice(speaking)!.Info.Name}, sur ce PC.",
                 SpeechVoiceChoice.Kokoro => "Kokoro, sur ce PC. Gratuit, hors ligne, sans décompte.",
                 SpeechVoiceChoice.Account => "ElevenLabs, par le service hérité d’OpenClicky.",
                 _ => "la voix de ce PC. Gratuite, hors ligne, sans décompte.",
