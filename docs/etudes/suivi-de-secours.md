@@ -1,6 +1,6 @@
 # Suivi de secours des annotations hors UI Automation
 
-Étude du lot A2b (1er décembre 2026). L’option A recommandée est livrée avec elle (`windows/src/OpenClicky.Windows/Annotations/BlindInputWatch.cs`), ainsi que la correction des listes virtualisées décrite dans l’existant. L’option B attend l’accord de Pierre.
+Étude du lot A2b (1er décembre 2026). L’option A recommandée est livrée avec elle (`windows/src/OpenClicky.Windows/Annotations/BlindInputWatch.cs`), ainsi que la correction des listes virtualisées décrite dans l’existant. L’option B, validée par Pierre le 2 décembre 2026, est livrée désactivée par défaut (section 5 bis).
 
 ## 1. Objectif
 
@@ -39,6 +39,16 @@ Spécification d’origine :
 - **Sonde** : `--pley-smoke-annotation-follow` gagne un cas. Une fenêtre WPF peinte sans pairs d’automatisation reçoit une molette, et le tracé doit se masquer.
 - **PR** : une seule, après l’intégration de #32.
 
+## 5 bis. Option B (livrée le 2 décembre 2026, désactivée par défaut)
+
+Validée par Pierre le 2 décembre 2026 avec ces conditions : capture locale ponctuelle après une interaction, aucun flux continu, aucune image gardée ni envoyée, exclusions de confidentialité respectées, masquage immédiat si le contenu ne correspond plus.
+
+- **Core** : `ContentFingerprint` (luminance moyenne et sens des écarts entre cases voisines sur une grille de 17 × 17, soit 512 comparaisons, avec une marge contre le bruit du rendu ; une zone presque unie n’est pas fiable) et `BlindContentCheck` (masqué dès l’entrée, relecture une seule fois 150 ms après la dernière entrée, au plus une toutes les 500 ms, jamais sans entrée). L’empreinte est plus fine que les 64 bits prévus, pour qu’un texte défilé d’une seule ligne ne ressemble pas au texte de départ (vérifié par un test xUnit). Tests xUnit dans `ContentFingerprintTests.cs`.
+- **Windows** : `ZoneSample` copie la zone par GDI (au plus 128 pixels de côté, `StretchBlt` en demi-teinte), calcule l’empreinte et efface les pixels. `UiaAnchorTracker` prend l’empreinte de départ à l’attache, puis relit après les entrées vues par `BlindInputWatch`, qui note désormais l’heure de la dernière entrée. La zone n’est lue que si aucune autre fenêtre ni aucun champ de mot de passe ne la touche, et jamais pendant une pause ; la scène de dessin et le curseur sont exclus des captures (`WDA_EXCLUDEFROMCAPTURE`) et ne gênent pas.
+- **Réglage** : `annotations.fingerprint`, désactivé par défaut, dans Paramètres > Assistant > Dessins.
+- **Sonde** : `--pley-smoke-annotation-follow` gagne le cas 1c : une molette qui ne change rien (une relecture, le tracé reste), un contenu décalé puis une molette (le tracé se masque et reste masqué 1,5 s sans aucune relecture), le contenu revenu puis une molette (le tracé revient), la fermeture.
+- **Limites** : un contenu qui change seul (vidéo, animation) n’est toujours pas vu ; une animation lancée par un clic et plus longue que 150 ms peut masquer à tort jusqu’à l’entrée suivante ; une fenêtre d’une autre application qui chevauche la zone (même transparente) empêche la relecture.
+
 ## 6. Critères d’acceptation
 
 - Sonde Windows : le nouveau cas est masqué en moins de 100 ms. Aucun changement sur les 31 vérifications actuelles.
@@ -47,7 +57,7 @@ Spécification d’origine :
 
 ## 7. Risques et questions ouvertes
 
-- Pierre doit dire s’il accepte l’option B (capture locale ponctuelle déclenchée par une entrée) ou s’il préfère s’en tenir à A.
+- Option B acceptée par Pierre le 2 décembre 2026, désactivée par défaut.
 - Un crochet souris de plus, actif seulement pendant une explication gardée, peut ajouter une très petite latence à la molette. Il faut la mesurer.
 - Excel : le comportement réel des cellules après défilement (élément libéré ou rectangle mis à jour) n’a pas pu être mesuré, car Excel n’est pas installé sur le runner. Vérification manuelle à faire par Pierre.
 
