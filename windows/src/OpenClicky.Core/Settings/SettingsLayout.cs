@@ -48,19 +48,19 @@ public static class SettingsLayout
     private static readonly IReadOnlyList<Group> ClickyGroups =
     [
         new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
-            { Intro = "How you ask, and who answers in which voice." },
+            { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt"])
-            { Intro = "Talking back instantly, and listening without the keys." },
+            { Intro = "Des réponses instantanées, et une écoute sans touche." },
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
-            { Intro = "The pointer that flies to what Clicky means." },
+            { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
         new(DictationSettingsPage.Clicky, "Dessins",
             ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
-            { Intro = "Models you run yourself, on this PC or another one on your network." },
+            { Intro = "Les modèles que vous faites tourner vous-même, sur ce PC ou un autre de votre réseau." },
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
-            { IsAdvanced = true, Intro = "What is rarely changed." },
+            { IsAdvanced = true, Intro = "Ce qui change rarement." },
     ];
 
     private static readonly IReadOnlyList<Group> IslandGroups =

@@ -56,11 +56,16 @@ public sealed record SettingsItem
 
     /// <summary>
     /// Every word of the query (split on spaces) is somewhere in the title, copy, section, page or keywords, ignoring case and
-    /// accents ("general" finds Général). The page's English name still finds it ("privacy"), as before the French titles.
+    /// accents ("general" finds Général). The page's English name still finds it ("privacy"), as before the French titles, and a
+    /// section is found by its English key or its French title ("mains libres" finds the Hands-free rows).
     /// </summary>
     public bool Matches(string query)
     {
-        var searchableText = string.Join(" ", new[] { Title, Detail, Section, SearchGroupTitle, Page.SidebarPage().RawValue() }.Concat(Keywords));
+        var searchableText = string.Join(" ", new[]
+        {
+            Title, Detail, Section, SettingsSectionTitles.Display(Section), SearchGroupTitle, SettingsSectionTitles.Display(SearchGroupTitle),
+            Page.SidebarPage().RawValue(),
+        }.Concat(Keywords));
         var compareInfo = CultureInfo.CurrentCulture.CompareInfo;
         return query
             .ToLower(CultureInfo.CurrentCulture)

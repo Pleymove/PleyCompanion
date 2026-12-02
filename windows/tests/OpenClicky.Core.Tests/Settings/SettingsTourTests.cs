@@ -131,7 +131,7 @@ public sealed class SettingsTourTests
         Assert.Equal("begin", pointer.Events[0]);
         Assert.Equal("end", pointer.Events[^1]);
         Assert.Contains("fly Dictée", pointer.Events);
-        Assert.Contains("fly the key you hold", pointer.Events);
+        Assert.Contains("fly la touche à maintenir", pointer.Events);
         // Dictation, Your words (through Dictation), Clicky's Talking, its Pointer, Clés API, then back to General.
         Assert.Equal(6, pointer.Events.Count(eventName => eventName == "click"));
         Assert.Contains(DictationDestination.Of(DictationSettingsPage.Clicky, "Pointer"), visited);

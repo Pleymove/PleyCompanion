@@ -33,8 +33,8 @@ public static class DictationCleanUp
     /// <summary>The row's copy. There is no on-device model on Windows, so the words are always tidied online.</summary>
     public static string Detail(bool hasModel)
     {
-        var needsModelNote = hasModel ? "" : " Needs an AI key (Settings → Clés API).";
-        return "Adds punctuation and fixes numbers. Your words are sent online to be tidied, so they appear when you let go. Off: words type straight in as you speak." + needsModelNote;
+        var needsModelNote = hasModel ? "" : " Demande une clé d’IA (Paramètres → Clés API).";
+        return "Ajoute la ponctuation et corrige les nombres. Vos mots sont envoyés en ligne pour être mis au propre, ils apparaissent quand vous relâchez. Désactivé : les mots s’écrivent directement pendant que vous parlez." + needsModelNote;
     }
 }
 
@@ -43,11 +43,11 @@ public static class WordsPageSentences
     /// <summary>Where a take's voice and words go, as the Your words page shows it.</summary>
     public static string EngineSentenceInSentenceCase(DictationSettings settings, bool hasPolisher)
     {
-        var history = settings.Incognito ? "Incognito: nothing is saved." : "Your history stays on this PC.";
+        var history = settings.Incognito ? "Navigation privée : rien n’est enregistré." : "Votre historique reste sur ce PC.";
         if (!settings.Engine.IsOnDevice()) return settings.Engine.AudioDestinationSentence() + " " + history;
         if (DictationEngineResolver.WantsModelPolish(settings) && hasPolisher)
-            return "Your voice stays on this PC; the words go to a model for polish. " + history;
-        return settings.Incognito ? "Your voice stays on this PC, and nothing is saved." : "Your voice and your history stay on this PC.";
+            return "Votre voix reste sur ce PC ; les mots passent par un modèle pour être mis au propre. " + history;
+        return settings.Incognito ? "Votre voix reste sur ce PC, et rien n’est enregistré." : "Votre voix et votre historique restent sur ce PC.";
     }
 
     /// <summary>The same, lower case (the rule the Mac's tests pin down).</summary>
@@ -98,10 +98,10 @@ public static class WordsPageSentences
         if (!string.IsNullOrEmpty(take.Engine)) parts.Add(take.Engine);
         switch (take.PasteOutcome)
         {
-            case TakePasteOutcome.Verified: parts.Add("Pasted"); break;
-            case TakePasteOutcome.Posted: parts.Add("Pasted (unconfirmed)"); break;
-            case TakePasteOutcome.LeftInOrb: parts.Add("Left in the orb"); break;
-            case TakePasteOutcome.LeftOnPasteboard: parts.Add("Copied to the clipboard"); break;
+            case TakePasteOutcome.Verified: parts.Add("Collé"); break;
+            case TakePasteOutcome.Posted: parts.Add("Collé (non confirmé)"); break;
+            case TakePasteOutcome.LeftInOrb: parts.Add("Laissé dans l’orbe"); break;
+            case TakePasteOutcome.LeftOnPasteboard: parts.Add("Copié dans le presse-papiers"); break;
         }
         return string.Join(" · ", parts);
     }
@@ -166,18 +166,18 @@ public static class ProviderKeys
 
     public static string Detail(this ProviderKey provider) => provider switch
     {
-        ProviderKey.OpenAI => "Answers, fast voice and hands-free.",
-        ProviderKey.Anthropic => "Claude answers your questions about the screen.",
-        ProviderKey.OpenRouter => "One key for Claude, GPT, Gemini, Llama and more.",
-        ProviderKey.Gemini => "Answers and a voice. From Google AI Studio.",
-        ProviderKey.Groq => "Very fast answers on open models.",
-        ProviderKey.Mistral => "Mistral’s own models.",
-        ProviderKey.Xai => "Grok, from xAI.",
-        ProviderKey.Sarvam => "Speaks answers in a natural voice (Bulbul), and the Sarvam dictation engine for Indian languages.",
-        ProviderKey.ElevenLabs => "Speaks answers in ElevenLabs’ voice, on your own ElevenLabs account.",
-        ProviderKey.GoogleCloud => "Speaks answers. A Google Cloud API key with the Text-to-Speech API switched on; an AI Studio key won’t do.",
-        ProviderKey.AmazonPolly => "Speaks answers in Amazon’s neural voices. Paste access key ID:secret key, then :region if it isn’t us-east-1.",
-        _ => "Finds the song you asked for. Paste client id:client secret from developer.spotify.com; without it OpenClicky’s own lookup is used.",
+        ProviderKey.OpenAI => "Réponses, voix rapide et mains libres.",
+        ProviderKey.Anthropic => "Claude répond à vos questions sur l’écran.",
+        ProviderKey.OpenRouter => "Une seule clé pour Claude, GPT, Gemini, Llama et d’autres.",
+        ProviderKey.Gemini => "Réponses et voix. Depuis Google AI Studio.",
+        ProviderKey.Groq => "Réponses très rapides sur des modèles ouverts.",
+        ProviderKey.Mistral => "Les modèles de Mistral.",
+        ProviderKey.Xai => "Grok, de xAI.",
+        ProviderKey.Sarvam => "Lit les réponses d’une voix naturelle (Bulbul), et fournit le moteur de dictée Sarvam pour les langues indiennes.",
+        ProviderKey.ElevenLabs => "Lit les réponses avec une voix ElevenLabs, sur votre propre compte ElevenLabs.",
+        ProviderKey.GoogleCloud => "Lit les réponses. Demande une clé d’API Google Cloud avec l’API Text-to-Speech activée ; une clé AI Studio ne convient pas.",
+        ProviderKey.AmazonPolly => "Lit les réponses avec les voix neuronales d’Amazon. Collez identifiant de clé:clé secrète, puis :région si ce n’est pas us-east-1.",
+        _ => "Trouve le morceau demandé. Collez identifiant client:secret client depuis developer.spotify.com ; sans clé, une recherche simple est utilisée.",
     };
 
     public static string Placeholder(this ProviderKey provider) => provider switch
@@ -187,9 +187,9 @@ public static class ProviderKeys
         ProviderKey.OpenRouter => "sk-or-…",
         ProviderKey.Gemini => "AIza…",
         ProviderKey.Groq => "gsk_…",
-        ProviderKey.Mistral => "Mistral key",
+        ProviderKey.Mistral => "Clé Mistral",
         ProviderKey.Xai => "xai-…",
-        ProviderKey.Sarvam => "Sarvam key",
+        ProviderKey.Sarvam => "Clé Sarvam",
         ProviderKey.ElevenLabs => "sk_…",
         ProviderKey.GoogleCloud => "AIza…",
         ProviderKey.AmazonPolly => "AKIA…:secret",
@@ -283,10 +283,10 @@ public static class PlanSubscription
         var command = plan == AnswerSource.ClaudeCodePlan ? "claude" : "codex login";
         return status switch
         {
-            null => "Checking…",
-            PlanCliStatus.NotInstalled => plan == AnswerSource.ClaudeCodePlan ? "Claude Code isn’t installed on this PC." : "Codex isn’t installed on this PC.",
+            null => "Vérification…",
+            PlanCliStatus.NotInstalled => plan == AnswerSource.ClaudeCodePlan ? "Claude Code n’est pas installé sur ce PC." : "Codex n’est pas installé sur ce PC.",
             PlanCliStatus.InstalledSignedOut => $"Installed, not signed in. Run “{command}” in a terminal and sign in.",
-            _ => isOn ? "Signed in. Answering with your plan when it’s the one picked (Settings → Clicky)." : "Signed in. Switch on to answer with your plan.",
+            _ => isOn ? "Connecté. Répond avec votre abonnement quand il est choisi (Paramètres → Assistant)." : "Connecté. Activez pour répondre avec votre abonnement.",
         };
     }
 
@@ -306,7 +306,7 @@ public static class AccountRows
             ProviderRouteKind.Backend => AnswerSource.OpenClickyAccount.DisplayName(),
             ProviderRouteKind.AnswerProvider => route.Source!.Value.DisplayName(),
             ProviderRouteKind.OpenAIDirect => AnswerSource.OpenAI.DisplayName(),
-            _ => "nothing set up yet",
+            _ => "rien n’est encore configuré",
         };
     }
 

@@ -62,10 +62,10 @@ public sealed class SettingsSentencesTests
     [Fact]
     public void PlanRowsSayWhatIsMissing()
     {
-        Assert.Equal("Checking…", PlanSubscription.Detail(AnswerSource.CodexPlan, null, false));
-        Assert.Contains("isn’t installed on this PC", PlanSubscription.Detail(AnswerSource.ClaudeCodePlan, PlanCliStatus.NotInstalled, false), StringComparison.Ordinal);
+        Assert.Equal("Vérification…", PlanSubscription.Detail(AnswerSource.CodexPlan, null, false));
+        Assert.Contains("n’est pas installé sur ce PC", PlanSubscription.Detail(AnswerSource.ClaudeCodePlan, PlanCliStatus.NotInstalled, false), StringComparison.Ordinal);
         Assert.Contains("“codex login”", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.InstalledSignedOut, false), StringComparison.Ordinal);
-        Assert.StartsWith("Signed in. Switch on", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.Ready, false), StringComparison.Ordinal);
+        Assert.StartsWith("Connecté. Activez", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.Ready, false), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,11 +91,11 @@ public sealed class SettingsSentencesTests
     public void TheEngineSentenceSaysWhereTheVoiceGoes()
     {
         var settings = new DictationSettings(Preferences.InMemory()) { Engine = DictationEngineChoice.Offline, Incognito = false };
-        Assert.Equal("your voice and your history stay on this pc.", WordsPageSentences.EngineSentence(settings, hasPolisher: false));
+        Assert.Equal("votre voix et votre historique restent sur ce pc.", WordsPageSentences.EngineSentence(settings, hasPolisher: false));
         settings.Incognito = true;
-        Assert.Equal("Your voice stays on this PC, and nothing is saved.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: false));
+        Assert.Equal("Votre voix reste sur ce PC, et rien n’est enregistré.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: false));
         settings.Engine = DictationEngineChoice.Sarvam;
-        Assert.Equal("Audio goes to Sarvam with your key. Incognito: nothing is saved.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: true));
+        Assert.Equal("Audio goes to Sarvam with your key. Navigation privée : rien n’est enregistré.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: true));
     }
 
     [Fact]
@@ -127,6 +127,6 @@ public sealed class SettingsSentencesTests
         Assert.True(DictationCleanUp.SwitchShowsOn(settings));
         DictationCleanUp.SetSwitch(settings, false);
         Assert.False(DictationCleanUp.SwitchShowsOn(settings));
-        Assert.EndsWith("(Settings → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
+        Assert.EndsWith("(Paramètres → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
     }
 }
