@@ -107,6 +107,13 @@ public sealed partial class CompanionManager
             VoiceState = CompanionVoiceState.Idle;
             return;
         }
+        // « Retiens que… », « oublie que… »: done on this PC, nothing is sent (CompanionManager.Memory, Pley Memory).
+        if (!isGuidedStepContinuation && TryMemoryCommand(transcript))
+        {
+            IsAskInFlight = false;
+            VoiceState = CompanionVoiceState.Idle;
+            return;
+        }
         // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
         if (!isGuidedStepContinuation && TryNoteCommand(transcript))
         {
@@ -318,6 +325,8 @@ public sealed partial class CompanionManager
             pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines()
                 + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
+        // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
+        systemPrompt += MemoryPromptLines(transcript);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).

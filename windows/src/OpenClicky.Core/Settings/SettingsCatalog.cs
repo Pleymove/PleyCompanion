@@ -397,6 +397,10 @@ public sealed class SettingsCatalog
         items.Add(Item("clicky.conversationHistory", "Conversations", "Historique des conversations",
             "Garde vos échanges sur ce PC uniquement, pour les rechercher, les reprendre ou les garder dans Pley Notes. Désactivé par défaut.",
             ["historique", "conversations", "reprendre", "rechercher", "nouvelle conversation", "pley notes", "conservation", "history"]));
+        // Pley Memory (0.14): what the assistant remembers, and the Obsidian vault (off by default).
+        items.Add(Item("clicky.memory", "Conversations", "Pley Memory",
+            "Ce que l’assistant retient pour vous (« retiens que… »), gardé sur ce PC et joint à vos questions quand c’est utile. Peut lire et écrire un coffre Obsidian. Désactivée par défaut.",
+            ["mémoire", "memoire", "memory", "souvenir", "retiens", "retenir", "préférences", "obsidian", "coffre", "vault", "notes"]));
         // "Check my email" and "draft an email": which inbox they go to.
         items.Add(Item("clicky.emailApp", "Doing things", "Email", EmailAppDetail,
             ["email", "mail", "gmail", "outlook", "inbox", "draft"]));
