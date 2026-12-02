@@ -111,7 +111,7 @@ public sealed class TrayIcon : IDisposable
             {
                 PleyToast.Show(PleyMessageKind.Info, $"{AppIdentity.Name} {version} est disponible",
                     "Les nouveautés s’affichent avant l’installation. Vos réglages et vos données sont conservés.",
-                    "Voir la mise à jour", () => UpdateRequested?.Invoke());
+                    "Voir la mise à jour", () => UpdateRequested?.Invoke(), reduceMotion: ReduceMotion());
             }
             catch (Exception error)
             {
@@ -129,13 +129,17 @@ public sealed class TrayIcon : IDisposable
     private void Notify(PleyMessageKind kind, string title, string message, ToolTipIcon fallbackIcon, int fallbackMilliseconds) =>
         uiDispatcher.InvokeAsync(() =>
         {
-            try { PleyToast.Show(kind, title, message); }
+            try { PleyToast.Show(kind, title, message, reduceMotion: ReduceMotion()); }
             catch (Exception error)
             {
                 AppLog.Write($"tray: notification fallback ({error.GetType().Name})");
                 notifyIcon.ShowBalloonTip(fallbackMilliseconds, title, message, fallbackIcon);
             }
         });
+
+    /// <summary>« Réduire les animations » in Settings: the notification then appears without a fade, even when Windows animates.</summary>
+    private static bool ReduceMotion() =>
+        OpenClicky.Core.Configuration.Preferences.Shared.GetBool(OpenClicky.Core.Dictation.DictationSettings.Keys.ReduceAnimation);
 
     private void EndUpdateAnnouncement()
     {
