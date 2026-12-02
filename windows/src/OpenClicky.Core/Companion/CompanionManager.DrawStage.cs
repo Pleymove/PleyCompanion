@@ -255,19 +255,20 @@ public sealed partial class CompanionManager
             : drawingUp is null ? DrawStageLesson.UserPrompt(transcript, markedAreaLine) : DrawStageLesson.FollowUpPrompt(transcript, drawingUp, markedAreaLine);
         try
         {
+            // The drawing model reads what was said before, never a written answer's code (correctif P1 de la bêta 7).
+            var historyForDrawing = DrawingRequestGuard.HistoryForDrawing(history);
+            IReadOnlyList<(byte[] Data, string Label)> images =
+                markCloseUp is { } closeUp ? [ImageLabeledWithItsPixelSize(capture), closeUp] : [ImageLabeledWithItsPixelSize(capture)];
+            var outputTokens = annotating ? AnnotationPrompt.OutputTokens : DrawStageLesson.OutputTokens(detail);
             var result = await DrawingAnswer.RunAsync(
                 stage,
                 capture,
-                async (onReplySoFar, token) => (await writer.AnalyzeImageStreamingAsync(
-                    markCloseUp is { } closeUp ? [ImageLabeledWithItsPixelSize(capture), closeUp] : [ImageLabeledWithItsPixelSize(capture)],
-                    systemPrompt,
-                    history,
-                    userPrompt,
-                    tools: null,
-                    onReplySoFar,
-                    token,
-                    annotating ? AnnotationPrompt.OutputTokens : DrawStageLesson.OutputTokens(detail),
-                    forDrawing: true)).Text,
+                // A web page written instead of the drawing's program is asked again once, in the drawing language.
+                DrawingRequestGuard.AskingAgainForAProgram(
+                    async (correction, onReplySoFar, token) => (await writer.AnalyzeImageStreamingAsync(images, systemPrompt, historyForDrawing,
+                        correction is null ? userPrompt : userPrompt + "\n\n" + correction, tools: null, onReplySoFar, token, outputTokens,
+                        forDrawing: true)).Text,
+                    line => AppLog.Write($"draw: {line}")),
                 speech,
                 services.MainThread.Post,
                 onFirstAudio: () => services.MainThread.Post(() =>
