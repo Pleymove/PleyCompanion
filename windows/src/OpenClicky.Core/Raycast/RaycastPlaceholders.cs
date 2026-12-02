@@ -12,6 +12,7 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
+using OpenClicky.Core.Snippets;
 
 namespace OpenClicky.Core.Raycast;
 
@@ -79,31 +80,74 @@ public static partial class RaycastPlaceholders
     /// knows it; anything else stays as written. PleyCompanion-only names ({heure}, {jour}…) are escaped, so a text
     /// that Raycast left alone is not suddenly changed.
     /// </summary>
-    public static RaycastConversion ConvertSnippetText(string? text, Func<string, string?>? snippetByName = null)
+    public static RaycastConversion ConvertSnippetText(string? text, Func<string, string?>? snippetByName = null, int maxLength = SnippetRules.MaxContentLength)
     {
         var notes = new List<string>();
-        var converted = ConvertSnippetText(text ?? "", snippetByName, notes, 0, []);
+        var state = new Budget(maxLength);
+        var converted = ConvertSnippetText(text ?? "", snippetByName, notes, 0, [], state);
+        if (state.Exceeded)
+        {
+            // Inclusions that multiply (A cites B 100 times, B cites C 100 times…): stop early, keep the references as written.
+            notes.Clear();
+            state = new Budget(maxLength);
+            converted = ConvertSnippetText(text ?? "", null, notes, 0, [], state);
+            notes.RemoveAll(note => note.StartsWith("{snippet", StringComparison.Ordinal));
+            notes.Insert(0, "les extraits cités ({snippet …}) donneraient un texte trop long : ils sont laissés tels quels.");
+            if (state.Exceeded)
+            {
+                // Too long even without inclusions: kept as it is, the snippet validation rejects it with its own reason.
+                converted = text ?? "";
+                notes.Clear();
+            }
+        }
         return new RaycastConversion(converted, notes.Distinct(StringComparer.Ordinal).ToList());
     }
 
-    private static string ConvertSnippetText(string text, Func<string, string?>? snippetByName, List<string> notes, int depth, HashSet<string> including)
+    /// <summary>The longest text a conversion may build; checked before every append, so inclusions cannot blow up.</summary>
+    private sealed class Budget(int maxLength)
+    {
+        public int Remaining { get; set; } = maxLength;
+        public bool Exceeded { get; set; }
+
+        public bool Take(int length)
+        {
+            if (Exceeded || length > Remaining) { Exceeded = true; return false; }
+            Remaining -= length;
+            return true;
+        }
+    }
+
+    private static string ConvertSnippetText(string text, Func<string, string?>? snippetByName, List<string> notes, int depth, HashSet<string> including, Budget budget)
     {
         var placeholders = Find(text);
-        if (placeholders.Count == 0) return text;
-        var output = new StringBuilder(text.Length);
+        if (placeholders.Count == 0) return budget.Take(text.Length) ? text : "";
+        var output = new StringBuilder(Math.Min(text.Length, 4096));
         var position = 0;
         foreach (var placeholder in placeholders)
         {
+            if (!budget.Take(placeholder.Index - position)) return "";
             output.Append(text, position, placeholder.Index - position);
             position = placeholder.Index + placeholder.Length;
-            output.Append(ConvertSnippetPlaceholder(placeholder, snippetByName, notes, depth, including));
+            var converted = ConvertSnippetPlaceholder(placeholder, snippetByName, notes, depth, including, budget);
+            if (budget.Exceeded) return "";
+            output.Append(converted);
         }
+        if (!budget.Take(text.Length - position)) return "";
         output.Append(text, position, text.Length - position);
         return output.ToString();
     }
 
-    private static string ConvertSnippetPlaceholder(RaycastPlaceholder placeholder, Func<string, string?>? snippetByName, List<string> notes, int depth, HashSet<string> including)
+    /// <summary>The replacement for one placeholder. Counts against <paramref name="budget"/>, except an inclusion, counted inside.</summary>
+    private static string ConvertSnippetPlaceholder(RaycastPlaceholder placeholder, Func<string, string?>? snippetByName, List<string> notes, int depth, HashSet<string> including, Budget budget)
     {
+        var replacement = ReplacementFor(placeholder, snippetByName, notes, depth, including, budget, out var counted);
+        if (!counted && !budget.Take(replacement.Length)) return "";
+        return replacement;
+    }
+
+    private static string ReplacementFor(RaycastPlaceholder placeholder, Func<string, string?>? snippetByName, List<string> notes, int depth, HashSet<string> including, Budget budget, out bool counted)
+    {
+        counted = false;
         var name = placeholder.Name.ToLowerInvariant();
         switch (name)
         {
@@ -125,8 +169,9 @@ public static partial class RaycastPlaceholders
                 if (title is { Length: > 0 } && snippetByName?.Invoke(title) is { } included &&
                     depth < MaxSnippetDepth && including.Add(title))
                 {
-                    var inner = ConvertSnippetText(included, snippetByName, notes, depth + 1, including);
+                    var inner = ConvertSnippetText(included, snippetByName, notes, depth + 1, including, budget);
                     including.Remove(title);
+                    counted = true;
                     return inner;
                 }
                 notes.Add($"{placeholder.Raw} : extrait introuvable dans le fichier, laissé tel quel.");

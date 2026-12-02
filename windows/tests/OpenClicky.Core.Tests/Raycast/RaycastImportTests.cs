@@ -87,6 +87,36 @@ public class RaycastPlaceholderTests
         Assert.Contains(loop.Notes, note => note.Contains("introuvable"));
     }
 
+    [Fact]
+    public void MultiplyingInclusionsStopEarlyInsteadOfBuildingAHugeText()
+    {
+        // Revue Codex : A cites B 100 times, B cites C 100 times, C holds 100 000 characters (a billion in all).
+        var texts = new Dictionary<string, string>
+        {
+            ["A"] = string.Concat(Enumerable.Repeat("""{snippet name="B"}""", 100)),
+            ["B"] = string.Concat(Enumerable.Repeat("""{snippet name="C"}""", 100)),
+            ["C"] = new string('c', SnippetRules.MaxContentLength),
+        };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var conversion = RaycastPlaceholders.ConvertSnippetText(texts["A"], name => texts.GetValueOrDefault(name));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.Equal(texts["A"], conversion.Text);
+        Assert.Contains("trop long", Assert.Single(conversion.Notes));
+    }
+
+    [Fact]
+    public void InclusionsWithinTheLimitAreStillInlined()
+    {
+        var texts = new Dictionary<string, string> { ["B"] = "bb" };
+        var conversion = RaycastPlaceholders.ConvertSnippetText("""a{snippet name="B"}{snippet name="B"}a""", name => texts.GetValueOrDefault(name), maxLength: 6);
+        Assert.Equal("abbbba", conversion.Text);
+        Assert.Empty(conversion.Notes);
+        texts["B"] = new string('b', 50);
+        var tooLong = RaycastPlaceholders.ConvertSnippetText("""a{snippet name="B"}{snippet name="B"}a""", name => texts.GetValueOrDefault(name), maxLength: 60);
+        Assert.Equal("""a{snippet name="B"}{snippet name="B"}a""", tooLong.Text);
+        Assert.Contains("trop long", Assert.Single(tooLong.Notes));
+    }
+
     [Theory]
     [InlineData("https://duckduckgo.com/?q={argument}", "https://duckduckgo.com/?q={query}")]
     [InlineData("""https://google.com/search?q={argument name="query" default="météo"}""", "https://google.com/search?q={query}")]

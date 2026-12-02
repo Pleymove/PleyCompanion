@@ -131,7 +131,7 @@ internal sealed class QuicklinksWindow : Window
         importButton.ToolTip = "Importer le fichier JSON de la commande « Export Quicklinks » de Raycast";
         importButton.Margin = new Thickness(8, 0, 0, 0);
         importButton.VerticalAlignment = VerticalAlignment.Center;
-        importButton.Click += (_, _) => PickAndImport();
+        importButton.Click += (_, _) => PickAndImport(importButton);
         var bottomRow = new StackPanel { Orientation = Orientation.Horizontal };
         bottomRow.Children.Add(newButton);
         bottomRow.Children.Add(importButton);
@@ -440,7 +440,7 @@ internal sealed class QuicklinksWindow : Window
 
     // MARK: Import
 
-    private void PickAndImport()
+    private async void PickAndImport(Button importButton)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -448,40 +448,51 @@ internal sealed class QuicklinksWindow : Window
             Filter = "Liens rapides JSON (*.json)|*.json|Tous les fichiers (*.*)|*.*",
             CheckFileExists = true,
         };
-        if (dialog.ShowDialog(this) == true) ImportFile(dialog.FileName);
+        if (dialog.ShowDialog(this) != true) return;
+        importButton.IsEnabled = false;
+        try { await ImportFileAsync(dialog.FileName); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            AppLog.Write($"quicklinks: import failed ({error.GetType().Name})");
+            status.Text = "L’import n’a pas pu se terminer.";
+        }
+        finally { importButton.IsEnabled = true; }
     }
 
-    /// <summary>Reads and imports one file, then says what happened in the status line (details in its tooltip).</summary>
-    internal void ImportFile(string path)
+    /// <summary>
+    /// Reads, parses and imports one file off the UI thread (a slow network share must not freeze the window),
+    /// then says what happened in the status line, details in its tooltip. Call on the UI thread.
+    /// </summary>
+    internal async Task ImportFileAsync(string path)
     {
         status.ToolTip = null;
+        status.Text = "Import en cours…";
+        var outcome = await Task.Run(() => ImportOffTheUiThread(path));
+        status.Text = outcome.Text;
+        status.ToolTip = outcome.Details;
+    }
+
+    /// <summary>Runs on a pool thread: file, JSON and store only, no WPF object.</summary>
+    private (string Text, string? Details) ImportOffTheUiThread(string path)
+    {
         try
         {
-            if (new FileInfo(path).Length > QuicklinkExchange.MaxImportBytes)
-            {
-                status.Text = "Le fichier est trop volumineux (plus de 5 Mo).";
-                return;
-            }
+            if (new FileInfo(path).Length > QuicklinkExchange.MaxImportBytes) return ("Le fichier est trop volumineux (plus de 5 Mo).", null);
             var file = QuicklinkExchange.Parse(File.ReadAllBytes(path));
-            if (file.Error is { } error)
-            {
-                status.Text = error;
-                status.ToolTip = error;
-                return;
-            }
+            if (file.Error is { } error) return (error, error);
             var report = store.Import(file.Drafts);
-            var skipped = file.Skipped.Count + report.Rejected.Count;
             var summary = report.Summary;
             if (file.Skipped.Count > 0)
                 summary += file.Skipped.Count == 1 ? " 1 lien non web ignoré." : $" {file.Skipped.Count} liens non web ignorés.";
             var details = file.Skipped.Concat(report.Rejected).Concat(file.Notes).ToList();
-            status.Text = details.Count > 0 ? summary + " Survolez ce message pour le détail." : summary;
-            status.ToolTip = details.Count > 0 ? string.Join("\n", details) : null;
-            AppLog.Write($"quicklinks: import added {report.Added}, {report.Duplicates} duplicates, {skipped} skipped");
+            AppLog.Write($"quicklinks: import added {report.Added}, {report.Duplicates} duplicates, {file.Skipped.Count + report.Rejected.Count} skipped");
+            return details.Count > 0
+                ? (summary + " Survolez ce message pour le détail.", string.Join("\n", details))
+                : (summary, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            status.Text = "Le fichier n’a pas pu être lu.";
+            return ("Le fichier n’a pas pu être lu.", null);
         }
     }
 
