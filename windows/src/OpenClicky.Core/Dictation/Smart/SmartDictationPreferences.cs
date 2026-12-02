@@ -72,7 +72,7 @@ public sealed record SmartDictationPreferences
         var apps = (CopyOnlyApps ?? [])
             .Where(app => !string.IsNullOrWhiteSpace(app))
             .Select(app => app.Trim())
-            .Where(app => app.Length <= 260 && app.IndexOfAny(Path.GetInvalidFileNameChars()) < 0)
+            .Where(app => app.Length <= 260 && app.IndexOfAny(InvalidProcessNameCharacters) < 0 && !app.Any(char.IsControl))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaximumCopyOnlyApps)
             .ToList();
@@ -88,6 +88,9 @@ public sealed record SmartDictationPreferences
     }
 
     public static SmartDictationPreferences Default { get; } = new();
+
+    /// <summary>Les caractères interdits dans un nom de fichier Windows (la liste de Linux est plus courte, d'où la liste explicite).</summary>
+    private static readonly char[] InvalidProcessNameCharacters = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
 }
 
 /// <summary>Lit et écrit smart-dictation.json ; prévient quand les réglages changent.</summary>

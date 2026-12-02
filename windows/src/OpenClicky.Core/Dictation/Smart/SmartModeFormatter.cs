@@ -7,7 +7,7 @@
 //                            réponse qui n'est plus la dictée (une réponse à la question dictée, un
 //                            texte sans rapport) laisse la passe locale, marquée « dégradée ».
 
-using System.Text;
+using System.Text.RegularExpressions;
 using OpenClicky.Core.Configuration;
 
 namespace OpenClicky.Core.Dictation.Smart;
@@ -26,6 +26,15 @@ public static class SmartModeFormatter
         Style = new DictationStyle(context.Style.Id, context.Style.Name, context.Style.Tagline, context.Style.Rules,
             sentenceCase: true, removeFillers: true, polishWithModel: false, context.Style.AppProcessNames),
     };
+
+    /// <summary>Les hésitations françaises sans ambiguïté, retirées par la passe locale des modes (les anglaises le sont déjà par TakeFormatter).</summary>
+    public static IReadOnlyList<string> FrenchFillers { get; } = ["euh", "euhh", "heu", "heuu", "hum", "humm", "hmm"];
+
+    private static readonly Regex FrenchFillerPattern = new(
+        @"(?<![\p{L}\p{N}])(" + string.Join("|", FrenchFillers.Select(Regex.Escape)) + @")(?![\p{L}\p{N}])[,.…]*\s*",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    public static string RemoveFrenchFillers(string text) => FrenchFillerPattern.Replace(text, "").Trim();
 
     /// <summary>La transcription brute : espaces resserrés, raccourcis dits et dictionnaire personnel. Pure.</summary>
     public static FormattedTake FormatRaw(string raw, TakeFormattingContext context)
@@ -58,7 +67,7 @@ public static class SmartModeFormatter
             case DictationModeKind.Raw:
                 return FormatRaw(raw, context);
         }
-        var local = TakeFormatter.FormatLocally(raw, LocalFallbackContext(context));
+        var local = TakeFormatter.FormatLocally(RemoveFrenchFillers(raw), LocalFallbackContext(context));
         if (local.ExpandedShortcut is not null || local.Text.Length == 0) return local;
         // L'IA est coupée : rien ne part, la passe locale est la meilleure version possible.
         if (!wantsModel) return local with { FormattingDegraded = true };
