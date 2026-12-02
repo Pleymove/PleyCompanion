@@ -123,6 +123,19 @@ public sealed class MemoryStore
 
     public bool CanWrite => Problem is MemoryStoreProblem.None or MemoryStoreProblem.Unreadable;
 
+    /// <summary>True once the file was read (even empty): before that, an empty store says nothing about what is kept.</summary>
+    public bool IsLoaded { get; private set; }
+
+    /// <summary>Whether Pley Sync can trust this store: read, and read well. A file that was unreadable (set aside, the
+    /// store started empty) or newer is never synchronised, so its emptiness is never sent as « everything was removed ».</summary>
+    public bool CanSync
+    {
+        get { lock (gate) return IsLoaded && Problem == MemoryStoreProblem.None && !startedEmptyAfterSetAside; }
+    }
+
+    // Set when a bad file was set aside: stays until the app restarts, even after a new file is written.
+    private bool startedEmptyAfterSetAside;
+
     public bool HasUnsavedChanges
     {
         get { lock (gate) return version != savedVersion; }
@@ -147,7 +160,15 @@ public sealed class MemoryStore
     /// <summary>Reads the file. Call once, off the UI thread.</summary>
     public void Load()
     {
-        lock (storageGate) LoadUnderStorageGate();
+        lock (storageGate)
+        {
+            LoadUnderStorageGate();
+            lock (gate)
+            {
+                IsLoaded = true;
+                if (Problem is MemoryStoreProblem.Unreadable or MemoryStoreProblem.UnreadableNotSetAside) startedEmptyAfterSetAside = true;
+            }
+        }
         Changed?.Invoke();
     }
 
