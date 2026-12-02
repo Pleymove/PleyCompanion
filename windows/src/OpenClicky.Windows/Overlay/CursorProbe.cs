@@ -101,82 +101,74 @@ internal static class CursorProbe
 
                 if (movingCpuOnly)
                 {
-                    // One series of the alternated moving measurement: a fresh process, so the mouse circles 3 s
-                    // before the samples (JIT and first renders), then the same sampling as the full probe.
+                    // One series of the alternated moving measurement (scripts/compare-cursor.ps1), in a fresh process: the
+                    // mouse circles 3 s first (JIT and first renders, which the full probe pays during its captures), then the
+                    // same sequence as the full probe below (overlay hidden then shown, mouse still 6 s, then moving), without
+                    // the captures, the demonstrations and the floor and idle samples.
+                    await Follow(window, 500);
+                    await SampleMovingCpu(center, warmupMilliseconds: 3000);
                     await Follow(window, 1000);
-                    var series = await SampleMovingCpu(center, warmupMilliseconds: 3000);
-                    var result = new
+                }
+                else
+                {
+                    await CaptureStates(window, "", full: true);
+
+                    if (hasEclat)
                     {
-                        version,
-                        framework = RuntimeInformation.FrameworkDescription,
-                        look = hasEclat ? "eclat-violet" : "triangle-red",
-                        samples = Samples,
-                        movingCpuP50Percent = Percentile(series, .5),
-                        movingCpuP95Percent = Percentile(series, .95),
-                    };
-                    File.WriteAllText(Path.Combine(folder, "moving-cpu.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
-                    manager.Dispose();
-                    app.Shutdown(0);
-                    return;
-                }
-
-                await CaptureStates(window, "", full: true);
-
-                if (hasEclat)
-                {
-                    // The inherited look, for non-regression: the red triangle with the new bubbles.
-                    PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("red")), PointerStyle.Triangle);
-                    await CaptureStates(window, "triangle-", full: false);
-                    PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("violet")), eclatStyle);
-                }
-                if (highContrast is not null)
-                {
-                    highContrast.SetValue(model, true);
-                    await CaptureStates(window, "contrast-", full: false);
-                    highContrast.SetValue(model, false);
-                }
-                if (reduceMotion is not null)
-                {
-                    reduceMotion.SetValue(model, true);
-                    await Follow(window, 0);
-                    PointAt(new ScreenPoint(center.X - 420, center.Y - 120), null, null);
-                    await Task.Delay(60);
-                    Capture(window, "reduced-flight");
-                    await WaitForMode(window, "PointingAtTarget", 3000);
-                    await Task.Delay(900);
-                    Capture(window, "reduced-pointing");
-                    await WaitForMode(window, "FollowingCursor", 8000);
-                    notFound?.Invoke(model, null);
-                    await Task.Delay(150);
-                    Capture(window, "reduced-not-found");
-                    await Task.Delay(3200);
-                    reduceMotion.SetValue(model, false);
-                }
-
-                // Animated demonstrations of the real rendering; a failure here is reported but never hides the measurements.
-                try { await RecordDemos(window); }
-                catch (Exception e)
-                {
-                    File.WriteAllText(Path.Combine(folder, "demos", "error.txt"), e.ToString());
-                    notes.Add($"demos: failed ({e.GetType().Name}), see demos/error.txt");
-                    reduceMotion?.SetValue(model, false);
-                    model.VoiceState = CompanionVoiceState.Idle;
-                    model.CurrentAudioPowerLevel = 0;
-                    await Task.Delay(4000);
-                }
-
-                // Tokens: the code's palette and PleyPremium.xaml agree.
-                var palette = typeof(CursorProbe).Assembly.GetType("OpenClicky.Windows.Theme.PleyCursorPalette");
-                if (palette?.GetProperty("Tokens")?.GetValue(null) is IEnumerable tokens)
-                {
-                    var premium = new ResourceDictionary { Source = new Uri($"pack://application:,,,/{typeof(CursorProbe).Assembly.GetName().Name};component/Theme/PleyPremium.xaml", UriKind.Absolute) };
-                    foreach (var token in tokens)
-                    {
-                        var key = (string)token.GetType().GetField("Item1")!.GetValue(token)!;
-                        var color = (Color)token.GetType().GetField("Item2")!.GetValue(token)!;
-                        Check(premium[key] is SolidColorBrush brush && brush.Color == color, $"PleyPremium.xaml {key} matches the palette");
+                        // The inherited look, for non-regression: the red triangle with the new bubbles.
+                        PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("red")), PointerStyle.Triangle);
+                        await CaptureStates(window, "triangle-", full: false);
+                        PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("violet")), eclatStyle);
                     }
-                    notes.Add("tokens: Pley.Cursor.* and Pley.Bubble.* in PleyPremium.xaml match the code palette");
+                    if (highContrast is not null)
+                    {
+                        highContrast.SetValue(model, true);
+                        await CaptureStates(window, "contrast-", full: false);
+                        highContrast.SetValue(model, false);
+                    }
+                    if (reduceMotion is not null)
+                    {
+                        reduceMotion.SetValue(model, true);
+                        await Follow(window, 0);
+                        PointAt(new ScreenPoint(center.X - 420, center.Y - 120), null, null);
+                        await Task.Delay(60);
+                        Capture(window, "reduced-flight");
+                        await WaitForMode(window, "PointingAtTarget", 3000);
+                        await Task.Delay(900);
+                        Capture(window, "reduced-pointing");
+                        await WaitForMode(window, "FollowingCursor", 8000);
+                        notFound?.Invoke(model, null);
+                        await Task.Delay(150);
+                        Capture(window, "reduced-not-found");
+                        await Task.Delay(3200);
+                        reduceMotion.SetValue(model, false);
+                    }
+
+                    // Animated demonstrations of the real rendering; a failure here is reported but never hides the measurements.
+                    try { await RecordDemos(window); }
+                    catch (Exception e)
+                    {
+                        File.WriteAllText(Path.Combine(folder, "demos", "error.txt"), e.ToString());
+                        notes.Add($"demos: failed ({e.GetType().Name}), see demos/error.txt");
+                        reduceMotion?.SetValue(model, false);
+                        model.VoiceState = CompanionVoiceState.Idle;
+                        model.CurrentAudioPowerLevel = 0;
+                        await Task.Delay(4000);
+                    }
+
+                    // Tokens: the code's palette and PleyPremium.xaml agree.
+                    var palette = typeof(CursorProbe).Assembly.GetType("OpenClicky.Windows.Theme.PleyCursorPalette");
+                    if (palette?.GetProperty("Tokens")?.GetValue(null) is IEnumerable tokens)
+                    {
+                        var premium = new ResourceDictionary { Source = new Uri($"pack://application:,,,/{typeof(CursorProbe).Assembly.GetName().Name};component/Theme/PleyPremium.xaml", UriKind.Absolute) };
+                        foreach (var token in tokens)
+                        {
+                            var key = (string)token.GetType().GetField("Item1")!.GetValue(token)!;
+                            var color = (Color)token.GetType().GetField("Item2")!.GetValue(token)!;
+                            Check(premium[key] is SolidColorBrush brush && brush.Color == color, $"PleyPremium.xaml {key} matches the palette");
+                        }
+                        notes.Add("tokens: Pley.Cursor.* and Pley.Bubble.* in PleyPremium.xaml match the code palette");
+                    }
                 }
 
                 // Performance. First the process without any pointer window (the runtime's own background work), the
@@ -184,7 +176,7 @@ internal static class CursorProbe
                 await WaitForMode(window, "FollowingCursor", 10000);
                 manager.HideOverlay();
                 await Task.Delay(3000);
-                var floor = await SampleCpu();
+                var floor = movingCpuOnly ? new List<double>() : await SampleCpu();
                 manager.ShowOverlay();
                 window = manager.Windows.FirstOrDefault(candidate => candidate.ScreenFrame.Contains(center)) ?? manager.Windows[0];
                 await Task.Delay(1000);
@@ -195,10 +187,26 @@ internal static class CursorProbe
                 var loopRests = typeof(OverlayWindow).GetProperty("IsDrawingFrames", BindingFlags.Instance | BindingFlags.NonPublic) is { } drawing
                     ? drawing.GetValue(window) is false : (bool?)null;
                 if (hasEclat) Check(loopRests == true, "The frame loop rests with the mouse still");
-                var idle = await SampleCpu();
+                var idle = movingCpuOnly ? new List<double>() : await SampleCpu();
 
                 // Moving: a synthetic mouse circling at about 60 Hz.
                 var moving = await SampleMovingCpu(center, warmupMilliseconds: 500);
+                if (movingCpuOnly)
+                {
+                    var series = new
+                    {
+                        version,
+                        framework = RuntimeInformation.FrameworkDescription,
+                        look = hasEclat ? "eclat-violet" : "triangle-red",
+                        samples = Samples,
+                        movingCpuP50Percent = Percentile(moving, .5),
+                        movingCpuP95Percent = Percentile(moving, .95),
+                    };
+                    File.WriteAllText(Path.Combine(folder, "moving-cpu.json"), JsonSerializer.Serialize(series, new JsonSerializerOptions { WriteIndented = true }));
+                    manager.Dispose();
+                    app.Shutdown(0);
+                    return;
+                }
                 await Follow(window, 0);
                 await Task.Delay(1000);
 

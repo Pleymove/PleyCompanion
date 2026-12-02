@@ -53,6 +53,17 @@ if ($BeforeApp -and $AfterApp) {
     $movingAfter = Get-Median $series['after'].ToArray()
     $movingSource = "médiane de $Rounds séries par version, lancées en alternance"
 }
+# The series must measure what the full probe measures: each build's median stays within a factor of 2 (plus one point
+# of noise) of its own full-probe value. A first version of the series mode measured 0.12.10 at about 16 % against
+# 3.2 % in its full probe, which would have let the budget pass for the wrong reason.
+$seriesConsistent = $true
+$seriesConsistency = 'sans objet (une mesure par version)'
+if ($seriesRows.Count -gt 0) {
+    $fullBefore = [double]$beforeMetrics.movingCpuP50Percent
+    $fullAfter = [double]$afterMetrics.movingCpuP50Percent
+    $seriesConsistent = ($movingBefore -le $fullBefore * 2 + 1) -and ($movingBefore -ge $fullBefore / 2 - 1) -and ($movingAfter -le $fullAfter * 2 + 1) -and ($movingAfter -ge $fullAfter / 2 - 1)
+    $seriesConsistency = '{0} : séries {1:N2} %, sonde complète {2:N2} % ; {3} : séries {4:N2} %, sonde complète {5:N2} %' -f $Before, $movingBefore, $fullBefore, $After, $movingAfter, $fullAfter
+}
 $report = @(
     "# Curseur $Before → $After · Windows x64"
     ''
@@ -72,6 +83,7 @@ $checks = @(
     # The pointer's own cost at rest: the process at rest minus the same process without any pointer window.
     @{ Name = 'CPU du curseur au repos (p50) ≤ 0,2 % d''un cœur, boucle arrêtée'; Passed = ([double]$afterMetrics.idleOverlayCpuP50Percent -le 0.2 -and $afterMetrics.idleLoopRests -eq $true); Value = ('{0:N3} % (processus {1:N3} %, sans fenêtre du curseur {2:N3} %), boucle arrêtée : {3}' -f $afterMetrics.idleOverlayCpuP50Percent, $afterMetrics.idleCpuP50Percent, $afterMetrics.floorCpuP50Percent, $afterMetrics.idleLoopRests) },
     # +10 % of the baseline, with half a percentage point of runner noise for small values.
+    @{ Name = 'Séries du CPU en mouvement cohérentes avec la sonde complète (facteur 2, + 1 point)'; Passed = $seriesConsistent; Value = $seriesConsistency },
     @{ Name = 'CPU en mouvement (p50) ≤ avant + 10 %'; Passed = ($movingAfter -le $movingBefore * 1.10 + 0.5); Value = ('{0:N2} % contre {1:N2} %, {2}' -f $movingAfter, $movingBefore, $movingSource) },
     @{ Name = 'Travail CPU du thread UI par image pendant les vols (p95) ≤ 4 ms'; Passed = ([double]$afterMetrics.renderWorkP95Ms -le 4); Value = ('{0:N2} ms' -f $afterMetrics.renderWorkP95Ms) },
     # Fixed ceilings, not the baseline plus a margin: 0.12.10's own growth ranged from +3 to +8 MB from one run to the next,
@@ -86,7 +98,7 @@ $checks = @(
 $report += @('', '## Budgets de la 0.13.0', '', '| Budget | Résultat | Mesure |', '| --- | --- | --- |')
 foreach ($check in $checks) { $report += '| {0} | {1} | {2} |' -f $check.Name, ($(if ($check.Passed) { 'respecté' } else { 'DÉPASSÉ' })), $check.Value }
 if ($seriesRows.Count -gt 0) {
-    $report += @('', '## CPU en mouvement, séries alternées', '', "Chaque série est un processus neuf en mode ``moving-cpu`` de la sonde : bienvenue terminée, même apparence, souris en cercle à environ 60 Hz pendant 3 s puis $($afterMetrics.samples) échantillons de 200 ms. Le budget compare les médianes des p50.", '', '| Série | Version | p50 | p95 |', '| ---: | --- | ---: | ---: |')
+    $report += @('', '## CPU en mouvement, séries alternées', '', "Chaque série est un processus neuf en mode ``moving-cpu`` de la sonde : bienvenue terminée, même apparence, 3 s de mouvement pour l'échauffement, puis la même séquence que la sonde complète (curseur masqué puis réaffiché, souris immobile 6 s, souris en cercle à environ 60 Hz, $($afterMetrics.samples) échantillons de 200 ms). Le budget compare les médianes des p50.", '', '| Série | Version | p50 | p95 |', '| ---: | --- | ---: | ---: |')
     $report += $seriesRows
 }
 $report += @('', 'Les PNG sont des rendus WPF de la zone de l''overlay à 96, 120, 144 et 192 DPI (fond graphite, et fond clair à 96 DPI). Les variantes « contraste élevé » simulent le réglage dans l''overlay avec les couleurs système du runner. La fluidité perçue sur un vrai GPU, le Narrateur et deux écrans de mise à l''échelle différente restent des vérifications manuelles.')
