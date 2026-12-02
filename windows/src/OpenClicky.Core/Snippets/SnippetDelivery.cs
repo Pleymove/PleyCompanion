@@ -81,6 +81,8 @@ public sealed class SnippetDeliveryHost
     /// <summary>Dictation's paste: clipboard + Ctrl+V into the app in front, or keystrokes on one line in a console.</summary>
     public required Func<string, TextInsertionOutcome> Paste { get; init; }
     public required Action<string> CopyToClipboard { get; init; }
+    /// <summary>The clipboard's text, for {presse-papiers}; read only when a snippet holds it. Null when unavailable.</summary>
+    public Func<string?> ReadClipboardText { get; init; } = () => null;
     public required int OwnProcessId { get; init; }
     public Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
     public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
@@ -95,7 +97,7 @@ public sealed class SnippetDelivery(SnippetStore store, SnippetDeliveryHost host
 
     public async Task<SnippetDeliveryResult> DeliverAsync(Snippet snippet, nint targetWindow, SnippetDeliveryMode mode, CancellationToken cancellationToken = default)
     {
-        var text = SnippetText.Prepare(snippet.Content, host.Now());
+        var text = SnippetText.Prepare(snippet.Content, host.Now(), host.ReadClipboardText);
         try
         {
             if (mode == SnippetDeliveryMode.Copy)

@@ -11,6 +11,7 @@ Gestionnaire de liens rapides inspiré de Raycast : un nom, une adresse web, une
 - **Adresse tapée** dans Alt + Espace (par exemple `github.com/Pleymove`) : « Ouvrir github.com » et « Enregistrer comme lien rapide ».
 - **Commandes** dans Alt + Espace : « Créer un lien rapide » et « Gérer les liens rapides ». Ctrl + Entrée sur un lien ouvre sa fiche.
 - **Premier lancement** : cinq recherches proposées (Google `g`, YouTube `yt`, Wikipédia `wiki`, Google Maps `maps`/`carte`, DeepL `traduire`). Une fois supprimées, elles ne reviennent pas.
+- **Importer…** : le fichier de la commande « Export Quicklinks » de Raycast (arguments convertis en `{query}`, seules les adresses web gardées, doublons ignorés) ou un `quicklinks.json` de PleyCompanion. Détails : [import-raycast.md](import-raycast.md).
 - Raccourcis de la fenêtre : Ctrl + N nouveau lien, Ctrl + S enregistrer, Ctrl + F rechercher, Suppr supprimer, Échap fermer.
 
 ## Sécurité

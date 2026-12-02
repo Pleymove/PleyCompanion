@@ -7,9 +7,9 @@ Module livré par la mission 5 de la série « accélération » (décembre 2026
 - **Extraits** : titre, contenu multiligne, mots-clés, catégorie facultative, favori, abréviation facultative.
 - **Alt + Espace** : catégorie « Extraits ». Entrée insère l’extrait dans l’application qui était au premier plan, Ctrl + Entrée le copie. Taper `extrait …` ou `snippet …` n’affiche que les extraits. Les commandes « Gérer les extraits » et « Nouvel extrait » ouvrent la fenêtre de gestion.
 - **Recherche** sans tenir compte des accents ni de la casse : abréviation exacte d’abord, puis titre, mots-clés, catégorie, et texte (à partir de trois lettres). Les favoris et les extraits souvent utilisés passent devant à score égal.
-- **Variables** : `{date}` (01/12/2026), `{heure}` (08:30), `{date-heure}`, `{jour}` (mardi). `{{date}}` écrit `{date}` tel quel.
+- **Variables** : `{date}` (01/12/2026), `{heure}` (08:30), `{date-heure}`, `{jour}` (mardi), `{presse-papiers}` (le dernier texte copié, lu seulement à l’insertion) et `{uuid}`. Les noms de Raycast (`{time}`, `{datetime}`, `{day}`, `{clipboard}`) marchent aussi. `{{date}}` écrit `{date}` tel quel.
 - **Fenêtre de gestion** (`Windows/Snippets/SnippetManagerWindow.xaml`) : recherche, filtres par catégorie et favoris, édition, copie, suppression avec annulation, import et export. Identité graphite et violet (`Pley.*`), contraste élevé respecté, aucune animation.
-- **Import et export** : fichier JSON local. L’import lit aussi l’export des Snippets de Raycast (`name`, `text`, `keyword`). Un import ne modifie jamais un extrait existant : doublons ignorés, abréviation déjà prise retirée de l’extrait importé.
+- **Import et export** : fichier JSON local. L’import lit aussi l’export des Snippets de Raycast (`name`, `text`, `keyword`) et convertit ses variables : voir [import-raycast.md](import-raycast.md). Un import ne modifie jamais un extrait existant : doublons ignorés, abréviation déjà prise retirée de l’extrait importé.
 - **Expansion automatique des abréviations** : **désactivée par défaut**, interrupteur en bas de la fenêtre (préférence `snippets.expansion.enabled`).
 
 ## Stockage et sécurité des données
