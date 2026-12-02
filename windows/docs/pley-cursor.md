@@ -94,7 +94,7 @@ La sonde `--pley-smoke-cursor <dossier>` crée seulement un `OverlayModel` et se
 | Mesure | Budget |
 |---|---|
 | CPU du curseur au repos : processus souris immobile depuis 6 s, curseur visible, moins le même processus sans fenêtre de curseur (p50) | ≤ 0,2 % d’un cœur, boucle arrêtée |
-| CPU, souris en mouvement continu (`SetCursorPos` ~60 Hz, p50) | ≤ 0.12.10 + 10 % (+ 0,5 point de bruit) |
+| CPU, souris en mouvement continu (`SetCursorPos` ~60 Hz, p50), médiane de 5 séries par version lancées en alternance | ≤ 0.12.10 + 10 % (+ 0,5 point de bruit) |
 | Travail CPU du thread UI par image pendant 50 vols (p95, compteur de cycles du thread entre deux images) | ≤ 4 ms |
 | Tas managé après 50 vols (après 12 vols de chauffe non mesurés, qui remplissent les caches du premier usage) | ≤ +1 Mo |
 | Mémoire privée sur les 25 derniers vols (une fuite s’y voit, les coûts uniques tombent dans les 25 premiers) | ≤ +10 Mo |
@@ -105,9 +105,11 @@ Le CPU est lu avec les compteurs de cycles de Windows (`QueryProcessCycleTime`, 
 
 Les budgets de mémoire sont des plafonds fixes, pas la croissance de la 0.12.10 plus une marge : sur le même runner, la 0.12.10 gagnait de +3 à +8 Mo selon les runs, ce qui faisait échouer des PR qui ne touchent pas au curseur. La mémoire privée bouge encore d’environ 6 Mo d’elle-même (0.12.10 : −0,46 Mo sur les 25 premiers vols, +5,96 Mo sur les 25 derniers), d’où la marge de 10 Mo ; le tas managé, lui, est stable à 0,1 Mo près et garde le plafond serré. Les valeurs de la 0.12.10 restent dans le tableau, pour information.
 
+Le CPU en mouvement n’est plus lu dans les deux sondes complètes, lancées à plusieurs minutes d’écart : sur 4 runs à code identique, la 0.12.10 variait de 2,98 à 4,09 % et la version courante de 2,58 à 4,33 %, et le budget échouait au hasard. `compare-cursor.ps1`, appelé avec `-BeforeApp` et `-AfterApp`, lance chaque version 5 fois dans le mode `PLEY_CURSOR_PROBE_MODE=moving-cpu` de la sonde (processus neuf, bienvenue terminée, même apparence, 3 s de mouvement puis 25 échantillons de 200 ms), dans l’ordre avant, après, après, avant, avant, après… Une période chargée du runner pèse ainsi sur les deux versions, et le budget compare les médianes des p50. Chaque série est dans `comparison.md` et dans `moving-cpu/*/moving-cpu.json`.
+
 L’étude mesurait le repos « souris immobile depuis 2 s ». La 0.13.0 mesure après 6 s, une fois la respiration de l’Éclat terminée (environ 4,3 s après l’arrêt de la souris).
 
-Les chiffres réels de chaque run sont dans l’artefact Actions `windows-x64-cursor` (`before/metrics.json`, `after/metrics.json`, `comparison.md`) et dans le résumé du run.
+Les chiffres réels de chaque run sont dans l’artefact Actions `windows-x64-cursor` (`before/metrics.json`, `after/metrics.json`, `moving-cpu/*/moving-cpu.json`, `comparison.md`) et dans le résumé du run.
 
 ## Captures
 
