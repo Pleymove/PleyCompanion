@@ -59,6 +59,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly TrayIcon trayIcon;
     private readonly Launcher.LauncherWindow launcher;
     private readonly PleyNotesService notes;
+    private readonly Extensions.ExtensionsModule extensions;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
@@ -204,6 +205,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Dictée intelligente (0.14, Dictation/SmartDictationModule.cs) : modes, texte sélectionné, raccourcis et réglages.
         smartDictation = new SmartDictationModule(() => Companion.DictationTakeController, preferences, dispatcher);
         smartDictation.RegisterLauncherTools(tools);
+        tools.Register(new("diagnostics", "Ouvrir le diagnostic", ShowDiagnostics));
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
@@ -226,7 +228,12 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
-        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
+        // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
+        // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
+        extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
+            Companion.ShowQuietNotice, () => Companion.ShowSettings(), () => Companion.DictationTakeController?.OrbClicked(), CopyText);
+        tools.Register(new("extensions", "Gérer les extensions", () => extensions.ShowWindow()));
+        launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
         {
@@ -238,6 +245,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
             if (forwarded.Contains(ShowUpdatesArgument)) ShowUpdates(checkNow: false);
+            else if (forwarded.Contains(ShowDiagnosticsArgument)) ShowDiagnostics();
             else Companion.ShowDictationWindow();
         });
         showUpdatesAtLaunch = args.Contains(ShowUpdatesArgument);
@@ -328,6 +336,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.ScreenPauseRequested += paused => preferences.Set(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, paused);
         trayIcon.CheckForUpdatesRequested += () => ShowUpdates(checkNow: true);
         trayIcon.UpdateRequested += () => ShowUpdates(checkNow: false);
+        trayIcon.DiagnosticsRequested += ShowDiagnostics;
         // A new version found by the automatic check: one discreet notification per version.
         updater.NewVersionFound += release => trayIcon.NotifyUpdateAvailable(release.Version, TrayShouldShow());
         // The app icon's colour (Settings › General): the tray and every window drawn from now on; the
@@ -439,6 +448,38 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     {
         try { Clipboard.SetText(text); }
         catch (System.Runtime.InteropServices.ExternalException error) { AppLog.Write($"clipboard: copy failed: {error.Message}"); }
+    }
+
+    // MARK: - Diagnostics (0.14)
+
+    /// <summary>A second launch with this argument opens the diagnostics page of the running app.</summary>
+    public const string ShowDiagnosticsArgument = "--pley-diagnostics";
+
+    private Diagnostics.DiagnosticsWindow? diagnosticsWindow;
+
+    /// <summary>The local diagnostics page (tray, launcher, or a second launch with --pley-diagnostics); one at a time.</summary>
+    private void ShowDiagnostics()
+    {
+        if (diagnosticsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        diagnosticsWindow = new Diagnostics.DiagnosticsWindow(new Diagnostics.DiagnosticsSources
+        {
+            Shortcuts = () =>
+            [
+                new("Lanceur", launcher.HasShortcut ? "enregistré" : $"indisponible (erreur Windows {launcher.ShortcutError})", launcher.HasShortcut ? "ok" : "warning"),
+                new("Dictée", dictationSettings.DictationKey.KeycapLabel()),
+            ],
+            Updates = () =>
+            [
+                new("Mises à jour", updater.IsConfigured ? "installé par Velopack" : "version non installée (pas de mise à jour)"),
+            ],
+        });
+        diagnosticsWindow.Closed += (_, _) => diagnosticsWindow = null;
+        diagnosticsWindow.Show();
     }
 
     // MARK: - Power and memory
