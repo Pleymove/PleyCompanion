@@ -50,7 +50,7 @@ L’installateur n’est pas encore signé numériquement. Windows SmartScreen, 
 
 Versions livrées : dictée et voix française (0.12.2), launcher (0.12.3 et 0.12.6), gestionnaire de modèles vocaux (0.12.4), Pocket TTS Estelle (0.12.5), paramètres premium (0.12.7), mises à jour intégrées (0.12.8), stabilisation (0.12.9), canaux Stable et Bêta (0.12.10).
 
-À venir : curseur animé Éclat (0.13.0, en bêta), encoche premium (0.13.1), compréhension de l’écran et guidage visuel (0.13.2), simplification des paramètres et traduction complète (0.13.3), optimisation (0.13.4), puis des outils de productivité façon Raycast. Le détail est dans la [feuille de route](docs/ROADMAP.md).
+À venir : curseur animé Éclat (0.13.0, en bêta), dictée intelligente, assistant vocal avancé, sélection d’une zone de l’écran, launcher système et routines (0.14.0, en bêta), encoche premium (0.13.1), compréhension de l’écran et guidage visuel (0.13.2), simplification des paramètres et traduction complète (0.13.3), optimisation (0.13.4), puis des outils de productivité façon Raycast. Le détail est dans la [feuille de route](docs/ROADMAP.md).
 
 ## Pour les développeurs
 

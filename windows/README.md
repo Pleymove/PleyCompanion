@@ -214,3 +214,7 @@ Mission « Pley Notes », sans changement de numéro de version ([dossier](docs/
 - **Voix et réponses** : commandes de note reconnues sur le PC (`NoteVoiceCommands`), réponses longues dans une note temporaire, interface `AnswerNotes.Current` pour les autres composants. Une note personnelle n’est jamais remplacée par l’assistant.
 - **Tests.** Core : `tests/OpenClicky.Core.Tests/Notes`, `Launcher/LauncherProvidersTests.cs`. CI : sonde `--pley-smoke-notes` (artefact `windows-x64-pley-notes`, captures à 100, 125, 150 et 200 %).
 - **Réponses écrites** ([dossier](docs/reponses-ecrites.md)) : réponses de l’assistant dans une note flottante temporaire mise en forme en Markdown (titres, listes, cases, tableaux, code), sans prendre le clavier, outil `show_written_answer`, police Inter embarquée (SIL OFL 1.1), copie du texte propre et de sa mise en forme. Remplace l’écriture manuscrite du Professeur quand la personne ne peut pas entendre.
+
+### Missions de la 0.14.0 · en bêta
+
+Branche `integration/0.14`, version `0.14.0` ([notes de la beta.1](release-notes/0.14.0-beta.1.md)). Chaque mission a son dossier : [import Raycast](docs/import-raycast.md) et les autres dans `windows/docs/`. Le job `windows-upgrade-from-beta` installe la dernière bêta publiée (0.14.0-beta.1), puis l’installateur de la branche par-dessus, avec les mêmes contrôles de conservation du profil que la mise à niveau depuis la stable.

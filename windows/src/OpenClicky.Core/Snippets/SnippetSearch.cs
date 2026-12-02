@@ -117,24 +117,43 @@ public static class SnippetText
         ("{heure}", "l’heure (08:30)"),
         ("{date-heure}", "la date et l’heure"),
         ("{jour}", "le jour de la semaine (mardi)"),
+        ("{presse-papiers}", "le dernier texte copié"),
     ];
 
-    /// <summary>Replaces the date placeholders, then gives every line break the Windows form (CR LF).</summary>
-    public static string Prepare(string content, DateTimeOffset now) => WindowsLineBreaks(ExpandPlaceholders(content, now));
+    /// <summary>
+    /// Replaces the placeholders, then gives every line break the Windows form (CR LF). <paramref name="clipboardText"/>
+    /// is asked only when the text holds {presse-papiers} (or Raycast's {clipboard}), once; null or missing gives "".
+    /// </summary>
+    public static string Prepare(string content, DateTimeOffset now, Func<string?>? clipboardText = null) =>
+        WindowsLineBreaks(ExpandPlaceholders(content, now, clipboardText));
 
-    public static string ExpandPlaceholders(string content, DateTimeOffset now) =>
-        Placeholder.Replace(content, match =>
+    public static string ExpandPlaceholders(string content, DateTimeOffset now, Func<string?>? clipboardText = null)
+    {
+        string? clipboard = null;
+        var clipboardRead = false;
+        return Placeholder.Replace(content, match =>
         {
             if (match.Groups[1].Success) return "{" + match.Groups[1].Value + "}";
-            return match.Groups[2].Value.ToLowerInvariant() switch
+            switch (match.Groups[2].Value.ToLowerInvariant())
             {
-                "date" => now.ToString("dd/MM/yyyy", French),
-                "heure" or "time" => now.ToString("HH:mm", French),
-                "date-heure" or "datetime" => now.ToString("dd/MM/yyyy HH:mm", French),
-                "jour" or "day" => now.ToString("dddd", French),
-                _ => match.Value,
-            };
+                case "date": return now.ToString("dd/MM/yyyy", French);
+                case "heure" or "time": return now.ToString("HH:mm", French);
+                case "date-heure" or "datetime": return now.ToString("dd/MM/yyyy HH:mm", French);
+                case "jour" or "day": return now.ToString("dddd", French);
+                // Raycast's names too, so imported snippets keep working.
+                case "presse-papiers" or "clipboard":
+                    if (!clipboardRead)
+                    {
+                        clipboardRead = true;
+                        try { clipboard = clipboardText?.Invoke(); }
+                        catch (Exception error) when (error is not OutOfMemoryException) { clipboard = null; }
+                    }
+                    return clipboard ?? "";
+                case "uuid": return Guid.NewGuid().ToString();
+                default: return match.Value;
+            }
         });
+    }
 
     /// <summary>"a\nb\r\nc\rd" → "a\r\nb\r\nc\r\nd".</summary>
     public static string WindowsLineBreaks(string text) =>

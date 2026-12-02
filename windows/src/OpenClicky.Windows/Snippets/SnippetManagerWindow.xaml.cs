@@ -293,7 +293,7 @@ public partial class SnippetManagerWindow : Window
         if (editingId is not { } id || store.Get(id) is not { } snippet) return;
         try
         {
-            Clipboard.SetText(SnippetText.Prepare(snippet.Content, DateTimeOffset.Now));
+            Clipboard.SetText(SnippetText.Prepare(snippet.Content, DateTimeOffset.Now, module.ReadClipboardText));
             store.RecordUse(id);
             Status.Text = $"« {snippet.Title} » est copié dans le presse-papiers.";
         }
@@ -338,7 +338,7 @@ public partial class SnippetManagerWindow : Window
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Importer des extraits",
+            Title = "Importer des extraits (PleyCompanion ou « Export Snippets » de Raycast)",
             Filter = "Extraits JSON (*.json)|*.json|Tous les fichiers (*.*)|*.*",
             CheckFileExists = true,
         };
@@ -354,11 +354,14 @@ public partial class SnippetManagerWindow : Window
             if (file.Error is { } error)
             {
                 Status.Text = error;
+                Status.ToolTip = error;
                 return;
             }
             var report = store.Import(file.Drafts);
-            Status.Text = report.Summary;
-            Status.ToolTip = report.Rejected.Count == 0 ? null : string.Join("\n", report.Rejected);
+            // What was skipped, then what a Raycast import could not keep exactly ({cursor}, date formats…).
+            var details = report.Rejected.Concat(file.Notes).ToList();
+            Status.Text = details.Count > 0 ? report.Summary + " Survolez ce message pour le détail." : report.Summary;
+            Status.ToolTip = details.Count == 0 ? null : string.Join("\n", details);
             AppLog.Write($"snippets: import added {report.Added}, {report.Duplicates} duplicates, {report.Rejected.Count} rejected");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
