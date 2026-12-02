@@ -58,6 +58,7 @@ public static class WindowsDictationHost
         HeldModifiers = () => HeldModifiers(keyboard),
         VerifyPasteAsync = (text, before) => PasteLanding.VerifyAsync(text, before, focusedElements, textInserter),
         MakePolisher = DictationEngineResolver.MakePolisher,
+        CopySelectionAsync = () => Task.Run(textInserter.CopySelection),
         EngineUnavailableReason = DictationEngineResolver.UnavailableReason,
         OwnProcessId = Environment.ProcessId,
         OwnProcessName = Path.GetFileName(Environment.ProcessPath) ?? LiveTypingExclusions.OwnProcessName,

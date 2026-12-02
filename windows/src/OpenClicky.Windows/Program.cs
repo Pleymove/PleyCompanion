@@ -34,11 +34,14 @@ public static class Program
         if (args is ["--pley-smoke-extensions", var extensionsFolder]) return Extensions.ExtensionsSmoke.Run(extensionsFolder);
         if (args is ["--pley-smoke-snippets", var snippetsFolder]) return Snippets.SnippetProbe.Run(snippetsFolder);
         if (args is [Launcher.LauncherActionsProbe.Argument, var actionsFolder]) return Launcher.LauncherActionsProbe.Run(actionsFolder);
+        if (args is [Launcher.SystemCommandsProbe.Argument, var systemFolder]) return Launcher.SystemCommandsProbe.Run(systemFolder);
+        if (args is [Windowing.WindowsProbe.Argument, var windowsFolder]) return Windowing.WindowsProbe.Run(windowsFolder);
         if (args is [ClipHistory.ClipHistoryProbe.Argument, var clipboardFolder]) return ClipHistory.ClipHistoryProbe.Run(clipboardFolder);
         if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is [DataLibrary.DataLibraryProbe.Argument, var dataFolder]) return DataLibrary.DataLibraryProbe.Run(dataFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (args is [Annotations.AnnotationFollowProbe.Argument, var followFolder]) return Annotations.AnnotationFollowProbe.Run(followFolder);
+        if (args is [Diagnostics.RobustnessProbe.Argument, var robustnessFolder]) return Diagnostics.RobustnessProbe.Run(robustnessFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 
         // PleyCompanion has no account: the windows and demos below never call OpenClicky's hosted service (0.12.9).

@@ -463,6 +463,14 @@ public sealed class ExtensionHost
             try { return inner.Find(id) is { } item ? host.Guard(extensionId, item) : null; }
             catch (Exception error) { host.Fail(extensionId, "rappel", error); return null; }
         }
+
+        /// <summary>The launcher is opening: the module may start its own refresh (the open windows).</summary>
+        public void Prepare()
+        {
+            if (!host.IsActive(extensionId)) return;
+            try { inner.Prepare(); }
+            catch (Exception error) { host.Fail(extensionId, "préparation", error); }
+        }
     }
 
     private sealed class GuardedAsyncLauncherProvider(ExtensionHost host, string extensionId, IAsyncLauncherProvider inner) : IAsyncLauncherProvider
