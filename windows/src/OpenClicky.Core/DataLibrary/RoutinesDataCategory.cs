@@ -142,7 +142,7 @@ public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionR
         var routine = incoming;
         if (beside)
         {
-            const string suffix = " (importée)";
+            var suffix = " " + BesideMark("(importée)");
             var name = incoming.Name.Length + suffix.Length > Routine.MaxNameLength
                 ? incoming.Name[..(Routine.MaxNameLength - suffix.Length)].TrimEnd() + suffix
                 : incoming.Name + suffix;
@@ -166,6 +166,10 @@ public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionR
             ReportProblem($"Les routines n’ont pas pu être enregistrées sur le disque ({error}) : elles seront perdues au redémarrage.");
         return saved.Succeeded;
     }
+
+    public override bool CanSync => store() is not null && actions() is not null;
+
+    protected override bool Remove(Routine mine) => store() is { } routines && routines.Delete(mine.Id);
 
     protected override int RemoveAll() => store() is { } routines ? routines.All.Count(routine => routines.Delete(routine.Id)) : 0;
 }

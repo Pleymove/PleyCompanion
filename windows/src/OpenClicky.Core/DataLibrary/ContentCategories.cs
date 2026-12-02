@@ -125,7 +125,14 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
             store.UpdateScratchpad(incoming.Content);
             return true;
         }
-        var title = beside ? $"{incoming.Title} (importée)".Trim() : incoming.Title;
+        // A note of the same identity in the bin (removed here, changed on another PC): it comes back with the new text,
+        // rather than as a second note under another identity.
+        if (!beside && store.Find(incoming.Id) is { IsDeleted: true } binned)
+        {
+            store.Restore(binned.Id);
+            return Replace(new Note(binned.Id, binned.Title, binned.Content, binned.Favorite, binned.CreatedAt, binned.UpdatedAt), incoming);
+        }
+        var title = beside ? $"{incoming.Title} {BesideMark("(importée)")}".Trim() : incoming.Title;
         // A normal add keeps the backup's identity, so a later restore of the same backup finds this note again.
         var created = store.Create(title, incoming.Content, NoteOrigin.Personal, isKept: true, window: store.NewWindow(isOpen: false),
             preferredId: beside || incoming.Id == PleyNotesStore.ScratchpadId ? null : incoming.Id);
@@ -141,6 +148,12 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
         if (done) store.SetFavorite(mine.Id, incoming.Favorite);
         return done;
     }
+
+    // Pley Sync: a store that could not read notes.json is read-only, and never synchronised.
+    public override bool CanSync => !store.IsReadOnly;
+
+    // Pley Sync: a note removed on another PC goes to this PC's bin too (30 days to get it back).
+    protected override bool Remove(Note mine) => !store.IsReadOnly && store.MoveToBin(mine.Id);
 
     protected override int RemoveAll()
     {
@@ -214,7 +227,7 @@ public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeTh
 
     protected override bool Add(Snippet incoming, bool beside)
     {
-        var draft = beside ? Draft(incoming, $"{incoming.Title} (importé)".Trim(), keepAbbreviation: false) : Draft(incoming);
+        var draft = beside ? Draft(incoming, $"{incoming.Title} {BesideMark("(importé)")}".Trim(), keepAbbreviation: false) : Draft(incoming);
         // A normal add keeps the backup's identity, so a later restore of the same backup finds this snippet again.
         Guid? id = beside ? null : incoming.Id;
         var change = store.Add(draft, id);
@@ -229,6 +242,8 @@ public sealed class SnippetsDataCategory(SnippetStore store, StoreThread storeTh
         if (!change.Succeeded && incoming.Abbreviation is not null) change = store.Update(mine.Id, Draft(incoming, keepAbbreviation: false));
         return change.Succeeded;
     }
+
+    protected override bool Remove(Snippet mine) => store.Delete(mine.Id) is not null;
 
     protected override int RemoveAll() => store.All.Count(snippet => store.Delete(snippet.Id) is not null);
 }
@@ -298,13 +313,15 @@ public sealed class QuicklinksDataCategory(QuicklinkStore store, StoreThread sto
 
     protected override bool Add(Quicklink incoming, bool beside)
     {
-        var name = beside ? $"{incoming.Name} (importé)" : incoming.Name;
+        var name = beside ? $"{incoming.Name} {BesideMark("(importé)")}" : incoming.Name;
         if (name.Length > QuicklinkDraft.MaxNameLength) name = name[..QuicklinkDraft.MaxNameLength];
         // A normal add keeps the backup's identity, so a later restore of the same backup finds this link again.
         return store.Add(Draft(incoming, name), beside ? null : incoming.Id).Succeeded;
     }
 
     protected override bool Replace(Quicklink mine, Quicklink incoming) => store.Update(mine.Id, Draft(incoming)).Succeeded;
+
+    protected override bool Remove(Quicklink mine) => store.Remove(mine.Id);
 
     protected override int RemoveAll() => store.Links.Count(link => store.Remove(link.Id));
 }

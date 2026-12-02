@@ -54,6 +54,8 @@ public sealed class SettingsDataCategory : ItemCategory<SettingsDataCategory.Set
         "openclicky.updates.", "pley.updates.", "updates.", "about.autoUpdate", "openclicky.window.", "dictation.orb.position",
         "openclicky.firstRunTour.", "openclicky.settingsTourPlayed", "pointer.lookMigrated", "account.", "openclicky.account.",
         "dictation.lastPinnedLanguage", "data.lastPrune",
+        // Pley Sync: this PC's folder and choices (the synchronised settings never carry the synchronisation itself).
+        "sync.",
     ];
 
     private readonly Preferences preferences;
@@ -209,6 +211,15 @@ public sealed class SettingsDataCategory : ItemCategory<SettingsDataCategory.Set
         if (ShellProperty(field) is not { } property) return;
         try { property.SetValue(settings, value?.Deserialize(property.PropertyType, OpenClickyShellSettings.JsonOptions)); }
         catch (Exception error) when (error is JsonException or NotSupportedException or InvalidOperationException or ArgumentException) { }
+    }
+
+    /// <summary>Pley Sync: a preference removed on another PC goes back to its default here. A field of shell.json has no
+    /// « absent » state: it stays (and its value comes back on the other PCs).</summary>
+    protected override bool Remove(Setting mine)
+    {
+        if (mine.Source == "shell") return false;
+        preferences.Remove(mine.Key);
+        return true;
     }
 
     protected override int RemoveAll() => 0;
