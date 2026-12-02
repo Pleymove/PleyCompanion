@@ -694,7 +694,7 @@ jobs:
       - name: Capture and measure the 0.12.10 and 0.13.0 pointers
         id: cursor-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' && needs.changes.outputs.cursor == 'true' }}
-        timeout-minutes: 14
+        timeout-minutes: 20
         run: |
           # The same pointer probe in both builds (the baseline rebuilt by the launcher step): every state
           # captured at four DPI, idle and moving CPU, UI-thread work in flight, memory after 50 flights.
@@ -708,7 +708,8 @@ jobs:
             if (Test-Path "$output/timings.txt") { Get-Content "$output/timings.txt" }
             if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction Continue; throw "Cursor probe failed: $($revision.Name)" }
           }
-          try { ./scripts/compare-cursor.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0' }
+          # The moving CPU budget compares alternated series of both builds (about 3 minutes), not one measurement each.
+          try { ./scripts/compare-cursor.ps1 -Directory $folder -Before '0.12.10' -After '0.13.0' -BeforeApp $before -AfterApp $after }
           finally { if (Test-Path "$folder/comparison.md") { Get-Content "$folder/comparison.md" >> $env:GITHUB_STEP_SUMMARY } }
 
       - uses: actions/upload-artifact@v4
@@ -721,6 +722,7 @@ jobs:
             ${{ runner.temp }}/cursor-probe/**/timings.txt
             ${{ runner.temp }}/cursor-probe/**/error.txt
             ${{ runner.temp }}/cursor-probe/comparison.md
+            ${{ runner.temp }}/cursor-probe/moving-cpu/*/moving-cpu.json
             ${{ runner.temp }}/cursor-probe/*/demos/error.txt
           if-no-files-found: warn
 
