@@ -232,6 +232,11 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
 
     private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs change)
     {
+        if (change.PropertyName == nameof(DictationSettings.HistoryRetentionDays))
+        {
+            mainThread.Post(() => PruneHistory(force: true));
+            return;
+        }
         if (change.PropertyName is null || !EngineSettingNames.Contains(change.PropertyName)) return;
         mainThread.Post(RebuildEngineIfSettingsChanged);
     }

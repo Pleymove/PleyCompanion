@@ -98,7 +98,6 @@ public sealed class SmartDictationPreferencesTests
         var preferences = SmartDictationPreferences.Default;
         Assert.Equal(DictationModeKind.AppStyle, preferences.Mode);
         Assert.False(preferences.PreviewBeforeInsert);
-        Assert.Equal(0, preferences.HistoryRetentionDays);
         Assert.Empty(preferences.CopyOnlyApps);
         Assert.False(preferences.IsCopyOnly("notepad.exe"));
     }
@@ -123,13 +122,11 @@ public sealed class SmartDictationPreferencesTests
         {
             ModeId = "inconnu",
             TranslateTo = "klingon",
-            HistoryRetentionDays = 12,
             PromptOverrides = new() { ["mode.concise"] = new string('a', 10_000), ["shell.run"] = "rm -rf /", ["mode.app-style"] = "x" },
             CopyOnlyApps = ["  Code.exe ", "code.exe", "", "bad|name.exe", .. Enumerable.Range(0, 60).Select(index => $"app{index}.exe")],
         }.Sanitized();
         Assert.Equal("app-style", preferences.ModeId);
         Assert.Equal("en", preferences.TranslateTo);
-        Assert.Equal(0, preferences.HistoryRetentionDays);
         Assert.Equal(["mode.concise"], preferences.PromptOverrides.Keys);
         Assert.Equal(SmartDictationPreferences.MaximumPromptLength, preferences.PromptOverrides["mode.concise"].Length);
         Assert.Equal(SmartDictationPreferences.MaximumCopyOnlyApps, preferences.CopyOnlyApps.Count);
@@ -170,7 +167,6 @@ public sealed class SmartDictationStoreTests
         {
             ModeId = "professional",
             PreviewBeforeInsert = true,
-            HistoryRetentionDays = 30,
             TranslateTo = "de",
             PromptOverrides = new() { ["transform.rephrase"] = "Plus simple." },
             CopyOnlyApps = ["Teams.exe"],
@@ -179,13 +175,12 @@ public sealed class SmartDictationStoreTests
         var reread = new SmartDictationStore(path).Current;
         Assert.Equal(DictationModeKind.Professional, reread.Mode);
         Assert.True(reread.PreviewBeforeInsert);
-        Assert.Equal(30, reread.HistoryRetentionDays);
         Assert.Equal("de", reread.TranslateTo);
         Assert.Equal("Plus simple.", reread.Prompt("transform.rephrase"));
         Assert.True(reread.IsCopyOnly("teams.exe"));
         // Les noms des champs sont stables (fichier modifiable à la main).
         var json = File.ReadAllText(path);
-        foreach (var field in new[] { "\"version\"", "\"mode\"", "\"prompts\"", "\"translateTo\"", "\"previewBeforeInsert\"", "\"historyRetentionDays\"", "\"copyOnlyApps\"" })
+        foreach (var field in new[] { "\"version\"", "\"mode\"", "\"prompts\"", "\"translateTo\"", "\"previewBeforeInsert\"", "\"copyOnlyApps\"" })
         {
             Assert.Contains(field, json);
         }
@@ -418,7 +413,7 @@ public sealed class HistoryRetentionTests
     {
         Assert.Null(HistoryRetention.Cutoff(DateTimeOffset.Now, 0));
         Assert.Equal("Sans limite", HistoryRetention.Label(0));
-        foreach (var days in SmartDictationPreferences.RetentionChoices) Assert.NotEmpty(HistoryRetention.Label(days));
+        foreach (var days in HistoryRetention.Choices) Assert.NotEmpty(HistoryRetention.Label(days));
     }
 
     [Fact]
@@ -583,6 +578,19 @@ public sealed class SmartDictationControllerTests
         Assert.Empty(h.Pasted);
         Assert.Equal(["Un texte réécrit"], h.Copied);
     }, polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task TheRetentionSettingPrunesOldTakesWhenChanged() => TakeHarness.Run(async h =>
+    {
+        h.Store.Insert(new TakeRecord { CreatedAt = DateTimeOffset.Now.AddDays(-40), RawText = "vieille", FormattedText = "vieille" });
+        h.Store.Insert(new TakeRecord { CreatedAt = DateTimeOffset.Now.AddDays(-40), RawText = "gardée", FormattedText = "gardée", Pinned = true });
+        Assert.Equal(0, h.Settings.HistoryRetentionDays);
+        await h.Controller.PruneHistoryInBackgroundAsync();
+        Assert.Equal(2, h.Rows().Count);
+        h.Settings.HistoryRetentionDays = 30;
+        await TakeHarness.WaitUntil(() => h.Rows().Count == 1);
+        Assert.Equal("gardée", Assert.Single(h.Rows()).DisplayText);
+    });
 
     [Fact]
     public Task CyclingTheModeIsSavedAndAnnounced() => TakeHarness.Run(async h =>

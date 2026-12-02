@@ -2,10 +2,11 @@
 // lisible et modifiable à la main comme styles.json et dictionary.json.
 //
 // Un fichier absent donne les valeurs par défaut, qui gardent la dictée d'avant : mode « Style de
-// l'application », aucun aperçu, historique conservé sans limite comme avant. Un fichier illisible
+// l'application », aucun aperçu, aucune application en copie seule. Un fichier illisible
 // ou trop gros est ignoré (valeurs par défaut) et n'est jamais écrasé tant que la personne n'a rien
 // enregistré : elle peut le réparer. Chaque valeur est bornée à la lecture (consignes de 4 000
-// caractères, 40 applications, durée de conservation connue).
+// caractères, 40 applications). La durée de conservation de l'historique est une préférence
+// partagée (DictationSettings.HistoryRetentionDays), pas un champ de ce fichier.
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -20,9 +21,6 @@ public sealed record SmartDictationPreferences
     public const int MaximumPromptLength = 4000;
     public const int MaximumCopyOnlyApps = 40;
 
-    /// <summary>Les durées de conservation proposées, en jours ; 0 garde tout (comportement d'avant).</summary>
-    public static IReadOnlyList<int> RetentionChoices { get; } = [0, 1, 7, 30, 90, 365];
-
     [JsonPropertyName("version")] public int Version { get; init; } = CurrentVersion;
     /// <summary>Le mode actif (DictationModes.Id), « app-style » par défaut.</summary>
     [JsonPropertyName("mode")] public string ModeId { get; init; } = DictationModeKind.AppStyle.Id();
@@ -32,8 +30,6 @@ public sealed record SmartDictationPreferences
     [JsonPropertyName("translateTo")] public string TranslateTo { get; init; } = "en";
     /// <summary>Montrer le texte dans l'orbe avant de l'insérer (bouton Coller).</summary>
     [JsonPropertyName("previewBeforeInsert")] public bool PreviewBeforeInsert { get; init; }
-    /// <summary>Jours de conservation de l'historique des dictées (0 : sans limite). Les dictées épinglées restent.</summary>
-    [JsonPropertyName("historyRetentionDays")] public int HistoryRetentionDays { get; init; }
     /// <summary>Applications (nom du processus) où l'insertion directe ne marche pas : le texte est seulement copié.</summary>
     [JsonPropertyName("copyOnlyApps")] public List<string> CopyOnlyApps { get; init; } = [];
 
@@ -94,7 +90,6 @@ public sealed record SmartDictationPreferences
             ModeId = DictationModes.ModeFromId(ModeId).Id(),
             PromptOverrides = prompts,
             TranslateTo = DictationModes.Language(TranslateTo).Code,
-            HistoryRetentionDays = RetentionChoices.Contains(HistoryRetentionDays) ? HistoryRetentionDays : 0,
             CopyOnlyApps = apps,
         };
     }

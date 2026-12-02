@@ -48,11 +48,7 @@ public sealed partial class DictationTakeController
     }
 
     private void OnSmartDictationChanged(SmartDictationPreferences preferences) =>
-        mainThread.Post(() =>
-        {
-            OnPropertyChanged(nameof(SmartMode));
-            PruneHistory(force: true);
-        });
+        mainThread.Post(() => OnPropertyChanged(nameof(SmartMode)));
 
     /// <summary>Choisit le mode de dictée (menu, raccourci, launcher) et le dit dans l'orbe quand aucune dictée n'est en cours.</summary>
     public void SetSmartMode(DictationModeKind mode)
@@ -92,7 +88,7 @@ public sealed partial class DictationTakeController
     /// <summary>Efface ce que la durée de conservation choisie ne garde plus (au plus une fois par heure, sauf <paramref name="force"/>).</summary>
     public int PruneHistory(bool force = false)
     {
-        var removed = HistoryRetention.Prune(TakeStore, SmartPreferences.HistoryRetentionDays, Now, ref lastHistoryPrune, force);
+        var removed = HistoryRetention.Prune(TakeStore, Settings.HistoryRetentionDays, Now, ref lastHistoryPrune, force);
         if (removed > 0) HistoryVersion += 1;
         return removed;
     }
@@ -101,7 +97,7 @@ public sealed partial class DictationTakeController
     public async Task PruneHistoryInBackgroundAsync()
     {
         if (TakeStore is not { } store) return;
-        var days = SmartPreferences.HistoryRetentionDays;
+        var days = Settings.HistoryRetentionDays;
         var now = Now;
         var removed = await Task.Run(() =>
         {

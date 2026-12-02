@@ -225,10 +225,16 @@ internal sealed class SmartDictationWindow : Window
             id => Update(current => current with { PreviewBeforeInsert = id == "on" }, id == "on" ? "Aperçu activé." : "Aperçu désactivé."));
         Chips(languageChips, DictationModes.TranslationLanguages.Select(language => (language.Code, language.Name)), preferences.TranslateTo,
             code => Update(current => current with { TranslateTo = code }, $"Traduction en {DictationModes.Language(code).Name}."));
-        Chips(retentionChips, SmartDictationPreferences.RetentionChoices.Select(days => (days.ToString(System.Globalization.CultureInfo.InvariantCulture), HistoryRetention.Label(days))),
-            preferences.HistoryRetentionDays.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            id => Update(current => current with { HistoryRetentionDays = int.Parse(id, System.Globalization.CultureInfo.InvariantCulture) },
-                id == "0" ? "Historique conservé sans limite." : $"Historique conservé {HistoryRetention.Label(int.Parse(id, System.Globalization.CultureInfo.InvariantCulture))}. Les dictées plus anciennes sont effacées."));
+        var retention = DictationSettings.Shared.HistoryRetentionDays;
+        Chips(retentionChips, WithCurrent(retention).Select(days => (days.ToString(System.Globalization.CultureInfo.InvariantCulture), HistoryRetention.Label(days))),
+            retention.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            id =>
+            {
+                var days = int.Parse(id, System.Globalization.CultureInfo.InvariantCulture);
+                DictationSettings.Shared.HistoryRetentionDays = days;
+                status.Text = days == 0 ? "Historique conservé sans limite." : $"Historique conservé {HistoryRetention.Label(days)} : les dictées plus anciennes sont effacées.";
+                PaintAll();
+            });
         Chips(promptChips, DictationModes.CustomizablePromptKeys.Select(key => (key, DictationModes.PromptLabel(key) + (IsCustomized(key) ? " •" : ""))), selectedPromptKey,
             key =>
             {
@@ -240,6 +246,10 @@ internal sealed class SmartDictationWindow : Window
         PaintClear();
         PaintHotkeyProblems();
     }
+
+    /// <summary>Les durées proposées, plus une valeur posée ailleurs (bibliothèque de données, fichier) pour qu'elle reste visible.</summary>
+    private static IEnumerable<int> WithCurrent(int current) =>
+        HistoryRetention.Choices.Contains(current) ? HistoryRetention.Choices : HistoryRetention.Choices.Append(current).Order();
 
     private string PrivacySentence(DictationModeKind mode)
     {

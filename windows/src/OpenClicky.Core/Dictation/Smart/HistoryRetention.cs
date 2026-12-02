@@ -10,6 +10,9 @@ public static class HistoryRetention
 {
     public static readonly TimeSpan PruneInterval = TimeSpan.FromHours(1);
 
+    /// <summary>Les durées proposées, en jours ; 0 garde tout (comportement d'avant).</summary>
+    public static IReadOnlyList<int> Choices { get; } = [0, 1, 7, 30, 90, 365];
+
     /// <summary>La date avant laquelle une dictée est effacée ; null quand la conservation est sans limite.</summary>
     public static DateTimeOffset? Cutoff(DateTimeOffset now, int retentionDays) =>
         retentionDays <= 0 ? null : now - TimeSpan.FromDays(retentionDays);
