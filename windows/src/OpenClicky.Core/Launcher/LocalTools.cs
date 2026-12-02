@@ -12,19 +12,53 @@ public sealed class LocalToolRegistry
 
 public static class LauncherSearch
 {
+    /// <summary>
+    /// How well <paramref name="query"/> matches <paramref name="name"/>, from 0 (hidden) to 100 (the same text).
+    /// Case and accents are ignored (« parametres » finds « Paramètres »). Best first: the same text (100), the start of
+    /// the text (85), the start of a word (78, « code » → « Visual Studio Code »), the initials (75, « vsc »),
+    /// anywhere (70), one letter wrong (60), the letters in order (35).
+    /// </summary>
     public static int Score(string name, string query)
     {
-        var text = name.ToUpperInvariant();
-        var term = query.Trim().ToUpperInvariant();
+        var text = Fold(name).ToUpperInvariant();
+        var term = Fold(query).ToUpperInvariant();
         if (term.Length == 0) return 1;
         if (text == term) return 100;
         if (text.StartsWith(term, StringComparison.Ordinal)) return 85;
+        var words = text.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Skip(1).Any(word => word.StartsWith(term, StringComparison.Ordinal))) return 78;
+        if (term.Length >= 2 && words.Length >= 2 && !term.Contains(' ') &&
+            string.Concat(words.Select(word => word[0])) == term) return 75;
         if (text.Contains(term, StringComparison.Ordinal)) return 70;
         if (term.Length >= 3 && text.Split(' ').Any(word => OneEdit(word, term))) return 60;
         var matched = 0;
         foreach (var letter in text)
             if (letter == term[matched] && ++matched == term.Length) return 35;
         return 0;
+    }
+
+    /// <summary>The best score of the name and of its search words; a word match counts a little less than the name.</summary>
+    public static int ScoreAny(string name, IEnumerable<string> keywords, string query)
+    {
+        var best = Score(name, query);
+        if (best >= 85) return best;
+        foreach (var keyword in keywords)
+        {
+            var score = Score(keyword, query);
+            if (score > 0) best = Math.Max(best, Math.Min(90, score - 5));
+        }
+        return best;
+    }
+
+    private static readonly char[] WordSeparators = [' ', '-', '_', '.', '/', '\\', '(', ')', '’', '\''];
+
+    /// <summary>The text trimmed and without accents (« Paramètres » → « Parametres »); quick for plain ASCII.</summary>
+    public static string Fold(string text)
+    {
+        var trimmed = text.Trim();
+        foreach (var letter in trimmed)
+            if (letter > 0x7F) return LauncherActions.Fold(trimmed);
+        return trimmed;
     }
 
     private static bool OneEdit(string a, string b)

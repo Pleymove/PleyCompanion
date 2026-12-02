@@ -10,7 +10,7 @@ internal sealed class LauncherApplications(IDesktopActionExecutor desktop, Prefe
     private DesktopAppTarget[] catalog = [];
     public async Task Load() => catalog = await Task.Run(() => DesktopActionExecutor.InstalledApplications().ToArray());
 
-    public IEnumerable<DesktopAppTarget> Search(string query)
+    public IEnumerable<DesktopAppTarget> Search(string query, int limit = 12)
     {
         var recent = preferences.GetStringArray(RecentKey) ?? [];
         return catalog.Select(app => (app, score: LauncherSearch.Score(app.DisplayName, query),
@@ -19,7 +19,7 @@ internal sealed class LauncherApplications(IDesktopActionExecutor desktop, Prefe
             .OrderByDescending(hit => hit.score)
             .ThenBy(hit => hit.recent < 0 ? int.MaxValue : hit.recent)
             .ThenBy(hit => hit.app.DisplayName.Length)
-            .Take(12).Select(hit => hit.app);
+            .Take(limit).Select(hit => hit.app);
     }
 
     public void Launch(DesktopAppTarget app)

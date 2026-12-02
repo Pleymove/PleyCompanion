@@ -228,6 +228,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Launcher avancé (Mission 4): system commands, sound outputs and window management, through ISystemControl / IWindowManager.
+        var systemControl = new SystemControl();
+        providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
+        providers.Register(new OpenClicky.Core.SystemCommands.AudioOutputsLauncherProvider(systemControl, AppLog.Write));
+        providers.Register(new OpenClicky.Core.Windowing.WindowsLauncherProvider(new WindowManager(), log: AppLog.Write));
         // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
         // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,

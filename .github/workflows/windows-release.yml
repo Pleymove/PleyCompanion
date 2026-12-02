@@ -333,6 +333,40 @@ jobs:
           path: ${{ runner.temp }}/launcher-actions-probe/**
           if-no-files-found: warn
 
+      - name: Check the launcher's system commands and window management
+        id: launcher-system-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Read-only system checks (information, sound, settings-address guard, search timings), then the probe's own
+          # window laid out by WindowManager. Nothing is locked, restarted or changed; no other window is moved.
+          $folder = Join-Path $env:RUNNER_TEMP 'launcher-system-probe'
+          $system = Join-Path $folder 'system'
+          $windows = Join-Path $folder 'windows'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-system-commands', ('"{0}"' -f $system))
+          if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'The system commands probe timed out.' }
+          $systemExit = $process.ExitCode
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-windows', ('"{0}"' -f $windows))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The window management probe timed out.' }
+          $windowsExit = $process.ExitCode
+          Get-Content "$system/results.txt" -ErrorAction Continue
+          Get-Content "$system/metrics.json" -ErrorAction Continue
+          Get-Content "$windows/results.json" -ErrorAction Continue
+          '### Commandes système et fenêtres du lanceur' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$system/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          '```json' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$windows/results.json" -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          if ($systemExit -ne 0) { Get-Content "$system/error.txt" -ErrorAction Continue; throw "The system commands probe failed with exit code $systemExit." }
+          if ($windowsExit -ne 0) { Get-Content "$windows/error.txt" -ErrorAction Continue; throw "The window management probe failed with exit code $windowsExit." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.launcher-system-probe.outcome == 'success' || steps.launcher-system-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-launcher-system
+          path: ${{ runner.temp }}/launcher-system-probe/**
+          if-no-files-found: warn
+
       - name: Measure and check the file search in the launcher
         id: files-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
