@@ -37,6 +37,7 @@ public static class Program
         if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (args is [Annotations.AnnotationFollowProbe.Argument, var followFolder]) return Annotations.AnnotationFollowProbe.Run(followFolder);
+        if (args is [Diagnostics.RobustnessProbe.Argument, var robustnessFolder]) return Diagnostics.RobustnessProbe.Run(robustnessFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
 
         // PleyCompanion has no account: the windows and demos below never call OpenClicky's hosted service (0.12.9).
