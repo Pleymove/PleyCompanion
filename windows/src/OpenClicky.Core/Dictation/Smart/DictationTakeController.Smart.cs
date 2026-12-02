@@ -134,11 +134,13 @@ public sealed partial class DictationTakeController
                 return ShowTransformResult(new(SelectionTransformOutcome.NothingSelected, "", "Clique dans l’application qui contient le texte, sélectionne-le, puis relance."));
             }
             var field = await host.ReadFocusedFieldAsync(cancellationToken);
-            if (field.IsSecure)
+            var targetAtStart = await host.ReadFocusedTextTargetAsync(cancellationToken);
+            if (field.IsSecure || targetAtStart is { IsSecure: true } || await host.IsSecureInputOnAsync(cancellationToken))
             {
                 return ShowTransformResult(new(SelectionTransformOutcome.NothingSelected, "", "Un champ de mot de passe n’est jamais lu."));
             }
-            var selection = field.SelectedText is { Length: > 0 } uiaSelection ? uiaSelection : await host.CopySelectionAsync();
+            var readByUiAutomation = field.SelectedText is { Length: > 0 };
+            var selection = readByUiAutomation ? field.SelectedText : await host.CopySelectionAsync();
             if (SelectionTransformer.Precheck(selection, polisher, wantsModel) is { } empty) return ShowTransformResult(empty);
 
             Orb.Phase = DictationOrbPhase.Working(kind.WorkingLabel());
@@ -148,18 +150,22 @@ public sealed partial class DictationTakeController
 
             TakePasteOutcome outcome;
             string line;
-            var appNow = host.FrontAppProcessName();
-            var sameApp = appAtStart is null || appNow is null || string.Equals(appAtStart, appNow, StringComparison.OrdinalIgnoreCase);
             if (SmartPreferences.PreviewBeforeInsert)
             {
                 outcome = TakePasteOutcome.LeftInOrb;
                 line = PreviewMessage;
             }
-            else if (!sameApp || SmartPreferences.IsCopyOnly(appAtStart))
+            else if (SmartPreferences.IsCopyOnly(field.AppProcessName ?? appAtStart))
             {
                 host.CopyToClipboard(result.Text);
                 outcome = TakePasteOutcome.LeftOnPasteboard;
-                line = sameApp ? CopyOnlyMessage : "l’application a changé · résultat copié, colle avec Ctrl+V";
+                line = CopyOnlyMessage;
+            }
+            else if (await SelectionTargetChangedReasonAsync(appAtStart, field, targetAtStart, readByUiAutomation ? selection : null) is { } changed)
+            {
+                // Le collage remplacerait une autre sélection (autre onglet, autre champ) : le résultat attend dans la bulle.
+                outcome = TakePasteOutcome.LeftInOrb;
+                line = $"{changed} · résultat gardé dans la bulle";
             }
             else if (host.Paste(result.Text) == TextInsertionOutcome.LeftOnClipboard)
             {
@@ -196,6 +202,28 @@ public sealed partial class DictationTakeController
         {
             IsTransformingSelection = false;
         }
+    }
+
+    /// <summary>
+    /// Pourquoi le résultat ne doit pas remplacer la sélection maintenant (null : c'est toujours la même cible).
+    /// Pendant la requête au modèle, la personne a pu changer d'application, d'onglet ou de champ :
+    /// le collage remplacerait alors la sélection active, pas celle qui a été transformée. Quand
+    /// l'élément avait un identifiant UI Automation au départ, il doit être relu à l'identique ; une
+    /// lecture qui échoue compte comme un changement. Un champ de mot de passe ne reçoit jamais rien.
+    /// </summary>
+    private async Task<string?> SelectionTargetChangedReasonAsync(string? appAtStart, FocusedFieldSnapshot fieldAtStart,
+                                                                  FocusedTextTarget? targetAtStart, string? selectionReadByUiAutomation)
+    {
+        var appNow = host.FrontAppProcessName();
+        if (appAtStart is not null && appNow is not null && !string.Equals(appAtStart, appNow, StringComparison.OrdinalIgnoreCase)) return "l’application a changé";
+        var targetNow = await host.ReadFocusedTextTargetAsync(CancellationToken.None);
+        var fieldNow = await host.ReadFocusedFieldAsync(CancellationToken.None);
+        if (targetNow is { IsSecure: true } || fieldNow.IsSecure || await host.IsSecureInputOnAsync(CancellationToken.None)) return "un champ de mot de passe a le focus";
+        if (targetAtStart is { RuntimeId: not null } && (targetNow is null || !targetNow.IsSameElement(targetAtStart))) return "le champ a changé";
+        if (fieldAtStart.ProcessId is { } pidAtStart && fieldNow.ProcessId is { } pidNow && pidAtStart != pidNow) return "l’application a changé";
+        if (fieldAtStart.RuntimeId is not null && !string.Equals(fieldAtStart.RuntimeId, fieldNow.RuntimeId, StringComparison.Ordinal)) return "le champ a changé";
+        if (selectionReadByUiAutomation is not null && !string.Equals(selectionReadByUiAutomation, fieldNow.SelectedText, StringComparison.Ordinal)) return "la sélection a changé";
+        return null;
     }
 
     private SelectionTransformResult ShowTransformResult(SelectionTransformResult result)

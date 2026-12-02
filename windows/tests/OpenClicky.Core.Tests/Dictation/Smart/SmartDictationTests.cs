@@ -566,18 +566,90 @@ public sealed class SmartDictationControllerTests
         Assert.Equal(0, ((CountingPolisher)h.Polisher!).Calls);
     }, polisher: new CountingPolisher());
 
-    [Fact]
-    public Task WhenTheAppChangedTheResultIsCopiedNotPasted() => TakeHarness.Run(async h =>
+    /// <summary>
+    /// Revue Codex : pendant la requête au modèle, la cible peut changer (autre application, autre
+    /// onglet ou champ, champ de mot de passe, sélection différente). Le résultat attend alors dans
+    /// la bulle : rien n'est collé ni copié.
+    /// </summary>
+    private static async Task TheResultWaitsInTheBubbleWhen(TakeHarness h, Action moveTheTarget)
     {
         h.FocusedField = TakeHarness.Field("notepad.exe", "Notepad", "Edit", editable: true, selectedText: "un texte");
         var task = h.Controller.TransformSelectionAsync(SelectionTransformKind.Rephrase);
-        // La personne passe à une autre application pendant que le modèle travaille.
-        h.FrontApp = "chrome.exe";
+        moveTheTarget();
         var result = await task;
         Assert.True(result.Succeeded, result.Message);
+        Assert.Contains("résultat gardé dans la bulle", result.Message);
         Assert.Empty(h.Pasted);
-        Assert.Equal(["Un texte réécrit"], h.Copied);
+        Assert.Empty(h.Copied);
+        Assert.Equal("Un texte réécrit", h.Orb.BoxText);
+        Assert.True(h.Orb.IsBoxOpen);
+        Assert.Equal(TakePasteOutcome.LeftInOrb, Assert.Single(h.Rows()).PasteOutcome);
+    }
+
+    [Fact]
+    public Task WhenTheAppChangedTheResultWaitsInTheBubble() => TakeHarness.Run(h =>
+        TheResultWaitsInTheBubbleWhen(h, () => h.FrontApp = "chrome.exe"), polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task WhenAnotherFieldOfTheSameAppHasFocusTheResultWaitsInTheBubble() => TakeHarness.Run(h =>
+        TheResultWaitsInTheBubbleWhen(h, () => h.FocusedTarget = TakeHarness.Target(TakeHarness.NotesProcessId, "search-box", "Edit")),
+        polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task WhenTheFieldCanNoLongerBeReadTheResultWaitsInTheBubble() => TakeHarness.Run(h =>
+        TheResultWaitsInTheBubbleWhen(h, () => h.FocusedTarget = null), polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task APasswordFieldNeverReceivesTheResult() => TakeHarness.Run(h =>
+        TheResultWaitsInTheBubbleWhen(h, () => h.FocusedTarget = TakeHarness.Target(TakeHarness.NotesProcessId, "notes-box", "Edit", secure: true)),
+        polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task WhenTheSelectionChangedTheResultWaitsInTheBubble() => TakeHarness.Run(h =>
+        TheResultWaitsInTheBubbleWhen(h, () => h.FocusedField = TakeHarness.Field("notepad.exe", "Notepad", "Edit", editable: true, selectedText: "autre chose")),
+        polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    [Fact]
+    public Task WhenNothingMovedTheSlowResultReplacesTheSelection() => TakeHarness.Run(async h =>
+    {
+        h.FocusedField = TakeHarness.Field("notepad.exe", "Notepad", "Edit", editable: true, selectedText: "un texte");
+        var result = await h.Controller.TransformSelectionAsync(SelectionTransformKind.Rephrase);
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(["Un texte réécrit"], h.Pasted);
     }, polisher: new SlowPolisher(0.3, "Un texte réécrit"));
+
+    /// <summary>Revue Codex : la frappe en direct ne doit pas contourner l'aperçu ni la copie seule.</summary>
+    private static async Task SpeakWithoutLiveTyping(TakeHarness h)
+    {
+        h.Handle(Pressed);
+        await h.WaitForState(TakeState.Listening);
+        h.Speak("hello there my friend");
+        Assert.Empty(h.Typed);
+        h.Handle(Held);
+        h.Capture.DeliverFinal("hello there my friend");
+        await h.WaitForState(TakeState.Idle);
+        Assert.Empty(h.Typed);
+        Assert.Empty(h.Pasted);
+    }
+
+    [Fact]
+    public Task ThePreviewIsNeverTypedLive() => TakeHarness.Run(async h =>
+    {
+        Attach(h, preferences => preferences with { PreviewBeforeInsert = true });
+        await SpeakWithoutLiveTyping(h);
+        Assert.Empty(h.Copied);
+        Assert.Equal(TakePasteOutcome.LeftInOrb, Assert.Single(h.Rows()).PasteOutcome);
+        Assert.True(h.Orb.IsBoxOpen);
+    });
+
+    [Fact]
+    public Task ACopyOnlyAppIsNeverTypedLive() => TakeHarness.Run(async h =>
+    {
+        Attach(h, preferences => preferences with { CopyOnlyApps = ["notepad"] });
+        await SpeakWithoutLiveTyping(h);
+        Assert.Single(h.Copied);
+        Assert.Equal(TakePasteOutcome.LeftOnPasteboard, Assert.Single(h.Rows()).PasteOutcome);
+    });
 
     [Fact]
     public Task TheRetentionSettingPrunesOldTakesWhenChanged() => TakeHarness.Run(async h =>

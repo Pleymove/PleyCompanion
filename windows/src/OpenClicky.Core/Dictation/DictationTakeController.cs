@@ -1011,6 +1011,8 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         var context = MakeFormattingContext(fieldAtPress.AppProcessName, fieldAtPress.AppName);
         // Un mode de la Dictée intelligente autre que « Style de l'application » formate la dictée entière à la fin.
         if (SmartMode != DictationModeKind.AppStyle) return null;
+        // L'aperçu et les applications en copie seule ne doivent rien taper dans le champ.
+        if (SmartPreferences.PreviewBeforeInsert || SmartPreferences.IsCopyOnly(fieldAtPress.AppProcessName ?? focusedTarget.AppProcessName)) return null;
         var modelWillPolish = TakeFormatter.ModelPassWillRun(context, polisherForThisTake, DictationEngineResolver.WantsModelPolish(Settings));
         if (modelWillPolish) return null;
         static IReadOnlyList<string> SplitIntoNormalizedWords(string phrase) =>

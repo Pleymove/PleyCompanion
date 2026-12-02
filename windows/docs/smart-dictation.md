@@ -7,12 +7,12 @@ La dictée locale (Parakeet Ultra, Moonshine ou la reconnaissance Windows) reste
 | Fonction | Où | Remarque |
 |---|---|---|
 | Modes de dictée : Style de l’application, Brute, Corrigée, Professionnelle, Naturelle, Concise | Menu Ctrl + Alt + Maj + D, raccourci « mode suivant » (Ctrl + Alt + Maj + Espace), Alt + Espace « Mode de dictée : … », fenêtre de réglages | Brute ne retouche rien (dictionnaire et raccourcis dits seulement). Les quatre modes de réécriture passent par le fournisseur IA. |
-| Reformuler, corriger, traduire, structurer le texte sélectionné | Menu, Ctrl + Alt + Maj + R / C / T / N | La sélection est lue par UI Automation, sinon par Ctrl + C avec le presse-papiers remis. Le résultat remplace la sélection. |
+| Reformuler, corriger, traduire, structurer le texte sélectionné | Menu, Ctrl + Alt + Maj + R / C / T / N | La sélection est lue par UI Automation, sinon par Ctrl + C avec le presse-papiers remis. Le résultat remplace la sélection seulement si la cible est restée la même (application, champ, sélection, pas de mot de passe) ; sinon il attend dans la bulle. |
 | Consignes personnalisées pour chaque mode et transformation | Fenêtre de réglages | Une consigne vide reprend celle par défaut. `{langue}` est remplacé dans « Traduire ». |
 | Dictionnaire personnel | Page « Mots » des paramètres (existante) | Appliqué localement et transmis au modèle (« écris ces termes exactement ainsi »). |
 | Historique local facultatif, suppression, durée de conservation | Fenêtre de réglages, historique existant | Préférence partagée `dictation.history.retentionDays` (0 : sans limite). Les dictées épinglées restent. Incognito n’écrit rien. |
 | Récupérer une dictée | Coller la dernière dictée (Ctrl + Alt + Maj + V), Copier la dernière dictée (menu, Alt + Espace) | Une insertion refusée laisse aussi le texte dans le presse-papiers et dans l’historique. |
-| Aperçu avant insertion | Fenêtre de réglages | Le texte attend dans la bulle de dictée 45 s ; « paste » l’insère. |
+| Aperçu avant insertion | Fenêtre de réglages | Le texte attend dans la bulle de dictée 45 s ; « paste » l’insère. La frappe en direct est alors coupée, comme pour les applications en copie seule. |
 | Applications en copie seule | Fenêtre de réglages | Pour les applications qui refusent le collage : le texte est copié, la bulle dit « colle avec Ctrl + V ». |
 
 ## Confidentialité
