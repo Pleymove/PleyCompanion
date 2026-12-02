@@ -74,6 +74,14 @@ internal sealed partial class SettingsRowFactory
                 return LiveSettingsCard(() => Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(new[] { (1, "1 minute"), (3, "3 minutes"), (5, "5 minutes"), (10, "10 minutes"), (0, "Never") },
                         Settings.InactivityTimeoutMinutes, minutes => Settings.InactivityTimeoutMinutes = minutes, 140)));
+            case "dictation.keepParakeetReady":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Toggle(DictationKeepReadyChoices.Current() == DictationKeepReady.Always, isOn =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.DictationKeepReady =
+                            DictationKeepReadyChoices.StoredValue(isOn ? DictationKeepReady.Always : DictationKeepReady.OnTake));
+                        ShellSettingsRevision.NoteChanged();
+                    }))), Changes.Shell);
             case "dictation.pasteLast":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Paste Now", services.History.PasteLast)));
             case "dictation.sounds":

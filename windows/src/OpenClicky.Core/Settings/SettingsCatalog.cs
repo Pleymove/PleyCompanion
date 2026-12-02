@@ -208,6 +208,10 @@ public sealed class SettingsCatalog
                 ["microphone", "mic", "level", "test", "transcription", "diagnostic"]),
             Item("dictation.inactivityTimeout", "End a quiet take after", "A tapped take finishes on its own after this much silence.",
                 ["inactivity", "timeout", "silence", "minutes", "quiet"]),
+            // 0.13.0-beta.8: off by default (shell.json "dictationKeepReady"), read on every keeper tick.
+            Item("dictation.keepParakeetReady", "Garder Parakeet prêt",
+                "Le texte arrive plus vite après une longue pause, mais le modèle garde environ 700 Mo de mémoire.",
+                ["parakeet", "prêt", "rapide", "latence", "mémoire", "memory", "keep ready", "warm"]),
             Item("dictation.pasteLast", "Paste last take", "Put your last take at the cursor again.",
                 ["paste", "again", "re-insert", "last"]),
             Item("dictation.sounds", "Sounds", "Tones when a take starts, stops or finishes.",
@@ -354,6 +358,10 @@ public sealed class SettingsCatalog
         {
             items.Add(Item("clicky.alwaysListening", "Fast voice", "Always listening", HandsFreeDetail(usesRealtime),
                 ["hands-free", "hands free", "always on", "listening"]));
+            // 0.13.0-beta.8: off by default (shell.json "handsFreeInterrupt"); no echo cancellation, so a headset is advised.
+            items.Add(Item("clicky.handsFreeInterrupt", "Fast voice", "Interrompre Estelle en parlant",
+                "En mains libres, parler pendant la réponse l’arrête. Casque conseillé : avec des haut-parleurs, il faut parler plus fort que la voix.",
+                ["interrompre", "interruption", "barge-in", "couper", "mains libres", "hands-free", "estelle", "casque"]));
         }
         if (usesRealtime)
         {

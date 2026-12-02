@@ -260,6 +260,13 @@ internal sealed partial class SettingsRowFactory
                 return CompanionToggle(item, query, () => companion.IsRealtimeVoiceEnabled, companion.SetRealtimeVoiceEnabled, nameof(ICompanionSettings.IsRealtimeVoiceEnabled));
             case "clicky.alwaysListening":
                 return CompanionToggle(item, query, () => companion.IsAlwaysListening, companion.SetAlwaysListening, nameof(ICompanionSettings.IsAlwaysListening));
+            case "clicky.handsFreeInterrupt":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Toggle(BargeInChoice.Current(), isOn =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.HandsFreeInterrupt = isOn ? "on" : null);
+                        ShellSettingsRevision.NoteChanged();
+                    }))), Changes.Shell);
             case "clicky.realtimeProvider":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(SettingsCatalog.RealtimeProviderChoices, SettingsCatalog.RealtimeProviderChoice(OpenClickyConfiguration.Settings.RealtimeProvider), choice =>
