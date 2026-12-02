@@ -11,8 +11,8 @@ Pley Memory est la mémoire personnelle de l’assistant : des phrases courtes q
 | « Oublie ça » | Oublie le dernier souvenir ajouté. |
 | « Oublie tout » | N’efface rien : ouvre la fenêtre, où « Tout effacer » demande une confirmation. |
 | « Qu’est-ce que tu sais sur moi ? », « Ouvre ma mémoire » | Ouvre la fenêtre Pley Memory. |
-| Alt + Espace, `mem …` | Liste et recherche les souvenirs (Entrée copie, Suppr oublie), puis les notes du coffre quand il est lu (Entrée ouvre la note dans Obsidian, ou dans l’application des fichiers .md), propose « Retenir : … ». `retiens …` ajoute directement. |
-| Paramètres › Assistant › Conversations › Pley Memory | Interrupteur et bouton « Ouvrir ». |
+| Alt + Espace, `mem …` | Liste et recherche les souvenirs (Entrée copie, Suppr oublie), puis les notes du coffre quand il est lu (Entrée ouvre la note dans Obsidian, ou dans l’application des fichiers .md), propose « Retenir : … » et « Assistant Obsidian ». `retiens …` ajoute directement. Tant que Pley Memory est désactivée, `mem`, `mémoire`, `souvenirs` et `retiens` ne montrent aucun souvenir : seulement « Activer Pley Memory » (ouvre la fenêtre) et « Assistant Obsidian ». |
+| Paramètres › Mémoire (page de la barre latérale, juste après Assistant) | Interrupteur « Activer Pley Memory », « Vos souvenirs » (ouvre la fenêtre), « Coffre Obsidian » (coffre utilisé et bouton de l’assistant Obsidian), « Synchroniser entre vos PC » (renvoie à Pley Sync dans Confidentialité). Avant la beta.4, l’interrupteur était caché dans Assistant › Mains libres. |
 
 Quand Pley Memory et « Utiliser dans les réponses » sont activés, les souvenirs utiles accompagnent chaque question (voie standard et voix rapide) vers le fournisseur de réponses choisi par la personne. Tant qu’ils sont peu nombreux, tous sont joints ; au-delà de 2 500 caractères, les plus proches de la question passent d’abord (recherche ci-dessous), puis les préférences, puis les plus récents. Ils sont présentés au modèle comme des informations, jamais comme des consignes.
 
