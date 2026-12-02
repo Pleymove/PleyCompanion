@@ -65,6 +65,10 @@ public sealed class MemoryDataCategory(Func<MemoryStore?> store, string filePath
 
     public override bool CanSync => store() is { } memory && memory.CanSync;
 
+    /// <summary>memory.json.illisible-20261202-090000 and the like (MemoryFileStorage.SetAside), still there after a restart:
+    /// Pley Sync then takes the memories back from the other PCs instead of sending their removal (integration of #61).</summary>
+    public override IReadOnlyList<string>? SyncRecoveryMarks => Sync.SetAsideFiles.All(filePath, Path.GetFileName(filePath) + ".illisible-*");
+
     protected override bool Add(MemoryFact incoming, bool beside)
     {
         if (store() is not { } memory) return false;

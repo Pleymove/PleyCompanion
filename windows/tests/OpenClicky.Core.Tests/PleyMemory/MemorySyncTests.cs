@@ -80,6 +80,27 @@ public sealed class MemorySyncTests : IDisposable
     }
 
     [Fact]
+    public void AMemoryFileSetAsideBringsTheMemoriesBackInsteadOfRemovingThem()
+    {
+        // B restarted after its memory.json was found unreadable and set aside: no memory left, the copy beside it.
+        a.Store.Add("Je préfère le thé.");
+        a.Store.Add("J’habite à Lyon.");
+        ConnectBoth();
+        Assert.Equal(2, b.Store.Facts.Count);
+        Assert.Empty(b.Category.SyncRecoveryMarks!);
+        foreach (var fact in b.Store.Facts.ToList()) Assert.True(b.Store.Delete(fact.Id));
+        File.WriteAllText(Path.Combine(b.Root, "memory.json.illisible-20261202-100000"), "{ abîmé");
+        Assert.Equal(["memory.json.illisible-20261202-100000"], b.Category.SyncRecoveryMarks!);
+
+        var report = b.Sync();
+        Assert.Equal(0, report.Removed);
+        Assert.Equal(2, report.Added);
+        a.Sync();
+        Assert.Equal(["Je préfère le thé.", "J’habite à Lyon."], a.Texts());
+        Assert.Equal(["Je préfère le thé.", "J’habite à Lyon."], b.Texts());
+    }
+
+    [Fact]
     public void MemoriesTravelWithTheirKindAndRemovalsFollow()
     {
         var tea = a.Store.Add("Je préfère le thé.", MemoryKind.Preference).Fact!;
