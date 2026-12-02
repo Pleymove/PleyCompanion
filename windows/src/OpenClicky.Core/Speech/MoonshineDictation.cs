@@ -149,7 +149,7 @@ public sealed class MoonshineTranscriptionProvider : IBuddyTranscriptionProvider
             ?? (() => DictationEngineResolver.MoonshineUnavailableReason(MoonshineFacts.IsInstalled, DictationSettings.StoredLanguage().BareCode));
     }
 
-    public string DisplayName => "Moonshine (on this PC)";
+    public string DisplayName => "Moonshine (sur ce PC)";
     public bool RequiresSpeechRecognitionPermission => false;
     public bool IsConfigured => UnavailableExplanation is null;
     public string? UnavailableExplanation => unavailableReason();

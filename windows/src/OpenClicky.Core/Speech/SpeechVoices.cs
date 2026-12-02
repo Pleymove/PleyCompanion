@@ -33,6 +33,11 @@ public enum SpeechVoiceChoice
     [RawValue("mac")] Mac,
     [RawValue("piper-siwis")] Piper,
     [RawValue("pocket-estelle")] Pocket,
+    [RawValue("piper-tom")] PiperTom,
+    [RawValue("piper-gilles")] PiperGilles,
+    [RawValue("piper-miro")] PiperMiro,
+    [RawValue("piper-upmc")] PiperUpmc,
+    [RawValue("piper-lessac")] PiperLessac,
 }
 
 public static class SpeechVoiceChoices
@@ -49,18 +54,19 @@ public static class SpeechVoiceChoices
 
     public static string Title(this SpeechVoiceChoice choice) => choice switch
     {
-        SpeechVoiceChoice.Automatic => "Automatic",
-        SpeechVoiceChoice.Account => "Free voice (ElevenLabs)",
+        SpeechVoiceChoice.Automatic => "Automatique",
+        SpeechVoiceChoice.Account => "Voix gratuite (ElevenLabs)",
         SpeechVoiceChoice.OpenAI => "OpenAI",
-        SpeechVoiceChoice.ElevenLabs => "ElevenLabs (your key)",
+        SpeechVoiceChoice.ElevenLabs => "ElevenLabs (votre clé)",
         SpeechVoiceChoice.Google => "Google Cloud",
         SpeechVoiceChoice.Gemini => "Google Gemini",
         SpeechVoiceChoice.Polly => "Amazon Polly",
         SpeechVoiceChoice.Sarvam => "Sarvam",
-        SpeechVoiceChoice.Kokoro => "Kokoro (on this PC)",
+        SpeechVoiceChoice.Kokoro => "Kokoro (sur ce PC)",
         SpeechVoiceChoice.Piper => "Piper · Siwis",
         SpeechVoiceChoice.Pocket => "Pocket TTS · Estelle",
-        _ => "This PC",
+        _ when VoiceModelCatalog.FindVoice(choice) is { } local => local.Info.Name,
+        _ => "Voix de Windows",
     };
 
     /// <summary>
@@ -90,8 +96,8 @@ public static class SpeechVoiceChoices
         SpeechVoiceChoice.Sarvam => Has(settings.SarvamKey) && SarvamSpeechWire.SpeechLanguageCode(languageCode) is not null,
         SpeechVoiceChoice.Kokoro => kokoroInstalled && KokoroVoice.SpeakerFor(languageCode, null) is not null,
         SpeechVoiceChoice.Pocket => (localModelInstalled?.Invoke(choice) ?? false) && languageCode == "fr",
-        SpeechVoiceChoice.Piper => (localModelInstalled?.Invoke(choice) ?? false)
-            && VoiceModelCatalog.Piper.SpeakerFor(languageCode, null) is not null,
+        _ when IsDownloadedVoice(choice) => (localModelInstalled?.Invoke(choice) ?? false)
+            && VoiceModelCatalog.FindVoice(choice)!.SpeakerFor(languageCode, null) is not null,
         _ => true,
     };
 
@@ -127,7 +133,9 @@ public static class SpeechVoiceChoices
         var picked = FromStored(settings.SpeechVoice);
         if (picked == SpeechVoiceChoice.Kokoro && languageCode == "fr")
             return kokoroInstalled ? SpeechVoiceChoice.Kokoro : SpeechVoiceChoice.Mac;
-        if (picked is SpeechVoiceChoice.Piper or SpeechVoiceChoice.Pocket && languageCode == "fr")
+        // A downloaded voice (Piper, Pocket) picked by hand that speaks the language: it, or the fastest local voice while it
+        // is not on this PC. Never a voice on a key in its place: the person chose to stay local.
+        if (IsDownloadedVoice(picked) && VoiceModelCatalog.FindVoice(picked)!.SpeakerFor(languageCode, null) is not null)
             return CanSpeak(picked, settings, hasAccount, kokoroInstalled, languageCode, localModelInstalled)
                 ? picked : FastestLocalVoice(kokoroInstalled, languageCode);
         var localModel = VoiceModelCatalog.FindVoice(picked);
@@ -164,6 +172,11 @@ public static class SpeechVoiceChoices
             voices?.KokoroIsInstalled() ?? false, languageCode, AccountVoiceRest.IsResting,
             () => ThisPCSpeaks(voices, languageCode), IsLocalVoiceInstalled);
     }
+
+    /// <summary>A voice downloaded in Synthèse vocale and spoken by its own helper (every local model but Kokoro, which has its
+    /// own path through <see cref="SpeechVoiceServices"/>).</summary>
+    public static bool IsDownloadedVoice(SpeechVoiceChoice choice) =>
+        choice != SpeechVoiceChoice.Kokoro && VoiceModelCatalog.FindVoice(choice) is not null;
 
     public static bool IsLocalVoiceInstalled(SpeechVoiceChoice choice) =>
         VoiceModelRuntime.Shared?.FindVoice(choice)?.IsModelInstalled ?? false;
@@ -547,11 +560,10 @@ public static class CloudVoiceSpeaker
                 var key = Key(settings.SarvamKey, "Sarvam");
                 return await SarvamSpeechWire.Required.SpeechAsync(key, text, speechLanguage, cancellationToken).ConfigureAwait(false);
             }
-            case SpeechVoiceChoice.Pocket:
-            case SpeechVoiceChoice.Piper:
-                var piper = VoiceModelRuntime.Shared?.FindVoice(voice)
+            case var _ when SpeechVoiceChoices.IsDownloadedVoice(voice):
+                var local = VoiceModelRuntime.Shared?.FindVoice(voice)
                     ?? throw new InvalidOperationException("Le moteur vocal local n’est pas chargé.");
-                return await piper.AudioAsync(text, languageCode, cancellationToken).ConfigureAwait(false);
+                return await local.AudioAsync(text, languageCode, cancellationToken).ConfigureAwait(false);
             case SpeechVoiceChoice.Kokoro:
                 return await (services ?? SpeechVoiceServices.Required).KokoroAudio(text, languageCode, cancellationToken).ConfigureAwait(false);
             default:

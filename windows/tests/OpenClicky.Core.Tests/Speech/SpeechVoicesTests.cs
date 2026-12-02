@@ -32,7 +32,7 @@ public class SpeechVoicesTests
         Assert.Null(SpeechVoiceChoice.Automatic.StoredValue());
         Assert.Equal("polly", SpeechVoiceChoice.Polly.StoredValue());
         Assert.Equal("openai", SpeechVoiceChoice.OpenAI.StoredValue());
-        Assert.Equal("This PC", SpeechVoiceChoice.Mac.Title());
+        Assert.Equal("Voix de Windows", SpeechVoiceChoice.Mac.Title());
     }
 
     [Fact]

@@ -184,7 +184,7 @@ public static class DictationEngineChoices
 public static class ParakeetFacts
 {
     /// <summary>What Settings says before the download, rounded.</summary>
-    public const string DownloadSizeText = "465 MB";
+    public const string DownloadSizeText = "465 Mo";
 
     /// <summary>
     /// Whether this PC should be offered Parakeet as the better offline engine (the Mac says so
