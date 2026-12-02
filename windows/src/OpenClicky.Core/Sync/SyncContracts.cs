@@ -53,6 +53,35 @@ public sealed record SyncActionResult(string Key, bool Succeeded, string? Proble
     public bool KeyMissing { get; init; }
 }
 
+/// <summary>Finds the copies of a damaged file that a store set aside beside it.</summary>
+public static class SetAsideFiles
+{
+    /// <summary>At most this many copies are looked at (the newest by name).</summary>
+    public const int MaxCopies = 100;
+
+    /// <summary>The names of the files matching <paramref name="pattern"/> in the folder of <paramref name="filePath"/>,
+    /// sorted; empty when none, null when the folder can't be read (nothing is concluded then). Every name counts, not
+    /// only the newest: a clock set back can give a new copy an older name.</summary>
+    public static IReadOnlyList<string>? All(string filePath, string pattern)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
+            if (directory is null) return null;
+            if (!Directory.Exists(directory)) return [];
+            return Directory.EnumerateFiles(directory, pattern).Select(path => Path.GetFileName(path)).Order(StringComparer.Ordinal).TakeLast(MaxCopies).ToList();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>« name.illisible-*.ext » beside « name.ext » (snippets, links).</summary>
+    public static IReadOnlyList<string>? UnreadableCopies(string filePath) =>
+        All(filePath, $"{Path.GetFileNameWithoutExtension(filePath)}.illisible-*{Path.GetExtension(filePath)}");
+}
+
 /// <summary>A category that can be synchronised between PCs.</summary>
 public interface ISyncableCategory : DataLibrary.IDataCategory
 {
@@ -62,6 +91,12 @@ public interface ISyncableCategory : DataLibrary.IDataCategory
     /// <summary>False while its store can't be trusted (notes that failed to load, routines not started yet): the category
     /// is skipped, so an empty store is never read as « everything was removed ».</summary>
     bool CanSync { get; }
+
+    /// <summary>Names the copies of a damaged file that the store set aside before starting empty (empty when there are
+    /// none, null when they can't be listed). When a new one appears, Pley Sync takes this category's items back from
+    /// the other PCs instead of sending their removal: what a damaged file lost is never removed elsewhere, even after
+    /// a restart.</summary>
+    IReadOnlyList<string>? SyncRecoveryMarks { get; }
 
     /// <summary>This PC's items and entry; called off the interface thread (the category marshals to its store).</summary>
     SyncSnapshot TakeSyncSnapshot(bool includeSecretLooking, CancellationToken cancellationToken);

@@ -240,6 +240,115 @@ public sealed class SyncEngineTests : IDisposable
         Assert.True(new RoutinesDataCategory(() => a.Profile.Routines, () => a.Profile.Actions, StoreThreads.Inline).CanSync);
     }
 
+    private static Routine NewRoutine(string name) => new()
+    {
+        Id = Routine.NewId(), Name = name, Description = "",
+        Steps = [FakeActions.Step(RoutineActionIds.WebOpen, args: ("url", "https://mail.example.com"))],
+    };
+
+    [Fact]
+    public void ARoutinesFileSetAsideBringsTheRoutinesBackInsteadOfRemovingThem()
+    {
+        // B restarted after its routines.json was found damaged and moved aside: no routine left, the copy beside it.
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Travail")).Succeeded);
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Soirée")).Succeeded);
+        ConnectBoth();
+        Assert.Equal(2, b.Profile.Routines.All.Count);
+        foreach (var routine in b.Profile.Routines.All.ToList()) Assert.True(b.Profile.Routines.Delete(routine.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "routines.json.broken-20261202-100000"), "{ abîmé");
+
+        var report = b.Sync();
+        Assert.Equal(0, report.Removed);
+        Assert.Equal(2, report.Added);
+        Assert.Contains(report.Problems, problem => problem.Contains("abîmé"));
+        Settle();
+        Assert.Equal(["Soirée", "Travail"], a.Profile.Routines.All.Select(routine => routine.Name).Order());
+        Assert.Equal(["Soirée", "Travail"], b.Profile.Routines.All.Select(routine => routine.Name).Order());
+
+        // Revue Codex : a second damaged file whose copy has an older name (the clock was set back) is seen too.
+        foreach (var routine in b.Profile.Routines.All.ToList()) Assert.True(b.Profile.Routines.Delete(routine.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "routines.json.broken-20261201-080000"), "{ abîmé");
+        var again = b.Sync();
+        Assert.Equal(0, again.Removed);
+        Assert.Equal(2, again.Added);
+        Settle();
+        Assert.Equal(2, a.Profile.Routines.All.Count);
+
+        // Recovered once: a removal made afterwards travels as usual.
+        Assert.True(b.Profile.Routines.Delete(b.Profile.Routines.All.Single(routine => routine.Name == "Soirée").Id));
+        Settle();
+        Assert.Equal(["Travail"], a.Profile.Routines.All.Select(routine => routine.Name));
+    }
+
+    [Fact]
+    public void ARecoveryWaitsForAFileThatCouldNotBeReadYet()
+    {
+        // Revue Codex : the other PC's file, unchanged, is unreadable for a while (being downloaded) during the recovery.
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Travail")).Succeeded);
+        Assert.True(a.Profile.Routines.Save(NewRoutine("Soirée")).Succeeded);
+        ConnectBoth();
+        foreach (var routine in b.Profile.Routines.All.ToList()) Assert.True(b.Profile.Routines.Delete(routine.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "routines.json.broken-20261202-100000"), "{ abîmé");
+
+        var bId = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(b.Profile.Root, "sync", "etat.json")))!["deviceId"]!.GetValue<string>();
+        var aFile = Directory.GetFiles(Path.Combine(shared, "PleyCompanion Sync", "appareils")).Single(file => Path.GetFileNameWithoutExtension(file) != bId);
+        var original = File.ReadAllBytes(aFile);
+        var written = File.GetLastWriteTimeUtc(aFile);
+        var damaged = original.ToArray();
+        damaged[^1] ^= 0xFF;
+        File.WriteAllBytes(aFile, damaged);
+        File.SetLastWriteTimeUtc(aFile, written);
+
+        var during = b.Sync();
+        Assert.Equal(0, during.Removed);
+        Assert.Empty(b.Profile.Routines.All);
+
+        File.WriteAllBytes(aFile, original);
+        File.SetLastWriteTimeUtc(aFile, written);
+        Assert.Equal(2, b.Sync().Added);
+        Settle();
+        Assert.Equal(2, a.Profile.Routines.All.Count);
+        Assert.Equal(2, b.Profile.Routines.All.Count);
+    }
+
+    [Fact]
+    public void SnippetsAndNotesSetAsideComeBackToo()
+    {
+        Assert.True(a.Profile.Snippets.Add(new SnippetDraft("Signature", "Cordialement", null, "sig;")).Succeeded);
+        var note = a.Profile.Notes.Create("Idées", "Une");
+        ConnectBoth();
+        Assert.NotNull(b.Profile.Snippets.Delete(b.Profile.Snippets.All.Single().Id));
+        Assert.True(b.Profile.Notes.MoveToBin(note.Id));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "snippets", "snippets.illisible-20261202-100000.json"), "{");
+        Directory.CreateDirectory(Path.Combine(b.Profile.Root, "Notes"));
+        File.WriteAllText(Path.Combine(b.Profile.Root, "Notes", "notes.json.illisible-20261202-100000"), "{");
+
+        Assert.Equal(0, b.Sync().Removed);
+        Settle();
+        Assert.Equal("Cordialement", Assert.Single(a.Profile.Snippets.All).Content);
+        Assert.Equal("Cordialement", Assert.Single(b.Profile.Snippets.All).Content);
+        Assert.Equal(["Idées"], a.NoteTitles());
+        Assert.Equal(["Idées"], b.NoteTitles());
+    }
+
+    [Fact]
+    public void ADamagedRoutinesFileIsRecognisedAfterARestart()
+    {
+        var file = Path.Combine(a.Profile.Root, "routines-abime.json");
+        File.WriteAllText(file, "{ pas du json");
+        var damaged = new RoutineStore(file);
+        Assert.NotNull(damaged.BrokenFilePath);
+        var category = new RoutinesDataCategory(() => damaged, () => a.Profile.Actions, StoreThreads.Inline);
+        // Set aside, empty and writable: synchronised, to take the routines back.
+        Assert.True(category.CanSync);
+        Assert.Equal([Path.GetFileName(damaged.BrokenFilePath)!], category.SyncRecoveryMarks!);
+
+        var restarted = new RoutineStore(file);
+        Assert.Null(restarted.LoadProblem);
+        Assert.Equal([Path.GetFileName(damaged.BrokenFilePath)!], new RoutinesDataCategory(() => restarted, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMarks!);
+        Assert.Empty(new RoutinesDataCategory(() => a.Profile.Routines, () => a.Profile.Actions, StoreThreads.Inline).SyncRecoveryMarks!);
+    }
+
     [Fact]
     public void ADamagedFileChangesNothing()
     {
