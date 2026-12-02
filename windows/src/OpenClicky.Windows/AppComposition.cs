@@ -65,6 +65,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
+    /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
+    private readonly Conversations.ConversationsModule conversations;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -229,6 +231,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
+        conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
+        providers.Register(conversations.LauncherProvider);
         // Launcher avancé (Mission 4): system commands, sound outputs and window management, through ISystemControl / IWindowManager.
         var systemControl = new SystemControl();
         providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
@@ -535,6 +540,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { conversations.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

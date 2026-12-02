@@ -16,8 +16,12 @@ namespace OpenClicky.Core.Speech;
 
 /// <summary>Finds spoken turns in a stream of 20 ms frames (16 kHz mono). Pure, so it is unit-tested with
 /// synthetic audio (StandardHandsFreeTests).</summary>
-public sealed class UtteranceDetector
+public sealed class UtteranceDetector(int silenceFramesToEnd = UtteranceDetector.SilenceFramesToEnd)
 {
+    /// <summary>Frames of silence that end a turn: <see cref="SilenceFramesToEnd"/> unless chosen otherwise
+    /// (Conversations.EndOfSpeechChoice, Mission 2).</summary>
+    public int EndSilenceFrames { get; } = Math.Clamp(silenceFramesToEnd, 10, 150);
+
     public abstract record Event
     {
         public sealed record Started : Event;
@@ -143,7 +147,7 @@ public sealed class UtteranceDetector
         {
             silentRun++;
         }
-        if (silentRun < SilenceFramesToEnd && turnFrames < MaximumFrames) return null;
+        if (silentRun < EndSilenceFrames && turnFrames < MaximumFrames) return null;
         var enoughSpeech = speechFrames >= MinimumSpeechFrames;
         // A little of the quiet after the last word stays, so its ending is not clipped.
         var tail = Math.Min(turn.Count, samplesUpToLastSpeech + FrameLength * 10);
