@@ -50,6 +50,8 @@ internal sealed class PleyMemoryModule : IPleyMemoryWindow, IDisposable
         window.Activate();
     });
 
+    public void OpenVaultNote(string vaultPath, string relativePath) => ObsidianLauncher.OpenNote(vaultPath, relativePath);
+
     public void Dispose()
     {
         if (isDisposed) return;

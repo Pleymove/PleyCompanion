@@ -17,6 +17,7 @@ Tout ce qui est écrit dans le dossier est **chiffré sur le PC** avant d’y ar
 | Liens rapides | oui | http et https seulement, comme à la saisie |
 | Mots et styles de dictée | oui | dictionnaire, raccourcis vocaux, styles |
 | Routines | oui | chaque routine revérifiée par `RoutineValidator` |
+| Pley Memory | oui | jamais un souvenir qui ressemble à un secret ; changé sur deux PC, les deux phrases restent (`windows/docs/pley-memory.md`) |
 | Réglages | **non** (à cocher) | sans clé API, jeton, adresse de serveur ni réglage propre au PC |
 
 Jamais synchronisés : clés API, jetons, mots de passe, historiques (presse-papiers, dictées, conversations), dessins et vidéos, modèles vocaux, journaux. Les notes et extraits dont le texte ressemble à une clé restent sur le PC (une modification ou une suppression venue d’un autre PC ne les touche pas), sauf si la case « Inclure les notes et extraits qui ressemblent à une clé ou un mot de passe » est cochée. Les préférences `sync.*` (dossier, nom du PC, choix) ne sont ni sauvegardées ni synchronisées.
