@@ -62,6 +62,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
+    private readonly ScreenRegion.ScreenRegionModule screenRegion;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -222,6 +223,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Screen region selection (Alt + Maj + S): OCR, copy, note and capture on this PC; explain, translate… through the ask lane.
+        screenRegion = ScreenRegion.ScreenRegionModule.Create(platform, preferences, Companion, notes, dispatcher);
+        providers.Register(screenRegion.LauncherProvider);
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -478,6 +482,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { screenRegion.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: screen region not stopped cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

@@ -370,6 +370,31 @@ jobs:
             ${{ runner.temp }}/clipboard-probe/*.json
           if-no-files-found: warn
 
+      - name: Check the screen region selection with the real OCR
+        id: screen-region-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # A picture drawn by the probe stands for the screen; the AI actions are recorded, never sent; captures stay in the folder.
+          $folder = Join-Path $env:RUNNER_TEMP 'screen-region-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-screen-region', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The screen region probe timed out.' }
+          Get-Content "$folder/results.txt" -ErrorAction Continue
+          Get-Content "$folder/journal.txt" -ErrorAction Continue
+          '### Sélection de zone' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The screen region probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.screen-region-probe.outcome == 'success' || steps.screen-region-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-screen-region
+          path: |
+            ${{ runner.temp }}/screen-region-probe/*.png
+            ${{ runner.temp }}/screen-region-probe/*.txt
+            ${{ runner.temp }}/screen-region-probe/*.json
+          if-no-files-found: warn
+
       - name: Stress the settings navigation (the 0.12.8 freeze)
         id: navigation-stress
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
