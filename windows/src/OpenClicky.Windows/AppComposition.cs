@@ -60,6 +60,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Launcher.LauncherWindow launcher;
     private readonly PleyNotesService notes;
     private readonly Extensions.ExtensionsModule extensions;
+    private readonly Routines.RoutinesModule routines;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
@@ -238,6 +239,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
             Companion.ShowQuietNotice, () => Companion.ShowSettings(), () => Companion.DictationTakeController?.OrbClicked(), CopyText);
         tools.Register(new("extensions", "Gérer les extensions", () => extensions.ShowWindow()));
+        // Routines (Core/Routines, Mission 6): chains of registry actions, launched by name or alias from Alt + Espace.
+        routines = Routines.RoutinesModule.Create(extensions, preferences, dispatcher);
+        tools.Register(new("routines", "Gérer les routines", () => routines.ShowEditor()));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
