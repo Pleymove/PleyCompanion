@@ -594,3 +594,75 @@ public sealed class SmartDictationControllerTests
         await Task.CompletedTask;
     });
 }
+
+public sealed class SmartHotkeysTests
+{
+    [Theory]
+    [InlineData("Ctrl+Alt+Maj+R", "Ctrl + Alt + Maj + R", 0x52u)]
+    [InlineData(" ctrl + shift + alt + espace ", "Ctrl + Alt + Maj + Espace", 0x20u)]
+    [InlineData("Win+Alt+F2", "Alt + Win + F2", 0x71u)]
+    [InlineData("Ctrl+7", "Ctrl + 7", 0x37u)]
+    public void AGestureIsReadAndShown(string text, string display, uint virtualKey)
+    {
+        Assert.True(HotkeyGesture.TryParse(text, out var gesture));
+        Assert.Equal(display, gesture.Display);
+        Assert.Equal(virtualKey, gesture.VirtualKey);
+        Assert.True(HotkeyGesture.TryParse(gesture.Stored, out var again));
+        Assert.Equal(gesture, again);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("R")]
+    [InlineData("Maj+R")]
+    [InlineData("Ctrl+Alt")]
+    [InlineData("Ctrl+R+T")]
+    [InlineData("Ctrl+Échap")]
+    [InlineData("Ctrl+F13")]
+    public void AGestureThatWouldTypeTextOrIsUnknownIsRefused(string text) => Assert.False(HotkeyGesture.TryParse(text, out _));
+
+    [Fact]
+    public void DefaultsAvoidAltGrAndTheMarker()
+    {
+        var resolved = SmartHotkeys.Resolve(null);
+        foreach (var action in SmartHotkeys.Actions)
+        {
+            Assert.NotEmpty(SmartHotkeys.Label(action));
+            if (resolved[action] is not { } gesture) continue;
+            // Ctrl + Alt seul est AltGr sur un clavier français ; M est le marqueur d'écran.
+            Assert.True(gesture.Shift);
+            Assert.NotEqual(0x4Du, gesture.VirtualKey);
+        }
+        Assert.Null(resolved[SmartHotkeys.CopyLast]);
+        Assert.Equal("Ctrl + Alt + Maj + D", resolved[SmartHotkeys.Menu]?.Display);
+    }
+
+    [Fact]
+    public void OverridesDisableOrReplaceAndNeverShareAGesture()
+    {
+        var resolved = SmartHotkeys.Resolve(new Dictionary<string, string>
+        {
+            [SmartHotkeys.Menu] = "",
+            [SmartHotkeys.NextMode] = "Ctrl+Alt+Maj+R",
+            [SmartHotkeys.CopyLast] = "Win+Alt+C",
+        });
+        Assert.Null(resolved[SmartHotkeys.Menu]);
+        Assert.Equal("Ctrl + Alt + Maj + R", resolved[SmartHotkeys.NextMode]?.Display);
+        // « Reformuler » avait le même raccourci : la première action gagne.
+        Assert.Null(resolved[SmartHotkeys.Transform(SelectionTransformKind.Rephrase)]);
+        Assert.Equal("Alt + Win + C", resolved[SmartHotkeys.CopyLast]?.Display);
+    }
+
+    [Fact]
+    public void SanitizedKeepsOnlyKnownActionsAndReadableGestures()
+    {
+        var preferences = new SmartDictationPreferences
+        {
+            Hotkeys = new() { ["menu"] = "ctrl + alt + shift + d", ["next-mode"] = "", ["launch.rockets"] = "Ctrl+R", ["paste-last"] = "n'importe quoi" },
+        }.Sanitized();
+        Assert.Equal("Ctrl+Alt+Maj+D", preferences.Hotkeys["menu"]);
+        Assert.Equal("", preferences.Hotkeys["next-mode"]);
+        Assert.False(preferences.Hotkeys.ContainsKey("launch.rockets"));
+        Assert.False(preferences.Hotkeys.ContainsKey("paste-last"));
+    }
+}

@@ -97,6 +97,21 @@ public sealed partial class DictationTakeController
         return removed;
     }
 
+    /// <summary>Au démarrage : le même ménage, hors du thread d'interface.</summary>
+    public async Task PruneHistoryInBackgroundAsync()
+    {
+        if (TakeStore is not { } store) return;
+        var days = SmartPreferences.HistoryRetentionDays;
+        var now = Now;
+        var removed = await Task.Run(() =>
+        {
+            var last = DateTimeOffset.MinValue;
+            return HistoryRetention.Prune(store, days, now, ref last, force: true);
+        });
+        lastHistoryPrune = now;
+        if (removed > 0) HistoryVersion += 1;
+    }
+
     /// <summary>
     /// Reformule, corrige, traduit ou structure le texte sélectionné dans l'application au premier
     /// plan, puis le remplace (Ctrl+V, presse-papiers d'avant remis). Si l'application a changé

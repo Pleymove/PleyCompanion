@@ -37,6 +37,9 @@ public sealed record SmartDictationPreferences
     /// <summary>Applications (nom du processus) où l'insertion directe ne marche pas : le texte est seulement copié.</summary>
     [JsonPropertyName("copyOnlyApps")] public List<string> CopyOnlyApps { get; init; } = [];
 
+    /// <summary>Raccourcis personnalisés par action (SmartHotkeys.Actions) ; chaîne vide : désactivé ; absent : raccourci par défaut.</summary>
+    [JsonPropertyName("hotkeys")] public Dictionary<string, string> Hotkeys { get; init; } = new(StringComparer.Ordinal);
+
     [JsonIgnore] public DictationModeKind Mode => DictationModes.ModeFromId(ModeId);
 
     /// <summary>La consigne utilisée pour une clé : la personnalisée si elle n'est pas vide, sinon celle par défaut.</summary>
@@ -76,9 +79,18 @@ public sealed record SmartDictationPreferences
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaximumCopyOnlyApps)
             .ToList();
+        var hotkeys = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (action, value) in Hotkeys ?? [])
+        {
+            if (!SmartHotkeys.Actions.Contains(action)) continue;
+            var text = value?.Trim() ?? "";
+            if (text.Length == 0) hotkeys[action] = "";
+            else if (HotkeyGesture.TryParse(text, out var gesture)) hotkeys[action] = gesture.Stored;
+        }
         return this with
         {
             Version = CurrentVersion,
+            Hotkeys = hotkeys,
             ModeId = DictationModes.ModeFromId(ModeId).Id(),
             PromptOverrides = prompts,
             TranslateTo = DictationModes.Language(TranslateTo).Code,
