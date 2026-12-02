@@ -148,6 +148,31 @@ public sealed class ObsidianVaultTests : IDisposable
     }
 
     [Fact]
+    public void APrivateMarkFarDownTheNoteStillKeepsItOut()
+    {
+        vault.Write("Longue et privée.md", new string('z', ObsidianVault.MaximumNoteCharacters + 2000) + "\nfin #prive");
+        vault.Write("Ouverte.md", "Rien de personnel.");
+        var index = ObsidianVault.BuildIndex(vault.Root);
+        Assert.Equal("Ouverte", Assert.Single(index.Notes).Title);
+        Assert.Equal(1, index.SkippedPrivate);
+    }
+
+    [Fact]
+    public void ALinkInTheMemoryFolderPathIsNeitherWrittenNorRead()
+    {
+        using var elsewhere = new TempVault(withObsidianFolder: false);
+        elsewhere.Write("Pley Memory.md", "- Pas dans le coffre.");
+        try { Directory.CreateSymbolicLink(Path.Combine(vault.Root, "Lien"), elsewhere.Root); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return; } // links not allowed on this machine
+
+        Assert.Null(ObsidianVault.ReadMemoryFile(vault.Root, "Lien"));
+        Assert.NotNull(ObsidianVault.WriteMemoryFile(vault.Root, "Lien", "# Pley Memory\n"));
+        Assert.NotNull(ObsidianVault.WriteMemoryFile(vault.Root, "Lien/Sous-dossier", "# Pley Memory\n"));
+        Assert.Equal("- Pas dans le coffre.", File.ReadAllText(Path.Combine(elsewhere.Root, "Pley Memory.md")));
+        Assert.False(Directory.Exists(Path.Combine(elsewhere.Root, "Sous-dossier")));
+    }
+
+    [Fact]
     public void SplitsTheFrontMatter()
     {
         Assert.Equal(("a: 1", "corps\n"), ObsidianVault.SplitFrontMatter("---\r\na: 1\r\n---\r\ncorps\r\n"));

@@ -149,14 +149,12 @@ public static partial class ObsidianVault
         {
             var info = new FileInfo(file);
             if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            // The whole note is read (at most MaximumFileBytes): a private mark anywhere in it keeps it out (Revue Codex),
+            // only the first MaximumNoteCharacters are kept in the index.
             string text;
             using (var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-            {
-                var buffer = new char[MaximumNoteCharacters + 2000];
-                var read = reader.ReadBlock(buffer, 0, buffer.Length);
-                text = new string(buffer, 0, read);
-            }
+                text = reader.ReadToEnd();
             var (frontMatter, body) = SplitFrontMatter(text);
             var isPrivate = IsPrivate(frontMatter, body);
             if (body.Length > MaximumNoteCharacters) body = body[..MaximumNoteCharacters];
@@ -238,16 +236,40 @@ public static partial class ObsidianVault
         return (start > 0 ? "…" : "") + clean.Substring(start, length).Trim() + (start + length < clean.Length ? "…" : "");
     }
 
-    /// <summary>Writes the memory file (creating its folder), only inside the vault. Returns null on success, else why (French).</summary>
+    /// <summary>
+    /// The memory file's folder, walked from the vault one folder at a time: every folder on the way must be a real
+    /// folder, never a junction or a link (which could lead outside the vault, Revue Codex). With <paramref name="create"/>,
+    /// a missing folder is created only after its parent was checked. Null when the way is not safe or not there.
+    /// </summary>
+    public static string? SafeMemoryFolder(string vaultPath, string? folder, bool create)
+    {
+        if (MemoryFilePath(vaultPath, folder) is not { } file) return null;
+        var vault = Path.TrimEndingDirectorySeparator(Path.GetFullPath(vaultPath));
+        var target = Path.GetDirectoryName(file)!;
+        var relative = Path.GetRelativePath(vault, target);
+        var current = vault;
+        foreach (var segment in relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            var info = new DirectoryInfo(current);
+            if (info.Exists)
+            {
+                if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget is not null) return null;
+                continue;
+            }
+            if (File.Exists(current) || !create) return null;
+            Directory.CreateDirectory(current);
+        }
+        return target;
+    }
+
+    /// <summary>Writes the memory file (creating its folders), only inside the vault. Returns null on success, else why (French).</summary>
     public static string? WriteMemoryFile(string vaultPath, string? folder, string markdown)
     {
         if (MemoryFilePath(vaultPath, folder) is not { } file) return "Le coffre ou le dossier choisi n’est pas utilisable.";
         try
         {
-            var directory = Path.GetDirectoryName(file)!;
-            Directory.CreateDirectory(directory);
-            // A junction or link in the way would lead outside the vault: refused.
-            if (new DirectoryInfo(directory).Attributes.HasFlag(FileAttributes.ReparsePoint)) return "Le dossier choisi est un lien : il n’est pas utilisé.";
+            if (SafeMemoryFolder(vaultPath, folder, create: true) is null) return "Un dossier du chemin est un lien ou une jonction : rien n’est écrit.";
             if (File.Exists(file) && new FileInfo(file).Attributes.HasFlag(FileAttributes.ReparsePoint)) return "Le fichier de mémoire est un lien : il n’est pas remplacé.";
             AtomicFile.WriteAllBytes(file, Encoding.UTF8.GetBytes(markdown));
             return null;
@@ -258,12 +280,13 @@ public static partial class ObsidianVault
         }
     }
 
-    /// <summary>The memory file's text, or null when there is none or it can't be read.</summary>
+    /// <summary>The memory file's text, or null when there is none, it can't be read, or a folder on its way is a link.</summary>
     public static string? ReadMemoryFile(string vaultPath, string? folder)
     {
         if (MemoryFilePath(vaultPath, folder) is not { } file) return null;
         try
         {
+            if (SafeMemoryFolder(vaultPath, folder, create: false) is null) return null;
             var info = new FileInfo(file);
             if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
             return File.ReadAllText(file, Encoding.UTF8);

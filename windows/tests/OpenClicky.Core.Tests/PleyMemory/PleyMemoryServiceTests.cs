@@ -167,6 +167,42 @@ public sealed class PleyMemoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void AnEditOrDeleteMadeHereIsNotUndoneWhenObsidianChangesAnotherLine()
+    {
+        TurnOn(writeVault: true);
+        var tea = store.Add("Je préfère le thé.").Fact!;
+        var city = store.Add("J’habite à Lyon.").Fact!;
+        Assert.Null(service.ExportToVaultNow());
+        var file = Path.Combine(vault.Root, "PleyCompanion", ObsidianVault.MemoryFileName);
+
+        // Changed here after the write, while Obsidian adds a line to the file.
+        store.Update(tea.Id, "Je préfère le café.", tea.Kind);
+        store.Delete(city.Id);
+        File.AppendAllText(file, "- J’ai deux enfants.\n");
+
+        Assert.Null(service.ExportToVaultNow());
+        Assert.Equal("Je préfère le café.", store.Get(tea.Id)!.Text);
+        Assert.Null(store.Get(city.Id));
+        Assert.Contains(store.Facts, fact => fact.Text == "J’ai deux enfants.");
+        var rewritten = File.ReadAllText(file);
+        Assert.Contains("Je préfère le café.", rewritten);
+        Assert.DoesNotContain("Lyon", rewritten);
+        Assert.Equal(2, store.Count);
+    }
+
+    [Fact]
+    public void ALineChangedInObsidianStillWinsOverAnOldExport()
+    {
+        TurnOn(writeVault: true);
+        var tea = store.Add("Je préfère le thé.").Fact!;
+        service.ExportToVaultNow();
+        var file = Path.Combine(vault.Root, "PleyCompanion", ObsidianVault.MemoryFileName);
+        File.WriteAllText(file, File.ReadAllText(file).Replace("Je préfère le thé.", "Je préfère le thé vert."));
+        Assert.Equal(1, service.ImportFromVaultNow().Updated);
+        Assert.Equal("Je préfère le thé vert.", store.Get(tea.Id)!.Text);
+    }
+
+    [Fact]
     public void ImportsAnExistingFileFromAnotherPC()
     {
         vault.Write("PleyCompanion/Pley Memory.md", "## Préférences\n- Réponses courtes <!-- pley:ailleurs1 -->\n- Mon mot de passe est X\n");

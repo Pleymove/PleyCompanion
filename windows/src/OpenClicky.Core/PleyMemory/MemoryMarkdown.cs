@@ -88,6 +88,9 @@ public static partial class MemoryMarkdown
         return MemoryKind.Fact;
     }
 
+    /// <summary>A memory's text as written on its line, and as read back from it.</summary>
+    public static string LineText(string text) => EscapeLine(text);
+
     /// <summary>A memory stays on its line: no line break can start a heading or a new bullet.</summary>
     private static string EscapeLine(string text) => MemoryText.Clean(text).Replace("<!--", "<!- -").Replace("-->", "- ->");
 

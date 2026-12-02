@@ -50,6 +50,9 @@ public sealed record VaultImportResult(int Added, int Updated, string? Problem)
 public sealed class PleyMemoryService : IPleyMemory, IDisposable
 {
     public const string LastVaultHashKey = "memory.obsidian.lastHash";
+    /// <summary>What each line of the last written file held (identity → empreinte), for that vault and folder: a line
+    /// still as written is not taken back, so a memory changed or forgotten here since keeps its change (Revue Codex).</summary>
+    public const string ExportedLinesKey = "memory.obsidian.exported";
     public static readonly TimeSpan IndexLifetime = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan ExportDelay = TimeSpan.FromSeconds(2);
@@ -271,7 +274,7 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
 
     private void OnPreferenceChanged(string key)
     {
-        if (isDisposed || !key.StartsWith("memory.", StringComparison.Ordinal) || key == LastVaultHashKey) return;
+        if (isDisposed || !key.StartsWith("memory.", StringComparison.Ordinal) || key is LastVaultHashKey or ExportedLinesKey) return;
         if (key is MemorySettings.VaultKey or MemorySettings.ReadVaultKey or MemorySettings.EnabledKey)
         {
             if (key == MemorySettings.VaultKey) lock (indexGate) vaultIndex = null;
@@ -306,12 +309,17 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
         {
             var existing = ObsidianVault.ReadMemoryFile(settings.VaultPath!, settings.VaultFolder);
             if (existing is not null && Hash(existing) != preferences.GetString(LastVaultHashKey))
-                MergeUnderVaultGate(existing);
+                MergeUnderVaultGate(existing, settings);
             var markdown = MemoryMarkdown.Render(Store.Facts, now());
             var problem = ObsidianVault.WriteMemoryFile(settings.VaultPath!, settings.VaultFolder, markdown);
             if (problem is null)
             {
                 preferences.Set(LastVaultHashKey, Hash(markdown));
+                preferences.SetJson(ExportedLinesKey, new ExportedLines
+                {
+                    Place = PlaceOf(settings),
+                    Lines = Store.Facts.ToDictionary(fact => fact.Id, fact => LineHash(fact.Kind, MemoryMarkdown.LineText(fact.Text)), StringComparer.Ordinal),
+                });
                 LastExportAt = now();
                 AppLog.Write($"memory: written to the vault ({Store.Count} memories)");
             }
@@ -337,30 +345,53 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
             var text = ObsidianVault.ReadMemoryFile(settings.VaultPath!, settings.VaultFolder);
             if (text is null)
                 return new(0, 0, $"Le coffre ne contient pas encore « {settings.VaultFolder}/{ObsidianVault.MemoryFileName} ».");
-            result = MergeUnderVaultGate(text);
+            result = MergeUnderVaultGate(text, settings);
         }
         LastVaultProblem = result.Problem;
         VaultChanged?.Invoke();
         return result;
     }
 
-    private VaultImportResult MergeUnderVaultGate(string markdown)
+    /// <summary>
+    /// Takes in the lines of the vault's file. A line with an identity this PC wrote and that is still as written is
+    /// skipped: the memory may have been changed or forgotten here since, and that change wins. A line changed in
+    /// Obsidian updates its memory (a memory forgotten here stays forgotten). A line this PC never wrote (another PC's
+    /// file, the first import) updates or adds its memory; a line without identity is a new memory.
+    /// </summary>
+    private VaultImportResult MergeUnderVaultGate(string markdown, MemorySettings settings)
     {
+        var exported = preferences.GetJson<ExportedLines>(ExportedLinesKey) is { } previous && previous.Place == PlaceOf(settings)
+            ? previous.Lines ?? []
+            : new Dictionary<string, string>();
         var added = 0;
         var updated = 0;
         var refused = 0;
         foreach (var line in MemoryMarkdown.Parse(markdown))
         {
             MemoryChangeResult change;
-            if (line.Id is { } id && Store.Get(id) is { } known)
+            if (line.Id is { } id)
             {
-                if (known.Text == line.Text && known.Kind == line.Kind) continue;
-                change = Store.Update(id, line.Text, line.Kind);
-                if (change.Change == MemoryChange.Updated) updated++;
+                var known = Store.Get(id);
+                if (exported.TryGetValue(id, out var written))
+                {
+                    if (written == LineHash(line.Kind, line.Text)) continue;
+                    if (known is null) continue;
+                }
+                if (known is not null)
+                {
+                    if (known.Text == line.Text && known.Kind == line.Kind) continue;
+                    change = Store.Update(id, line.Text, line.Kind);
+                    if (change.Change == MemoryChange.Updated) updated++;
+                }
+                else
+                {
+                    change = Store.Add(line.Text, line.Kind, MemorySources.Obsidian, id);
+                    if (change.Change == MemoryChange.Added) added++;
+                }
             }
             else
             {
-                change = Store.Add(line.Text, line.Kind, MemorySources.Obsidian, line.Id);
+                change = Store.Add(line.Text, line.Kind, MemorySources.Obsidian);
                 if (change.Change == MemoryChange.Added) added++;
             }
             if (change.Change is MemoryChange.LooksLikeSecret or MemoryChange.Full or MemoryChange.ReadOnly) refused++;
@@ -368,6 +399,17 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
         AppLog.Write($"memory: from the vault {added} added, {updated} updated, {refused} refused");
         var problem = refused > 0 ? $"{refused} ligne{(refused > 1 ? "s" : "")} du coffre refusée{(refused > 1 ? "s" : "")} (secret, mémoire pleine ou en lecture seule)." : null;
         return new(added, updated, problem);
+    }
+
+    private static string PlaceOf(MemorySettings settings) =>
+        Hash(Path.GetFullPath(settings.VaultPath ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).ToLowerInvariant() + "|" + settings.VaultFolder);
+
+    private static string LineHash(MemoryKind kind, string text) => Hash(MemoryKinds.Id(kind) + "\u0001" + text)[..16];
+
+    private sealed class ExportedLines
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("place")] public string? Place { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("lines")] public Dictionary<string, string>? Lines { get; set; }
     }
 
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.Replace("\r\n", "\n"))))[..32];
