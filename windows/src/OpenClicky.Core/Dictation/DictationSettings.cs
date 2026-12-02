@@ -381,6 +381,8 @@ public sealed class DictationSettings : ObservableObject
         public const string Appearance = "dictation.appearance";
         public const string AppIconColor = "general.appIconColor";
         public const string InactivityTimeoutMinutes = "dictation.inactivityTimeoutMinutes";
+        /// <summary>Durée de conservation de l'historique des dictées en jours (0 : sans limite). Partagée avec la bibliothèque de données (Mission 7).</summary>
+        public const string HistoryRetentionDays = "dictation.history.retentionDays";
         public const string ClipboardHistoryEnabled = "dictation.clipboardHistoryEnabled";
         public const string Incognito = "dictation.incognito";
         public const string KeepMemoryOnThisMac = "dictation.keepMemoryOnThisMac";
@@ -686,6 +688,22 @@ public sealed class DictationSettings : ObservableObject
     {
         get => inactivityTimeoutMinutes;
         set => Store(ref inactivityTimeoutMinutes, value, () => defaults.Set(Keys.InactivityTimeoutMinutes, value), nameof(InactivityTimeoutMinutes));
+    }
+
+    /// <summary>
+    /// Jours de conservation de l'historique des dictées (0 : sans limite, par défaut). Lu à chaque
+    /// fois dans les préférences : la bibliothèque de données peut l'écrire de son côté.
+    /// </summary>
+    public int HistoryRetentionDays
+    {
+        get => defaults.Contains(Keys.HistoryRetentionDays) ? Math.Max(0, defaults.GetInt(Keys.HistoryRetentionDays)) : 0;
+        set
+        {
+            if (value < 0) value = 0;
+            if (value == HistoryRetentionDays) return;
+            defaults.Set(Keys.HistoryRetentionDays, value);
+            OnPropertyChanged(nameof(HistoryRetentionDays));
+        }
     }
 
     private string? preferredMicrophoneUID;

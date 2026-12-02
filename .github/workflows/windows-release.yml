@@ -333,6 +333,40 @@ jobs:
           path: ${{ runner.temp }}/launcher-actions-probe/**
           if-no-files-found: warn
 
+      - name: Check the launcher's system commands and window management
+        id: launcher-system-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Read-only system checks (information, sound, settings-address guard, search timings), then the probe's own
+          # window laid out by WindowManager. Nothing is locked, restarted or changed; no other window is moved.
+          $folder = Join-Path $env:RUNNER_TEMP 'launcher-system-probe'
+          $system = Join-Path $folder 'system'
+          $windows = Join-Path $folder 'windows'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-system-commands', ('"{0}"' -f $system))
+          if (!$process.WaitForExit(60000)) { Stop-Process -Id $process.Id -Force; throw 'The system commands probe timed out.' }
+          $systemExit = $process.ExitCode
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-windows', ('"{0}"' -f $windows))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The window management probe timed out.' }
+          $windowsExit = $process.ExitCode
+          Get-Content "$system/results.txt" -ErrorAction Continue
+          Get-Content "$system/metrics.json" -ErrorAction Continue
+          Get-Content "$windows/results.json" -ErrorAction Continue
+          '### Commandes système et fenêtres du lanceur' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$system/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          '```json' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$windows/results.json" -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          if ($systemExit -ne 0) { Get-Content "$system/error.txt" -ErrorAction Continue; throw "The system commands probe failed with exit code $systemExit." }
+          if ($windowsExit -ne 0) { Get-Content "$windows/error.txt" -ErrorAction Continue; throw "The window management probe failed with exit code $windowsExit." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.launcher-system-probe.outcome == 'success' || steps.launcher-system-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-launcher-system
+          path: ${{ runner.temp }}/launcher-system-probe/**
+          if-no-files-found: warn
+
       - name: Measure and check the file search in the launcher
         id: files-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
@@ -1073,4 +1107,63 @@ jobs:
         with:
           name: windows-x64-update-channels
           path: ${{ runner.temp }}/update-channels
+          if-no-files-found: warn
+
+  windows-robustness:
+    # Missions 9 and 10 (0.14): measured robustness. A job of its own because it needs a fresh profile and it kills
+    # Explorer and changes the screen resolution, which would disturb the probes of windows-client. In-process half:
+    # diagnostics report and anonymized export, 40 open/close cycles against leaks, launcher and clipboard under
+    # load (RobustnessProbe). Real-app half: first and warm start, idle cost, a second launch, Explorer restart,
+    # a resolution change, a crash and restart, a voice helper ending with its pipe (scripts/test-robustness.ps1).
+    # What needs real hardware is listed in windows/docs/robustesse.md.
+    runs-on: windows-2025
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - name: Build the app
+        run: dotnet publish src/OpenClicky.Windows/OpenClicky.Windows.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o "$env:RUNNER_TEMP/robustness-publish"
+      - name: Diagnostics, leaks and load inside the app
+        id: robustness-probe
+        timeout-minutes: 6
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'robustness/probe'
+          $process = Start-Process (Join-Path $env:RUNNER_TEMP 'robustness-publish/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-robustness', ('"{0}"' -f $output))
+          if (!$process.WaitForExit(300000)) { Stop-Process -Id $process.Id -Force; throw 'The robustness probe timed out.' }
+          '### Robustesse · diagnostic, fuites et charge' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$output/results.txt" -ErrorAction Continue
+          Get-Content "$output/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          if ($process.ExitCode -ne 0) { Get-Content "$output/error.txt" -ErrorAction SilentlyContinue; throw "The robustness probe failed (exit $($process.ExitCode))." }
+      - name: Start, idle, second launch, Explorer, resolution, crash and voice helper
+        id: robustness-app
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP 'robustness/app'
+          try { ./scripts/test-robustness.ps1 -App (Join-Path $env:RUNNER_TEMP 'robustness-publish/PleyCompanion.exe') -OutputDirectory $output }
+          finally {
+            '### Robustesse · application réelle' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content "$output/results.txt" -ErrorAction SilentlyContinue | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-x64-robustness
+          path: |
+            ${{ runner.temp }}/robustness/probe/results.txt
+            ${{ runner.temp }}/robustness/probe/measurements.json
+            ${{ runner.temp }}/robustness/probe/diagnostics.png
+            ${{ runner.temp }}/robustness/probe/export.txt
+            ${{ runner.temp }}/robustness/probe/export.json
+            ${{ runner.temp }}/robustness/probe/error.txt
+            ${{ runner.temp }}/robustness/app/results.txt
+            ${{ runner.temp }}/robustness/app/measurements.json
           if-no-files-found: warn
