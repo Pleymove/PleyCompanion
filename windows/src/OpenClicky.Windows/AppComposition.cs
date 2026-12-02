@@ -62,6 +62,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Extensions.ExtensionsModule extensions;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
+    private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
@@ -201,6 +202,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         tools.Register(new("settings", "Ouvrir les paramètres", () => Companion.ShowSettings()));
         tools.Register(new("assistant", "Ouvrir l’assistant IA écrit", () => Companion.Island.OpenTextComposer()));
         tools.Register(new("dictation", "Lancer la dictée", () => Companion.DictationTakeController?.OrbClicked()));
+        // Dictée intelligente (0.14, Dictation/SmartDictationModule.cs) : modes, texte sélectionné, raccourcis et réglages.
+        smartDictation = new SmartDictationModule(() => Companion.DictationTakeController, preferences, dispatcher);
+        smartDictation.RegisterLauncherTools(tools);
         tools.Register(new("diagnostics", "Ouvrir le diagnostic", ShowDiagnostics));
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
@@ -283,6 +287,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
+        smartDictation.Bind();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
         if (OpenClickyConfiguration.Settings.RegisterAsLoginItem == true && !platform.LoginItem.IsEnabled) platform.LoginItem.SetEnabled(true);
         AppLog.Write("launch: ready");
@@ -515,6 +520,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { smartDictation.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: smart dictation not stopped cleanly: {error.Message}"); }
         try { snippets.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
