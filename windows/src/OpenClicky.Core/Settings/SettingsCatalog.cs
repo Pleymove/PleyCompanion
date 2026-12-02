@@ -362,6 +362,13 @@ public sealed class SettingsCatalog
             items.Add(Item("clicky.handsFreeInterrupt", "Fast voice", "Interrompre Estelle en parlant",
                 "En mains libres, parler pendant la réponse l’arrête. Casque conseillé : avec des haut-parleurs, il faut parler plus fort que la voix.",
                 ["interrompre", "interruption", "barge-in", "couper", "mains libres", "hands-free", "estelle", "casque"]));
+            // Mission 2 (advanced voice assistant): continuous listening stops by itself, and how long a silence ends a turn.
+            items.Add(Item("clicky.handsFreeIdle", "Fast voice", "Arrêter l’écoute après",
+                "La conversation continue s’arrête seule après ce temps sans parole. Un indicateur reste affiché tant que le micro est ouvert.",
+                ["inactivité", "délai", "temporisation", "arrêt", "mains libres", "conversation continue", "micro", "timeout"]));
+            items.Add(Item("clicky.handsFreeEndOfSpeech", "Fast voice", "Fin de parole",
+                "Le silence qui termine votre phrase en conversation continue. Patiente laisse le temps de réfléchir, rapide répond plus vite.",
+                ["fin de parole", "silence", "pause", "détection", "mains libres", "conversation continue"]));
         }
         if (usesRealtime)
         {
@@ -378,6 +385,13 @@ public sealed class SettingsCatalog
             items.Add(Item("clicky.fastVoiceNeedsKey", "Fast voice", "Fast voice", FastVoiceNeedsKeyDetail,
                 ["realtime", "voice", "fast", "openai", "gemini", "key"]));
         }
+        // Mission 2 (advanced voice assistant): how answers are given, and the local conversation history (off by default).
+        items.Add(Item("clicky.answerMode", "Conversations", "Mode de réponse",
+            "Automatique : à l’oral, et par écrit quand la réponse est longue. Vous pouvez aussi dire « réponds par écrit » ou « réponds à l’oral ».",
+            ["réponse", "oral", "écrit", "mixte", "voix", "silence", "mode", "answer"]));
+        items.Add(Item("clicky.conversationHistory", "Conversations", "Historique des conversations",
+            "Garde vos échanges sur ce PC uniquement, pour les rechercher, les reprendre ou les garder dans Pley Notes. Désactivé par défaut.",
+            ["historique", "conversations", "reprendre", "rechercher", "nouvelle conversation", "pley notes", "conservation", "history"]));
         // "Check my email" and "draft an email": which inbox they go to.
         items.Add(Item("clicky.emailApp", "Doing things", "Email", EmailAppDetail,
             ["email", "mail", "gmail", "outlook", "inbox", "draft"]));

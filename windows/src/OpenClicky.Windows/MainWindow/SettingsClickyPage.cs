@@ -267,6 +267,43 @@ internal sealed partial class SettingsRowFactory
                         OpenClickyConfiguration.Update(shell => shell.HandsFreeInterrupt = isOn ? "on" : null);
                         ShellSettingsRevision.NoteChanged();
                     }))), Changes.Shell);
+            // Mission 2 (advanced voice assistant): shell.json fields, a missing value keeps the earlier behaviour.
+            case "clicky.handsFreeIdle":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Picker(Core.Conversations.HandsFreeIdleTimeout.Choices, Core.Conversations.HandsFreeIdleTimeout.ChoiceId(OpenClickyConfiguration.Settings.HandsFreeIdleMinutes), choice =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.HandsFreeIdleMinutes = choice == "10" ? null : choice);
+                        ShellSettingsRevision.NoteChanged();
+                    }, 150))), Changes.Shell);
+            case "clicky.handsFreeEndOfSpeech":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Picker(Core.Conversations.EndOfSpeechChoice.Choices, Core.Conversations.EndOfSpeechChoice.Normalized(OpenClickyConfiguration.Settings.HandsFreeEndOfSpeech), choice =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.HandsFreeEndOfSpeech = choice == Core.Conversations.EndOfSpeechChoice.Normal ? null : choice);
+                        ShellSettingsRevision.NoteChanged();
+                    }, 170))), Changes.Shell);
+            case "clicky.answerMode":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Picker(Core.Conversations.AnswerModeChoice.Choices, Core.Conversations.AnswerModeChoice.Id(Core.Conversations.AnswerModeChoice.Current()), choice =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.AnswerMode = Core.Conversations.AnswerModeChoice.ToStored(Core.Conversations.AnswerModeChoice.FromStored(choice)));
+                        ShellSettingsRevision.NoteChanged();
+                    }, 170))), Changes.Shell);
+            case "clicky.conversationHistory":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.HStack(8,
+                        Ui.Picker(Core.Conversations.ConversationHistoryChoice.RetentionChoices,
+                            Core.Conversations.ConversationHistoryChoice.CurrentRetentionDays().ToString(System.Globalization.CultureInfo.InvariantCulture), choice =>
+                            {
+                                OpenClickyConfiguration.Update(shell => shell.ConversationRetentionDays = choice == "30" ? null : choice);
+                                ShellSettingsRevision.NoteChanged();
+                            }, 110),
+                        Ui.Button("Ouvrir", () => Core.Companion.ConversationWindows.Current?.ShowHistory()),
+                        Ui.Toggle(Core.Conversations.ConversationHistoryChoice.CurrentIsOn(), isOn =>
+                        {
+                            OpenClickyConfiguration.Update(shell => shell.ConversationHistory = isOn ? "on" : null);
+                            ShellSettingsRevision.NoteChanged();
+                        })))), Changes.Shell);
             case "clicky.realtimeProvider":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
                     Ui.Picker(SettingsCatalog.RealtimeProviderChoices, SettingsCatalog.RealtimeProviderChoice(OpenClickyConfiguration.Settings.RealtimeProvider), choice =>
