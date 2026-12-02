@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 2 décembre 2026, 12 h 15 (0.13.0-beta.4 à beta.8 et 0.14.0-beta.1 publiées sur le canal Bêta ; bêtas 1 à 3 de la 0.13.0 retirées des Releases par Pierre, tags et historique conservés). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 2 décembre 2026, 15 h (0.13.0-beta.4 à beta.8 0.14.0-beta.1 et beta.2 publiées sur le canal Bêta ; bêtas 1 à 3 de la 0.13.0 retirées des Releases par Pierre, tags et historique conservés). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -171,8 +171,9 @@ Plan d’origine :
 Missions lancées par Pierre le 2 décembre 2026 à 7 h 32, chacune sur sa branche et sa PR vers `integration/0.14` (créée depuis la bêta 7), intégrées après CI Windows verte et revue. Cette branche ne vise pas encore `main` ; la PR #21 (0.13.0) n’est pas fusionnée.
 
 - [`v0.14.0-beta.1`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.14.0-beta.1) (12 h 14, 2 décembre, commit 754e4b3) : dictée intelligente (PR #53), assistant vocal avancé (PR #51), sélection d’une zone de l’écran, OCR et guidage pas à pas (PR #52), launcher système, fenêtres et filtres (PR #49), routines et extensions intégrées (PR #50), Mes données et Diagnostic (PR #54), refonte visuelle commune (PR #48), mesure et fiabilisation (PR #46, #47, #55, #56), option B du suivi de secours des annotations, import des Snippets et Quicklinks Raycast (PR #58), plus tout le contenu de la 0.13.0-beta.8. CI complète verte (run 46865619715), vraie mise à jour bêta 8 → 0.14.0-beta.1 et 0.12.10 → 0.14.0-beta.1 vérifiées par GitHub Releases, canal Stable resté sur la 0.12.10 (runs 46869178439 et 46869439532).
-- En cours pour la beta.2 : Pley Memory avec intégration Obsidian (PR #59) et Pley Sync (PR #60), désactivés par défaut, intégrés après la revue Codex.
-- Six bêtas sont publiées depuis la 0.12.10 : deux bêtas restent possibles avant d’avoir à retirer d’anciennes préversions.
+- [`v0.14.0-beta.2`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.14.0-beta.2) (14 h 51, 2 décembre, commit e212727) : Pley Memory avec le coffre Obsidian (PR #59) et Pley Sync, synchronisation chiffrée entre PC par un dossier déjà synchronisé (PR #60), désactivés par défaut, revues Codex traitées. CI complète verte (run 46873172645), vraie mise à jour beta.1 → beta.2 vérifiée par GitHub Releases, canal Stable resté sur la 0.12.10 (runs 46895996838 et 46896256409). Publiée avec l’accord de Pierre, qui autorise désormais la publication des bêtas suivantes après les contrôles habituels (aucune stable).
+- Le 2 décembre à 15 h, Pierre a retiré des Releases les bêtas 4 à 6 de la 0.13.0 (tags conservés). Restent publiées : 0.13.0-beta.7 et beta.8, 0.14.0-beta.1 et beta.2, soit quatre bêtas depuis la 0.12.10 et quatre places avant la limite. Le flux contient toujours le paquet complet de la dernière bêta : une application en 0.13.0-beta.4 à beta.6 se met donc à jour par ce paquet complet. Le saut de plusieurs versions a été vérifié par GitHub Releases depuis la 0.13.0-beta.7 (run 46897791178). Les installateurs retirés ne permettent plus de rejouer ce test depuis la beta.4, 5 ou 6.
+- Suites demandées par Pierre le 2 décembre (14 h 50) : assistant de configuration Obsidian (installation officielle facultative, détection et création d’un coffre), synchronisation de Pley Memory entre appareils, souvenirs cohérents dans tous les modes vocaux, recherche progressive dans les connaissances personnelles, interface de consultation et de modification des souvenirs, correction du risque de propagation de suppressions de routines après récupération d’un fichier local corrompu.
 
 ### 📋 0.13.1 · Encoche premium et interactions
 
