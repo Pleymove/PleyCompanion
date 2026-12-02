@@ -65,6 +65,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
+    private readonly DataLibrary.DataLibraryModule dataLibrary;
     private readonly ScreenRegion.ScreenRegionModule screenRegion;
     /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
     private readonly Conversations.ConversationsModule conversations;
@@ -213,7 +214,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
-        providers.Register(Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences).Provider);
+        var quicklinks = Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences);
+        providers.Register(quicklinks.Provider);
         // Snippets: insertion only into the window that was in front, never a password field; expansion off by default.
         snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
         snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
@@ -238,6 +240,27 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
         conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
         providers.Register(conversations.LauncherProvider);
+        // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
+        dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
+        {
+            Preferences = preferences,
+            Dispatcher = dispatcher,
+            Notes = PleyNotesStore.Shared,
+            Snippets = snippets.Store,
+            Quicklinks = quicklinks.Store,
+            Words = spaceStore,
+            DrawingsFolder = () => DrawingRecorder.Folder,
+            RecycleFiles = drawings.Recycle,
+            ClipboardHistory = clipHistory.Store,
+            DictationHistory = takeStore,
+            FailedTakes = Companion.DictationTakeController?.AudioStore ?? new TakeAudioStore(),
+            // Created further down: read only when « Mes données » measures, backs up or restores.
+            Routines = () => routines?.Store,
+            RoutineActions = () => extensions?.Host.Actions,
+            Conversations = () => conversations?.Store,
+        });
+        providers.Register(dataLibrary.Provider);
+        tools.Register(new("data", "Mes données", () => dataLibrary.Show()));
         // Launcher avancé (Mission 4): system commands, sound outputs and window management, through ISystemControl / IWindowManager.
         var systemControl = new SystemControl();
         providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
@@ -304,6 +327,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         updater.Start();
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
+        dataLibrary.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
         smartDictation.Bind();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
@@ -544,6 +568,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { dataLibrary.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: data library not stopped cleanly: {error.Message}"); }
         try { screenRegion.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: screen region not stopped cleanly: {error.Message}"); }
         try { conversations.Dispose(); }

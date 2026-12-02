@@ -686,6 +686,8 @@ public sealed class SettingsCatalog
                 ["clipboard", "copy", "pasteboard"]),
             Item("privacy.retryFailedTakes", "What it keeps", "Garder les dictées échouées pour réessayer", "Jusqu’à 100 dictées ou 1 Go. Désactivé, elles sont supprimées tout de suite.",
                 ["retry", "audio", "recording", "failed", "network"]),
+            Item("privacy.myData", "Mes données", "Mes données", "Espace disque, sauvegarde et restauration, durée de conservation et effacement de chaque catégorie. Les clés API ne sont jamais sauvegardées.",
+                ["données", "sauvegarde", "restaurer", "export", "import", "espace disque", "effacer", "conservation", "backup", "data"]),
             Item("privacy.deleteTakes", "What it keeps", "Supprimer toutes les dictées", "Votre dictionnaire et vos extraits sont conservés.", ["delete", "wipe", "history", "erase", "data"]),
             Item("privacy.whereHistory", "Where things live", "Historique", DisplayPath(OpenClickyPaths.DictationDatabaseFile),
                 ["sqlite", "database", "file", "folder", "takes"]),

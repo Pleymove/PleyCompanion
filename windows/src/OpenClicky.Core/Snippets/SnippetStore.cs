@@ -154,7 +154,8 @@ public sealed class SnippetStore
         }
     }
 
-    public SnippetChange Add(SnippetDraft draft)
+    /// <param name="preferredId">An identity to keep (a snippet restored from a backup), used only when no snippet here has it.</param>
+    public SnippetChange Add(SnippetDraft draft, Guid? preferredId = null)
     {
         Snippet added;
         lock (stateLock)
@@ -166,7 +167,7 @@ public sealed class SnippetStore
             var time = now();
             added = new Snippet
             {
-                Id = Guid.NewGuid(),
+                Id = preferredId is { } wanted && wanted != Guid.Empty && snippets.All(existing => existing.Id != wanted) ? wanted : Guid.NewGuid(),
                 Title = cleaned.Title,
                 Content = cleaned.Content,
                 Keywords = cleaned.Keywords ?? [],

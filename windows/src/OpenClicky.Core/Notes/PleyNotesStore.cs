@@ -121,12 +121,17 @@ public sealed class PleyNotesStore
 
     // MARK: - Changes
 
-    public PleyNote Create(string title, string content, NoteOrigin origin = NoteOrigin.Personal, bool isKept = true, NoteWindowState? window = null)
+    /// <param name="preferredId">An identity to keep (a note restored from a backup); used only when it is a plain id that no
+    /// note here has, the notepad's excluded.</param>
+    public PleyNote Create(string title, string content, NoteOrigin origin = NoteOrigin.Personal, bool isKept = true, NoteWindowState? window = null,
+        string? preferredId = null)
     {
         var now = clock();
+        var keepId = preferredId is { Length: > 0 and <= 64 } && preferredId != ScratchpadId
+            && preferredId.All(c => char.IsAsciiLetterOrDigit(c) || c == '-') && notes.All(existing => existing.Id != preferredId);
         var note = new PleyNote
         {
-            Id = Guid.NewGuid().ToString("N"),
+            Id = keepId ? preferredId! : Guid.NewGuid().ToString("N"),
             Title = title.Trim(),
             Content = content,
             CreatedAt = now,

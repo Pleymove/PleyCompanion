@@ -70,7 +70,8 @@ public sealed class QuicklinkStore
         lock (gate) return links.FirstOrDefault(link => link.Id == id);
     }
 
-    public QuicklinkEditResult Add(QuicklinkDraft draft)
+    /// <param name="preferredId">An identity to keep (a link restored from a backup), used only when no link here has it.</param>
+    public QuicklinkEditResult Add(QuicklinkDraft draft, string? preferredId = null)
     {
         var checkedDraft = draft.Validate();
         if (!checkedDraft.IsValid) return new(null, checkedDraft.Errors);
@@ -83,7 +84,8 @@ public sealed class QuicklinkStore
             var at = now();
             link = new Quicklink
             {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = preferredId is { Length: > 0 and <= 64 } && preferredId.All(char.IsAsciiLetterOrDigit) && links.All(existing => existing.Id != preferredId)
+                    ? preferredId : Guid.NewGuid().ToString("N"),
                 Name = checkedDraft.Name,
                 Url = checkedDraft.Url!,
                 Icon = checkedDraft.Icon,
