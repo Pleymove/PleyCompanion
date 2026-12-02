@@ -88,6 +88,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Privacy, "Permissions", ["privacy.microphone", "calendar.access"]),
         new(DictationSettingsPage.Privacy, "Écran", ["screen.paused", "screen.excludedApps", "screen.hidePrivateBrowsing", "screen.maskPasswordFields", "privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
         new(DictationSettingsPage.Privacy, "Recherche de fichiers", ["launcher.files.enabled", "launcher.files.excluded"]),
+        new(DictationSettingsPage.Privacy, "Mes données", ["privacy.myData"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
             ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.

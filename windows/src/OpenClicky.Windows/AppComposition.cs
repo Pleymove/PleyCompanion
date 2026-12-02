@@ -62,6 +62,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
+    private readonly DataLibrary.DataLibraryModule dataLibrary;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -203,7 +204,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
-        providers.Register(Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences).Provider);
+        var quicklinks = Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences);
+        providers.Register(quicklinks.Provider);
         // Snippets: insertion only into the window that was in front, never a password field; expansion off by default.
         snippets = Snippets.SnippetsModule.Create(platform, preferences, dispatcher);
         snippets.Notice += message => dispatcher.BeginInvoke(() => Companion.ShowQuietNotice(message));
@@ -222,6 +224,23 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
+        dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
+        {
+            Preferences = preferences,
+            Dispatcher = dispatcher,
+            Notes = PleyNotesStore.Shared,
+            Snippets = snippets.Store,
+            Quicklinks = quicklinks.Store,
+            Words = spaceStore,
+            DrawingsFolder = () => DrawingRecorder.Folder,
+            RecycleFiles = drawings.Recycle,
+            ClipboardHistory = clipHistory.Store,
+            DictationHistory = takeStore,
+            FailedTakes = Companion.DictationTakeController?.AudioStore ?? new TakeAudioStore(),
+        });
+        providers.Register(dataLibrary.Provider);
+        tools.Register(new("data", "Mes données", () => dataLibrary.Show()));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, providers);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -274,6 +293,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         updater.Start();
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
+        dataLibrary.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
         if (OpenClickyConfiguration.Settings.RegisterAsLoginItem == true && !platform.LoginItem.IsEnabled) platform.LoginItem.SetEnabled(true);
@@ -478,6 +498,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { dataLibrary.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: data library not stopped cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

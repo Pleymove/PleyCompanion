@@ -667,6 +667,8 @@ public sealed class SettingsCatalog
                 ["clipboard", "copy", "pasteboard"]),
             Item("privacy.retryFailedTakes", "What it keeps", "Keep failed takes to retry", "Up to 100 takes or 1 GB. Off removes them now.",
                 ["retry", "audio", "recording", "failed", "network"]),
+            Item("privacy.myData", "Mes données", "Mes données", "Espace disque, sauvegarde et restauration, durée de conservation et effacement de chaque catégorie. Les clés API ne sont jamais sauvegardées.",
+                ["données", "sauvegarde", "restaurer", "export", "import", "espace disque", "effacer", "conservation", "backup", "data"]),
             Item("privacy.deleteTakes", "What it keeps", "Delete all takes", "Your dictionary and snippets stay.", ["delete", "wipe", "history", "erase", "data"]),
             Item("privacy.whereHistory", "Where things live", "History", DisplayPath(OpenClickyPaths.DictationDatabaseFile),
                 ["sqlite", "database", "file", "folder", "takes"]),
