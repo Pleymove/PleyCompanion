@@ -1,6 +1,6 @@
 # Feuille de route PleyCompanion
 
-Mise à jour : 2 décembre 2026, 1 h 50 (0.13.0-beta.1 à beta.7 publiées sur le canal Bêta, une seule bêta possible avant la prochaine stable, mission de nuit en cours, intégration dans la PR #21). Plateforme prioritaire : Windows 11 x64, puis macOS.
+Mise à jour : 2 décembre 2026, 11 h (0.13.0-beta.1 à beta.8 publiées sur le canal Bêta, la prochaine version de la 0.13.0 sera la stable, intégration dans la PR #21). Plateforme prioritaire : Windows 11 x64, puis macOS.
 
 ## Cap
 
@@ -57,7 +57,7 @@ Feuille de route décidée par Pierre le 30 novembre 2026 :
 
 | Version | Objectif | Base |
 |---|---|---|
-| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), annotations qui suivent les éléments et réponses écrites en Markdown (beta.6), lanceur complet, calculatrice, presse-papiers, recherche de fichiers, bibliothèque des dessins, Pley Notes v2 et Estelle plus rapide (beta.7), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
+| 🚧 0.13.0 | Curseur Éclat (beta.2), Pley Notes, liens rapides, extraits et dessins explicatifs (beta.3), guidage précis, annotations, confidentialité de l’écran et curseur affiné (beta.4), encoche premium, menu d’actions Ctrl + K et export vidéo et HTML des dessins (beta.5), annotations qui suivent les éléments et réponses écrites en Markdown (beta.6), lanceur complet, calculatrice, presse-papiers, recherche de fichiers, bibliothèque des dessins, Pley Notes v2 et Estelle plus rapide (beta.7), retour des dessins à l’écran (correctif P1), Parakeet gardé prêt et interruption d’Estelle (beta.8), sur le canal Bêta | [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21) (intégration), [étude curseur](etudes/curseur-anime.md) |
 | ✅ 0.13.1 | Encoche premium et interactions, publiée dans la beta.5 | [dossier](../windows/docs/premium-island.md), [PR #25](https://github.com/Pleymove/PleyCompanion/pull/25) |
 | 📋 0.13.2 | Compréhension de l’écran et guidage visuel | [étude écran](etudes/comprehension-ecran.md) |
 | 📋 0.13.3 | Simplification complète des paramètres et traduction française | à étudier |
@@ -120,10 +120,11 @@ Mission « Curseur Pley 1 » de l’[étude curseur](etudes/curseur-anime.md), l
 
 - [`v0.13.0-beta.6`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.6) (00 h 25, 2 décembre) : annotations qui suivent les éléments (PR #32), réponses écrites en Markdown dans des notes flottantes (PR #33), CI Windows découpée (PR #34).
 - [`v0.13.0-beta.7`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.7) (1 h 46, 2 décembre) : lanceur complet (favoris, fréquents, alias, raccourcis globaux, aperçu Ctrl + Y, mots-clés, PR #35 et #43), calculatrice (PR #37), historique du presse-papiers (PR #40), recherche de fichiers avec dossiers exclus (PR #39), bibliothèque des dessins et réouverture des `.pleydessin` (PR #38), Pley Notes v2 (PR #42), Estelle plus rapide (PR #36, premier son 820 → 527 ms), assistant visuel plus naturel (PR #41).
+- [`v0.13.0-beta.8`](https://github.com/Pleymove/PleyCompanion/releases/tag/v0.13.0-beta.8) (10 h 56, 2 décembre) : correctif P1 de la bêta 7, les demandes de dessin ou d’animation dessinent de nouveau à l’écran au lieu d’afficher du HTML brut (PR #57, outil `draw_on_stage`, revue Codex traitée), Parakeet gardé prêt et interruption d’Estelle par la voix (PR #45, désactivés par défaut), qualité choisie à l’export d’un dessin (PR #44). Vraie mise à jour bêta 7 → bêta 8 vérifiée par GitHub Releases, canal Stable non concerné.
 
 Toutes ces PR sont intégrées dans la branche commune de la [PR #21](https://github.com/Pleymove/PleyCompanion/pull/21), qui seule vise `main`.
 
-Il reste une seule bêta possible (beta.8) avant la prochaine version stable (au plus 8 après une stable, pour que Velopack voie toujours la dernière stable). Déjà intégrés dans la branche commune et gardés pour la bêta 8, après les tests de Pierre sur la bêta 7 : Parakeet gardé prêt et interruption d’Estelle par la voix (PR #45, options désactivées par défaut) et qualité choisie au moment d’exporter un dessin (PR #44). En attente de décision : option B du suivi de secours des annotations ([étude](etudes/suivi-de-secours.md)).
+La bêta 8 était la dernière bêta possible avant la prochaine version stable (au plus 8 après une stable, pour que Velopack voie toujours la dernière stable) : la suite de la 0.13.0 est la stable, après les tests de Pierre sur la bêta 8. Le correctif de la PR #57 est reporté dans la branche `integration/0.14`. En attente de décision : option B du suivi de secours des annotations ([étude](etudes/suivi-de-secours.md)).
 
 Plan d’origine :
 
