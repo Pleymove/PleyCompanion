@@ -63,7 +63,8 @@ public sealed record WrittenAnswer(string Title, string Markdown)
         "written answers: when the user asks for something to read rather than hear (steps to follow, a list, a table, a comparison, code, a command, "
         + "a text to copy, an address, a recipe), or when the full answer would take more than about twenty seconds to say, call show_written_answer "
         + "with a short title and the complete answer in Markdown. Then speak only a short summary, one or two sentences, and say it is on the screen. "
-        + "Never read the written answer aloud word for word. Don't use it for a short conversational answer, and don't use it to point at things.";
+        + "Never read the written answer aloud word for word. Don't use it for a short conversational answer, and don't use it to point at things. "
+        + "Never use it to show a drawing, a diagram, an animation or a 3D model as HTML, SVG, canvas or JavaScript: those are drawn on the screen.";
 
     /// <summary>The tool's arguments, or null when there is nothing to show.</summary>
     public static WrittenAnswer? FromArguments(IReadOnlyDictionary<string, string> arguments)
@@ -153,6 +154,9 @@ public sealed record WrittenAnswer(string Title, string Markdown)
         }
     }
 
+    /// <summary>Where a written answer begins in what the conversation remembers (<see cref="ForHistory"/>).</summary>
+    public const string HistoryMarker = "[Written answer shown on the screen: ";
+
     /// <summary>
     /// What the conversation remembers of an answer: the spoken words and, when one was shown, the written answer, so a
     /// follow-up (« explique la troisième étape ») knows the steps the person is reading.
@@ -160,7 +164,7 @@ public sealed record WrittenAnswer(string Title, string Markdown)
     public static string ForHistory(string spoken, WrittenAnswer? written)
     {
         if (written is null) return spoken;
-        var shown = $"[Written answer shown on the screen: {written.Title}]\n{written.Markdown}";
+        var shown = $"{HistoryMarker}{written.Title}]\n{written.Markdown}";
         return spoken.Trim().Length == 0 ? shown : $"{spoken.Trim()}\n\n{shown}";
     }
 }
