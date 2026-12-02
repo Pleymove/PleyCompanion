@@ -62,6 +62,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Extensions.ExtensionsModule extensions;
     private readonly Notes.NoteWindowManager noteWindows;
     private readonly Snippets.SnippetsModule snippets;
+    private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
     /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
     private readonly Conversations.ConversationsModule conversations;
@@ -203,6 +204,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         tools.Register(new("settings", "Ouvrir les paramètres", () => Companion.ShowSettings()));
         tools.Register(new("assistant", "Ouvrir l’assistant IA écrit", () => Companion.Island.OpenTextComposer()));
         tools.Register(new("dictation", "Lancer la dictée", () => Companion.DictationTakeController?.OrbClicked()));
+        // Dictée intelligente (0.14, Dictation/SmartDictationModule.cs) : modes, texte sélectionné, raccourcis et réglages.
+        smartDictation = new SmartDictationModule(() => Companion.DictationTakeController, preferences, dispatcher);
+        smartDictation.RegisterLauncherTools(tools);
+        tools.Register(new("diagnostics", "Ouvrir le diagnostic", ShowDiagnostics));
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
@@ -228,6 +233,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
         conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
         providers.Register(conversations.LauncherProvider);
+        // Launcher avancé (Mission 4): system commands, sound outputs and window management, through ISystemControl / IWindowManager.
+        var systemControl = new SystemControl();
+        providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
+        providers.Register(new OpenClicky.Core.SystemCommands.AudioOutputsLauncherProvider(systemControl, AppLog.Write));
+        providers.Register(new OpenClicky.Core.Windowing.WindowsLauncherProvider(new WindowManager(), log: AppLog.Write));
         // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
         // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
@@ -245,6 +255,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
             if (forwarded.Contains(ShowUpdatesArgument)) ShowUpdates(checkNow: false);
+            else if (forwarded.Contains(ShowDiagnosticsArgument)) ShowDiagnostics();
             else Companion.ShowDictationWindow();
         });
         showUpdatesAtLaunch = args.Contains(ShowUpdatesArgument);
@@ -286,6 +297,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
+        smartDictation.Bind();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
         if (OpenClickyConfiguration.Settings.RegisterAsLoginItem == true && !platform.LoginItem.IsEnabled) platform.LoginItem.SetEnabled(true);
         AppLog.Write("launch: ready");
@@ -334,6 +346,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         trayIcon.ScreenPauseRequested += paused => preferences.Set(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, paused);
         trayIcon.CheckForUpdatesRequested += () => ShowUpdates(checkNow: true);
         trayIcon.UpdateRequested += () => ShowUpdates(checkNow: false);
+        trayIcon.DiagnosticsRequested += ShowDiagnostics;
         // A new version found by the automatic check: one discreet notification per version.
         updater.NewVersionFound += release => trayIcon.NotifyUpdateAvailable(release.Version, TrayShouldShow());
         // The app icon's colour (Settings › General): the tray and every window drawn from now on; the
@@ -447,6 +460,38 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (System.Runtime.InteropServices.ExternalException error) { AppLog.Write($"clipboard: copy failed: {error.Message}"); }
     }
 
+    // MARK: - Diagnostics (0.14)
+
+    /// <summary>A second launch with this argument opens the diagnostics page of the running app.</summary>
+    public const string ShowDiagnosticsArgument = "--pley-diagnostics";
+
+    private Diagnostics.DiagnosticsWindow? diagnosticsWindow;
+
+    /// <summary>The local diagnostics page (tray, launcher, or a second launch with --pley-diagnostics); one at a time.</summary>
+    private void ShowDiagnostics()
+    {
+        if (diagnosticsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        diagnosticsWindow = new Diagnostics.DiagnosticsWindow(new Diagnostics.DiagnosticsSources
+        {
+            Shortcuts = () =>
+            [
+                new("Lanceur", launcher.HasShortcut ? "enregistré" : $"indisponible (erreur Windows {launcher.ShortcutError})", launcher.HasShortcut ? "ok" : "warning"),
+                new("Dictée", dictationSettings.DictationKey.KeycapLabel()),
+            ],
+            Updates = () =>
+            [
+                new("Mises à jour", updater.IsConfigured ? "installé par Velopack" : "version non installée (pas de mise à jour)"),
+            ],
+        });
+        diagnosticsWindow.Closed += (_, _) => diagnosticsWindow = null;
+        diagnosticsWindow.Show();
+    }
+
     // MARK: - Power and memory
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs eventArgs)
@@ -485,6 +530,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { smartDictation.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: smart dictation not stopped cleanly: {error.Message}"); }
         try { snippets.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }

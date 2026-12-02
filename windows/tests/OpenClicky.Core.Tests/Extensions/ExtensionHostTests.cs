@@ -292,6 +292,33 @@ public sealed class ExtensionAdoptTests
         Assert.Equal(["calculator", "nouveau"], target.Search(new LauncherQuery("x")).Select(i => i.Title));
         Assert.Same(modules.Providers.Single(p => p.Id == "nouveau"), target.Providers.Single(p => p.Id == "nouveau"));
     }
+
+    private sealed class PreparingProvider(string id) : ILauncherProvider
+    {
+        public int Prepared;
+        public string Id => id;
+        public int Order => 12;
+        public IEnumerable<LauncherItem> Search(LauncherQuery query) => [];
+        public void Prepare() => Prepared++;
+    }
+
+    [Fact]
+    public void AdoptedModulesAreStillToldTheLauncherIsOpening()
+    {
+        // The window list refreshes when the launcher opens (WindowsLauncherProvider.Prepare): the wrapper passes it on.
+        var host = new ExtensionHost(new ExtensionStateStore(""), new ActionRegistry(), "0.13.0");
+        BuiltInExtensions.AddAll(host, new BuiltInServices());
+        var modules = new LauncherProviderRegistry();
+        var windows = new PreparingProvider("windows");
+        modules.Register(windows);
+        var target = new LauncherProviderRegistry();
+        host.Adopt(modules, target);
+        target.Prepare();
+        Assert.Equal(1, windows.Prepared);
+        host.Disable(BuiltInExtensions.SystemCommands);
+        target.Prepare();
+        Assert.Equal(1, windows.Prepared);
+    }
 }
 
 public sealed class ExtensionReviewTests : IDisposable

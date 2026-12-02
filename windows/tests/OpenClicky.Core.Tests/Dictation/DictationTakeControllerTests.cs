@@ -84,11 +84,18 @@ internal sealed class TakeHarness : IDisposable
     public List<string> PointerMessages { get; } = [];
     /// <summary>What the host says is missing for the engine (null: it can run).</summary>
     public string? UnavailableReason { get; set; }
+    /// <summary>Dictée intelligente : ce que Ctrl+C renverrait comme sélection (null : rien de sélectionné).</summary>
+    public string? SelectionToCopy { get; set; }
+    public int SelectionCopies { get; private set; }
 
     private readonly string scratchDirectory = Path.Combine(Path.GetTempPath(), $"openclicky-take-tests-{Guid.NewGuid():N}");
 
+    /// <summary>The model the host hands out (null: none configured).</summary>
+    public ITakePolisher? Polisher { get; }
+
     public TakeHarness(ITakePolisher? polisher = null, FocusedFieldSnapshot? field = null, TimeProvider? timeProvider = null)
     {
+        Polisher = polisher;
         Directory.CreateDirectory(scratchDirectory);
         Settings = new DictationSettings(Preferences.InMemory())
         {
@@ -134,6 +141,11 @@ internal sealed class TakeHarness : IDisposable
             },
             EngineUnavailableReason = _ => UnavailableReason,
             OwnProcessId = OwnProcessId,
+            CopySelectionAsync = () =>
+            {
+                SelectionCopies += 1;
+                return Task.FromResult(SelectionToCopy);
+            },
         };
         MainThread.InvokeAsync(() =>
         {

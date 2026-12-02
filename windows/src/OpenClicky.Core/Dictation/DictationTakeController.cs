@@ -21,13 +21,14 @@
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Dictation.Smart;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Speech;
 
 namespace OpenClicky.Core.Dictation;
 
-public sealed class DictationTakeController : ObservableObject, IDisposable
+public sealed partial class DictationTakeController : ObservableObject, IDisposable
 {
     public enum TakeMode { Dictate, Edit }
 
@@ -231,6 +232,11 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
 
     private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs change)
     {
+        if (change.PropertyName == nameof(DictationSettings.HistoryRetentionDays))
+        {
+            mainThread.Post(() => PruneHistory(force: true));
+            return;
+        }
         if (change.PropertyName is null || !EngineSettingNames.Contains(change.PropertyName)) return;
         mainThread.Post(RebuildEngineIfSettingsChanged);
     }
@@ -762,7 +768,8 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
         }
         else
         {
-            var formatted = await TakeFormatter.FormatAsync(raw, context, polisher, DictationEngineResolver.WantsModelPolish(Settings));
+            // Dictée intelligente : le mode choisi (le style de l'application par défaut, comme avant).
+            var formatted = await FormatInSmartModeAsync(raw, context, polisher);
             outputText = formatted.Text;
             formattingDegraded = formatted.FormattingDegraded;
         }
@@ -773,7 +780,11 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
             return;
         }
 
-        var (pasteOutcome, deliveryMessage) = await DeliverWhereTheTakeBeganAsync(outputText, field, thisTakeId);
+        // Aperçu avant insertion (Dictée intelligente, facultatif) : le texte attend dans la boîte de l'orbe, « coller » l'insère.
+        var previewed = SmartPreferences.PreviewBeforeInsert && !HoldsTakesOnTheIsland;
+        var (pasteOutcome, deliveryMessage) = previewed
+            ? (TakePasteOutcome.LeftInOrb, PreviewMessage)
+            : await DeliverWhereTheTakeBeganAsync(outputText, field, thisTakeId);
         var pasteMessage = deliveryMessage;
         if (takeId != thisTakeId) return;
         // Words with nowhere to go are put on the clipboard and the orb says so in one line; the big
@@ -787,6 +798,7 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
         if (!Settings.Incognito)
         {
             historyNote = WriteToHistory("take", thisTakeId, store => store.Insert(record));
+            PruneHistory();
             HistoryVersion += 1;
         }
         OnTakeFinished?.Invoke(record);
@@ -794,13 +806,13 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
         var landed = pasteOutcome is TakePasteOutcome.Verified or TakePasteOutcome.Posted;
         Orb.BoxText = outputText;
         Orb.LiveTranscript = "";
-        var showBox = (pasteOutcome == TakePasteOutcome.Posted && Settings.OrbOpensBoxWhenPasteUnverified) || Settings.OrbRestsExpanded;
+        var showBox = (pasteOutcome == TakePasteOutcome.Posted && Settings.OrbOpensBoxWhenPasteUnverified) || Settings.OrbRestsExpanded || previewed;
         Orb.BoxReason = landed ? "your last take" : pasteMessage;
         Orb.QuickRewrites = QuickRewriteLabels(polisher);
         Orb.IsBoxOpen = showBox;
-        ScheduleBoxClose();
+        ScheduleBoxClose(previewed ? PreviewLingerTime : null);
         Play(landed ? DictationEarcon.Complete : DictationEarcon.Notify);
-        if (formattingDegraded && landed) pasteMessage = "moved to text box · cleaned up locally";
+        if (formattingDegraded && landed) pasteMessage = SmartMode.NeedsModel() ? $"inséré · mode {SmartMode.Label()} indisponible, nettoyé localement" : "moved to text box · cleaned up locally";
         if (historyNote is not null) pasteMessage += $" · {historyNote}";
         Orb.Phase = DictationOrbPhase.Done(pasteMessage);
         AppLog.Write($"take {Short(thisTakeId)} done: {outputText.Length} chars, paste={pasteOutcome}{(pasteOutcome == TakePasteOutcome.LeftOnPasteboard ? $" ({deliveryMessage})" : "")}, engine={Settings.Engine.Id()}, degraded={formattingDegraded}");
@@ -905,6 +917,11 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
         {
             return (TakePasteOutcome.LeftOnPasteboard, "the focus moved. copied, press Ctrl+V");
         }
+        // Dictée intelligente : une application où l'insertion directe ne marche pas reçoit le texte par le presse-papiers.
+        if (SmartPreferences.IsCopyOnly(field.AppProcessName))
+        {
+            return (TakePasteOutcome.LeftOnPasteboard, CopyOnlyMessage);
+        }
         // Editable, or unknown (the app exposes nothing): try the paste.
         if (!(field.IsEditable || !host.IsAccessibilityTrusted() || field.Role is null))
         {
@@ -992,6 +1009,10 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
         }
         var space = SpaceStore.Space;
         var context = MakeFormattingContext(fieldAtPress.AppProcessName, fieldAtPress.AppName);
+        // Un mode de la Dictée intelligente autre que « Style de l'application » formate la dictée entière à la fin.
+        if (SmartMode != DictationModeKind.AppStyle) return null;
+        // L'aperçu et les applications en copie seule ne doivent rien taper dans le champ.
+        if (SmartPreferences.PreviewBeforeInsert || SmartPreferences.IsCopyOnly(fieldAtPress.AppProcessName ?? focusedTarget.AppProcessName)) return null;
         var modelWillPolish = TakeFormatter.ModelPassWillRun(context, polisherForThisTake, DictationEngineResolver.WantsModelPolish(Settings));
         if (modelWillPolish) return null;
         static IReadOnlyList<string> SplitIntoNormalizedWords(string phrase) =>
@@ -1540,6 +1561,7 @@ public sealed class DictationTakeController : ObservableObject, IDisposable
     {
         if (isDisposed) return;
         isDisposed = true;
+        if (smartDictation is not null) smartDictation.Changed -= OnSmartDictationChanged;
         Settings.PropertyChanged -= OnSettingsChanged;
         Capture.AudioPowerLevelChanged -= OnAudioPowerLevel;
         Capture.ErrorMessageChanged -= OnErrorMessage;

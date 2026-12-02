@@ -75,6 +75,11 @@ public sealed class DictationHost
     /// <summary>Reads the field back after a paste (PasteLanding.VerifyAsync over the Platform reader and inserter).</summary>
     public Func<string, FocusedFieldSnapshot, Task<PasteLandingResult>> VerifyPasteAsync { get; init; } = (_, _) => Task.FromResult(PasteLandingResult.Posted);
     public Func<ITakePolisher?> MakePolisher { get; init; } = DictationEngineResolver.MakePolisher;
+    /// <summary>
+    /// Dictée intelligente : le texte sélectionné dans l'app au premier plan, copié par Ctrl+C avec le
+    /// presse-papiers d'avant remis ensuite (null quand rien n'est sélectionné ou lisible).
+    /// </summary>
+    public Func<Task<string?>> CopySelectionAsync { get; init; } = () => Task.FromResult<string?>(null);
     public Func<DictationEngineChoice, string?> EngineUnavailableReason { get; init; } = DictationEngineResolver.UnavailableReason;
     /// <summary>This process (OpenClicky's own windows are never typed into live, and the box never pastes into them).</summary>
     public int OwnProcessId { get; init; } = Environment.ProcessId;
