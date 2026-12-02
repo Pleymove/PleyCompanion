@@ -1,6 +1,7 @@
 // How close a memory or a note is to a question, on this PC and without any model: the question's meaningful words
 // (lower case, no accents, French and English small words left out) are looked for in the text; a long word also
-// matches its family by its first five letters (« voyage », « voyager », « voyages »). Fast enough to run on every
+// matches its family by its first five letters (« voyage », « voyager », « voyages »), a short one its plural. The
+// ranking itself is KnowledgeSearch's. Fast enough to run on every
 // question over a few hundred memories and a few thousand note excerpts.
 
 using OpenClicky.Core.Notes;
@@ -22,12 +23,13 @@ public static class MemoryRelevance
     };
 
     /// <summary>The meaningful words of a text: folded, three letters or more, small words left out, each once.</summary>
-    public static IReadOnlyList<string> Words(string? text)
+    public static IReadOnlyList<string> Words(string? text) => AllWords(text).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>The meaningful words of a text in order, with their repeats (KnowledgeSearch counts them).</summary>
+    public static IEnumerable<string> AllWords(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return [];
+        if (string.IsNullOrWhiteSpace(text)) yield break;
         var folded = NoteSearch.Fold(text);
-        var words = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         var start = -1;
         for (var i = 0; i <= folded.Length; i++)
         {
@@ -40,16 +42,15 @@ public static class MemoryRelevance
             if (start >= 0)
             {
                 var word = folded[start..i].Trim('-');
-                if (word.Length >= 3 && !SmallWords.Contains(word) && seen.Add(word)) words.Add(word);
+                if (word.Length >= 3 && !SmallWords.Contains(word)) yield return word;
                 start = -1;
             }
         }
-        return words;
     }
 
-    /// <summary>The words' roots: a word of six letters or more is cut to its first five.</summary>
+    /// <summary>The words' roots (KnowledgeSearch.Root): a word of six letters or more cut to its first five, a plural dropped.</summary>
     public static IReadOnlyList<string> Roots(IEnumerable<string> words) =>
-        words.Select(word => word.Length >= 6 ? word[..5] : word).Distinct(StringComparer.Ordinal).ToList();
+        words.Select(KnowledgeSearch.Root).Distinct(StringComparer.Ordinal).ToList();
 
     /// <summary>How many of the question's roots the text holds (0 when none).</summary>
     public static int Score(IReadOnlyList<string> questionRoots, string text)

@@ -173,6 +173,28 @@ public sealed class ObsidianVaultTests : IDisposable
     }
 
     [Fact]
+    public void AFolderLinkInsideTheVaultIsNotFollowed()
+    {
+        using var elsewhere = new TempVault(withObsidianFolder: false);
+        elsewhere.Write("Secret.md", "Hors du coffre.");
+        vault.Write("Dedans.md", "Dans le coffre.");
+        try { Directory.CreateSymbolicLink(Path.Combine(vault.Root, "Lien"), elsewhere.Root); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return; } // links not allowed on this machine
+        var index = ObsidianVault.BuildIndex(vault.Root);
+        Assert.Equal("Dedans", Assert.Single(index.Notes).Title);
+    }
+
+    [Fact]
+    public void OnlyRealLinksAreLinks()
+    {
+        var note = vault.Write("Note.md", "x");
+        Assert.False(ObsidianVault.IsLink(new FileInfo(note)));
+        Assert.False(ObsidianVault.IsCloudOnly(FileAttributes.Archive | FileAttributes.ReparsePoint));
+        Assert.True(ObsidianVault.IsCloudOnly((FileAttributes)0x0040_0000));
+        Assert.True(ObsidianVault.IsCloudOnly(FileAttributes.Offline));
+    }
+
+    [Fact]
     public void SplitsTheFrontMatter()
     {
         Assert.Equal(("a: 1", "corps\n"), ObsidianVault.SplitFrontMatter("---\r\na: 1\r\n---\r\ncorps\r\n"));

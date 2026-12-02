@@ -1,5 +1,7 @@
 // Pley Memory in « Mes données »: measured, backed up, restored (with the same checks as a memory said aloud: never a
 // secret, at most MaximumFacts) and erased. The Obsidian vault is the person's own folder and is never touched here.
+// Pley Sync carries it between PCs too (category « memory »): a memory removed on one PC is removed on the others, and
+// one changed on two PCs keeps both sentences. The store is only synchronised once read, and read well (MemoryStore.CanSync).
 
 using System.Text.Json.Nodes;
 using OpenClicky.Core.DataLibrary;
@@ -57,15 +59,37 @@ public sealed class MemoryDataCategory(Func<MemoryStore?> store, string filePath
     protected override string VersionOf(MemoryFact item) => ContentOf(item) + "\u0001" + MemoryKinds.Id(item.Kind);
     protected override string TitleOf(MemoryFact item) => item.Title;
 
+    // Pley Sync keeps this PC's version of a memory changed on two PCs before the other's takes its place; one sentence
+    // can't be kept twice, so the copy is added once the other version has replaced it (Replace).
+    private MemoryFact? copyAfterReplace;
+
+    public override bool CanSync => store() is { } memory && memory.CanSync;
+
     protected override bool Add(MemoryFact incoming, bool beside)
     {
         if (store() is not { } memory) return false;
+        if (beside && memory.Get(incoming.Id) is { } here && MemoryText.Comparable(here.Text) == MemoryText.Comparable(incoming.Text))
+        {
+            // Both versions must fit, or nothing changes: the conflict waits for the next synchronisation (Revue Codex).
+            if (!memory.CanWrite || memory.Count >= MemoryStore.MaximumFacts) return false;
+            copyAfterReplace = here;
+            return true;
+        }
         // The same sentence twice is one memory: « keep both » adds a new identity only when the text differs.
         return memory.Add(incoming.Text, incoming.Kind, MemorySources.Backup, beside ? null : incoming.Id).Succeeded;
     }
 
-    protected override bool Replace(MemoryFact mine, MemoryFact incoming) =>
-        store()?.Update(mine.Id, incoming.Text, incoming.Kind).Change is MemoryChange.Updated or MemoryChange.AlreadyKnown;
+    protected override bool Replace(MemoryFact mine, MemoryFact incoming)
+    {
+        if (store() is not { } memory) return false;
+        var copy = copyAfterReplace;
+        copyAfterReplace = null;
+        var replaced = memory.Update(mine.Id, incoming.Text, incoming.Kind).Change is MemoryChange.Updated or MemoryChange.AlreadyKnown;
+        if (replaced && copy?.Id == mine.Id) memory.Add(copy.Text, copy.Kind, MemorySources.Backup);
+        return replaced;
+    }
+
+    protected override bool Remove(MemoryFact mine) => store()?.Delete(mine.Id) ?? false;
 
     /// <summary>A restore is written at once, so a measure or a quit right after finds it on disk.</summary>
     protected override void EndRestore()

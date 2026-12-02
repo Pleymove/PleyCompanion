@@ -1,6 +1,8 @@
 // The Pley Memory window (0.14): the switches at the top (Pley Memory, use in answers), a box to add a memory, the
-// memories on the left with a search, the chosen one on the right to edit or forget, and the Obsidian vault at the
-// bottom (choose the folder, read it for answers, write the memory into it, take back what was changed there). Built
+// memories on the left with a ranked search and filters by kind, the chosen one on the right to edit or forget (with
+// « Annuler » for a few seconds), and the Obsidian vault at the
+// bottom (choose the folder or run the setup assistant, read it for answers, write the memory into it, take back what
+// was changed there, open it in Obsidian). Built
 // in code on the Pley.* resources like the conversation history. Files are read and written off the interface thread;
 // erasing asks for a second click on the same button.
 
@@ -49,6 +51,12 @@ internal sealed class PleyMemoryWindow : Window
     private readonly Button forgetVaultButton;
     private readonly TextBlock vaultStatus;
     private readonly TextBlock status;
+    private readonly WrapPanel kindFilters;
+    private readonly Button undoButton;
+    private readonly Button openVaultButton;
+    private readonly DispatcherTimer undoTimer;
+    private MemoryKind? kindFilter;
+    private MemoryFact? lastForgotten;
     private readonly DispatcherTimer confirmTimer;
     private string? selectedId;
     private bool confirmingDelete;
@@ -154,10 +162,16 @@ internal sealed class PleyMemoryWindow : Window
         var searchBox = new Grid();
         searchBox.Children.Add(search);
         searchBox.Children.Add(hint);
+        // Filters by kind: « Tout », then one per kind with its count.
+        kindFilters = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        AutomationProperties.SetName(kindFilters, "Filtrer par type");
+        list.KeyDown += (_, e) => { if (e.Key == Key.Delete && selectedId is not null) { AskDelete(); e.Handled = true; } };
         var left = new DockPanel { Margin = new Thickness(22, 14, 12, 0) };
         DockPanel.SetDock(searchBox, Dock.Top);
+        DockPanel.SetDock(kindFilters, Dock.Top);
         DockPanel.SetDock(empty, Dock.Top);
         left.Children.Add(searchBox);
+        left.Children.Add(kindFilters);
         left.Children.Add(empty);
         left.Children.Add(list);
 
@@ -215,6 +229,15 @@ internal sealed class PleyMemoryWindow : Window
         vaultPath.TextTrimming = TextTrimming.CharacterEllipsis;
         var chooseVault = Quiet("", "Choisir le coffre…", showLabel: true);
         chooseVault.Click += (_, _) => ChooseVault();
+        var setupButton = Quiet("", "Assistant Obsidian…", showLabel: true);
+        setupButton.Margin = new Thickness(0, 0, 8, 0);
+        setupButton.ToolTip = "Trouver vos coffres, en créer un, ou installer Obsidian (facultatif).";
+        setupButton.Click += (_, _) => ObsidianSetupWindow.ShowFor(this, memory, preferences, sentence => { status.Text = sentence; ShowVault(); });
+        openVaultButton = Quiet("", "Ouvrir dans Obsidian", showLabel: true);
+        openVaultButton.Click += (_, _) =>
+        {
+            if (memory.Settings.VaultPath is { } path) status.Text = ObsidianLauncher.OpenVault(path);
+        };
         forgetVaultButton = Quiet("", "Ne plus utiliser", showLabel: true);
         forgetVaultButton.Margin = new Thickness(8, 0, 0, 0);
         forgetVaultButton.Click += (_, _) =>
@@ -253,8 +276,10 @@ internal sealed class PleyMemoryWindow : Window
         var vaultRow = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 6, 0, 0) };
         DockPanel.SetDock(chooseVault, Dock.Right);
         DockPanel.SetDock(forgetVaultButton, Dock.Right);
+        DockPanel.SetDock(setupButton, Dock.Right);
         vaultRow.Children.Add(forgetVaultButton);
         vaultRow.Children.Add(chooseVault);
+        vaultRow.Children.Add(setupButton);
         vaultRow.Children.Add(vaultPath);
         var switches = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
         switches.Children.Add(readVaultSwitch);
@@ -265,7 +290,7 @@ internal sealed class PleyMemoryWindow : Window
         switches.Children.Add(folderLabel);
         switches.Children.Add(vaultFolder);
         var vaultActions = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        foreach (var button in new[] { exportButton, importButton, reindexButton })
+        foreach (var button in new[] { exportButton, importButton, reindexButton, openVaultButton })
         {
             button.Margin = new Thickness(0, 0, 8, 6);
             vaultActions.Children.Add(button);
@@ -282,9 +307,17 @@ internal sealed class PleyMemoryWindow : Window
         vaultPanel.Children.Add(vaultStatus);
 
         status = Caption("");
-        status.Margin = new Thickness(22, 4, 22, 14);
         status.TextWrapping = TextWrapping.Wrap;
+        status.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        undoButton = Quiet("", "Annuler", showLabel: true);
+        undoButton.Margin = new Thickness(10, 0, 0, 0);
+        undoButton.Visibility = Visibility.Collapsed;
+        undoButton.Click += (_, _) => UndoForget();
+        var statusRow = new DockPanel { Margin = new Thickness(22, 4, 22, 14) };
+        DockPanel.SetDock(undoButton, Dock.Right);
+        statusRow.Children.Add(undoButton);
+        statusRow.Children.Add(status);
 
         var body = new Grid();
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
@@ -296,16 +329,23 @@ internal sealed class PleyMemoryWindow : Window
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(toolbar, Dock.Top);
         DockPanel.SetDock(addRow, Dock.Top);
-        DockPanel.SetDock(status, Dock.Bottom);
+        DockPanel.SetDock(statusRow, Dock.Bottom);
         DockPanel.SetDock(vaultPanel, Dock.Bottom);
         root.Children.Add(header);
         root.Children.Add(toolbar);
         root.Children.Add(addRow);
-        root.Children.Add(status);
+        root.Children.Add(statusRow);
         root.Children.Add(vaultPanel);
         root.Children.Add(body);
         Content = root;
 
+        undoTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = TimeSpan.FromSeconds(12) };
+        undoTimer.Tick += (_, _) =>
+        {
+            undoTimer.Stop();
+            lastForgotten = null;
+            undoButton.Visibility = Visibility.Collapsed;
+        };
         confirmTimer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = TimeSpan.FromSeconds(4) };
         confirmTimer.Tick += (_, _) =>
         {
@@ -318,6 +358,8 @@ internal sealed class PleyMemoryWindow : Window
         {
             if (e.Key == Key.Escape) { Close(); e.Handled = true; }
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { search.Focus(); e.Handled = true; }
+            else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control) { newText.Focus(); e.Handled = true; }
+            else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && editor.IsKeyboardFocusWithin) { SaveSelected(); e.Handled = true; }
         };
         memory.Store.Changed += OnMemoryChanged;
         memory.VaultChanged += OnVaultChanged;
@@ -333,6 +375,7 @@ internal sealed class PleyMemoryWindow : Window
             SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
             appearanceObservation.Dispose();
             confirmTimer.Stop();
+            undoTimer.Stop();
         };
         ApplyAppearance();
         Refresh();
@@ -398,13 +441,21 @@ internal sealed class PleyMemoryWindow : Window
         {
             list.Items.Clear();
             var facts = memory.Store.Facts;
-            var roots = MemoryRelevance.Roots(MemoryRelevance.Words(search.Text));
+            PaintKindFilters(facts);
+            var ofKind = kindFilter is { } wanted ? facts.Where(fact => fact.Kind == wanted).ToList() : facts;
+            // A search ranks the memories (KnowledgeSearch), and keeps any that holds the typed text as it is.
             var folded = Core.Notes.NoteSearch.Fold(search.Text.Trim());
-            var shown = search.Text.Trim().Length == 0 ? facts
-                : facts.Where(fact => Core.Notes.NoteSearch.Fold(fact.Text).Contains(folded, StringComparison.Ordinal) || MemoryRelevance.Score(roots, fact.Text) > 0).ToList();
+            var shown = search.Text.Trim().Length == 0 ? ofKind
+                : MemoryPrompt.Rank(ofKind, search.Text)
+                    .Select(entry => (entry.Fact, Score: entry.Score + (Core.Notes.NoteSearch.Fold(entry.Fact.Text).Contains(folded, StringComparison.Ordinal) ? 100 : 0)))
+                    .Where(entry => entry.Score > 0)
+                    .OrderByDescending(entry => entry.Score)
+                    .Select(entry => entry.Fact)
+                    .ToList();
             foreach (var fact in shown) list.Items.Add(Row(fact));
             var settings = memory.Settings;
             empty.Text = shown.Count > 0 ? ""
+                : facts.Count > 0 && search.Text.Trim().Length == 0 ? "Aucun souvenir de ce type."
                 : facts.Count > 0 ? "Aucun souvenir ne contient ces mots."
                 : settings.Enabled ? "Aucun souvenir pour l’instant. Dites « retiens que… » ou écrivez-le ci-dessus."
                 : "Pley Memory est désactivée. Cochez « Activer Pley Memory » pour commencer.";
@@ -481,7 +532,61 @@ internal sealed class PleyMemoryWindow : Window
             return;
         }
         confirmingDelete = false;
-        status.Text = memory.Store.Delete(id) ? "Souvenir oublié." : "Ce souvenir n’a pas pu être oublié.";
+        var fact = memory.Store.Get(id);
+        if (fact is null || !memory.Store.Delete(id))
+        {
+            status.Text = "Ce souvenir n’a pas pu être oublié.";
+            return;
+        }
+        status.Text = $"Souvenir oublié : « {fact.Title} ».";
+        lastForgotten = fact;
+        undoButton.Visibility = Visibility.Visible;
+        undoTimer.Stop();
+        undoTimer.Start();
+    }
+
+    /// <summary>Brings back the memory just forgotten, with its identity, kind and source.</summary>
+    private void UndoForget()
+    {
+        undoTimer.Stop();
+        undoButton.Visibility = Visibility.Collapsed;
+        if (lastForgotten is not { } fact) return;
+        lastForgotten = null;
+        var result = memory.Store.Add(fact.Text, fact.Kind, fact.Source, fact.Id);
+        if (result.Succeeded) selectedId = result.Fact!.Id;
+        status.Text = result.Succeeded ? $"Souvenir rétabli : « {fact.Title} »." : PleyMemoryService.Sentence(result);
+        Refresh();
+    }
+
+    private void PaintKindFilters(IReadOnlyList<MemoryFact> facts)
+    {
+        kindFilters.Children.Clear();
+        void Add(string label, MemoryKind? kind, int count)
+        {
+            var chosen = kindFilter == kind;
+            var button = new Button
+            {
+                Content = $"{label} · {count}",
+                Style = (Style)FindResource("Pley.QuietButton"),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 0, 6, 4),
+                FontWeight = chosen ? FontWeights.SemiBold : FontWeights.Normal,
+            };
+            if (chosen) button.SetResourceReference(ForegroundProperty, "Pley.Accent");
+            AutomationProperties.SetName(button, chosen ? $"{label}, filtre choisi" : label);
+            button.Click += (_, _) =>
+            {
+                kindFilter = kind;
+                Refresh();
+            };
+            kindFilters.Children.Add(button);
+        }
+        Add("Tout", null, facts.Count);
+        foreach (var (id, title) in MemoryKinds.Choices)
+        {
+            var kind = MemoryKinds.FromId(id);
+            Add(title, kind, facts.Count(fact => fact.Kind == kind));
+        }
     }
 
     private void AskClearAll()
@@ -553,6 +658,7 @@ internal sealed class PleyMemoryWindow : Window
         forgetVaultButton.IsEnabled = settings.HasVault;
         readVaultSwitch.IsEnabled = writeVaultSwitch.IsEnabled = settings.Enabled && settings.HasVault;
         exportButton.IsEnabled = settings.WritesVault;
+        openVaultButton.IsEnabled = settings.HasVault;
         importButton.IsEnabled = settings.Enabled && settings.HasVault;
         var parts = new List<string>();
         if (memory.VaultIndex is { } index && settings.HasVault && string.Equals(index.VaultPath, settings.VaultPath, StringComparison.OrdinalIgnoreCase))

@@ -110,8 +110,8 @@ public sealed partial class CompanionManager
         // « Retiens que… », « oublie que… »: done on this PC, nothing is sent (CompanionManager.Memory, Pley Memory).
         if (!isGuidedStepContinuation && TryMemoryCommand(transcript))
         {
+            // The voice state is TryMemoryCommand's: responding while it says the result, idle otherwise.
             IsAskInFlight = false;
-            VoiceState = CompanionVoiceState.Idle;
             return;
         }
         // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).

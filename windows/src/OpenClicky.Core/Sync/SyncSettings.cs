@@ -21,10 +21,10 @@ public static class SyncSettings
     public const string DeviceNameKey = "sync.deviceName";
 
     /// <summary>Synchronised unless the person unticks them. The settings are offered, unticked: a PC's choices may differ.</summary>
-    public static IReadOnlyList<string> DefaultCategories { get; } = ["notes", "snippets", "quicklinks", "words", "routines"];
+    public static IReadOnlyList<string> DefaultCategories { get; } = ["notes", "snippets", "quicklinks", "words", "routines", "memory"];
 
     /// <summary>The categories the window offers, in this order (drawings, histories and caches never travel).</summary>
-    public static IReadOnlyList<string> OfferedCategories { get; } = ["notes", "snippets", "quicklinks", "words", "routines", "settings"];
+    public static IReadOnlyList<string> OfferedCategories { get; } = ["notes", "snippets", "quicklinks", "words", "routines", "memory", "settings"];
 
     /// <summary>How often a synchronisation runs while the app is open (and soon after another PC wrote).</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(3);

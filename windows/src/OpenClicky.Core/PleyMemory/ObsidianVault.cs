@@ -19,7 +19,16 @@ namespace OpenClicky.Core.PleyMemory;
 /// <param name="RelativePath">Its path inside the vault, with « / » (« Projets/Maison.md »).</param>
 /// <param name="Title">Its file name without « .md ».</param>
 /// <param name="Text">Its first characters, without the front matter.</param>
-public sealed record VaultNote(string RelativePath, string Title, string Text, DateTimeOffset Modified);
+public sealed record VaultNote(string RelativePath, string Title, string Text, DateTimeOffset Modified)
+{
+    /// <summary>Its tags and aliases (front matter and « #tag »), searched as well as its title.</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
+    private KnowledgeDocument? document;
+
+    /// <summary>Its words for the search, counted once (the index is built off the interface thread, then only read).</summary>
+    public KnowledgeDocument Document => document ??= KnowledgeSearch.Document(Text, Title, Keywords);
+}
 
 /// <summary>A note that matches a question, and the part of it that does.</summary>
 public sealed record VaultExcerpt(string RelativePath, string Title, string Excerpt, int Score);
@@ -35,6 +44,11 @@ public sealed record VaultCheck(bool IsUsable, bool LooksLikeObsidian, string? P
 public sealed record VaultIndex(string VaultPath, IReadOnlyList<VaultNote> Notes, DateTimeOffset BuiltAt, bool IsTruncated, int SkippedPrivate)
 {
     public static VaultIndex Empty(string vaultPath) => new(vaultPath, [], DateTimeOffset.MinValue, false, 0);
+
+    private KnowledgeCorpus? corpus;
+
+    /// <summary>How many notes hold each word, for the weight of the question's words.</summary>
+    public KnowledgeCorpus Corpus => corpus ??= new KnowledgeCorpus(Notes.Select(note => note.Document));
 }
 
 public static partial class ObsidianVault
@@ -113,30 +127,38 @@ public static partial class ObsidianVault
         var notes = new List<VaultNote>();
         var truncated = false;
         var skippedPrivate = 0;
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible = true,
-            MaxRecursionDepth = MaximumDepth,
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
-            MatchCasing = MatchCasing.CaseInsensitive,
-        };
-        IEnumerable<string> files;
-        try { files = Directory.EnumerateFiles(vault, "*.md", options); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return VaultIndex.Empty(vaultPath); }
+        // Walked by hand: a symbolic link or a junction is never followed (nothing out of the vault), but a OneDrive or
+        // Dropbox folder, whose entries are reparse points too, is read like any other. A note only in the cloud is not
+        // downloaded for the index.
         try
         {
-            foreach (var file in files)
+            var folders = new Stack<(string Path, int Depth)>();
+            folders.Push((vault, 0));
+            while (folders.Count > 0 && !truncated)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var relative = Path.GetRelativePath(vault, file);
-                if (relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(segment => segment.StartsWith('.'))) continue;
-                if (ownFile is not null && string.Equals(Path.GetFullPath(file), ownFile, StringComparison.OrdinalIgnoreCase)) continue;
-                if (notes.Count >= MaximumNotes) { truncated = true; break; }
-                var note = ReadNote(file, relative.Replace('\\', '/'));
-                if (note is null) continue;
-                if (note.Value.IsPrivate) { skippedPrivate++; continue; }
-                notes.Add(note.Value.Note);
+                var (folder, depth) = folders.Pop();
+                IEnumerable<FileSystemInfo> entries;
+                try { entries = new DirectoryInfo(folder).EnumerateFileSystemInfos("*", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System }).ToList(); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+                foreach (var entry in entries)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (entry.Name.StartsWith('.') || IsLink(entry)) continue;
+                    if (entry is DirectoryInfo)
+                    {
+                        if (depth < MaximumDepth) folders.Push((entry.FullName, depth + 1));
+                        continue;
+                    }
+                    if (!entry.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase) || IsCloudOnly(entry.Attributes)) continue;
+                    if (ownFile is not null && string.Equals(entry.FullName, ownFile, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (notes.Count >= MaximumNotes) { truncated = true; break; }
+                    var relative = Path.GetRelativePath(vault, entry.FullName);
+                    var note = ReadNote(entry.FullName, relative.Replace('\\', '/'));
+                    if (note is null) continue;
+                    if (note.Value.IsPrivate) { skippedPrivate++; continue; }
+                    notes.Add(note.Value.Note);
+                }
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { truncated = true; }
@@ -148,7 +170,7 @@ public static partial class ObsidianVault
         try
         {
             var info = new FileInfo(file);
-            if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            if (!info.Exists || info.Length > MaximumFileBytes || IsLink(info)) return null;
             // The whole note is read (at most MaximumFileBytes): a private mark anywhere in it keeps it out (Revue Codex),
             // only the first MaximumNoteCharacters are kept in the index.
             string text;
@@ -159,13 +181,33 @@ public static partial class ObsidianVault
             var isPrivate = IsPrivate(frontMatter, body);
             if (body.Length > MaximumNoteCharacters) body = body[..MaximumNoteCharacters];
             var title = Path.GetFileNameWithoutExtension(file);
-            return (new VaultNote(relative, title, body.Trim(), info.LastWriteTimeUtc), isPrivate);
+            var note = new VaultNote(relative, title, body.Trim(), info.LastWriteTimeUtc) { Keywords = KnowledgeSearch.Keywords(frontMatter, body) };
+            // Counted here, off the interface thread, so a question never waits for it.
+            _ = note.Document;
+            return (note, isPrivate);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DecoderFallbackException)
         {
             return null;
         }
     }
+
+    /// <summary>
+    /// A symbolic link or a junction (the only reparse points that lead elsewhere). A OneDrive, Dropbox or deduplicated file
+    /// is a reparse point too, but stays where it is: it is read and written like any file.
+    /// </summary>
+    public static bool IsLink(FileSystemInfo info)
+    {
+        try { return info.LinkTarget is not null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return true; }
+    }
+
+    /// <summary>A file only in the cloud (OneDrive « disponible en ligne »): reading it would download it.</summary>
+    public static bool IsCloudOnly(FileAttributes attributes) =>
+        ((int)attributes & (RecallOnOpen | RecallOnDataAccess)) != 0 || attributes.HasFlag(FileAttributes.Offline);
+
+    private const int RecallOnOpen = 0x0004_0000;
+    private const int RecallOnDataAccess = 0x0040_0000;
 
     /// <summary>The YAML front matter (between the first two « --- » lines) and the rest.</summary>
     public static (string FrontMatter, string Body) SplitFrontMatter(string text)
@@ -196,45 +238,32 @@ public static partial class ObsidianVault
     [GeneratedRegex(@"(?i)(?:^|\s)#(?:prive|privé|private)\b")]
     private static partial Regex PrivateTag();
 
-    /// <summary>The notes that best match a question: at most <paramref name="maximum"/>, each with an excerpt around its first match.</summary>
+    /// <summary>The notes that best match a question (KnowledgeSearch): at most <paramref name="maximum"/>, each with the
+    /// part of it where the question's words gather.</summary>
     public static IReadOnlyList<VaultExcerpt> Search(VaultIndex index, string? question, int maximum = 3)
     {
-        var roots = MemoryRelevance.Roots(MemoryRelevance.Words(question));
+        var roots = KnowledgeSearch.QueryRoots(question);
         if (roots.Count == 0 || index.Notes.Count == 0) return [];
         // One shared word is enough for a short question; a longer one needs two, so a common word alone doesn't pull notes in.
         var needed = roots.Count >= 4 ? 2 : 1;
-        var scored = new List<(VaultNote Note, int Score)>();
+        var corpus = index.Corpus;
+        var scored = new List<(VaultNote Note, double Score)>();
         foreach (var note in index.Notes)
         {
-            var titleScore = MemoryRelevance.Score(roots, note.Title);
-            var bodyScore = MemoryRelevance.Score(roots, note.Text);
-            var score = titleScore * 3 + bodyScore;
-            if (Math.Max(titleScore, bodyScore) >= needed) scored.Add((note, score));
+            var document = note.Document;
+            if (KnowledgeSearch.Matched(roots, document) < needed) continue;
+            scored.Add((note, KnowledgeSearch.Score(roots, document, corpus)));
         }
         return scored
             .OrderByDescending(entry => entry.Score)
             .ThenByDescending(entry => entry.Note.Modified)
             .Take(maximum)
-            .Select(entry => new VaultExcerpt(entry.Note.RelativePath, entry.Note.Title, Excerpt(entry.Note.Text, roots), entry.Score))
+            .Select(entry => new VaultExcerpt(entry.Note.RelativePath, entry.Note.Title, Excerpt(entry.Note.Text, roots), (int)Math.Round(entry.Score * 100)))
             .ToList();
     }
 
-    /// <summary>About <see cref="ExcerptLength"/> characters of the note, around the first word of the question it holds.</summary>
-    public static string Excerpt(string text, IReadOnlyList<string> roots)
-    {
-        var clean = text.Trim();
-        if (clean.Length <= ExcerptLength) return clean;
-        var folded = Notes.NoteSearch.Fold(clean);
-        var first = roots.Select(root => folded.IndexOf(root, StringComparison.Ordinal)).Where(index => index >= 0).DefaultIfEmpty(0).Min();
-        var start = Math.Max(0, first - ExcerptLength / 3);
-        if (start > 0)
-        {
-            var space = clean.IndexOf(' ', start);
-            if (space > 0 && space < first) start = space + 1;
-        }
-        var length = Math.Min(ExcerptLength, clean.Length - start);
-        return (start > 0 ? "…" : "") + clean.Substring(start, length).Trim() + (start + length < clean.Length ? "…" : "");
-    }
+    /// <summary>About <see cref="ExcerptLength"/> characters of the note, where the question's words gather most.</summary>
+    public static string Excerpt(string text, IReadOnlyList<string> roots) => KnowledgeSearch.Excerpt(text, roots, ExcerptLength);
 
     /// <summary>
     /// The memory file's folder, walked from the vault one folder at a time: every folder on the way must be a real
@@ -254,7 +283,7 @@ public static partial class ObsidianVault
             var info = new DirectoryInfo(current);
             if (info.Exists)
             {
-                if (info.Attributes.HasFlag(FileAttributes.ReparsePoint) || info.LinkTarget is not null) return null;
+                if (IsLink(info)) return null;
                 continue;
             }
             if (File.Exists(current) || !create) return null;
@@ -270,7 +299,7 @@ public static partial class ObsidianVault
         try
         {
             if (SafeMemoryFolder(vaultPath, folder, create: true) is null) return "Un dossier du chemin est un lien ou une jonction : rien n’est écrit.";
-            if (File.Exists(file) && new FileInfo(file).Attributes.HasFlag(FileAttributes.ReparsePoint)) return "Le fichier de mémoire est un lien : il n’est pas remplacé.";
+            if (File.Exists(file) && IsLink(new FileInfo(file))) return "Le fichier de mémoire est un lien : il n’est pas remplacé.";
             AtomicFile.WriteAllBytes(file, Encoding.UTF8.GetBytes(markdown));
             return null;
         }
@@ -288,7 +317,7 @@ public static partial class ObsidianVault
         {
             if (SafeMemoryFolder(vaultPath, folder, create: false) is null) return null;
             var info = new FileInfo(file);
-            if (!info.Exists || info.Length > MaximumFileBytes || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return null;
+            if (!info.Exists || info.Length > MaximumFileBytes || IsLink(info)) return null;
             return File.ReadAllText(file, Encoding.UTF8);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
