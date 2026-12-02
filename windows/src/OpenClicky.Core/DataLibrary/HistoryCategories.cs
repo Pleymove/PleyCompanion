@@ -104,14 +104,8 @@ public sealed class DictationHistoryDataCategory(Func<TakeStore?> store, string 
     public override int Prune(int days, DateTimeOffset now)
     {
         if (days <= 0 || store() is not { } takes) return 0;
-        var cutoff = now - TimeSpan.FromDays(days);
-        var removed = 0;
-        foreach (var take in takes.Recent(int.MaxValue).Where(take => !take.Pinned && take.CreatedAt < cutoff))
-        {
-            takes.Delete(take.Id);
-            removed++;
-        }
-        return removed;
+        // One statement, pinned takes kept (the Dictée intelligente's own pruning uses the same call and preference).
+        return takes.DeleteOlderThan(now - TimeSpan.FromDays(days), keepPinned: true);
     }
 }
 
