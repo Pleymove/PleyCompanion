@@ -321,9 +321,14 @@ internal static class AnnotationFollowProbe
                     (s, r) => s == "visible" && Near(r, sampledMark), failures);
                 await Task.Delay(700);
 
+                var samplesBeforeChange = tracker.Samples;
                 ShiftShapes(-60);
                 WheelOver(shapes);
                 await Expect("option B, the content moved after the wheel: the mark hides", "empreinte", (s, _) => s == "hidden", failures);
+                // The mark hides at once; the area is read once the wheel is over (Settle), and then never without an input.
+                await Expect("option B, the content moved: its area is read once after the wheel", "empreinte",
+                    (_, _) => tracker.Samples > samplesBeforeChange, failures);
+                await Task.Delay(100);
                 var samplesAfterChange = tracker.Samples;
                 await Task.Delay(1500);
                 if (page["empreinte"].State == "hidden") results.Add("OK     option B, the content stays changed: the mark stays hidden (1.5 s)");
