@@ -41,6 +41,21 @@ Les deux ne se mélangent pas :
 
 Le guidage précis (cadre autour d’une cible localisée, distinction cible sûre ou zone approximative) appartient au curseur Éclat (PR #17) et à la future 0.13.2. Le dessin ne simule aucune précision : ses marques sont placées par Claude sur la capture, avec la précision de Claude.
 
+## Dessin, réponse écrite et export HTML (correctif de la bêta 7)
+
+En bêta 7, une demande de dessin ou d’animation pouvait finir dans une petite fenêtre de réponse écrite remplie de code HTML brut, au lieu d’être dessinée à l’écran. Cause : depuis les réponses écrites (bêta 6, outil `show_written_answer`), une question que la scène ne prenait pas (formulation inconnue comme « fais-moi une animation du système solaire », réponse du modèle de dessin écrite en ` ```html ` au lieu du langage de dessin, historique qui contenait déjà une telle page) arrivait dans la voie des questions, où la seule sortie visuelle du modèle était la fenêtre de réponse écrite. Il y écrivait une page HTML d’animation.
+
+Règles depuis le correctif (`Core/Plugins/DrawStage/DrawingRequestGuard.cs`, tests `DrawingRegressionBeta7Tests`) :
+
+- Seul un bloc JavaScript (` ```js `, ` ```javascript ` ou sans langue) est le programme du dessin. Un bloc ` ```html `, ` ```svg ` ou ` ```css ` n’est jamais envoyé à la scène ; une réponse de dessin qui est une page web est redemandée une fois dans le langage de dessin.
+- Le modèle de dessin ne lit dans l’historique que ce qui a été dit, jamais le contenu des réponses écrites.
+- Quand la scène est active, la voie des questions propose l’outil `draw_on_stage` : l’appeler confie la question à la scène, qui dessine et anime pendant que la voix explique. Une page web de dessin ou d’animation écrite sans que la personne ait demandé du code est confiée à la scène, et n’est jamais affichée en réponse écrite.
+- « Fais-moi une animation… », « anime… », « simule… », « montre-le en mouvement » vont directement à la scène. Une animation de diapositive ou du travail de la personne (« ajoute une animation à ma diapo ») reste une réponse en mots ou un guidage.
+- Demander du code reste possible : « écris-moi le code HTML d’une animation CSS » s’affiche toujours en réponse écrite.
+- L’export HTML reste un export : le bouton **Animation** écrit un vrai fichier `.html` autonome (voir plus bas), il ne remplace jamais le dessin à l’écran. PNG, MP4 et `.pleydessin` sont inchangés.
+
+Contrôle Windows : le job CI `drawstage-video` dessine réellement (WebView2) le moteur à réaction en 3D suivi d’une question qui garde le dessin, le cycle de l’eau et un moteur électrique animé, et vérifie qu’une réponse en page HTML (`samples/page-html-reply.md`) n’est ni exécutée ni dessinée.
+
 ## Confinement du code de dessin
 
 Claude n’envoie pas une image mais un petit programme (`step`, `say`, `circle`, `arrow`, `figure`…). Il ne s’exécute jamais dans l’application :

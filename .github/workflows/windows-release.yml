@@ -886,12 +886,54 @@ jobs:
           if (!$mp4) { throw 'No MP4 was written to Videos\PleyCompanion.' }
           if (!$recorded) { throw 'The log has no « draw: video recorded frame by frame » line.' }
 
+      - name: Draw & Explain scenarios (bêta 7 regression)
+        # The drawing is really drawn on Windows (WebView2) for each scenario of the bêta 7 regression: a jet engine in 3D
+        # and a follow-up that keeps it, the water cycle, an animated electric motor. A model reply that is a web page
+        # instead of a drawing's program must never be run nor drawn (it used to end up as raw HTML in a written answer).
+        timeout-minutes: 10
+        run: |
+          $exe = Get-ChildItem src/OpenClicky.Windows/bin/Release -Recurse -Filter PleyCompanion.exe | Select-Object -First 1
+          $samples = Join-Path $exe.DirectoryName 'Assets/DrawStage/samples'
+          $out = Join-Path $env:RUNNER_TEMP 'drawstage-video/scenarios'
+          New-Item -ItemType Directory $out -Force | Out-Null
+          function Invoke-Smoke([string] $name, [string[]] $arguments) {
+            $shot = Join-Path $out "$name.png"
+            $process = Start-Process $exe.FullName -PassThru -RedirectStandardOutput "$out/$name.txt" `
+                -ArgumentList (@('--openclicky-drawstage-smoke') + $arguments + @('--shot', ('"{0}"' -f $shot)))
+            if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw "$name timed out." }
+            $text = Get-Content "$out/$name.txt" -Raw -ErrorAction Continue
+            Write-Host "--- $name (exit $($process.ExitCode))"
+            Write-Host $text
+            return [pscustomobject]@{ Name = $name; Exit = $process.ExitCode; Text = "$text"; Shot = (Test-Path $shot) }
+          }
+          $results = @(
+            Invoke-Smoke 'moteur-a-reaction-3d-et-question' @(('"reply:{0}"' -f (Join-Path $samples 'jet-engine-cutaway-3d.js')), '--then', ('"reply:{0}"' -f (Join-Path $samples 'jet-engine-followup-reply.md')))
+            Invoke-Smoke 'cycle-de-l-eau' @(('"reply:{0}"' -f (Join-Path $samples 'cycle-eau-fr-reply.md')))
+            Invoke-Smoke 'moteur-electrique-anime' @(('"reply:{0}"' -f (Join-Path $samples 'moteur-electrique-fr-reply.md')))
+          )
+          $page = Invoke-Smoke 'page-html-jamais-dessinee' @(('"reply:{0}"' -f (Join-Path $samples 'page-html-reply.md')))
+          '### Draw & Explain : scénarios de la régression bêta 7' >> $env:GITHUB_STEP_SUMMARY
+          $failed = @()
+          foreach ($result in $results) {
+            $drew = $result.Text -match 'smoke: drew True'
+            $lines = ([regex]::Matches($result.Text, 'smoke: line \d+:')).Count
+            $kept = $result.Name -notmatch 'question' -or $result.Text -match 'kept the drawing'
+            $ok = $result.Exit -eq 0 -and $drew -and $lines -gt 0 -and $kept -and $result.Shot
+            "- $($result.Name) : $(if ($ok) { 'dessiné' } else { 'ÉCHEC' }) ($lines phrases, sortie $($result.Exit))" >> $env:GITHUB_STEP_SUMMARY
+            if (!$ok) { $failed += $result.Name }
+          }
+          $notDrawn = $page.Text -match 'smoke: drew False' -and $page.Text -match 'the reply held no program' -and $page.Text -notmatch 'smoke: line \d+:'
+          "- page HTML écrite au lieu d'un dessin : $(if ($notDrawn) { 'jamais exécutée ni dessinée' } else { 'ÉCHEC' })" >> $env:GITHUB_STEP_SUMMARY
+          if (!$notDrawn) { $failed += $page.Name }
+          if ($failed) { throw "Draw & Explain scenarios failed: $($failed -join ', ')" }
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: windows-x64-drawstage-video
           path: |
             ${{ runner.temp }}/drawstage-video/*
+            ${{ runner.temp }}/drawstage-video/scenarios/*
           if-no-files-found: warn
 
   drawstage-sandbox:
@@ -1038,9 +1080,9 @@ jobs:
 
   # Since 0.12.8: a real update from inside the installed app, over a Velopack feed served on the runner.
   windows-upgrade-from-beta:
-    # next beta: the published 0.13.0-beta.7 installer, then this build's installer over it, with the
+    # next beta: the published 0.13.0-beta.8 installer, then this build's installer over it, with the
     # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
-    # The real in-app update from beta.7 is checked on GitHub after publication (windows-verify-release.yml).
+    # The real in-app update from beta.8 is checked on GitHub after publication (windows-verify-release.yml).
     needs: windows-client
     runs-on: windows-2025
     timeout-minutes: 20
@@ -1058,16 +1100,16 @@ jobs:
         with:
           name: PleyCompanion-windows-x64
           path: windows/this-build
-      - name: Upgrade from the published 0.13.0-beta.7
+      - name: Upgrade from the published 0.13.0-beta.8
         run: |
-          $download = Join-Path $env:RUNNER_TEMP 'beta7'
-          gh release download v0.13.0-beta.7 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
+          $download = Join-Path $env:RUNNER_TEMP 'beta8'
+          gh release download v0.13.0-beta.8 --repo $env:GITHUB_REPOSITORY --dir $download --pattern 'PleyCompanion-Setup.exe' --pattern 'SHA256SUMS.txt'
           $expected = (Get-Content (Join-Path $download 'SHA256SUMS.txt') | Where-Object { $_ -match 'PleyCompanion-Setup\.exe' } | ForEach-Object { ($_ -split '\s+')[0] }) | Select-Object -First 1
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
-          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.7 installer does not match its SHA256SUMS.txt.' }
+          if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.8 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
               -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
-          '### Upgrade from the published 0.13.0-beta.7' >> $env:GITHUB_STEP_SUMMARY
+          '### Upgrade from the published 0.13.0-beta.8' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
   windows-update:

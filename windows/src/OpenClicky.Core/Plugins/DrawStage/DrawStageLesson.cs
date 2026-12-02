@@ -649,8 +649,12 @@ public static partial class DrawStageLesson
 
     // MARK: - Reading the reply
 
-    /// <summary>The program in a reply streamed so far: what follows the opening ``` line, up to the closing one. A reply
-    /// written without a fence is taken whole once it begins like code; before that (or for prose) it is empty.</summary>
+    /// <summary>The program in a reply streamed so far: what follows the opening ```js line, up to the closing one. A reply
+    /// written without a fence is taken whole once it begins like code; before that (or for prose) it is empty.
+    /// Only a JavaScript fence (```js, ```javascript or a bare ```) holds the drawing's program: a ```html, ```svg, ```css or
+    /// ```python block is not one (a web page written instead of a drawing ran nothing on the stage and, since nothing was
+    /// said, the question went on to the written answers, which showed the page's code: the bêta 7 regression), so it is
+    /// skipped and the next fence is read.</summary>
     public static string ProgramIn(string replySoFar)
     {
         var text = replySoFar.ReplaceLineEndings("\n");
@@ -663,14 +667,35 @@ public static partial class DrawStageLesson
                 ? text
                 : "";
         }
-        var lineEnd = text.IndexOf('\n', fence);
-        if (lineEnd < 0) return "";
-        var body = text[(lineEnd + 1)..];
-        var close = body.IndexOf("\n```", StringComparison.Ordinal);
-        if (close >= 0) return body[..(close + 1)];
-        // The closing fence may be arriving: hold back a trailing line that is only backticks.
-        var lastLine = body.LastIndexOf('\n');
-        var tail = body[(lastLine + 1)..];
-        return tail.Length > 0 && tail.Trim('`').Length == 0 ? body[..(lastLine + 1)] : body;
+        while (fence >= 0)
+        {
+            var lineEnd = text.IndexOf('\n', fence);
+            if (lineEnd < 0) return "";
+            var language = text[(fence + 3)..lineEnd].Trim();
+            var body = text[(lineEnd + 1)..];
+            var close = body.IndexOf("\n```", StringComparison.Ordinal);
+            if (IsProgramFence(language))
+            {
+                if (close >= 0) return body[..(close + 1)];
+                // The closing fence may be arriving: hold back a trailing line that is only backticks.
+                var lastLine = body.LastIndexOf('\n');
+                var tail = body[(lastLine + 1)..];
+                return tail.Length > 0 && tail.Trim('`').Length == 0 ? body[..(lastLine + 1)] : body;
+            }
+            // Not a program (a web page, a style sheet…): read on after it, once it is closed.
+            int after;
+            if (body.StartsWith("```", StringComparison.Ordinal)) after = lineEnd + 1 + 3;
+            else if (close >= 0) after = lineEnd + 1 + close + 4;
+            else return "";
+            fence = text.IndexOf("```", after, StringComparison.Ordinal);
+        }
+        return "";
+    }
+
+    /// <summary>The languages a fenced block of the drawing's program is written in: JavaScript, or none named.</summary>
+    public static bool IsProgramFence(string language)
+    {
+        var name = language.Split(' ', '\t', '{')[0].Trim().ToLowerInvariant();
+        return name is "" or "js" or "javascript" or "jsx" or "mjs" or "ts" or "typescript";
     }
 }
