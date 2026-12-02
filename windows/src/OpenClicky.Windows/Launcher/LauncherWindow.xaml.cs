@@ -59,6 +59,8 @@ public partial class LauncherWindow : Window
     private readonly IDisposable appearanceObservation;
     private CancellationTokenSource? pending;
     private bool filesOnly;
+    // Tab / Maj + Tab: the kind of result shown (LauncherFilters). « Fichiers » is the files mode above.
+    private LauncherFilter filter = LauncherFilters.All;
     private Border? animatedSelection;
     private bool? appliedContrast;
     private bool? appliedMotion;
@@ -120,7 +122,7 @@ public partial class LauncherWindow : Window
         this.providers = providers ?? new LauncherProviderRegistry();
         apps = new(desktop, preferences);
         files = new(() => new[] { "desktop", "documents", "downloads" }.Select(desktop.KnownFolderPath));
-        tools.Register(new("files", "Rechercher des fichiers", () => { filesOnly = true; Query.Clear(); Refresh(); Query.Focus(); }));
+        tools.Register(new("files", "Rechercher des fichiers", () => { filesOnly = true; filter = LauncherFilters.Get("files"); Query.Clear(); Refresh(); Query.Focus(); }));
         memory = personalization ?? new LauncherPersonalization(LauncherPersonalization.DefaultFilePath);
         if (memory.LoadProblem is { } loadProblem) AppLog.Write($"launcher personalization: {loadProblem}");
         // launcher.json is written on a worker thread a moment after each change; anything still pending is written on exit.
@@ -301,7 +303,7 @@ public partial class LauncherWindow : Window
         else if (notice != null) Status.Text = notice;
         else if (searchingFiles || catalogLoading) Status.Text = "Recherche en cours…";
         else if (filesOnly && Query.Text.Trim().Length < 2) Status.Text = "Saisissez au moins deux caractères pour rechercher des fichiers.";
-        else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur cet ordinateur";
+        else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur cet ordinateur · Tab pour filtrer";
     }
 
     private void UpdateActionHint()
@@ -375,7 +377,7 @@ public partial class LauncherWindow : Window
         EmptyDetail.Text = busy ? "Recherche sur cet ordinateur…" : prompt
             ? "Saisissez au moins deux caractères.\nBureau, Documents, Téléchargements et emplacements indexés."
             : "Essayez un autre nom ou vérifiez l’orthographe.";
-        ModeLabel.Text = filesOnly ? "FICHIERS ET DOSSIERS" : "RECHERCHE LOCALE";
+        ModeLabel.Text = filesOnly ? "FICHIERS ET DOSSIERS" : filter.IsAll ? "RECHERCHE LOCALE" : $"FILTRE · {filter.Label.ToUpperInvariant()}";
         Footer();
         UpdateActionHint();
         if (!busy) UIElementAutomationPeer.FromElement(Status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
@@ -408,6 +410,7 @@ public partial class LauncherWindow : Window
         }
         OpenPhase?.Invoke("placement");
         filesOnly = false;
+        filter = LauncherFilters.All;
         notice = null;
         ResetOverlays();
         Query.Clear();
@@ -451,18 +454,43 @@ public partial class LauncherWindow : Window
         if ((!IsVisible && !opening) || closing) return;
         var query = Query.Text.Trim();
         searchError = null;
-        Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : "Rechercher une application, une note, un fichier…";
+        Hint.Text = filesOnly ? "Rechercher un fichier ou un dossier…" : filter.Hint;
         Hint.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var rows = new List<Row>();
         var appIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var launcherQuery = new LauncherQuery(Query.Text);
+        // A filter typed in front (« notes: budget ») or chosen with Tab shows only its sources (LauncherFilters).
+        (LauncherFilter? typedFilter, string filteredText) = filesOnly ? (null, query) : LauncherFilters.Parse(Query.Text);
+        if (typedFilter is { IsFiles: true })
+        {
+            // « fichiers: rapport » is the files mode, searching « rapport »; the new text searches again.
+            filesOnly = true;
+            filter = typedFilter;
+            Query.Text = filteredText;
+            Query.CaretIndex = Query.Text.Length;
+            return;
+        }
+        var scope = filesOnly ? LauncherFilters.All : typedFilter ?? filter;
+        var scopeText = typedFilter != null ? filteredText : query;
+        var slowQueries = new Dictionary<IAsyncLauncherProvider, LauncherQuery>();
+        LauncherQuery SlowQuery(IAsyncLauncherProvider provider) => slowQueries.TryGetValue(provider, out var own) ? own : launcherQuery;
         // A provider's own keyword (« pp … ») gives it the whole launcher; the files mode belongs to the file search.
-        var claimant = filesOnly ? null : providers.Claimant(launcherQuery, AppLog.Write);
-        var slow = filesOnly
-            ? providers.AsyncProviders.Where(p => p.Id == LauncherProviderIds.Files).ToList()
-            : claimant != null ? new List<IAsyncLauncherProvider>() : providers.AsyncProviders.ToList();
-        bool builtInFiles = claimant == null && !providers.Has(LauncherProviderIds.Files);
-        searchingFiles = builtInFiles && query.Length >= 2 || slow.Any(p => query.Length >= p.MinimumQueryLength);
+        var claimant = filesOnly || !scope.IsAll ? null : providers.Claimant(launcherQuery, AppLog.Write);
+        List<IAsyncLauncherProvider> slow;
+        if (filesOnly) slow = providers.AsyncProviders.Where(p => p.Id == LauncherProviderIds.Files).ToList();
+        else if (!scope.IsAll)
+        {
+            slow = [];
+            foreach (var filterSource in scope.Sources)
+            {
+                if (providers.AsyncProvider(filterSource.ProviderId) is not { } provider) continue;
+                slow.Add(provider);
+                slowQueries[provider] = filterSource.QueryFor(scopeText);
+            }
+        }
+        else slow = claimant != null ? [] : providers.AsyncProviders.ToList();
+        bool builtInFiles = (filesOnly || scope.IsAll) && claimant == null && !providers.Has(LauncherProviderIds.Files);
+        searchingFiles = builtInFiles && query.Length >= 2 || slow.Any(p => SlowQuery(p).Trimmed.Length >= p.MinimumQueryLength);
         void Add(Row row)
         {
             row = WithCachedIcon(row);
@@ -472,6 +500,18 @@ public partial class LauncherWindow : Window
         if (claimant != null)
         {
             foreach (var item in LauncherProviderRegistry.SearchScoped(claimant, launcherQuery, AppLog.Write)) Add(ProviderRow(item));
+        }
+        else if (!filesOnly && !scope.IsAll)
+        {
+            // Only this kind of result, best first, without favourites or frequents.
+            if (scope.IncludesCommands)
+                foreach (var tool in tools.Tools.OrderByDescending(t => LauncherSearch.Score(t.Name, scopeText)))
+                    if (LauncherSearch.Score(tool.Name, scopeText) > 0) Add(ToolRow(tool));
+            foreach (var filterSource in scope.Sources)
+                if (providers.Provider(filterSource.ProviderId) is { } provider)
+                    foreach (var item in LauncherProviderRegistry.SearchScoped(provider, filterSource.QueryFor(scopeText), AppLog.Write)) Add(ProviderRow(item));
+            if (scope.IncludesApplications)
+                foreach (var app in apps.Search(scopeText, LauncherProviderRegistry.MaxPerScope)) Add(AppRow(app));
         }
         else if (!filesOnly)
         {
@@ -589,8 +629,8 @@ public partial class LauncherWindow : Window
 
         async Task AskSlow(IAsyncLauncherProvider provider)
         {
-            var limit = filesOnly ? LauncherProviderRegistry.MaxPerScope : LauncherProviderRegistry.MaxPerProvider;
-            var items = await AsyncLauncherSearch.RunAsync(provider, launcherQuery, token, limit, AppLog.Write);
+            var limit = filesOnly || !scope.IsAll ? LauncherProviderRegistry.MaxPerScope : LauncherProviderRegistry.MaxPerProvider;
+            var items = await AsyncLauncherSearch.RunAsync(provider, SlowQuery(provider), token, limit, AppLog.Write);
             token.ThrowIfCancellationRequested();
             if (items is not { Count: > 0 }) return;
             var provided = items.Select(ProviderRow).ToList();
@@ -1185,12 +1225,22 @@ public partial class LauncherWindow : Window
 
         if (key == Key.Escape)
         {
-            // The files mode is a level of its own: Échap on its empty field comes back to the full search.
-            if (filesOnly && Query.Text.Length == 0) LeaveFilesMode(); else Dismiss();
+            // The files mode and the filters are a level of their own: Échap on an empty field comes back to the full search.
+            if (filesOnly && Query.Text.Length == 0) LeaveFilesMode();
+            else if (!filter.IsAll && Query.Text.Length == 0) ChooseFilter(LauncherFilters.All);
+            else Dismiss();
             e.Handled = true;
             return;
         }
         if (key == Key.Back && filesOnly && Query.Text.Length == 0) { LeaveFilesMode(); e.Handled = true; return; }
+        if (key == Key.Back && !filter.IsAll && Query.Text.Length == 0) { ChooseFilter(LauncherFilters.All); e.Handled = true; return; }
+        // Tab and Maj + Tab change the kind of result shown, while the search field has the focus.
+        if (key == Key.Tab && !control && !alt && Query.IsKeyboardFocusWithin)
+        {
+            ChooseFilter(LauncherFilters.Next(filter, backwards: shift, IsFilterAvailable));
+            e.Handled = true;
+            return;
+        }
         if (key is Key.Up or Key.Down && Results.Items.Count > 0)
         {
             Results.SelectedIndex = Math.Clamp(Results.SelectedIndex + (key == Key.Up ? -1 : 1), 0, Results.Items.Count - 1);
@@ -1237,9 +1287,24 @@ public partial class LauncherWindow : Window
     private void LeaveFilesMode()
     {
         filesOnly = false;
+        filter = LauncherFilters.All;
         Refresh();
         Query.Focus();
     }
+
+    /// <summary>Shows only one kind of result (Tab), or everything again; « Fichiers » is the files mode.</summary>
+    private void ChooseFilter(LauncherFilter chosen)
+    {
+        filter = chosen;
+        filesOnly = chosen.IsFiles;
+        notice = null;
+        Refresh();
+        Query.Focus();
+    }
+
+    private bool IsFilterAvailable(LauncherFilter candidate) => LauncherFilters.IsAvailable(candidate, providers.Has);
+
+    internal string FilterId => filesOnly ? "files" : filter.Id;
 
     // MARK: - Actions
 
@@ -1296,7 +1361,7 @@ public partial class LauncherWindow : Window
         if (inlineActions.Contains(entry.Action))
         {
             CloseActionMenu(focusQuery: false);
-            entry.Action.Run(new LauncherInvocation(previous, new LauncherQuery(Query.Text)));
+            entry.Action.Run(Invocation());
             return;
         }
         RunNow(row, entry);
@@ -1327,18 +1392,18 @@ public partial class LauncherWindow : Window
 
     private void CancelConfirmation()
     {
-        if (confirmation is null) return;
+        if (confirmation is not { } asked) return;
         confirmation = null;
         ConfirmLayer.Visibility = Visibility.Collapsed;
         Query.Focus();
-        ShowNotice("Rien n’a été supprimé.");
+        ShowNotice(asked.Entry.IsDestructive ? "Rien n’a été supprimé." : "Action annulée.");
     }
 
     private void RunNow(Row row, LauncherMenuEntry entry)
     {
         CloseActionMenu(focusQuery: false);
         var action = entry.Action;
-        var invocation = new LauncherInvocation(previous, new LauncherQuery(Query.Text)) { CopyText = CopyToClipboard };
+        var invocation = Invocation();
         try
         {
             if (action.KeepOpen)
@@ -1354,7 +1419,7 @@ public partial class LauncherWindow : Window
                     notice = action.Done ?? said;
                     Refresh();
                 }
-                else if (action.Done is { } done) ShowNotice(done);
+                else if ((action.Done ?? said) is { } done) ShowNotice(done);
                 if (IsVisible && !closing && !ActionMenuOpen) Query.Focus();
                 return;
             }
@@ -1366,6 +1431,23 @@ public partial class LauncherWindow : Window
         }
         catch (Exception e) { Show(); Activate(); Status.Text = e.Message; }
     }
+
+    /// <summary>What an action receives: the window that was in front, the query, and the launcher's few services.</summary>
+    private LauncherInvocation Invocation() => new(previous, new LauncherQuery(Query.Text))
+    {
+        CopyText = CopyToClipboard,
+        // « Fenêtres de cette application », « Changer de périphérique audio »: the search is rewritten and runs again.
+        SetQuery = text =>
+        {
+            if (!IsVisible || closing) return;
+            if (filesOnly) filesOnly = false;
+            filter = LauncherFilters.All;
+            Query.Text = text;
+            Query.CaretIndex = Query.Text.Length;
+        },
+        // A result only known once the action ran (« Volume : 40 % »); RunNow shows it in the status line.
+        Notify = text => notice = text,
+    };
 
     private void ShowNotice(string text)
     {

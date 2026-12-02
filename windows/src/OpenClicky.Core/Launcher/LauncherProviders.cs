@@ -50,6 +50,18 @@ public sealed record LauncherInvocation(nint TargetWindow, LauncherQuery Query)
 {
     /// <summary>Puts text on the clipboard. Set by the launcher; does nothing unless given (tests, tools).</summary>
     public Action<string> CopyText { get; init; } = _ => { };
+
+    /// <summary>
+    /// Replaces what is typed in the launcher, for a <see cref="LauncherAction.KeepOpen"/> action that narrows the search
+    /// (« Fenêtres de cette application » → « fen Code »). Set by the launcher; does nothing unless given (tests, tools).
+    /// </summary>
+    public Action<string> SetQuery { get; init; } = _ => { };
+
+    /// <summary>
+    /// Shows a short sentence in the launcher's status line after a <see cref="LauncherAction.KeepOpen"/> action whose
+    /// result is only known once it ran (« Volume : 40 % »). Set by the launcher; does nothing unless given.
+    /// </summary>
+    public Action<string> Notify { get; init; } = _ => { };
 }
 
 /// <summary>
@@ -240,6 +252,12 @@ public sealed class LauncherProviderRegistry
 
     /// <summary>True when a provider, quick or slow, is registered under this id (see <see cref="LauncherProviderIds"/>).</summary>
     public bool Has(string id) => providers.Any(p => p.Id == id) || asyncProviders.Any(p => p.Id == id);
+
+    /// <summary>The quick provider registered under this id, or null (LauncherFilters).</summary>
+    public ILauncherProvider? Provider(string id) => providers.FirstOrDefault(p => p.Id == id);
+
+    /// <summary>The slow provider registered under this id, or null (LauncherFilters).</summary>
+    public IAsyncLauncherProvider? AsyncProvider(string id) => asyncProviders.FirstOrDefault(p => p.Id == id);
 
     /// <summary>The first quick provider that claims this query as its own keyword, or null.</summary>
     public ILauncherProvider? Claimant(LauncherQuery query, Action<string>? log = null)
