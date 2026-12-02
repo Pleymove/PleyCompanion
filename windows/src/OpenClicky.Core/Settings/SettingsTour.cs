@@ -110,7 +110,7 @@ public sealed record SettingsTourStep(DictationDestination Destination, string? 
 {
     /// <summary>The page's name in the sidebar, for the bubble while the pointer goes to "click" it (Your words is under Dictation;
     /// a section's own name for a page shown one section at a time).</summary>
-    public string DestinationTitle => Destination.PageSection ?? Destination.SidebarPage.Title();
+    public string DestinationTitle => Destination.PageSection is { } pageSection ? SettingsSectionTitles.Display(pageSection) : Destination.SidebarPage.Title();
 
     /// <summary>About a minute in all: what someone needs to find their way, in sidebar order where it can be.</summary>
     public static IReadOnlyList<SettingsTourStep> All { get; } =
