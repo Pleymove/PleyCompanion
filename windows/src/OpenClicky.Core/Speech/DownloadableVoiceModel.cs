@@ -229,6 +229,9 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
     /// <summary>Whether the engine is in memory now (its helper runs).</summary>
     public bool IsEngineLoaded => helper.IsRunning;
 
+    /// <summary>The engine's helper process, while it runs (for memory measurements).</summary>
+    public int? EngineProcessId => helper.ProcessId;
+
     /// <summary>
     /// Keeps a loaded engine from ending after its quiet spell, or loads it, in the background. Skipped while the model
     /// is busy (in use, so loaded) or already loading, so it never queues ahead of a person's request.

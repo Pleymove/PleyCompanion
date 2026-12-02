@@ -483,7 +483,7 @@ internal static class SmokeCommands
             catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { }
         }
         await Speech.VoiceLatencyProbe.RunAsync((PocketVoice)pocket, report, Path.GetDirectoryName(Path.GetFullPath(reportPath))!, cancellationToken);
-        Speech.BargeInProbe.Run(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, "pocket-avant-troisieme.wav"), pcm, report);
+        Speech.BargeInProbe.Run(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, pcm, report);
         await pocket.RemoveAsync();
         if (pocket.IsModelInstalled || SpeechVoiceChoices.Current() != SpeechVoiceChoice.Kokoro)
             throw new InvalidOperationException("Pocket removal or local fallback failed.");

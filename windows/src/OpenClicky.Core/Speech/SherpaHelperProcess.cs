@@ -122,6 +122,9 @@ public sealed class SherpaHelperClient(string flag, string logName, IProcessRunn
 
     public bool IsRunning => process is not null && !processHasExited;
 
+    /// <summary>The running helper's process id (for memory measurements), or null.</summary>
+    public int? ProcessId => process is { } running && !processHasExited ? running.ProcessId : null;
+
     private async Task<string> ExchangeAsync(string requestLine, CancellationToken cancellationToken)
     {
         var running = StartIfNeeded();

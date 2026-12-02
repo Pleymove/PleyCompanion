@@ -18,7 +18,7 @@ public static class BargeInChoice
 }
 
 /// <summary>Finds a voice over the answer in 20 ms frames (16 kHz mono). Pure, unit-tested with real and synthetic audio.</summary>
-public sealed class BargeInDetector(float roomFloor)
+public sealed class BargeInDetector(float roomFloor, float echoMargin = BargeInDetector.EchoMargin, int framesToTrigger = BargeInDetector.FramesToTrigger)
 {
     public const int FrameLength = UtteranceDetector.FrameLength;
     /// <summary>The answer's first second only teaches the detector how loud its echo is.</summary>
@@ -41,6 +41,8 @@ public sealed class BargeInDetector(float roomFloor)
     private int framesSeen;
 
     public float RoomFloor { get; } = roomFloor;
+    public float Margin { get; } = echoMargin;
+    public int TriggerFrames { get; } = framesToTrigger;
     public bool HasTriggered { get; private set; }
 
     /// <summary>The answer's level at the microphone: the 90th percentile of the frames that were not a voice.</summary>
@@ -54,7 +56,7 @@ public sealed class BargeInDetector(float roomFloor)
         }
     }
 
-    public float Threshold => Math.Max(MinimumLevel, Math.Max(RoomFloor * UtteranceDetector.LevelOverNoise, EchoLevel * EchoMargin));
+    public float Threshold => Math.Max(MinimumLevel, Math.Max(RoomFloor * UtteranceDetector.LevelOverNoise, EchoLevel * Margin));
 
     /// <summary>The last frames heard, the voice included, oldest first.</summary>
     public IReadOnlyList<float[]> HeardFrames => heard.ToList();
@@ -76,7 +78,7 @@ public sealed class BargeInDetector(float roomFloor)
         if (!loud) NoteEcho(level);
         recent.Enqueue(loud);
         if (recent.Count > Window) recent.Dequeue();
-        if (recent.Count(isLoud => isLoud) < FramesToTrigger) return false;
+        if (recent.Count(isLoud => isLoud) < TriggerFrames) return false;
         HasTriggered = true;
         return true;
     }

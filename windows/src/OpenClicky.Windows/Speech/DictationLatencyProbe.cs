@@ -23,7 +23,6 @@ internal static class DictationLatencyProbe
 
         // Before, after a quiet spell: nothing loaded when the key is pressed.
         await ultra.UnloadAsync();
-        var helpersBefore = HelperMemory();
         var coldShort = await TakeAsync(provider, shortTake, cancellationToken);
         await ultra.UnloadAsync();
         var coldWhole = await TakeAsync(provider, pcm16, cancellationToken);
@@ -35,7 +34,7 @@ internal static class DictationLatencyProbe
         while (!ultra.IsEngineLoaded && loading.Elapsed < TimeSpan.FromSeconds(30)) await Task.Delay(20, cancellationToken);
         // The keeper's first request loads the model; the take waits for nothing once it has answered.
         await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
-        var helpersLoaded = HelperMemory();
+        var loadedMemory = EngineMemory(ultra);
         var warmShort = await TakeAsync(provider, shortTake, cancellationToken);
         var warmWhole = await TakeAsync(provider, pcm16, cancellationToken);
 
@@ -51,7 +50,7 @@ internal static class DictationLatencyProbe
         report.WriteLine("Dictation latency (Parakeet Ultra, release of Ctrl + Win to final words, take fed in real time):");
         report.WriteLine(FormattableString.Invariant($"  short take (1.2 s): after a quiet spell {Ms(coldShort.Final)}, kept ready {Ms(warmShort.Final)}."));
         report.WriteLine(FormattableString.Invariant($"  sentence ({pcm16.Length / 32_000.0:F2} s, {coldWhole.LiveUpdates}/{warmWhole.LiveUpdates} live updates): after a quiet spell {Ms(coldWhole.Final)}, kept ready {Ms(warmWhole.Final)}; final read alone {Ms(aloneTime)}."));
-        report.WriteLine(FormattableString.Invariant($"  memory kept by the helpers with Ultra loaded: +{(helpersLoaded - helpersBefore) / 1_048_576.0:F0} MB (working set)."));
+        report.WriteLine(FormattableString.Invariant($"  memory kept while Ultra is loaded: {loadedMemory.Private / 1_048_576.0:F0} MB private, {loadedMemory.WorkingSet / 1_048_576.0:F0} MB working set (its helper process)."));
         report.WriteLine($"  same words both ways: {(Normalize(coldWhole.Text) == Normalize(warmWhole.Text) ? "yes" : "no")} ({warmWhole.Text})");
     }
 
@@ -82,21 +81,13 @@ internal static class DictationLatencyProbe
         }
     }
 
-    /// <summary>The working set of this app's other processes (the helpers: same executable, another process).</summary>
-    private static long HelperMemory()
+    /// <summary>The loaded engine's own helper process: private bytes and working set.</summary>
+    private static (long Private, long WorkingSet) EngineMemory(ParakeetDictation model)
     {
-        using var self = Process.GetCurrentProcess();
-        long total = 0;
-        foreach (var process in Process.GetProcessesByName(self.ProcessName))
-        {
-            using (process)
-            {
-                if (process.Id == self.Id) continue;
-                try { process.Refresh(); total += process.WorkingSet64; }
-                catch (InvalidOperationException) { }
-            }
-        }
-        return total;
+        if (model.EngineProcessId is not { } id) throw new InvalidOperationException("Ultra's helper is not running.");
+        using var process = Process.GetProcessById(id);
+        process.Refresh();
+        return (process.PrivateMemorySize64, process.WorkingSet64);
     }
 
     private static string Normalize(string text) => new(text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());

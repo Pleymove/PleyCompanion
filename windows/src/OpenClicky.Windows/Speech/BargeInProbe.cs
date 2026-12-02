@@ -17,42 +17,60 @@ internal static class BargeInProbe
     private const float Room = 0.002f;
     private static readonly TimeSpan VoiceStart = TimeSpan.FromSeconds(2.5);
 
-    public static void Run(string estelleWavPath, byte[] voicePcm16, TextWriter report)
+    private static readonly float[] EchoLevels = [0.02f, 0.05f, 0.1f];
+    private static readonly float[] Ratios = [2f, 4f, 8f];
+    private static readonly float[] HeadsetLevels = [0.02f, 0.04f];
+
+    /// <param name="folder">Where the voice smoke saved Estelle's three pieces (pocket-avant-*.wav).</param>
+    public static void Run(string folder, byte[] voicePcm16, TextWriter report)
     {
-        var estelle = ReadMono16k(estelleWavPath);
+        var pieces = Directory.GetFiles(folder, "pocket-avant-*.wav").Order().Select(ReadMono16k).ToList();
+        if (pieces.Count == 0) throw new InvalidOperationException("No Estelle piece to use as echo.");
+        var longest = pieces.MaxBy(piece => piece.Length)!;
         var voice = new float[voicePcm16.Length / 2];
         for (var index = 0; index < voice.Length; index++) voice[index] = BitConverter.ToInt16(voicePcm16, index * 2) / 32768f;
-        var estelleRms = Rms(estelle);
         var voiceRms = Rms(voice);
         var noise = new Random(7);
-        var room = Enumerable.Range(0, estelle.Length).Select(_ => (float)((noise.NextDouble() * 2 - 1) * Room * Math.Sqrt(3))).ToArray();
+        var room = Enumerable.Range(0, longest.Length).Select(_ => (float)((noise.NextDouble() * 2 - 1) * Room * Math.Sqrt(3))).ToArray();
 
-        report.WriteLine(FormattableString.Invariant($"Barge-in (simulated microphone, Estelle's {estelle.Length / (double)Rate:F1} s piece as echo, a second voice from {VoiceStart.TotalSeconds:F1} s):"));
-        var falseTriggers = 0;
-        foreach (var echo in new[] { 0f, 0.02f, 0.05f, 0.1f })
+        report.WriteLine(FormattableString.Invariant($"Barge-in (simulated microphone: Estelle's {pieces.Count} pieces, {pieces.Sum(piece => piece.Length) / (double)Rate:F1} s, as loudspeaker echo at RMS {string.Join("/", EchoLevels.Select(level => level.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))}; a second voice from {VoiceStart.TotalSeconds:F1} s at ×2/×4/×8 the echo, or alone at RMS 0.02/0.04 as with a headset):"));
+        foreach (var margin in new[] { 1.5f, 2f, 2.5f })
         {
-            var echoGain = echo == 0 ? 0 : echo / estelleRms;
-            var alone = Mix(room, estelle, echoGain, voice, 0);
-            var falseAt = FirstTrigger(alone);
-            if (falseAt is not null) falseTriggers++;
-            var line = new List<string>();
-            foreach (var ratio in new[] { 2f, 4f, 8f })
+            foreach (var frames in new[] { 6, 8, 10, 12 })
             {
-                // A headset (no echo): the voice at a speaking level instead of a ratio to the echo.
-                var voiceLevel = echo == 0 ? 0.01f * ratio : echo * ratio;
-                var mixed = Mix(room, estelle, echoGain, voice, voiceLevel / voiceRms);
-                var at = FirstTrigger(mixed);
-                line.Add(at is { } time && time >= VoiceStart
-                    ? FormattableString.Invariant($"voice {Label(echo, ratio)} stops it after {(time - VoiceStart).TotalMilliseconds:F0} ms")
-                    : at is null ? $"voice {Label(echo, ratio)} does not stop it" : $"voice {Label(echo, ratio)}: stopped before the voice");
+                var falseStops = 0;
+                var falseRuns = 0;
+                foreach (var piece in pieces)
+                {
+                    foreach (var echo in EchoLevels)
+                    {
+                        falseRuns++;
+                        if (FirstTrigger(Mix(room, piece, echo / Rms(piece), voice, 0), margin, frames) is not null) falseStops++;
+                    }
+                }
+                var parts = new List<string>();
+                foreach (var ratio in Ratios)
+                {
+                    var delays = new List<double>();
+                    foreach (var echo in EchoLevels)
+                    {
+                        var at = FirstTrigger(Mix(room, longest, echo / Rms(longest), voice, echo * ratio / voiceRms), margin, frames);
+                        if (at is { } time && time >= VoiceStart) delays.Add((time - VoiceStart).TotalMilliseconds);
+                    }
+                    parts.Add(FormattableString.Invariant($"×{ratio:F0} {delays.Count}/{EchoLevels.Length}{(delays.Count > 0 ? $" ({delays.Average():F0} ms)" : "")}"));
+                }
+                foreach (var level in HeadsetLevels)
+                {
+                    var at = FirstTrigger(Mix(room, longest, 0, voice, level / voiceRms), margin, frames);
+                    parts.Add(at is { } time && time >= VoiceStart
+                        ? FormattableString.Invariant($"headset {level:F2} {(time - VoiceStart).TotalMilliseconds:F0} ms")
+                        : FormattableString.Invariant($"headset {level:F2} no"));
+                }
+                var chosen = margin == BargeInDetector.EchoMargin && frames == BargeInDetector.FramesToTrigger ? " (default)" : "";
+                report.WriteLine(FormattableString.Invariant($"  margin {margin:F1}, {frames}/{BargeInDetector.Window} frames{chosen}: false stops {falseStops}/{falseRuns}; {string.Join(", ", parts)}."));
             }
-            report.WriteLine(FormattableString.Invariant($"  echo RMS {echo:F2}: Estelle alone {(falseAt is { } wrong ? $"STOPPED at {wrong.TotalSeconds:F2} s" : "never stops")}; {string.Join("; ", line)}."));
         }
-        if (falseTriggers > 0) report.WriteLine($"  false interruptions on Estelle alone: {falseTriggers} of 4 echo levels.");
     }
-
-    private static string Label(float echo, float ratio) =>
-        echo == 0 ? FormattableString.Invariant($"at RMS {0.01f * ratio:F2} (headset)") : FormattableString.Invariant($"×{ratio:F0} the echo");
 
     private static float[] Mix(float[] room, float[] estelle, float echoGain, float[] voice, float voiceGain)
     {
@@ -68,9 +86,9 @@ internal static class BargeInProbe
         return mixed;
     }
 
-    private static TimeSpan? FirstTrigger(float[] microphone)
+    private static TimeSpan? FirstTrigger(float[] microphone, float margin, int frames)
     {
-        var detector = new BargeInDetector(Room);
+        var detector = new BargeInDetector(Room, margin, frames);
         for (var offset = 0; offset + BargeInDetector.FrameLength <= microphone.Length; offset += BargeInDetector.FrameLength)
         {
             if (detector.Process(microphone[offset..(offset + BargeInDetector.FrameLength)]))
