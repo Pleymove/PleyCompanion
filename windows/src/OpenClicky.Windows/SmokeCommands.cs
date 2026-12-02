@@ -489,6 +489,8 @@ internal static class SmokeCommands
             throw new InvalidOperationException("Pocket removal or local fallback failed.");
         report.WriteLine("Pocket: verified download, preview, persisted activation, assistant WAV, cancellation and removal passed; Ultra selection preserved.");
         runtime.SelectVoice(VoiceModelCatalog.Piper);
+        await Speech.VoiceModelChoiceProbe.RunAsync(runtime, settings, offline, phrase, pcm, report,
+            Path.GetDirectoryName(Path.GetFullPath(reportPath))!, cancellationToken);
 
         await runtime.RemoveRecognizerAsync(VoiceModelCatalog.ParakeetUltra);
         await piper.RemoveAsync();

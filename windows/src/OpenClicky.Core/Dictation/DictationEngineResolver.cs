@@ -97,13 +97,13 @@ public static class DictationEngineResolver
     /// </summary>
     public static string? ParakeetUnavailableReason(bool isInstalled, string? bareLanguageCode, LocalSttModel? model = null)
     {
-        if (!ParakeetFacts.Hears(bareLanguageCode)) return ParakeetLanguageNotHeardReason;
         model ??= VoiceModelCatalog.ParakeetV3;
+        if (!model.Hears(bareLanguageCode)) return ParakeetLanguageNotHeardReason;
         return isInstalled ? null : $"Téléchargez {model.Info.Name} ({model.Info.Size}) dans Reconnaissance vocale.";
     }
 
     /// <summary>Installed but pinned to a language Parakeet does not hear: the island says this, not "download".</summary>
-    public const string ParakeetLanguageNotHeardReason = "parakeet doesn't hear this language; pick auto-detect or a european language";
+    public const string ParakeetLanguageNotHeardReason = "le modèle de reconnaissance choisi n’entend pas cette langue ; choisissez la détection automatique ou un autre modèle";
 
     /// <summary>Moonshine's half of `UnavailableReason`; its provider reads the same function.</summary>
     public static string? MoonshineUnavailableReason(bool isInstalled, string? bareLanguageCode)
