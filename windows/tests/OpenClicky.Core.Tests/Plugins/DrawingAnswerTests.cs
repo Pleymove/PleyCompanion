@@ -272,10 +272,37 @@ public partial class DrawingAnswerTests
             (text, _) => text == failingLine ? throw new IOException("no voice") : Task.FromResult(Encoding.UTF8.GetBytes(text)),
             (audio, _) => { lock (played) played.Add(Encoding.UTF8.GetString(audio)); return Task.CompletedTask; });
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var result = await DrawingAnswer.RunAsync(stage, Capture, writeReply, speech, action => action(), () => { }, _ => { }, timeout.Token,
-            holdLine, holdLineAfter, followUp, readyLimit);
-        return (result, page, played);
+        // What happened and when, shown if the 10 s run out (a windows-client failure seen only on one runner image).
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var log = new ConcurrentQueue<string>();
+        void Note(string line) => log.Enqueue($"{clock.ElapsedMilliseconds} ms {line}");
+        try
+        {
+            var result = await DrawingAnswer.RunAsync(stage, Capture, Timed(writeReply, Note), speech, action =>
+            {
+                var started = clock.ElapsedMilliseconds;
+                action();
+                if (clock.ElapsedMilliseconds - started > 1000) Note($"main-thread action took {clock.ElapsedMilliseconds - started} ms");
+            }, () => Note("first audio"), Note, timeout.Token, holdLine, holdLineAfter, followUp, readyLimit);
+            return (result, page, played);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            throw new Xunit.Sdk.XunitException(
+                $"Drawing not done in 10 s (ready: {stage.IsReady}). Page received: {string.Join(", ", page.Received)}. Log: {string.Join(" | ", log)}");
+        }
     }
+
+    private static Func<Action<string>, CancellationToken, Task<string>> Timed(
+        Func<Action<string>, CancellationToken, Task<string>> writeReply, Action<string> note) => async (onReplySoFar, token) =>
+    {
+        note("reply started");
+        var reply = await writeReply(onReplySoFar, token);
+        note("reply written");
+        return reply;
+    };
+
+
 
     private const string TwoBeats = "Here you go:\n```js\nstep(1); say(\"One.\")\ndot(1, 1)\nstep(2); say(\"Two.\")\ndot(2, 2)\n```";
 
