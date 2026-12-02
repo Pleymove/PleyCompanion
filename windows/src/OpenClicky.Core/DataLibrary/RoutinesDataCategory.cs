@@ -18,6 +18,8 @@ namespace OpenClicky.Core.DataLibrary;
 
 /// <param name="store">The app's live store (null while it is not built yet: the category then reads as empty).</param>
 /// <param name="actions">The actions registry the routines run through, to check every imported step.</param>
+/// <param name="storeThread">RoutineStore is thread-safe: the app passes StoreThreads.Inline so a restore writes the file
+/// on the worker, never on the interface's thread.</param>
 public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionRegistry?> actions, StoreThread storeThread)
     : ItemCategory<Routine>(storeThread)
 {
@@ -154,11 +156,14 @@ public sealed class RoutinesDataCategory(Func<RoutineStore?> store, Func<ActionR
     protected override bool Replace(Routine mine, Routine incoming) =>
         store() is { } routines && SaveWithoutAliasIfTaken(routines, incoming with { Id = mine.Id });
 
-    /// <summary>An alias already taken here: the routine comes without it rather than not at all.</summary>
-    private static bool SaveWithoutAliasIfTaken(RoutineStore routines, Routine routine)
+    /// <summary>An alias already taken here: the routine comes without it rather than not at all. A routine kept in
+    /// memory but not written (file too large, disk error) is said in the summary: it would be gone after a restart.</summary>
+    private bool SaveWithoutAliasIfTaken(RoutineStore routines, Routine routine)
     {
         var saved = routines.Save(routine);
         if (!saved.Succeeded && routine.Alias is not null) saved = routines.Save(routine with { Alias = null });
+        if (saved.Succeeded && saved.SaveError is { } error)
+            ReportProblem($"Les routines n’ont pas pu être enregistrées sur le disque ({error}) : elles seront perdues au redémarrage.");
         return saved.Succeeded;
     }
 

@@ -60,7 +60,7 @@ public static class StandardCategories
         if (sources.Quicklinks is { } quicklinks) library.Register(new QuicklinksDataCategory(quicklinks, thread));
         if (sources.DrawingsFolder is { } drawings) library.Register(new DrawingsDataCategory(drawings, sources.RecycleFiles));
         if (sources.Words is { } words) library.Register(new WordsDataCategory(words, thread));
-        if (sources.Routines is { } routines && sources.RoutineActions is { } actions) library.Register(new RoutinesDataCategory(routines, actions, thread));
+        if (sources.Routines is { } routines && sources.RoutineActions is { } actions) library.Register(new RoutinesDataCategory(routines, actions, StoreThreads.Inline));
         library.Register(new SettingsDataCategory(sources.Preferences, sources.ShellSettingsFile, thread, sources.ShellSettingsChanged));
 
         if (sources.ClipboardHistory is { } clipboard && sources.ClipboardHistoryDirectory is { } clipboardDirectory)

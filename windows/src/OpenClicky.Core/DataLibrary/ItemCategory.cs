@@ -87,6 +87,11 @@ public abstract class ItemCategory<T> : IDataCategory where T : class
     /// <summary>Replaces this PC's item by the incoming one (store thread).</summary>
     protected abstract bool Replace(T mine, T incoming);
 
+    private List<string>? restoreProblems;
+
+    /// <summary>During a restore: a problem to show in its summary (a change kept in memory but not written…), said once.</summary>
+    protected void ReportProblem(string problem) => restoreProblems?.Add(problem);
+
     /// <summary>Called on the store's thread before the first and after the last change of a restore (to write once).</summary>
     protected virtual void BeginRestore() { }
     protected virtual void EndRestore() { }
@@ -169,36 +174,40 @@ public abstract class ItemCategory<T> : IDataCategory where T : class
         int added = 0, replaced = 0, skipped = 0;
         var problems = new List<string>(parsed.Rejected);
         if (policy == DuplicatePolicy.KeepBoth && !SupportsKeepBoth) policy = DuplicatePolicy.KeepMine;
-        StoreThread(() =>
+        // One store call per item: the interface's dispatcher handles input between two changes, so a long restore
+        // never freezes the window (Revue Codex). Begin and end stay single calls, for the stores that write once.
+        restoreProblems = problems;
+        try
         {
-            BeginRestore();
+            StoreThread(BeginRestore);
             foreach (var (item, fate, existing) in plan)
             {
                 if (cancellationToken.IsCancellationRequested) break;
                 switch (fate)
                 {
                     case Fate.Identical:
-                        skipped++;
-                        break;
-                    case Fate.New:
-                        if (Add(item, beside: false)) added++;
-                        else problems.Add($"« {Shorten(TitleOf(item))} » n’a pas pu être ajouté.");
-                        break;
                     case Fate.Conflict when policy == DuplicatePolicy.KeepMine:
                         skipped++;
                         break;
+                    case Fate.New:
                     case Fate.Conflict when policy == DuplicatePolicy.KeepBoth:
-                        if (Add(item, beside: true)) added++;
+                        var beside = fate == Fate.Conflict;
+                        if (StoreThread.Run(() => Add(item, beside))) added++;
                         else problems.Add($"« {Shorten(TitleOf(item))} » n’a pas pu être ajouté.");
                         break;
                     case Fate.Conflict:
-                        if (Replace(existing!, item)) replaced++;
+                        if (StoreThread.Run(() => Replace(existing!, item))) replaced++;
                         else problems.Add($"« {Shorten(TitleOf(item))} » n’a pas pu être remplacé.");
                         break;
                 }
             }
-            EndRestore();
-        });
+            StoreThread(EndRestore);
+        }
+        finally
+        {
+            restoreProblems = null;
+        }
+        problems = problems.Distinct().ToList();
         return new CategoryRestoreResult(Id, Title, added, replaced, skipped, problems);
     }
 

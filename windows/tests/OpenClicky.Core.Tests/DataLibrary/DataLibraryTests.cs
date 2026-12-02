@@ -463,6 +463,29 @@ public sealed class DataLibraryTests : IDisposable
         Assert.Null(target.Routines.All.Single(routine => routine.Name == "Mode Travail").Alias);
     }
 
+    private static Routine BigRoutine(string name) => new()
+    {
+        Id = Routine.NewId(),
+        Name = name,
+        Steps = Enumerable.Range(0, Routine.MaxSteps)
+            .Select(index => FakeActions.Step(RoutineActionIds.ClipboardCopy, args: ("text", $"{name} {index} " + new string('x', 1900))))
+            .ToList(),
+    };
+
+    [Fact]
+    public void RoutinesThatCannotBeWrittenAreSaidInTheSummary()
+    {
+        // Each side is a valid file on its own; together they pass the routines file's 1 Mo limit.
+        foreach (var index in Enumerable.Range(0, 7)) Assert.Null(source.Routines.Save(BigRoutine($"Source {index}")).SaveError);
+        foreach (var index in Enumerable.Range(0, 7)) Assert.Null(target.Routines.Save(BigRoutine($"Cible {index}")).SaveError);
+        BackUp();
+        using var plan = target.Library.Open(backupPath).Plan!;
+        var result = target.Library.Restore(plan, ["routines"], DuplicatePolicy.KeepMine);
+        var routines = result.Categories.Single(category => category.CategoryId == "routines");
+        Assert.Contains(routines.Problems, problem => problem.Contains("perdues au redémarrage"));
+        Assert.Single(routines.Problems, problem => problem.Contains("perdues au redémarrage"));
+    }
+
     [Fact]
     public void ConversationsAreMeasuredErasedAndNeverBackedUp()
     {
