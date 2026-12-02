@@ -55,6 +55,8 @@ internal sealed partial class SettingsRowFactory
                 }, nameof(DictationSettings.RetainFailedTakeAudio));
             case "privacy.myData":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Ouvrir…", () => DataLibrary.DataLibraryModule.Current?.Show())));
+            case "privacy.sync":
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Ouvrir…", () => Sync.SyncModule.Current?.Show())));
             case "privacy.deleteTakes":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Delete History…", DeleteHistory, WpfUi.ControlAppearance.Danger)));
             case "privacy.whereHistory":

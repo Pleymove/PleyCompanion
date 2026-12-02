@@ -66,6 +66,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
     private readonly DataLibrary.DataLibraryModule dataLibrary;
+    private readonly Sync.SyncModule sync;
     private readonly ScreenRegion.ScreenRegionModule screenRegion;
     /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
     private readonly Conversations.ConversationsModule conversations;
@@ -268,6 +269,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         });
         providers.Register(dataLibrary.Provider);
         tools.Register(new("data", "Mes données", () => dataLibrary.Show()));
+        // Pley Sync: the categories of « Mes données » between the person's PCs, through a folder they choose, encrypted (off by default).
+        sync = Sync.SyncModule.Create(dataLibrary.Library, preferences, dispatcher);
+        providers.Register(sync.Provider);
+        tools.Register(new("sync", "Pley Sync", () => sync.Show()));
         // Launcher avancé (Mission 4): system commands, sound outputs and window management, through ISystemControl / IWindowManager.
         var systemControl = new SystemControl();
         providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
@@ -335,6 +340,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         dataLibrary.Start();
+        sync.Start();
         if (Companion.DictationTakeController is { } controller) controller.HideOwnWindows = () => dictationWindow?.Hide();
         smartDictation.Bind();
         // Launching at sign-in is opt-in (`registerAsLoginItem` in shell.json), as on the Mac.
@@ -575,6 +581,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { sync.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: sync not stopped cleanly: {error.Message}"); }
         try { dataLibrary.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: data library not stopped cleanly: {error.Message}"); }
         try { screenRegion.Dispose(); }

@@ -11,6 +11,8 @@
 //  duplicate policy. The store is only touched through its own methods, on its own thread (StoreThread).
 //
 
+using OpenClicky.Core.Sync;
+
 namespace OpenClicky.Core.DataLibrary;
 
 /// <summary>Runs an action on the thread that owns a store (the interface's dispatcher), and waits for it.</summary>
@@ -32,7 +34,7 @@ public static class StoreThreads
 /// <summary>Items read from a backup entry, and those refused (French reasons).</summary>
 public sealed record ParsedItems<T>(IReadOnlyList<T> Items, IReadOnlyList<string> Rejected, string? Problem = null);
 
-public abstract class ItemCategory<T> : IDataCategory where T : class
+public abstract class ItemCategory<T> : IDataCategory, ISyncableCategory where T : class
 {
     protected ItemCategory(StoreThread storeThread) => StoreThread = storeThread;
 
@@ -212,6 +214,129 @@ public abstract class ItemCategory<T> : IDataCategory where T : class
     }
 
     public virtual DataClearResult Clear() => new(StoreThread.Run(RemoveAll));
+
+    // MARK: - Pley Sync
+
+    /// <summary>Removes one item for Pley Sync (store thread; notes go to the bin). False when this category can't, or the
+    /// store refused: the item then stays, and comes back on the other PCs.</summary>
+    protected virtual bool Remove(T mine) => false;
+
+    private bool syncCopy;
+
+    /// <summary>The mark of an item added beside another: <paramref name="restoreMark"/> (« (importé) ») in a restore,
+    /// « (copie en conflit) » when Pley Sync keeps this PC's version of an item changed on two PCs.</summary>
+    protected string BesideMark(string restoreMark) => syncCopy ? "(copie en conflit)" : restoreMark;
+
+    public bool SupportsSyncCopies => SupportsKeepBoth;
+
+    public virtual bool CanSync => true;
+
+    public SyncSnapshot TakeSyncSnapshot(bool includeSecretLooking, CancellationToken cancellationToken)
+    {
+        var items = StoreThread.Run(CurrentItems);
+        var kept = new List<T>();
+        var leftOut = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var key = KeyOf(item);
+            if (!seen.Add(key)) continue;
+            if (!includeSecretLooking && SecretFilter.LooksLikeSecret(SensitiveTextOf(item)))
+            {
+                leftOut.Add(key);
+                continue;
+            }
+            kept.Add(item);
+        }
+        return new SyncSnapshot(kept.Select(SyncItemOf).ToList(), leftOut, Serialize(kept));
+    }
+
+    private SyncItem SyncItemOf(T item) => new(KeyOf(item), SyncHash.Of(VersionOf(item)), Shorten(TitleOf(item)));
+
+    private sealed class ItemPayload(Dictionary<string, T> values, Dictionary<string, SyncItem> items, IReadOnlyList<string> rejected) : SyncPayload
+    {
+        public Dictionary<string, T> Values { get; } = values;
+        public override IReadOnlyDictionary<string, SyncItem> Items { get; } = items;
+        public override IReadOnlyList<string> Rejected { get; } = rejected;
+    }
+
+    public (SyncPayload? Payload, string? Problem) ReadSyncEntry(byte[] entry)
+    {
+        var parsed = Parse(entry);
+        if (parsed.Problem is not null) return (null, parsed.Problem);
+        var values = new Dictionary<string, T>(StringComparer.Ordinal);
+        var items = new Dictionary<string, SyncItem>(StringComparer.Ordinal);
+        foreach (var item in parsed.Items)
+        {
+            // The same identity twice: the first one counts, as in a restore.
+            if (!values.TryAdd(KeyOf(item), item)) continue;
+            items[KeyOf(item)] = SyncItemOf(item);
+        }
+        return (new ItemPayload(values, items, parsed.Rejected), null);
+    }
+
+    public IReadOnlyList<SyncActionResult> ApplySync(SyncPayload payload, IReadOnlyList<SyncAction> actions, CancellationToken cancellationToken)
+    {
+        if (payload is not ItemPayload own) throw new ArgumentException("A payload read by another category.", nameof(payload));
+        var results = new List<SyncActionResult>();
+        if (actions.Count == 0) return results;
+        var problems = new List<string>();
+        restoreProblems = problems;
+        try
+        {
+            StoreThread(BeginRestore);
+            var mine = new Dictionary<string, T>(StringComparer.Ordinal);
+            foreach (var item in StoreThread.Run(CurrentItems)) mine.TryAdd(KeyOf(item), item);
+            foreach (var action in actions)
+            {
+                if (cancellationToken.IsCancellationRequested) break;
+                mine.TryGetValue(action.Key, out var existing);
+                if (action.Kind == SyncActionKind.Remove)
+                {
+                    var removed = existing is null || StoreThread.Run(() => Remove(existing));
+                    results.Add(new SyncActionResult(action.Key, removed, removed ? null : $"« {Shorten(TitleOf(existing!))} » n’a pas pu être supprimé ici."));
+                    continue;
+                }
+                if (!own.Values.TryGetValue(action.Key, out var incoming))
+                {
+                    results.Add(new SyncActionResult(action.Key, false, "Un élément annoncé par un autre PC manque dans son fichier."));
+                    continue;
+                }
+                if (action.Kind == SyncActionKind.PutKeepingCopy && existing is not null && SupportsKeepBoth)
+                {
+                    // This PC's version stays beside as a copy before the other PC's takes its place; never one without the other.
+                    syncCopy = true;
+                    bool copied;
+                    try { copied = StoreThread.Run(() => Add(existing, beside: true)); }
+                    finally { syncCopy = false; }
+                    if (!copied)
+                    {
+                        results.Add(new SyncActionResult(action.Key, false, $"« {Shorten(TitleOf(existing))} » a changé sur deux PC et sa copie n’a pas pu être gardée."));
+                        continue;
+                    }
+                }
+                var done = existing is null ? StoreThread.Run(() => Add(incoming, beside: false)) : StoreThread.Run(() => Replace(existing, incoming));
+                results.Add(new SyncActionResult(action.Key, done, done ? null : $"« {Shorten(TitleOf(incoming))} » n’a pas pu être mis à jour ici."));
+            }
+            StoreThread(EndRestore);
+        }
+        finally
+        {
+            restoreProblems = null;
+        }
+        // An item the store saved under another identity (an id already taken) is said: the engine never removes it elsewhere.
+        var after = StoreThread.Run(() => CurrentItems().Select(KeyOf).ToHashSet(StringComparer.Ordinal));
+        for (var index = 0; index < results.Count; index++)
+        {
+            var result = results[index];
+            // One result per action, in order, until a cancellation stops the loop.
+            var wanted = actions[index].Kind != SyncActionKind.Remove;
+            if (result.Succeeded && wanted && !after.Contains(result.Key)) results[index] = result with { KeyMissing = true };
+        }
+        foreach (var problem in problems.Distinct()) results.Add(new SyncActionResult("", true, problem));
+        return results;
+    }
 
     protected static string Shorten(string text)
     {

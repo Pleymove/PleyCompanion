@@ -104,7 +104,7 @@ public sealed class WordsDataCategory(DictationSpaceStore store, StoreThread sto
     protected override string TitleOf(Word item) => item.Title;
 
     // A restore collects its changes and writes the three files once (DictationSpaceStore.Update).
-    private List<(Word Word, bool Beside)>? pending;
+    private List<(Word Word, bool Beside, bool Remove, string Mark)>? pending;
 
     protected override void BeginRestore() => pending = [];
 
@@ -115,8 +115,19 @@ public sealed class WordsDataCategory(DictationSpaceStore store, StoreThread sto
         if (changes is not { Count: > 0 }) return;
         store.Update(space =>
         {
-            foreach (var (word, beside) in changes)
+            foreach (var (word, beside, remove, mark) in changes)
             {
+                if (remove)
+                {
+                    // Pley Sync: removed on another PC.
+                    switch (word.Kind)
+                    {
+                        case "term": space.Dictionary.RemoveAll(existing => existing.Id.ToString("N") == word.Key); break;
+                        case "shortcut": space.Shortcuts.RemoveAll(existing => existing.Id.ToString("N") == word.Key); break;
+                        case "style": space.Styles.RemoveAll(existing => existing.Id == word.Key); break;
+                    }
+                    continue;
+                }
                 switch (word.Kind)
                 {
                     case "term":
@@ -136,7 +147,7 @@ public sealed class WordsDataCategory(DictationSpaceStore store, StoreThread sto
                         if (beside)
                         {
                             style.Id = Guid.NewGuid().ToString().ToUpperInvariant();
-                            style.Name = $"{style.Name} (importé)";
+                            style.Name = $"{style.Name} {mark}";
                             // An app belongs to one style: the copy starts with none.
                             style.AppProcessNames = [];
                         }
@@ -156,7 +167,14 @@ public sealed class WordsDataCategory(DictationSpaceStore store, StoreThread sto
 
     protected override bool Add(Word incoming, bool beside)
     {
-        pending?.Add((incoming, beside));
+        // The mark is read now (« (importé) », or a sync's conflict copy): the files are written once, at the end.
+        pending?.Add((incoming, beside, false, BesideMark("(importé)")));
+        return pending is not null;
+    }
+
+    protected override bool Remove(Word mine)
+    {
+        pending?.Add((mine, false, true, ""));
         return pending is not null;
     }
 

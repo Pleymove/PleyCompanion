@@ -692,6 +692,8 @@ public sealed class SettingsCatalog
                 ["retry", "audio", "recording", "failed", "network"]),
             Item("privacy.myData", "Mes données", "Mes données", "Espace disque, sauvegarde et restauration, durée de conservation et effacement de chaque catégorie. Les clés API ne sont jamais sauvegardées.",
                 ["données", "sauvegarde", "restaurer", "export", "import", "espace disque", "effacer", "conservation", "backup", "data"]),
+            Item("privacy.sync", "Mes données", "Pley Sync", "Vos notes, extraits, liens, mots et routines sur tous vos PC, par un dossier que vous synchronisez déjà (OneDrive, Dropbox, NAS…), chiffrés sur ce PC. Sans compte. Désactivé par défaut.",
+                ["sync", "synchronisation", "synchroniser", "autres pc", "onedrive", "dropbox", "nas", "syncthing", "plusieurs pc", "chiffrement"]),
             Item("privacy.deleteTakes", "What it keeps", "Supprimer toutes les dictées", "Votre dictionnaire et vos extraits sont conservés.", ["delete", "wipe", "history", "erase", "data"]),
             Item("privacy.whereHistory", "Where things live", "Historique", DisplayPath(OpenClickyPaths.DictationDatabaseFile),
                 ["sqlite", "database", "file", "folder", "takes"]),
