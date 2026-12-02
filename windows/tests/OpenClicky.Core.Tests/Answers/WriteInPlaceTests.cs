@@ -1,5 +1,5 @@
-// Port of macos/OpenClicky/OpenClickyTests/WriteInPlaceTests.swift (+ the Farewell test from
-// HUDPlacementTests and a test of the ported replace flow over a fake host).
+// Port of macos/OpenClicky/OpenClickyTests/WriteInPlaceTests.swift (+ a test of the ported
+// replace flow over a fake host).
 // theQuestionCarriesTheExactWords (CompanionManager.askUserPrompt) is in AskLaneTests.cs (AskLanePrompts.AskUserPrompt).
 
 using OpenClicky.Core.Answers;
@@ -281,18 +281,6 @@ public class WriteInPlaceTests
         var host = new FakeHost { Snapshot = terminal, CopiedSelection = "^C" };
         Assert.Null(await WritingTarget.CaptureFromFrontAppAsync(host, delay: _ => Task.CompletedTask));
         Assert.DoesNotContain("copy selection", host.Steps);
-    }
-
-    // From HUDPlacementTests.swift: everyGoodbyeSaysHowToComeBackOrIsShort (Windows wording).
-    [Fact]
-    public void EveryGoodbyeSaysHowToComeBackOrIsShort()
-    {
-        foreach (var farewell in Farewell.All)
-        {
-            Assert.True(farewell.Text.Contains("openclicky") || farewell.Text.Contains("windows key"), farewell.Text);
-            Assert.True(farewell.Text.Length <= 90, farewell.Text);
-        }
-        Assert.Contains(Farewell.Random(), Farewell.All);
     }
 }
 

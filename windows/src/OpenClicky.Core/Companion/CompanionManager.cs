@@ -245,7 +245,7 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
             IslandSettingsDestination.Account => DictationSettingsPage.Account,
             _ => DictationSettingsPage.General,
         });
-        Island.QuitRequested += QuitWithFarewell;
+        Island.QuitRequested += Quit;
         Island.TogglePointerRequested += () => SetClickyCursorEnabled(!IsClickyCursorEnabled);
         Island.MarkAreaRequested += () => ScreenMarker.Shared.Begin();
         ScreenMarker.Shared.Marked += _ => services.MainThread.Post(() =>

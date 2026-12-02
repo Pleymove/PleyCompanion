@@ -3,7 +3,7 @@
 // settings, the welcome tour, and quit. Each item is raised as an event the
 // composition root wires (Wired in AppComposition.WireTray: CompanionManager.setAgentModeEnabled,
 // showDictationWindow(section: .words), notchHUDManager.openPanel, showSettings, firstRunTour.replay,
-// quitWithFarewell). The icon is Assets\OpenClicky.ico when the app ships one, else the mark drawn here.
+// CompanionManager.Quit). The icon is Assets\OpenClicky.ico when the app ships one, else the mark drawn here.
 
 using System.IO;
 using System.Drawing;
