@@ -584,6 +584,13 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         BuddyDictationManager.Dispose();
         SkillLibraryStore.Dispose();
         AppConnectPromptController.Dispose();
+        UpdateHandsFreeIdleWatch(false);
+        if (conversationStore is { } conversations)
+        {
+            conversations.Changed -= ScheduleConversationSave;
+            // The last exchanges are written before the app quits (a save may still be waiting its second).
+            try { conversations.Save(); } catch (Exception error) { AppLog.Write($"conversations: final save failed ({error.GetType().Name})"); }
+        }
     }
 
     private static double MonotonicSeconds() => Environment.TickCount64 / 1000.0;
