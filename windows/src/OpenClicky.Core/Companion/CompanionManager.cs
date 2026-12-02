@@ -543,7 +543,7 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         // Keep the Realtime voice session warm so talking is instant.
         if (AllPermissionsGranted) WarmUpRealtimeVoice();
         // A brand-new profile meets the welcome tour once, a moment after the island is up (0.14).
-        if (FirstRunTourController.ShouldStartOnLaunch(preferences.WasNew, FirstRunTour.IsFinished,
+        if (FirstRunTourController.ShouldStartOnLaunch(OpenClickyConfiguration.StartedWithNewProfile, FirstRunTour.IsFinished,
                 isAutomatedRun: Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true"))
         {
             _ = StartWelcomeTourSoonAsync();

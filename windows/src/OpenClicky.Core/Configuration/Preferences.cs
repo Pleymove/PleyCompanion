@@ -22,10 +22,6 @@ public sealed class Preferences
 
     public string FilePath { get; }
 
-    /// <summary>True when the file did not exist when this store was opened: a brand-new profile (the welcome tour
-    /// starts on its own only then). False for an in-memory store and for any existing profile.</summary>
-    public bool WasNew { get; private set; }
-
     /// <summary>Raised after a key was set or removed, with the key; on the thread that changed it.</summary>
     public event Action<string>? Changed;
 
@@ -40,12 +36,7 @@ public sealed class Preferences
 
     private void Load()
     {
-        if (string.IsNullOrEmpty(FilePath)) return;
-        if (!File.Exists(FilePath))
-        {
-            WasNew = true;
-            return;
-        }
+        if (string.IsNullOrEmpty(FilePath) || !File.Exists(FilePath)) return;
         try
         {
             if (JsonNode.Parse(File.ReadAllText(FilePath)) is not JsonObject root) return;

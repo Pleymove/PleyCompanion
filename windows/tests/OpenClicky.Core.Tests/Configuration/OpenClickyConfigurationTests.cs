@@ -33,7 +33,10 @@ public sealed class OpenClickyConfigurationTests : IDisposable
     [Fact]
     public void ANewWindowsProfileStartsInFrenchWithLocalVoice()
     {
-        OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory);
+        // Seen as new although the call writes preferences.json itself (Revue Codex, PR #66): the welcome tour
+        // must still start on this profile, and only on it.
+        Assert.True(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
+        Assert.False(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
 
         var shell = JsonObjectAt(Path.Combine(temporaryDirectory, "shell.json"));
         var preferences = new Preferences(Path.Combine(temporaryDirectory, "preferences.json"));
@@ -62,7 +65,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(model)!);
         File.WriteAllText(model, "downloaded model");
 
-        OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory);
+        Assert.False(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
 
         Assert.Equal(existingShell, File.ReadAllText(shellFile));
         Assert.Equal(existingPreferences, File.ReadAllText(preferencesFile));
