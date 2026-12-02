@@ -54,19 +54,19 @@ public static class SpeechVoiceChoices
 
     public static string Title(this SpeechVoiceChoice choice) => choice switch
     {
-        SpeechVoiceChoice.Automatic => "Automatic",
-        SpeechVoiceChoice.Account => "Free voice (ElevenLabs)",
+        SpeechVoiceChoice.Automatic => "Automatique",
+        SpeechVoiceChoice.Account => "Voix gratuite (ElevenLabs)",
         SpeechVoiceChoice.OpenAI => "OpenAI",
-        SpeechVoiceChoice.ElevenLabs => "ElevenLabs (your key)",
+        SpeechVoiceChoice.ElevenLabs => "ElevenLabs (votre clé)",
         SpeechVoiceChoice.Google => "Google Cloud",
         SpeechVoiceChoice.Gemini => "Google Gemini",
         SpeechVoiceChoice.Polly => "Amazon Polly",
         SpeechVoiceChoice.Sarvam => "Sarvam",
-        SpeechVoiceChoice.Kokoro => "Kokoro (on this PC)",
+        SpeechVoiceChoice.Kokoro => "Kokoro (sur ce PC)",
         SpeechVoiceChoice.Piper => "Piper · Siwis",
         SpeechVoiceChoice.Pocket => "Pocket TTS · Estelle",
         _ when VoiceModelCatalog.FindVoice(choice) is { } local => local.Info.Name,
-        _ => "This PC",
+        _ => "Voix de Windows",
     };
 
     /// <summary>

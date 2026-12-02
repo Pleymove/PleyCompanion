@@ -197,7 +197,7 @@ public static class VoiceModelCatalog
 
     // MARK: More Piper voices (0.14). sherpa-onnx's tts-models release.
 
-    public static readonly LocalTtsModel PiperTom = PiperVoice("piper-tom", "Tom", "VITS · voix Tom · 22,05 kHz", 3, 5,
+    public static readonly LocalTtsModel PiperTom = PiperVoice("piper-tom", "Tom", "VITS · voix Tom · 44,1 kHz", 3, 5,
         "fr_FR-tom-medium", "3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c", 67_202_955, "67 Mo",
         SpeechVoiceChoice.PiperTom);
 
