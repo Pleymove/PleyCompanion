@@ -18,6 +18,22 @@ public sealed record QuicklinkEditResult(Quicklink? Link, IReadOnlyDictionary<Qu
     public bool Succeeded => Link is not null;
 }
 
+/// <summary>What an import did. Existing links are never changed by an import.</summary>
+public sealed record QuicklinkImportReport(int Added, int Duplicates, IReadOnlyList<string> Rejected, string? SaveError)
+{
+    /// <summary>One French sentence for the window's status line.</summary>
+    public string Summary
+    {
+        get
+        {
+            var parts = new List<string> { Added == 0 ? "Aucun lien ajouté" : Added == 1 ? "1 lien ajouté" : $"{Added} liens ajoutés" };
+            if (Duplicates > 0) parts.Add(Duplicates == 1 ? "1 déjà présent" : $"{Duplicates} déjà présents");
+            if (Rejected.Count > 0) parts.Add(Rejected.Count == 1 ? "1 lien ignoré" : $"{Rejected.Count} liens ignorés");
+            return string.Join(", ", parts) + "." + (SaveError is null ? "" : " " + SaveError);
+        }
+    }
+}
+
 /// <summary>Thread-safe. <see cref="Changed"/> is raised on the thread that made the change, outside the lock.</summary>
 public sealed class QuicklinkStore
 {
@@ -126,6 +142,57 @@ public sealed class QuicklinkStore
         }
         Changed?.Invoke();
         return new(link, NoErrors, saveError);
+    }
+
+    /// <summary>
+    /// Adds imported links in one save, never changing an existing one: a link whose address is already saved
+    /// (ignoring case) is a duplicate, as in Raycast; an invalid one is skipped with its reason.
+    /// </summary>
+    public QuicklinkImportReport Import(IEnumerable<QuicklinkDraft> drafts)
+    {
+        int added = 0, duplicates = 0;
+        var rejected = new List<string>();
+        string? saveError = null;
+        lock (gate)
+        {
+            if (!CanSave) return new QuicklinkImportReport(0, 0, [LoadProblem ?? "Les liens rapides ne peuvent pas être modifiés."], null);
+            var at = now();
+            foreach (var draft in drafts)
+            {
+                var checkedDraft = draft.Validate();
+                var label = string.IsNullOrWhiteSpace(draft.Name) ? draft.Url : draft.Name.Trim();
+                if (!checkedDraft.IsValid)
+                {
+                    rejected.Add($"{label} : {checkedDraft.Errors.Values.First()}");
+                    continue;
+                }
+                if (links.Any(link => string.Equals(link.Url, checkedDraft.Url, StringComparison.OrdinalIgnoreCase)))
+                {
+                    duplicates++;
+                    continue;
+                }
+                if (links.Count >= MaxLinks)
+                {
+                    rejected.Add($"{label} : {MaxLinks} liens rapides au maximum.");
+                    continue;
+                }
+                links.Add(new Quicklink
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    Name = checkedDraft.Name,
+                    Url = checkedDraft.Url!,
+                    Icon = checkedDraft.Icon,
+                    Keywords = checkedDraft.Keywords,
+                    Favorite = checkedDraft.Favorite,
+                    CreatedAt = at,
+                    UpdatedAt = at,
+                });
+                added++;
+            }
+            if (added > 0) saveError = SaveLocked();
+        }
+        if (added > 0) Changed?.Invoke();
+        return new QuicklinkImportReport(added, duplicates, rejected, saveError);
     }
 
     /// <summary>Removes one link; false when it was not there.</summary>
