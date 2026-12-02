@@ -3,7 +3,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
     <Company>Pleymove</Company>
     <Product>PleyCompanion</Product>
   </PropertyGroup>

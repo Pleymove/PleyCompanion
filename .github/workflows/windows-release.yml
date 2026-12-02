@@ -196,7 +196,7 @@ jobs:
           git worktree add --detach $baseline $env:PLEY_BASELINE_COMMIT
           & (Join-Path $baseline 'windows/installer/build-release.ps1')
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $baseline 'windows/Releases/win-x64/PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.12.10.0' -ExpectedVersion '0.13.0.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.12.10.0' -ExpectedVersion '0.14.0.0' -Installer 'Releases/win-x64/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Installation and upgrade' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
@@ -204,7 +204,7 @@ jobs:
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 3
         run: |
-          # The 0.13.0 the upgrade step installed, asked to use a local feed: a public build must ignore it
+          # The 0.14.0 the upgrade step installed, asked to use a local feed: a public build must ignore it
           # and query Pleymove/PleyCompanion's GitHub releases (up to date while nothing is published).
           $report = Join-Path $env:RUNNER_TEMP 'public-feed-check.txt'
           $env:PLEY_UPDATE_FEED = 'http://127.0.0.1:9/'
@@ -1108,7 +1108,7 @@ jobs:
           $actual = (Get-FileHash (Join-Path $download 'PleyCompanion-Setup.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
           if (!$expected -or $actual -ne $expected.ToLowerInvariant()) { throw 'The 0.13.0-beta.8 installer does not match its SHA256SUMS.txt.' }
           ./scripts/test-upgrade.ps1 -BaselineInstaller (Join-Path $download 'PleyCompanion-Setup.exe') `
-              -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.13.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
+              -ExpectedBaselineVersion '0.13.0.0' -ExpectedVersion '0.14.0.0' -SameFileVersion -Installer 'this-build/PleyCompanion-Setup.exe' | Tee-Object -Variable outcomes
           '### Upgrade from the published 0.13.0-beta.8' >> $env:GITHUB_STEP_SUMMARY
           $outcomes | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
 
@@ -1134,24 +1134,24 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.13.0.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0-beta.1.md `
               -PublishDirectory "$temp/pley-a-publish" -ReleaseDirectory "$temp/pley-a-release"
           # A version above this one, packed with this one as its delta base.
-          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.13.1' -ReleaseNotes scripts/update-test-notes.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.14.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-a-release" -PublishDirectory "$temp/pley-b-publish" -ReleaseDirectory "$temp/pley-b-release"
           Get-ChildItem "$temp/pley-b-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
 
       - name: Update from inside the installed app
         run: >
           ./scripts/test-update.ps1 -Installer "$env:RUNNER_TEMP/pley-a-release/PleyCompanion-Setup.exe"
-          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.13.0.0' -TargetVersion '0.13.1.0'
+          -FeedDirectory "$env:RUNNER_TEMP/pley-b-release" -ExpectedVersion '0.14.0.0' -TargetVersion '0.14.1.0'
           -OutputDirectory "$env:RUNNER_TEMP/update-test"
 
       - name: Summarize the update test
         if: ${{ !cancelled() }}
         run: |
           $summary = Join-Path $env:RUNNER_TEMP 'update-test/summary.txt'
-          '### In-app update (0.13.0 → 0.13.1, test build)' >> $env:GITHUB_STEP_SUMMARY
+          '### In-app update (0.14.0 → 0.14.1, test build)' >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
           else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
 
@@ -1187,25 +1187,25 @@ jobs:
         run: |
           $temp = $env:RUNNER_TEMP
           # Update test builds (-UpdateTestFeed): only they read PLEY_UPDATE_FEED. Never published.
-          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.13.0.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -ReleaseNotes release-notes/0.14.0-beta.1.md `
               -PublishDirectory "$temp/pley-stable-publish" -ReleaseDirectory "$temp/pley-stable-release"
-          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.13.1-beta.1' -ReleaseNotes scripts/update-test-notes.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.14.1-beta.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-stable-release" -PublishDirectory "$temp/pley-beta-publish" -ReleaseDirectory "$temp/pley-beta-release"
-          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.13.1' -ReleaseNotes scripts/update-test-notes.md `
+          ./installer/build-release.ps1 -UpdateTestFeed -Version '0.14.1' -ReleaseNotes scripts/update-test-notes.md `
               -PreviousReleaseDirectory "$temp/pley-stable-release" -PublishDirectory "$temp/pley-next-publish" -ReleaseDirectory "$temp/pley-next-release"
 
       - name: Stable and Beta channels from inside the installed app
         run: >
           ./scripts/test-update-channels.ps1 -Installer "$env:RUNNER_TEMP/pley-stable-release/PleyCompanion-Setup.exe"
           -StableDirectory "$env:RUNNER_TEMP/pley-stable-release" -BetaDirectory "$env:RUNNER_TEMP/pley-beta-release"
-          -NextStableDirectory "$env:RUNNER_TEMP/pley-next-release" -StableVersion '0.13.0' -BetaVersion '0.13.1-beta.1'
-          -NextStableVersion '0.13.1' -OutputDirectory "$env:RUNNER_TEMP/update-channels"
+          -NextStableDirectory "$env:RUNNER_TEMP/pley-next-release" -StableVersion '0.14.0' -BetaVersion '0.14.1-beta.1'
+          -NextStableVersion '0.14.1' -OutputDirectory "$env:RUNNER_TEMP/update-channels"
 
       - name: Summarize the channel test
         if: ${{ !cancelled() }}
         run: |
           $summary = Join-Path $env:RUNNER_TEMP 'update-channels/summary.txt'
-          '### Update channels (0.13.0 stable, 0.13.1-beta.1, 0.13.1)' >> $env:GITHUB_STEP_SUMMARY
+          '### Update channels (0.14.0 stable, 0.14.1-beta.1, 0.14.1)' >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path $summary) { Get-Content $summary | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY }
           else { '- No summary: the test stopped before it started.' >> $env:GITHUB_STEP_SUMMARY }
 

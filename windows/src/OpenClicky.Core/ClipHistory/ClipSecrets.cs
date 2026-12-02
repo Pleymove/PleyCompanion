@@ -15,9 +15,16 @@ namespace OpenClicky.Core.ClipHistory;
 
 public static class ClipSecrets
 {
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(100);
+    /// <summary>
+    /// How long one search may run. The patterns are linear, so this only guards against the unforeseen; it was 100 ms,
+    /// which a loaded PC can spend just compiling the search on its first use (0.14): a copy was then wrongly taken for
+    /// a secret. Whatever the limit, a search that runs out of time still counts as a secret (fail closed).
+    /// </summary>
+    public static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
-    private static readonly Regex Tokens = new(
+    private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.Compiled;
+
+    private const string TokensPattern =
         @"(?<![A-Za-z0-9_\-])(?:" +
         @"gh[pousr]_[A-Za-z0-9]{36,}" +                       // GitHub
         @"|github_pat_[A-Za-z0-9_]{40,}" +
@@ -29,20 +36,28 @@ public static class ClipSecrets
         @"|(?:sk|rk)_live_[0-9A-Za-z]{20,}" +                   // Stripe
         @"|glpat-[A-Za-z0-9_\-]{20,}" +                         // GitLab
         @"|eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}" + // JWT
-        @")(?![A-Za-z0-9_\-])",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout);
+        @")(?![A-Za-z0-9_\-])";
 
-    private static readonly Regex PrivateKey = new(
-        @"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----",
-        RegexOptions.CultureInvariant | RegexOptions.Compiled, MatchTimeout);
+    private const string PrivateKeyPattern = @"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----";
+
+    private static readonly Regex Tokens = new(TokensPattern, Options, MatchTimeout);
+
+    private static readonly Regex PrivateKey = new(PrivateKeyPattern, Options, MatchTimeout);
 
     /// <summary>True when the text holds a private key or a known token anywhere. A search that runs too long counts as a secret.</summary>
-    public static bool LooksLikeSecret(string text)
+    public static bool LooksLikeSecret(string text) => LooksLikeSecret(text, PrivateKey, Tokens);
+
+    /// <summary>The same search with its own time limit (tests: the shapes without the clock, and the fail-closed path).</summary>
+    internal static bool LooksLikeSecret(string text, TimeSpan matchTimeout) =>
+        LooksLikeSecret(text, new Regex(PrivateKeyPattern, RegexOptions.CultureInvariant, matchTimeout),
+            new Regex(TokensPattern, RegexOptions.CultureInvariant, matchTimeout));
+
+    private static bool LooksLikeSecret(string text, Regex privateKey, Regex tokens)
     {
         if (string.IsNullOrEmpty(text)) return false;
         try
         {
-            return PrivateKey.IsMatch(text) || Tokens.IsMatch(text);
+            return privateKey.IsMatch(text) || tokens.IsMatch(text);
         }
         catch (RegexMatchTimeoutException)
         {
