@@ -310,9 +310,12 @@ public static class BackupReader
     /// <summary>Checks a backup held in <paramref name="stream"/> (kept open by the contents, disposed with them).</summary>
     public static (BackupContents? Contents, string? Problem) Open(Stream stream, CancellationToken cancellationToken = default)
     {
+        // The central directory is sized before ZipArchive reads it: a forged one could claim millions of entries.
+        if (stream.CanSeek && CentralDirectoryProblem(stream) is { } tooBig) return (null, tooBig);
         ZipArchive archive;
         try
         {
+            stream.Position = 0;
             archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true, Encoding.UTF8);
         }
         catch (Exception error) when (error is InvalidDataException or IOException or ArgumentException)
@@ -403,6 +406,54 @@ public static class BackupReader
             if (!CopyChecked(source, Stream.Null, listed)) return $"Un fichier de cette sauvegarde est abîmé ({Shorten(path)}).";
         }
         return null;
+    }
+
+    /// <summary>The largest central directory read (20 000 entries of long names fit in a few megabytes).</summary>
+    public const long MaxCentralDirectoryBytes = 32L * 1024 * 1024;
+
+    /// <summary>Reads the end of central directory record (and its ZIP64 form) to refuse an archive announcing too many
+    /// entries or too big a directory before it is parsed. Null when it looks sane or isn't a ZIP (ZipArchive then says so).</summary>
+    internal static string? CentralDirectoryProblem(Stream stream)
+    {
+        try
+        {
+            var length = stream.Length;
+            if (length < 22) return null;
+            var tailLength = (int)Math.Min(length, 22 + 65535 + 20);
+            var tail = new byte[tailLength];
+            stream.Position = length - tailLength;
+            stream.ReadExactly(tail);
+            for (var i = tailLength - 22; i >= 0; i--)
+            {
+                if (BitConverter.ToUInt32(tail, i) != 0x06054b50) continue;
+                long entries = BitConverter.ToUInt16(tail, i + 10);
+                long directorySize = BitConverter.ToUInt32(tail, i + 12);
+                // ZIP64: the locator just before points at the ZIP64 record, which holds the real counts.
+                if ((entries == 0xFFFF || directorySize == 0xFFFFFFFF) && i >= 20 && BitConverter.ToUInt32(tail, i - 20) == 0x07064b50)
+                {
+                    var recordOffset = (long)BitConverter.ToUInt64(tail, i - 20 + 8);
+                    if (recordOffset < 0 || recordOffset > length - 56) return "Cette sauvegarde est abîmée : elle n’a pas pu être lue entièrement.";
+                    var record = new byte[56];
+                    stream.Position = recordOffset;
+                    stream.ReadExactly(record);
+                    if (BitConverter.ToUInt32(record, 0) != 0x06064b50) return "Cette sauvegarde est abîmée : elle n’a pas pu être lue entièrement.";
+                    entries = (long)Math.Min(BitConverter.ToUInt64(record, 32), long.MaxValue);
+                    directorySize = (long)Math.Min(BitConverter.ToUInt64(record, 40), long.MaxValue);
+                }
+                if (entries > BackupFormat.MaxEntries + 1) return "Cette sauvegarde contient trop de fichiers.";
+                if (directorySize > MaxCentralDirectoryBytes) return "Cette sauvegarde contient trop de fichiers.";
+                return null;
+            }
+            return null;
+        }
+        catch (Exception error) when (error is IOException or EndOfStreamException or ArgumentException)
+        {
+            return null;
+        }
+        finally
+        {
+            stream.Position = 0;
+        }
     }
 
     /// <summary>Copies at most the announced size and checks the SHA-256.</summary>

@@ -461,6 +461,22 @@ public sealed class DataLibraryTests : IDisposable
     }
 
     [Fact]
+    public void AForgedDirectoryClaimingMillionsOfEntriesIsRefusedBeforeItIsRead()
+    {
+        var path = Path.Combine(target.Root, "forged" + BackupFormat.Extension);
+        WriteBackup(path, ("notes", "notes/notes.json", "{\"format\":\"pleycompanion-notes\",\"version\":1,\"notes\":[]}"));
+        var bytes = File.ReadAllBytes(path);
+        var end = bytes.Length - 22;
+        Assert.Equal(0x06054b50u, BitConverter.ToUInt32(bytes, end));
+        BitConverter.GetBytes((ushort)60000).CopyTo(bytes, end + 8);
+        BitConverter.GetBytes((ushort)60000).CopyTo(bytes, end + 10);
+        File.WriteAllBytes(path, bytes);
+        var (plan, problem) = target.Library.Open(path);
+        Assert.Null(plan);
+        Assert.Contains("trop de fichiers", problem);
+    }
+
+    [Fact]
     public void BadItemsAreRejectedOneByOne()
     {
         var links = new JsonObject
@@ -795,5 +811,39 @@ public sealed class SecretFilterTests
         Assert.False(SecretFilter.ContainsSecret(JsonNode.Parse("{\"provider\":{\"apiKey\":\"\"}}")));
         Assert.True(SecretFilter.ContainsSecret(JsonNode.Parse("[\"x\",\"sk-ant-0123456789abcdefghij\"]")));
         Assert.False(SecretFilter.ContainsSecret(JsonNode.Parse("{\"maxTokens\":4000}")));
+    }
+}
+
+public sealed class DataLibraryLauncherTests
+{
+    private readonly List<DataLibrarySection> opened = [];
+    private DataLibraryLauncherProvider Provider() => new(opened.Add);
+
+    [Theory]
+    [InlineData("données", "data:overview")]
+    [InlineData("donnees", "data:overview")]
+    [InlineData("espace disque", "data:overview")]
+    [InlineData("sauvegarde", "data:backup")]
+    [InlineData("backup", "data:backup")]
+    [InlineData("restaurer", "data:restore")]
+    [InlineData("import", "data:restore")]
+    public void FindsItsCommandsByTheirWords(string text, string expected) =>
+        Assert.Equal(expected, Provider().Search(new OpenClicky.Core.Launcher.LauncherQuery(text)).OrderByDescending(item => item.Score).First().Id);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("do")]
+    [InlineData("chrome")]
+    [InlineData("calculatrice")]
+    public void StaysQuietOtherwise(string text) => Assert.Empty(Provider().Search(new OpenClicky.Core.Launcher.LauncherQuery(text)));
+
+    [Fact]
+    public void OpensTheRightSection()
+    {
+        var provider = Provider();
+        var restore = provider.Find("data:restore")!;
+        restore.Primary.Run(new OpenClicky.Core.Launcher.LauncherInvocation(0, new OpenClicky.Core.Launcher.LauncherQuery("restaurer")));
+        Assert.Equal([DataLibrarySection.Restore], opened);
+        Assert.Null(provider.Find("data:unknown"));
     }
 }
