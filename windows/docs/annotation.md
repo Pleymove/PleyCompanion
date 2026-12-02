@@ -74,6 +74,18 @@ les tracés suivent l’élément ; s’il disparaît, ils se masquent, et ils r
   (`BlindInputWatch`, crochets actifs seulement dans ce cas, aucun contenu lu). Une cellule d’une grille virtualisée
   (Excel, longue page web) qui sort de la vue masque ses tracés au lieu de les retirer. Étude :
   [suivi-de-secours.md](../../docs/etudes/suivi-de-secours.md).
+- **Empreinte du contenu** (option B, réglage « Relire la zone après un défilement », désactivé par défaut) : à
+  l’attache, la petite zone autour d’une ancre aveugle (l’ancre et 24 pixels autour, au moins 64 pixels de côté) est
+  copiée une fois et réduite aussitôt en empreinte (`ContentFingerprint` : luminance moyenne et sens de 512 écarts entre
+  cases voisines sur une grille de 17 × 17). Après une série d’entrées dans la fenêtre, les tracés sont masqués, puis la
+  zone est relue une seule fois, 150 ms après la dernière entrée (`BlindContentCheck`, au plus une relecture toutes les
+  500 ms) : les tracés reviennent si l’empreinte est la même, et restent masqués sinon, jusqu’à une nouvelle entrée qui
+  retrouverait le contenu du départ. Aucune relecture sans entrée, aucune image gardée (les pixels sont effacés dès
+  l’empreinte calculée), rien d’écrit ni d’envoyé. Pas de relecture d’une fenêtre exclue, privée ou en pause (règles de
+  la capture), ni d’une zone que touche une autre fenêtre (`ZoneSample.IsClear`) ou un champ de mot de passe (celui qui a le focus ou
+  un champ de la fenêtre, quel que soit le réglage de masquage) : les tracés restent alors masqués. Aucune empreinte de
+  départ pendant une pause.
+  Une zone presque unie n’a pas d’empreinte fiable et garde le comportement de l’option A.
 
 Limites connues : un élément qui change d’écran est masqué au lieu d’être suivi ; dans Excel, la précision dépend de ce
 que la feuille expose (cellule ou grille entière), à vérifier sur un vrai classeur.
