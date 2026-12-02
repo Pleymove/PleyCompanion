@@ -298,11 +298,19 @@ internal sealed partial class SettingsRowFactory
         var body = new StackPanel();
         body.Children.Add(header);
 
-        // Facts: languages and size, then the two bars.
+        // Facts: languages, size and licence (with its restriction, if any), then the two bars.
         var facts = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         facts.Children.Add(Fact("\uE774", Ui.Highlighted(model.Languages, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary)));
         facts.Children.Add(Fact("\uEDA2", Ui.Text(model.Size, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
+        if (VoiceModelPresentation.LicenseFact(model) is { } license)
+            facts.Children.Add(Fact("\uE8A5", Ui.Text(license, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
         body.Children.Add(facts);
+        if (VoiceModelPresentation.LicenseNote(model) is { } licenseNote)
+        {
+            var restriction = Ui.Text(licenseNote, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
+            restriction.Margin = new Thickness(0, 4, 0, 0);
+            body.Children.Add(restriction);
+        }
         if (model.Quality > 0 || model.Speed > 0)
         {
             var scores = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };

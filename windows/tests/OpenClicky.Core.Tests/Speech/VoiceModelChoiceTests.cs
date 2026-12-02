@@ -237,4 +237,62 @@ public class VoiceModelChoiceTests
     public void AMismatchedLanguageNamesTheLanguagesTheModelHears() =>
         Assert.Equal("Ce modèle n’entend pas la langue choisie pour l’assistant ou la dictée. Langues prises en charge : anglais.",
             VoiceModelPresentation.LanguageMismatch(VoiceModelCatalog.ParakeetV2English.Info));
+
+    // MARK: Licences, shown on each card before the public stable release.
+
+    private static IEnumerable<VoiceModelInfo> EveryModel =>
+        VoiceModelCatalog.Recognition.Select(model => model.Info)
+            .Append(VoiceModelCatalog.Moonshine)
+            .Concat(VoiceModelCatalog.Synthesis.Select(model => model.Info));
+
+    [Fact]
+    public void EveryModelAndVoiceShowsItsLicence()
+    {
+        foreach (var model in EveryModel)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(model.License?.Name), model.Id);
+            Assert.Equal($"Licence {model.License!.Name}", VoiceModelPresentation.LicenseFact(model));
+        }
+    }
+
+    [Fact]
+    public void TheRecommendedSetupAllowsAnyUse()
+    {
+        foreach (var model in EveryModel.Where(model => model.IsRecommended))
+        {
+            Assert.Equal(ModelCommercialUse.Allowed, model.License!.CommercialUse);
+            Assert.Null(VoiceModelPresentation.LicenseNote(model));
+        }
+        Assert.Equal(ModelCommercialUse.Allowed, VoiceModelCatalog.ParakeetV3.Info.License!.CommercialUse);
+    }
+
+    [Theory]
+    [InlineData("piper-siwis", "CC BY 4.0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-tom", "AGPL v3", ModelCommercialUse.Allowed)]
+    [InlineData("piper-gilles", "CC0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-miro", "CC BY-NC-SA 4.0", ModelCommercialUse.NonCommercial)]
+    [InlineData("piper-upmc", "CC BY-SA 4.0 (enregistrements)", ModelCommercialUse.Unclear)]
+    [InlineData("piper-lessac", "Blizzard 2013 (recherche)", ModelCommercialUse.NonCommercial)]
+    [InlineData("kokoro", "Apache 2.0", ModelCommercialUse.Allowed)]
+    [InlineData("pocket-estelle", "CC BY 4.0 · voix CC0", ModelCommercialUse.Allowed)]
+    public void EachVoiceCarriesTheLicenceOfItsModelCard(string id, string name, ModelCommercialUse use)
+    {
+        var license = VoiceModelCatalog.Synthesis.Single(model => model.Info.Id == id).Info.License!;
+        Assert.Equal(name, license.Name);
+        Assert.Equal(use, license.CommercialUse);
+    }
+
+    [Fact]
+    public void ARestrictedLicenceSaysWhyUnderTheFacts()
+    {
+        Assert.Equal("Usage non commercial uniquement.", VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperMiro.Info));
+        Assert.Equal("Usage non commercial uniquement : enregistrements réservés à la recherche.",
+            VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperLessac.Info));
+        Assert.Equal("Usage commercial à vérifier : voix affinée à partir de la voix anglaise Lessac, dont les enregistrements sont réservés à la recherche.",
+            VoiceModelPresentation.LicenseNote(VoiceModelCatalog.Piper.Info));
+        Assert.Null(VoiceModelPresentation.LicenseNote(VoiceModelCatalog.PiperTom.Info));
+        Assert.Null(VoiceModelPresentation.LicenseNote(VoiceModelCatalog.WhisperTurbo.Info));
+        Assert.Null(VoiceModelPresentation.LicenseFact(new VoiceModelInfo("x", "X", "", "", "")));
+        Assert.Null(VoiceModelPresentation.LicenseNote(new VoiceModelInfo("x", "X", "", "", "")));
+    }
 }
