@@ -61,6 +61,44 @@ public sealed class RoutineStoreTests
     }
 
     [Fact]
+    public void DeferredLoadReadsNothingUntilLoadThenAnnouncesTheRoutines()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("routines.json");
+        new RoutineStore(path).Save(FakeActions.Routine("Travail", FakeActions.Step("routine.wait", args: ("seconds", "1"))));
+
+        var store = new RoutineStore(path, loadNow: false);
+        Assert.False(store.IsLoaded);
+        Assert.Empty(store.All);
+        var changes = 0;
+        store.Changed += () => changes++;
+        store.Load();
+        Assert.True(store.IsLoaded);
+        Assert.Equal("Travail", store.All.Single().Name);
+        Assert.Equal(1, changes);
+        store.Load();
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void AChangeBeforeTheDeferredLoadKeepsTheSavedRoutines()
+    {
+        using var folder = new TempFolder();
+        var path = folder.File("routines.json");
+        var first = new RoutineStore(path).Save(FakeActions.Routine("Travail", FakeActions.Step("routine.wait", args: ("seconds", "1")))).Routine!;
+
+        var store = new RoutineStore(path, loadNow: false);
+        Assert.True(store.Save(FakeActions.Routine("Création", FakeActions.Step("routine.wait", args: ("seconds", "2")))).Succeeded);
+        Assert.True(store.IsLoaded);
+        store.Load();
+        Assert.Equal(["Travail", "Création"], new RoutineStore(path).All.Select(r => r.Name));
+
+        var other = new RoutineStore(path, loadNow: false);
+        Assert.Equal(" (copie)", other.Duplicate(first.Id).Routine!.Name[^8..]);
+        Assert.Equal(3, new RoutineStore(path).All.Count);
+    }
+
+    [Fact]
     public void FileUsesTheVersionedCamelCaseFormat()
     {
         using var folder = new TempFolder();

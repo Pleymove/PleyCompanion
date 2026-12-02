@@ -123,7 +123,9 @@ internal sealed class RoutinesWindow : Window
         {
             if (editingId is null) return;
             var copy = store.Duplicate(editingId);
-            status.Text = copy.Succeeded ? $"Routine dupliquée : « {copy.Routine!.Name} »." : copy.SaveError ?? string.Join(" ", copy.Errors);
+            status.Text = !copy.Succeeded ? copy.SaveError ?? string.Join(" ", copy.Errors)
+                : copy.SaveError is { } notWritten ? $"Routine dupliquée : « {copy.Routine!.Name} », mais pas enregistrée sur le disque. {notWritten}"
+                : $"Routine dupliquée : « {copy.Routine!.Name} ».";
             if (copy.Routine is { } created) { RefreshList(created.Id); Load(created.Id); }
         };
         deleteButton = RoutineUi.AccentButton("", "Supprimer", accent: false);
@@ -240,11 +242,20 @@ internal sealed class RoutinesWindow : Window
             problems.Text = result.SaveError ?? string.Join("\n", result.Errors);
             return null;
         }
-        problems.Text = "";
         editingId = result.Routine!.Id;
         createdAt = result.Routine.CreatedAt;
         RefreshList(editingId);
-        status.Text = $"Routine « {result.Routine.Name} » enregistrée.";
+        if (result.SaveError is { } notWritten)
+        {
+            // Kept for this session only: say so plainly, it would be lost at the next start.
+            problems.Text = notWritten;
+            status.Text = $"Routine « {result.Routine.Name} » gardée jusqu’à la fermeture, mais pas enregistrée sur le disque.";
+        }
+        else
+        {
+            problems.Text = "";
+            status.Text = $"Routine « {result.Routine.Name} » enregistrée.";
+        }
         PaintDelete();
         return result.Routine;
     }

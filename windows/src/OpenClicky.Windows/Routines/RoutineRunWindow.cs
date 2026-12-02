@@ -126,8 +126,11 @@ internal sealed class RoutineRunWindow : Window
         running = true;
         try
         {
+            // Created here, so each step is shown on the UI thread; the steps themselves run on a worker thread, so a
+            // slow action (a network folder that does not answer) never freezes the window nor its « Annuler » button.
             var progress = new Progress<RoutineProgress>(Show);
-            Result = await runner.RunAsync(routine, registry, progress, confirm, cancellation.Token);
+            var token = cancellation.Token;
+            Result = await Task.Run(() => runner.RunAsync(routine, registry, progress, confirm, token));
             summary.Text = Result.Message;
             if (!Result.Succeeded) summary.SetResourceReference(TextBlock.ForegroundProperty, "Pley.Accent");
             AppLog.Write($"routine: run ended, {Result.SucceededCount}/{Result.Steps.Count} steps, cancelled {Result.Cancelled}");

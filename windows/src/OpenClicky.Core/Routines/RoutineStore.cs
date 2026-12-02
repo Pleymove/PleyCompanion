@@ -51,16 +51,46 @@ public sealed class RoutineStore
 
     private readonly object gate = new();
     private readonly Func<DateTimeOffset> now;
-    private readonly List<Routine> routines;
+    private List<Routine> routines = [];
 
-    public RoutineStore(string filePath, Func<DateTimeOffset>? now = null)
+    /// <param name="loadNow">
+    /// False at app startup: the store starts empty and <see cref="Load"/> is called on a worker thread, so the file is
+    /// never read on the UI thread. A change made before that reads the file first, so nothing saved is lost.
+    /// </param>
+    public RoutineStore(string filePath, Func<DateTimeOffset>? now = null, bool loadNow = true)
     {
         FilePath = filePath;
         this.now = now ?? (() => DateTimeOffset.Now);
-        routines = Load();
+        if (loadNow) Load();
     }
 
     public string FilePath { get; }
+
+    /// <summary>The file has been read (or found missing, unreadable or too new).</summary>
+    public bool IsLoaded { get; private set; }
+
+    /// <summary>
+    /// Reads the file once; later calls do nothing. Raises <see cref="Changed"/> when routines were read, so the
+    /// launcher and the editor show them.
+    /// </summary>
+    public void Load()
+    {
+        bool found;
+        lock (gate)
+        {
+            if (IsLoaded) return;
+            EnsureLoadedLocked();
+            found = routines.Count > 0 || LoadProblem is not null;
+        }
+        if (found) Changed?.Invoke();
+    }
+
+    private void EnsureLoadedLocked()
+    {
+        if (IsLoaded) return;
+        routines = ReadFile();
+        IsLoaded = true;
+    }
 
     /// <summary>Why the saved file was not used as is, in French; null when all went well.</summary>
     public string? LoadProblem { get; private set; }
@@ -99,6 +129,7 @@ public sealed class RoutineStore
         string? saveError;
         lock (gate)
         {
+            EnsureLoadedLocked();
             if (IsReadOnly) return RoutineSaveResult.Refused(ReadOnlyMessage);
             if (RoutineValidator.AliasConflict(cleaned, routines) is { } aliasError) return RoutineSaveResult.Refused(aliasError);
             var at = now();
@@ -130,6 +161,7 @@ public sealed class RoutineStore
     {
         lock (gate)
         {
+            EnsureLoadedLocked();
             if (IsReadOnly) return false;
             if (routines.RemoveAll(r => r.Id == id) == 0) return false;
             SaveLocked();
@@ -141,6 +173,7 @@ public sealed class RoutineStore
     /// <summary>A copy under a new id, named « … (copie) », without the alias (aliases are unique).</summary>
     public RoutineSaveResult Duplicate(string id)
     {
+        lock (gate) EnsureLoadedLocked();
         var original = Find(id);
         if (original is null) return RoutineSaveResult.Refused("Cette routine n’existe plus.");
         const string suffix = " (copie)";
@@ -204,7 +237,7 @@ public sealed class RoutineStore
         public string? Label { get; set; }
     }
 
-    private List<Routine> Load()
+    private List<Routine> ReadFile()
     {
         string json;
         try

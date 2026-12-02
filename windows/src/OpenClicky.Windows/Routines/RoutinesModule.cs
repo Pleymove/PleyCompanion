@@ -36,8 +36,15 @@ internal sealed class RoutinesModule
     {
         var host = extensions.Host;
         host.AddBuiltIn(BuiltInExtensions.RoutinesManifest);
-        var module = new RoutinesModule(host, new RoutineStore(filePath ?? RoutineStore.DefaultFilePath), preferences, dispatcher);
+        // Read on a worker thread: never a disk wait at startup. The launcher and the editor refresh on Changed.
+        var store = new RoutineStore(filePath ?? RoutineStore.DefaultFilePath, loadNow: false);
+        var module = new RoutinesModule(host, store, preferences, dispatcher);
         extensions.Launcher.Register(host.Wrap(BuiltInExtensions.Routines, module.Provider));
+        _ = Task.Run(() =>
+        {
+            try { store.Load(); }
+            catch (Exception error) { AppLog.Write($"routines: load failed ({error.GetType().Name})"); }
+        });
         return module;
     }
 
