@@ -17,6 +17,11 @@
 //  frames at 192 DPI, timestamped, with the viewport's place and the mouse's, over a mock desktop
 //  described in demos/scene.json. scripts/cursor-demos.py turns them into MP4, GIF and poster images.
 //
+//  With PLEY_CURSOR_PROBE_MODE=moving-cpu, it only measures the moving CPU (after the welcome, with the same
+//  look) and writes moving-cpu.json. scripts/compare-cursor.ps1 runs it several times, alternating the two
+//  builds, so that the moving budget compares medians of series measured side by side rather than two single
+//  measurements taken minutes apart on a shared runner (0.12.10 alone ranged from 2.98 to 4.09 %).
+//
 
 using System.Collections;
 using System.Diagnostics;
@@ -43,17 +48,19 @@ internal static class CursorProbe
     private const int SampleMilliseconds = 200;
     private const int Flights = 50;
     private const int WarmupFlights = 12;
+    internal const string ModeVariable = "PLEY_CURSOR_PROBE_MODE";
+    internal const string MovingCpuMode = "moving-cpu";
 
     internal static int Run(string folder)
     {
         Directory.CreateDirectory(folder);
         OpenClickyPaths.OverrideRoots(folder, folder);
-        try { return RunIsolated(folder); }
+        try { return RunIsolated(folder, Environment.GetEnvironmentVariable(ModeVariable) == MovingCpuMode); }
         catch (Exception e) { File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString()); return 1; }
         finally { OpenClickyPaths.ResetOverrides(); }
     }
 
-    private static int RunIsolated(string folder)
+    private static int RunIsolated(string folder, bool movingCpuOnly)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         using var screens = new Screens();
@@ -91,6 +98,28 @@ internal static class CursorProbe
 
                 // The new look for new profiles (0.13.0); the previous version keeps its only default, the red triangle.
                 if (hasEclat) PointerTriangleView.ApplyLook(Theme.DS.Hex(PointerLook.HexFor("violet")), eclatStyle);
+
+                if (movingCpuOnly)
+                {
+                    // One series of the alternated moving measurement: a fresh process, so the mouse circles 3 s
+                    // before the samples (JIT and first renders), then the same sampling as the full probe.
+                    await Follow(window, 1000);
+                    var series = await SampleMovingCpu(center, warmupMilliseconds: 3000);
+                    var result = new
+                    {
+                        version,
+                        framework = RuntimeInformation.FrameworkDescription,
+                        look = hasEclat ? "eclat-violet" : "triangle-red",
+                        samples = Samples,
+                        movingCpuP50Percent = Percentile(series, .5),
+                        movingCpuP95Percent = Percentile(series, .95),
+                    };
+                    File.WriteAllText(Path.Combine(folder, "moving-cpu.json"), JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+                    manager.Dispose();
+                    app.Shutdown(0);
+                    return;
+                }
+
                 await CaptureStates(window, "", full: true);
 
                 if (hasEclat)
@@ -169,17 +198,7 @@ internal static class CursorProbe
                 var idle = await SampleCpu();
 
                 // Moving: a synthetic mouse circling at about 60 Hz.
-                var angle = 0.0;
-                var mover = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(16) };
-                mover.Tick += (_, _) =>
-                {
-                    angle += 0.05;
-                    MoveMouse(center.X + 150 * Math.Cos(angle), center.Y + 150 * Math.Sin(angle));
-                };
-                mover.Start();
-                await Task.Delay(500);
-                var moving = await SampleCpu();
-                mover.Stop();
+                var moving = await SampleMovingCpu(center, warmupMilliseconds: 500);
                 await Follow(window, 0);
                 await Task.Delay(1000);
 
@@ -628,6 +647,29 @@ internal static class CursorProbe
             if (index >= Warmups) values.Add(100 * (after - before) / CyclesPerMillisecond / clock.Elapsed.TotalMilliseconds);
         }
         return values;
+    }
+
+    /// <summary>Process CPU while a synthetic mouse circles at about 60 Hz around <paramref name="center"/>, after
+    /// <paramref name="warmupMilliseconds"/> of motion.</summary>
+    private static async Task<List<double>> SampleMovingCpu(ScreenPoint center, int warmupMilliseconds)
+    {
+        var angle = 0.0;
+        var mover = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(16) };
+        mover.Tick += (_, _) =>
+        {
+            angle += 0.05;
+            MoveMouse(center.X + 150 * Math.Cos(angle), center.Y + 150 * Math.Sin(angle));
+        };
+        mover.Start();
+        try
+        {
+            await Task.Delay(warmupMilliseconds);
+            return await SampleCpu();
+        }
+        finally
+        {
+            mover.Stop();
+        }
     }
 
     private static double? cyclesPerMillisecond;
