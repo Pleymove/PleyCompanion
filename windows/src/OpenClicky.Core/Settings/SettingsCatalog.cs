@@ -66,13 +66,13 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("dictation.openWords", "Your words", "Every take, with search. Try dictation here.",
+            Item("dictation.openWords", "Your words", "Chaque dictée, avec recherche. Essayez la dictée ici.",
                 ["history", "takes", "try"], DictationDestination.Of(DictationSection.Words)),
-            Item("dictation.openWriting", "How it writes", "Dictionary, snippets and per-app styles.",
+            Item("dictation.openWriting", "How it writes", "Dictionnaire, extraits et styles par application.",
                 ["dictionary", "snippets", "styles"], DictationDestination.Of(DictationSection.Writing)),
-            Item("dictation.openOrb", "L’orbe", "Style, theme, size and when it appears.",
+            Item("dictation.openOrb", "L’orbe", "Style, thème, taille et moment où elle apparaît.",
                 ["orb", "pill", "look", "theme", "size"], DictationDestination.Of(DictationSettingsPage.Orb)),
-            Item("island.openCalendars", "Agendas", "Which calendars the island shows.",
+            Item("island.openCalendars", "Agendas", "Les agendas que l’encoche affiche.",
                 ["calendar", "calendars", "hide", "show", "account"], DictationDestination.Of(DictationSettingsPage.Calendars)),
         ];
     }
@@ -87,15 +87,15 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("words.takes", DictationSection.Words, "Your takes", "Every take you dictated, with search and filters.",
+            Item("words.takes", DictationSection.Words, "Vos dictées", "Chaque dictée, avec recherche et filtres.",
                 ["history", "takes", "transcript", "past", "record", "recording", "retry", "dictated"]),
-            Item("words.tryIt", DictationSection.Words, "Try it here", "A box to dictate into and see what PleyCompanion writes.",
+            Item("words.tryIt", DictationSection.Words, "Essayer ici", "Une zone où dicter pour voir ce que PleyCompanion écrit.",
                 ["test", "practice", "try", "scratch"]),
-            Item("writing.dictionary", DictationSection.Writing, "Dictionary", "Names and terms written exactly as you expect.",
+            Item("writing.dictionary", DictationSection.Writing, "Dictionnaire", "Noms et termes écrits exactement comme vous l’attendez.",
                 ["dictionary", "terms", "names", "spelling", "vocabulary", "words", "misheard"]),
-            Item("writing.snippets", DictationSection.Writing, "Snippets", "Say a short phrase, get a longer text.",
+            Item("writing.snippets", DictationSection.Writing, "Extraits", "Une courte phrase dite, un texte plus long écrit.",
                 ["snippet", "shortcut", "text expansion", "template", "signature", "address", "email"]),
-            Item("writing.styles", DictationSection.Writing, "Styles", "How you sound, app by app: the rules the AI clean-up reads.",
+            Item("writing.styles", DictationSection.Writing, "Styles", "Votre ton, application par application : les règles que lit la correction par IA.",
                 ["style", "tone", "formal", "casual", "per app", "rules", "apps"]),
         ];
     }
@@ -111,19 +111,19 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("general.appearance", "Appearance", "This window, the orb and its transcript box follow this. The island stays black.",
+            Item("general.appearance", "Apparence", "Cette fenêtre, l’orbe et sa zone de transcription suivent ce choix. L’encoche garde son propre style.",
                 ["light", "dark", "auto", "match windows", "theme", "mode", "colour", "color"]),
-            Item("general.hudPlacement", "Where it lives", "The top of the screen, a drawer on the left or right edge, or hidden until you use a shortcut.",
+            Item("general.hudPlacement", "Emplacement", "En haut de l’écran, en tiroir sur le bord gauche ou droit, ou masquée jusqu’à l’usage d’un raccourci.",
                 ["top", "notch", "island", "hud", "side", "edge", "drawer", "hide", "hidden", "position", "placement", "shortcuts only"]),
-            Item("general.trayIcon", "Show in the tray", "Off is fine: the island is PleyCompanion’s home.",
+            Item("general.trayIcon", "Afficher dans la zone de notification", "Peut rester désactivé : l’encoche est la maison de PleyCompanion.",
                 ["tray", "notification area", "system tray", "icon", "taskbar", "menu bar"]),
-            Item("general.appIcon", "App icon", "Its colour on this window, the taskbar and the tray. The Start menu keeps the red one.",
+            Item("general.appIcon", "Icône de l’application", "Sa couleur sur cette fenêtre, la barre des tâches et la zone de notification. Le menu Démarrer garde l’icône d’origine.",
                 ["icon", "colour", "color", "taskbar", "tray", "app icon", "signal", "ultraviolet", "sunset", "paper", "aqua", "purple", "blue", "pink", "red"]),
-            Item("general.openAtLogin", "Open at sign-in", $"So {dictationKeyName} always works.",
+            Item("general.openAtLogin", "Ouvrir à l’ouverture de session", $"So {dictationKeyName} always works.",
                 ["startup", "launch", "restart", "login", "log in", "sign in", "boot"]),
-            Item("general.walkthrough", "Welcome tour", "Clicky shows you dictating, asking and handing over a task, from the island.",
+            Item("general.walkthrough", "Visite d’accueil", "L’assistant montre depuis l’encoche comment dicter, poser une question et confier une tâche.",
                 ["onboarding", "setup", "replay", "tour", "first run"]),
-            Item("general.settingsTour", "Settings tour", "A one-minute look around this window: Clicky points at what matters most.",
+            Item("general.settingsTour", "Visite des paramètres", "Une minute pour découvrir cette fenêtre : l’assistant montre l’essentiel.",
                 ["tour", "crash course", "show me around", "help", "guide", "replay", "walkthrough"]),
             Item("general.reduceMotion", "Réduire les animations", "L’orbe, l’îlot et le curseur apparaissent sans animation : le curseur ne vole plus, il s’efface et réapparaît sur la cible.",
                 ["animation", "motion", "accessibility", "calm", "réduire", "animations", "mouvement", "accessibilité", "curseur"]),
@@ -148,13 +148,13 @@ public sealed class SettingsCatalog
     {
         var rightHandKeyNote = key switch
         {
-            DictationHotkey.RightControl => " Edits, hands-free and Ctrl twice use the left Ctrl.",
-            DictationHotkey.LeftControl => " Edits, hands-free and Ctrl twice use the right Ctrl.",
-            DictationHotkey.RightAlt => " A key typed with right Alt held (é, €) cancels the take.",
-            DictationHotkey.RightShift => " A key typed with right Shift held (a capital) cancels the take.",
+            DictationHotkey.RightControl => " Les modifications, le mode mains libres et Ctrl deux fois utilisent le Ctrl gauche.",
+            DictationHotkey.LeftControl => " Les modifications, le mode mains libres et Ctrl deux fois utilisent le Ctrl droit.",
+            DictationHotkey.RightAlt => " Une touche tapée avec Alt droite maintenue (é, €) annule la dictée.",
+            DictationHotkey.RightShift => " Une touche tapée avec Maj droite maintenue (une majuscule) annule la dictée.",
             _ => "",
         };
-        return "Hold to talk anywhere." + rightHandKeyNote;
+        return "Maintenir pour parler, partout." + rightHandKeyNote;
     }
 
     public IReadOnlyList<SettingsItem> DictationKeyItems() =>
@@ -162,14 +162,14 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "keyboard.dictationKey",
-            Title = "Dictation key", Detail = DictationKeyDetail(settings.DictationKey),
+            Title = "Touche de dictée", Detail = DictationKeyDetail(settings.DictationKey),
             Keywords = ["hotkey", "push to talk", "right control", "right ctrl", "right alt", "altgr", "right shift", "caps lock", "dictate", "shortcut"],
         },
         new()
         {
             Id = "keyboard.tapKeepsListening",
-            Title = "Tap to keep listening",
-            Detail = "Off: hold the key while you talk, as on the Mac. On: a quick tap starts a take and the next tap finishes it.",
+            Title = "Appui court pour continuer l’écoute",
+            Detail = "Désactivé : maintenez la touche pendant que vous parlez. Activé : un appui court commence la dictée, le suivant la termine.",
             Keywords = ["tap", "toggle", "hold", "push to talk", "latch", "keep listening"],
         },
     ];
@@ -194,27 +194,27 @@ public sealed class SettingsCatalog
         [
             .. DictationKeyItems(),
             .. engineItems,
-            Item("dictation.language", "Language", "Pins every engine to one language, or lets it detect.",
+            Item("dictation.language", "Langue", "Fixe la langue de tous les moteurs, ou la laisse détecter.",
                 ["language", "english", "hindi", "tamil", "spanish", "french", "german", "pin", "auto-detect", "detect"]),
             // Only while the words are pinned to an Indian language (or, in India, could be one).
-            Item("dictation.script", "Script for Indian languages", "Same words, written two ways.",
+            Item("dictation.script", "Écriture des langues indiennes", "Les mêmes mots, écrits de deux façons.",
                 ["script", "roman", "native", "devanagari", "hinglish", "transliteration"],
                 () => settings.Language.IsIndian || (settings.Region.OffersIndianOptions() && settings.Language == DictationLanguage.Auto)),
-            Item("dictation.cleanUp", "Clean up my words with AI", "Adds punctuation and fixes numbers.",
+            Item("dictation.cleanUp", "Corriger mes mots avec l’IA", "Ajoute la ponctuation et corrige les nombres.",
                 ["polish", "clean up", "cleanup", "clean-up", "ai", "punctuation", "grammar", "model", "offline takes"]),
-            Item("dictation.input", "Input", "Automatic follows Windows’ default microphone. Clicky listens through it too.",
+            Item("dictation.input", "Entrée audio", "Automatique suit le microphone par défaut de Windows. L’assistant écoute aussi par lui.",
                 ["microphone", "mic", "device", "input", "headset", "headphones"]),
             Item("dictation.micTest", "Diagnostics vocaux", "Testez le microphone ou la transcription pendant cinq secondes.",
                 ["microphone", "mic", "level", "test", "transcription", "diagnostic"]),
-            Item("dictation.inactivityTimeout", "End a quiet take after", "A tapped take finishes on its own after this much silence.",
+            Item("dictation.inactivityTimeout", "Terminer une dictée silencieuse après", "Une dictée lancée par appui court se termine seule après ce silence.",
                 ["inactivity", "timeout", "silence", "minutes", "quiet"]),
             // 0.13.0-beta.8: off by default (shell.json "dictationKeepReady"), read on every keeper tick.
             Item("dictation.keepParakeetReady", "Garder Parakeet prêt",
                 "Le texte arrive plus vite après une longue pause, mais le modèle garde environ 700 Mo de mémoire.",
                 ["parakeet", "prêt", "rapide", "latence", "mémoire", "memory", "keep ready", "warm"]),
-            Item("dictation.pasteLast", "Paste last take", "Put your last take at the cursor again.",
+            Item("dictation.pasteLast", "Recoller la dernière dictée", "Insère de nouveau votre dernière dictée au curseur.",
                 ["paste", "again", "re-insert", "last"]),
-            Item("dictation.sounds", "Sounds", "Tones when a take starts, stops or finishes.",
+            Item("dictation.sounds", "Sons", "Sons au début, à l’arrêt et à la fin d’une dictée.",
                 ["sound", "tone", "earcon", "audio", "beep", "mute", "quiet"]),
         ];
     }
@@ -253,31 +253,31 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("clicky.assistantName", "Its name", "What your assistant is called and answers to, like Dyna or Professor Pip.",
+            Item("clicky.assistantName", "Son nom", "Le nom de votre assistant, auquel il répond, comme Dyna ou Professeur Pip.",
                 ["name", "rename", "call it", "assistant", "persona", "dyna", "nickname"]),
-            Item("clicky.answerSource", "Answers come from", "Automatic uses your own keys first, then the plans you switched on, then your own models.",
+            Item("clicky.answerSource", "Les réponses viennent de", "Automatique utilise d’abord vos clés, puis les abonnements activés, puis vos propres modèles.",
                 ["provider", "model", "openai", "anthropic", "claude", "openrouter", "gemini", "groq", "mistral", "grok", "codex", "subscription", "plan", "answers"]),
-            Item("clicky.model", "Claude model", "When Claude answers: Sonnet is quicker, Opus thinks harder.",
+            Item("clicky.model", "Modèle Claude", "Quand Claude répond : Sonnet est plus rapide, Opus réfléchit davantage.",
                 ["model", "claude", "sonnet", "opus", "smarter", "quicker"]),
             Item("clicky.pointerColor", "Couleur du curseur", "La couleur dans laquelle il vole et brille. Violet Pley par défaut avec l’Éclat.",
                 ["pointer", "cursor", "colour", "color", "red", "blue", "green", "theme", "curseur", "couleur", "violet", "rouge", "bleu", "vert"]),
             Item("clicky.pointerStyle", "Forme du curseur", "L’Éclat, un triangle, une flèche, un point ou un anneau.",
                 ["pointer", "cursor", "shape", "style", "arrow", "dot", "ring", "triangle", "design", "curseur", "forme", "éclat", "eclat", "flèche", "point", "anneau"]),
-            Item("clicky.pointer", "Show the pointer", "It flies to what Clicky means.",
+            Item("clicky.pointer", "Afficher le curseur", "Il vole vers ce dont parle l’assistant.",
                 ["pointer", "cursor", "buddy", "orange", "visible", "hide", "always", "while the mouse moves", "after a shake", "shake", "while i talk"]),
-            Item("clicky.agentMode", "Agent mode", "Clicky can hand work to Codex.",
+            Item("clicky.agentMode", "Mode agent", "L’assistant peut confier du travail à Codex.",
                 ["agent", "codex", "tasks", "automation"]),
-            Item("clicky.workspace", "Workspace", "Where agents keep their files.",
+            Item("clicky.workspace", "Espace de travail", "Où les agents rangent leurs fichiers.",
                 ["workspace", "folder", "codex", "files", "directory"]),
         ];
     }
 
     /// <summary>"Always listening": instant on fast voice, else after the person stops talking.</summary>
     public static string HandsFreeDetail(bool usesRealtime) => usesRealtime
-        ? "Hands-free: just talk, no keys. Instant with fast voice on."
-        : "Hands-free: just talk, no keys. Clicky answers once you stop talking.";
+        ? "Mains libres : parlez, sans touche. Instantané avec la voix rapide."
+        : "Mains libres : parlez, sans touche. L’assistant répond quand vous vous arrêtez.";
 
-    public const string FastVoiceNeedsKeyDetail = "Instant replies need your own OpenAI or Gemini key. Without one, Clicky answers in the standard voice.";
+    public const string FastVoiceNeedsKeyDetail = "Les réponses instantanées demandent votre propre clé OpenAI ou Gemini. Sans clé, l’assistant répond avec la voix standard.";
 
     /// <summary>Models of the person's own (Ollama, LM Studio, any OpenAI-compatible server) and who writes drawings.</summary>
     public IReadOnlyList<SettingsItem> ModelsItems()
@@ -288,11 +288,11 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("models.ollama", "Ollama", "Models running on this PC with Ollama. Free, private and offline; pick one that sees images (gemma3, llava, qwen2.5-vl).",
+            Item("models.ollama", "Ollama", "Modèles exécutés sur ce PC avec Ollama. Gratuits, privés et hors ligne ; choisissez-en un qui voit les images (gemma3, llava, qwen2.5-vl).",
                 ["ollama", "local", "offline", "private", "llama", "gemma", "qwen", "model", "free"]),
-            Item("models.lmStudio", "LM Studio", "Models running on this PC in LM Studio (start its server on port 1234).",
+            Item("models.lmStudio", "LM Studio", "Modèles exécutés sur ce PC dans LM Studio (démarrez son serveur sur le port 1234).",
                 ["lm studio", "lmstudio", "local", "offline", "private", "model", "free"]),
-            Item("models.custom", "Your own server", "Any OpenAI-compatible endpoint: vLLM, llama.cpp, LocalAI, DeepSeek, Together, and others, with a key if it needs one.",
+            Item("models.custom", "Votre propre serveur", "Tout service compatible OpenAI : vLLM, llama.cpp, LocalAI, DeepSeek, Together et d’autres, avec une clé si besoin.",
                 ["openai compatible", "custom", "server", "endpoint", "vllm", "llama.cpp", "localai", "deepseek", "together", "self-hosted", "api"]),
             Item("clicky.drawingSource", "Dessins réalisés par", "Qui écrit les réponses dessinées à l’écran. Un modèle plus puissant dessine mieux ; les réponses peuvent rester rapides.",
                 ["dessin", "dessiner", "schéma", "drawing", "draw", "diagram", "teacher", "3d", "model", "explain", "whiteboard"]),
@@ -302,7 +302,7 @@ public sealed class SettingsCatalog
                 ["pièces", "modèle 3d", "3d", "generator", "pieces", "model", "mesh", "hunyuan", "llama-mesh", "ollama", "lm studio", "gpu", "graphics card", "realistic"]),
             Item("clicky.drawingInstructions", "Vos consignes de dessin", "Ajoutées aux consignes de chaque dessin : un style, un niveau, ce qu’il faut montrer davantage.",
                 ["consignes", "style", "dessin", "drawing", "prompt", "instructions", "style", "custom", "realistic", "kids", "colours", "language", "3d", "2d"]),
-            Item("clicky.drawingScriptFont", "Urdu in drawings", "The font Urdu words are drawn in. Noto Nastaliq Urdu comes with OpenClicky; a Nastaliq font you installed (IndoPak Nastaleeq, Jameel Noori Nastaleeq) can be used by its name.",
+            Item("clicky.drawingScriptFont", "Ourdou dans les dessins", "La police des mots en ourdou. Noto Nastaliq Urdu est fournie ; une police Nastaliq installée (IndoPak Nastaleeq, Jameel Noori Nastaleeq) peut être utilisée par son nom.",
                 ["urdu", "font", "nastaliq", "nastaleeq", "arabic", "script", "indopak", "jameel", "noori", "drawing", "language"]),
             Item(OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.PreferenceKey, "Vidéos des dessins",
                 "Images par seconde des vidéos enregistrées. 60 est plus fluide, mais l’enregistrement prend deux fois plus de temps et le fichier est environ deux fois plus lourd.",
@@ -336,12 +336,12 @@ public sealed class SettingsCatalog
         };
         List<SettingsItem> items =
         [
-            Item("clicky.language", "Language", "Language", "Clicky speaks and listens in this.",
+            Item("clicky.language", "Language", "Langue", "L’assistant parle et écoute dans cette langue.",
                 ["language", "english", "hindi", "tamil", "spanish", "french", "speak", "reply", "listen"]),
             Item("clicky.transcriptionProvider", "Voice", "Reconnaissance de l’assistant",
                 "Choisissez le moteur utilisé avec Ctrl + Windows en mode vocal standard.",
                 ["voice", "speech", "transcription", "microphone", "parakeet", "local", "french", "français"]),
-            Item("clicky.speechVoice", "Voice", "Voice", "Who speaks the answers: the cloud voice, or this PC’s own voice, free and offline.",
+            Item("clicky.speechVoice", "Voice", "Voix", "Qui lit les réponses : une voix en ligne, ou la voix de ce PC, gratuite et hors ligne.",
                 ["voice", "speech", "tts", "text to speech", "elevenlabs", "eleven labs", "kokoro", "offline", "on device",
                  "pc voice", "windows voice", "narrator", "credits", "allowance", "left"]),
         ];
@@ -349,14 +349,14 @@ public sealed class SettingsCatalog
         // its switch would do nothing, so the row shows the way to a key instead.
         if (usesRealtime)
         {
-            items.Add(Item("clicky.fastVoice", "Fast voice", "Fast voice", "Talks back instantly, over OpenAI Realtime or Gemini Live.",
+            items.Add(Item("clicky.fastVoice", "Fast voice", "Fast voice", "Répond instantanément, par OpenAI Realtime ou Gemini Live.",
                 ["realtime", "voice", "fast", "openai", "gemini", "live"]));
         }
         // Hands-free works on every lane that can answer: instantly with fast voice, otherwise the standard lane
         // hears each turn on this PC once the person stops talking.
         if (usesRealtime || OpenClickyConfiguration.IsConfiguredFor(shellSettings()))
         {
-            items.Add(Item("clicky.alwaysListening", "Fast voice", "Always listening", HandsFreeDetail(usesRealtime),
+            items.Add(Item("clicky.alwaysListening", "Fast voice", "Écoute continue", HandsFreeDetail(usesRealtime),
                 ["hands-free", "hands free", "always on", "listening"]));
             // 0.13.0-beta.8: off by default (shell.json "handsFreeInterrupt"); no echo cancellation, so a headset is advised.
             items.Add(Item("clicky.handsFreeInterrupt", "Fast voice", "Interrompre Estelle en parlant",
@@ -369,7 +369,7 @@ public sealed class SettingsCatalog
             var credentials = ProviderCredentials.FromSettings(shellSettings());
             if (credentials.GeminiKey is not null && (credentials.OpenAIKey is not null || credentials.AccountToken is not null))
             {
-                items.Add(Item("clicky.realtimeProvider", "Fast voice", "Fast voice with", RealtimeProviderDetail,
+                items.Add(Item("clicky.realtimeProvider", "Fast voice", "Voix rapide avec", RealtimeProviderDetail,
                     ["realtime", "gemini", "openai", "live", "provider", "fast voice", "hands-free"]));
             }
         }
@@ -389,8 +389,8 @@ public sealed class SettingsCatalog
         return items;
     }
 
-    public const string EmailAppDetail = "Which inbox “check my email” and “draft an email” open. Automatic is Gmail.";
-    public const string EmailNeverSentText = "Nothing is ever sent by voice.";
+    public const string EmailAppDetail = "La messagerie qu’ouvrent « regarde mes e-mails » et « rédige un e-mail ». Automatique choisit Gmail.";
+    public const string EmailNeverSentText = "Rien n’est jamais envoyé à la voix.";
 
     // MARK: - Plugins (SettingsPluginsPage.swift)
 
@@ -415,13 +415,13 @@ public sealed class SettingsCatalog
             new SettingsItem
             {
                 Id = "plugins.islandDefault", Section = "On the island",
-                Title = "Default component", Detail = "What the open island shows when nothing else is going on.",
+                Title = "Composant par défaut", Detail = "Ce que l’encoche ouverte affiche quand il ne se passe rien d’autre.",
                 Keywords = ["island", "component", "panel", "shortcuts", "default", "slot"],
             },
             new SettingsItem
             {
                 Id = "plugins.islandOrder", Section = "On the island",
-                Title = "Component order", Detail = "The order of the island's buttons when there is more than one to flip to.",
+                Title = "Ordre des composants", Detail = "L’ordre des boutons de l’encoche quand il y en a plusieurs.",
                 Keywords = ["island", "component", "order", "capsule", "arrange", "reorder"],
             },
         ];
@@ -445,24 +445,24 @@ public sealed class SettingsCatalog
                 ["délai", "delay", "court", "long", "rapide", "lent", "survol", "encoche", "island", "notch"]),
             Item("appearance.style", "Style", "Graphite, verre, fondu ou noir.",
                 ["style", "graphite", "verre", "fondu", "noir", "glass", "liquid", "blend", "black", "look", "island", "encoche", "transparent"]),
-            Item("calendar.enabled", "Calendar", "Today and the week on the island's home.",
+            Item("calendar.enabled", "Agenda", "Aujourd’hui et la semaine sur l’accueil de l’encoche.",
                 ["calendar", "events", "meetings", "agenda", "outlook", "week", "today"]),
-            Item("weather.enabled", "Weather", "Now and the next hours, from Open-Meteo.",
+            Item("weather.enabled", "Météo", "Maintenant et les prochaines heures, par Open-Meteo.",
                 ["weather", "temperature", "forecast", "rain", "open-meteo"]),
-            Item("weather.unit", "Temperature", "Celsius or Fahrenheit.", ["celsius", "fahrenheit", "unit", "temperature", "weather"]),
-            Item("weather.location", "Weather location", "Where Windows says you are, or a place you type.",
+            Item("weather.unit", "Température", "Celsius ou Fahrenheit.", ["celsius", "fahrenheit", "unit", "temperature", "weather"]),
+            Item("weather.location", "Lieu de la météo", "La position donnée par Windows, ou un lieu saisi.",
                 ["location", "city", "place", "town", "weather", "gps"]),
-            Item("timer.focusMinutes", "Focus", "How long a focus round lasts.", ["timer", "focus", "pomodoro", "minutes"]),
-            Item("timer.breakMinutes", "Break", "The short break between rounds.", ["timer", "break", "pomodoro", "minutes"]),
-            Item("timer.longBreakMinutes", "Long break", "After every fourth round.", ["timer", "long break", "pomodoro", "minutes"]),
-            Item("calendar.access", "Calendar", "Lets the island read your calendars. Nothing is changed or sent.",
+            Item("timer.focusMinutes", "Concentration", "Durée d’une séance de concentration.", ["timer", "focus", "pomodoro", "minutes"]),
+            Item("timer.breakMinutes", "Pause", "La courte pause entre deux séances.", ["timer", "break", "pomodoro", "minutes"]),
+            Item("timer.longBreakMinutes", "Longue pause", "Après chaque quatrième séance.", ["timer", "long break", "pomodoro", "minutes"]),
+            Item("calendar.access", "Agenda", "Permet à l’encoche de lire vos agendas. Rien n’est modifié ni envoyé.",
                 ["calendar", "permission", "privacy", "access", "allow"]),
-            Item("calendar.calendars", "Calendars", "Switch off a calendar to keep it off the island.",
+            Item("calendar.calendars", "Agendas", "Désactivez un agenda pour le retirer de l’encoche.",
                 ["calendar", "calendars", "hide", "show", "account", "outlook"]),
         ];
     }
 
-    public const string RealtimeProviderDetail = "Who talks back in fast voice and hands-free. Automatic is OpenAI, whose pointing is tuned best.";
+    public const string RealtimeProviderDetail = "Qui répond en voix rapide et en mains libres. Automatique choisit OpenAI, dont le pointage est le plus précis.";
 
     /// <summary>The fast voice picker's choices (RealtimeProviderRow on the Mac): automatic, then each vendor.</summary>
     public static IReadOnlyList<(string Id, string Title)> RealtimeProviderChoices { get; } =
@@ -483,20 +483,20 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("orb.visible", "", "Show the orb", $"Off: {dictationKeyName} still works everywhere, just without narration.",
+            Item("orb.visible", "", "Afficher l’orbe", $"Off: {dictationKeyName} still works everywhere, just without narration.",
                 ["orb", "pill", "hide", "visible"]),
-            Item("orb.look", "Look", "Style", "Pill, classic or pixel.", ["pill", "classic", "pixel", "style", "shape", "look"]),
-            Item("orb.theme", "Look", "Theme", "Black, coral or mist.", ["colour", "color", "black", "coral", "mist"]),
-            Item("orb.size", "Look", "Size", "Full or mini.", ["full", "mini", "small", "big"]),
-            Item("orb.hidesWhenIdle", "When it appears", "Hide when idle", "Appears when a take starts, leaves when it’s done.",
+            Item("orb.look", "Look", "Style", "Pilule, classique ou pixel.", ["pill", "classic", "pixel", "style", "shape", "look"]),
+            Item("orb.theme", "Look", "Thème", "Noir, corail ou brume.", ["colour", "color", "black", "coral", "mist"]),
+            Item("orb.size", "Look", "Taille", "Complète ou mini.", ["full", "mini", "small", "big"]),
+            Item("orb.hidesWhenIdle", "When it appears", "Masquer au repos", "Apparaît au début d’une dictée, disparaît à la fin.",
                 ["hide", "idle", "not in use"]),
-            Item("orb.restsExpanded", "When it appears", "Rest with the box open", "Keeps the transcript box showing between takes.",
+            Item("orb.restsExpanded", "When it appears", "Garder la zone ouverte au repos", "Garde la zone de transcription visible entre deux dictées.",
                 ["box", "transcript", "expanded"]),
-            Item("orb.opensBoxWhenPasteUnverified", "When it appears", "Open the box if a paste can’t be confirmed",
-                "So words never vanish when an app ignores the paste.", ["paste", "visibility", "box", "unverified", "confirm"]),
-            Item("orb.isDraggable", "When it appears", "Free to drag", "Off pins the orb at the bottom centre.",
+            Item("orb.opensBoxWhenPasteUnverified", "When it appears", "Ouvrir la zone si un collage n’est pas confirmé",
+                "Pour que les mots ne disparaissent jamais quand une application ignore le collage.", ["paste", "visibility", "box", "unverified", "confirm"]),
+            Item("orb.isDraggable", "When it appears", "Déplacement libre", "Désactivé, l’orbe reste en bas au centre.",
                 ["drag", "move", "pin", "position", "center", "centre", "bottom"]),
-            Item("orb.tooltips", "When it appears", "Tooltips", "A short hint under the orb.", ["hint", "help"]),
+            Item("orb.tooltips", "When it appears", "Info-bulles", "Une courte indication sous l’orbe.", ["hint", "help"]),
         ];
     }
 
@@ -531,19 +531,19 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("keyboard.edit", "Dictation", "Edit selected text", "Hold and say the change, like “make it formal”.",
+            Item("keyboard.edit", "Dictation", "Modifier le texte sélectionné", "Maintenez et dites la modification, comme « rends-le formel ».",
                 ["hey clicky", "edit", "rewrite", "control", "ctrl", "selection"]),
-            Item("keyboard.cancel", "Dictation", "Cancel a take", "Nothing is pasted.",
+            Item("keyboard.cancel", "Dictation", "Annuler une dictée", "Rien n’est collé.",
                 ["esc", "escape", "discard", "stop", "double-tap"]),
-            Item("keyboard.talk", "Clicky", "Talk to Clicky", "Ask about anything on screen. It answers out loud and points.",
+            Item("keyboard.talk", "Clicky", "Parler à l’assistant", "Posez une question sur ce qui est à l’écran. Il répond à voix haute et montre.",
                 ["ctrl", "win", "windows key", "control windows", "voice", "ask", "companion"]),
-            Item("keyboard.mouseTalk", "Clicky", "Talk with a mouse button", "Hold it to ask, let go to send, like the keys. For a wireless mouse away from the keyboard.",
+            Item("keyboard.mouseTalk", "Clicky", "Parler avec un bouton de souris", "Maintenez pour demander, relâchez pour envoyer, comme avec les touches. Pour une souris sans fil loin du clavier.",
                 ["mouse", "button", "side button", "back button", "forward button", "middle", "wireless", "remote", "trigger"]),
-            Item("keyboard.type", "Clicky", "Type to Clicky", "A one-line composer opens in the island.",
+            Item("keyboard.type", "Clicky", "Écrire à l’assistant", "Une ligne de saisie s’ouvre dans l’encoche.",
                 ["ctrl", "composer", "island", "text", "control twice"]),
             // Hands-free runs on fast voice or, without a realtime key, on the standard lane; with nothing that
             // can answer the keys would do nothing, so it isn't listed.
-            Item("keyboard.handsFree", "Clicky", "Hands-free", "Always-on listening. Same keys to stop.",
+            Item("keyboard.handsFree", "Clicky", "Hands-free", "Écoute continue. Les mêmes touches l’arrêtent.",
                 ["always on", "realtime", "listening", "hands free"], () => usesRealtime || OpenClickyConfiguration.IsConfiguredFor(shellSettings())),
         ];
     }
@@ -555,7 +555,7 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "account.keys", Section = "Your keys",
-            Title = "Your keys", Detail = "Keys from AI providers (they answer, clean up and speak) and voice services.",
+            Title = "Your keys", Detail = "Clés des fournisseurs d’IA (ils répondent, corrigent et parlent) et des services vocaux.",
             Keywords = ["api key", "byok", "own key", "provider", "add key", "openai", "openaiApiKey", "anthropic", "claude",
                         "anthropicApiKey", "openrouter", "llama", "deepseek", "gemini", "google", "ai studio", "groq",
                         "mistral", "xai", "grok", "sarvam", "saaras", "elevenlabs", "polly", "google cloud", "voice", "test"],
@@ -563,30 +563,30 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "account.keysNote", Section = "Your keys", Chrome = SettingsItemChrome.Footer,
-            Title = "Where keys go", Detail = KeysNoteText, Keywords = ["shell.json", "byok"],
+            Title = "Où vont les clés", Detail = KeysNoteText, Keywords = ["shell.json", "byok"],
         },
         new()
         {
             Id = "account.claudeCodePlan", Section = "Subscriptions",
-            Title = "Claude Code (your Claude plan)", Detail = "Answer questions through Claude Code, signed in to your Claude plan.",
+            Title = "Claude Code (your Claude plan)", Detail = "Répondre par Claude Code, connecté à votre abonnement Claude.",
             Keywords = ["claude code", "claude plan", "pro", "max", "subscription", "anthropic"],
         },
         new()
         {
             Id = "account.codexPlan", Section = "Subscriptions",
-            Title = "Codex (your ChatGPT plan)", Detail = "Answer questions through Codex, signed in with ChatGPT.",
+            Title = "Codex (your ChatGPT plan)", Detail = "Répondre par Codex, connecté avec ChatGPT.",
             Keywords = ["codex", "chatgpt", "plus", "pro", "subscription", "openai"],
         },
         new()
         {
             Id = "account.plansNote", Section = "Subscriptions", Chrome = SettingsItemChrome.Footer,
-            Title = "What a plan can do", Detail = PlansNoteText, Keywords = ["subscription", "plan"],
+            Title = "Ce que permet un abonnement", Detail = PlansNoteText, Keywords = ["subscription", "plan"],
         },
     ];
 
-    public const string KeysNoteText = "Your keys go straight to that provider and nowhere else. PleyCompanion has no account and no subscription: dictation and voice also work with the local models alone. Stored in %LOCALAPPDATA%\\PleyCompanion\\shell.json.";
+    public const string KeysNoteText = "Vos clés vont directement au fournisseur choisi, nulle part ailleurs. PleyCompanion n’a ni compte ni abonnement : la dictée et la voix fonctionnent aussi avec les seuls modèles locaux. Enregistrées dans %LOCALAPPDATA%\\PleyCompanion\\shell.json.";
 
-    public const string PlansNoteText = "A plan you already pay for elsewhere answers questions, points, and does quick actions like opening apps or making folders. Codex answers in one go, a few seconds after you ask.";
+    public const string PlansNoteText = "Un abonnement que vous payez déjà ailleurs répond aux questions, montre à l’écran et fait des actions rapides comme ouvrir une application ou créer un dossier. Codex répond d’un bloc, quelques secondes après la question.";
 
     public IReadOnlyList<SettingsItem> AccountItems()
     {
@@ -613,9 +613,9 @@ public sealed class SettingsCatalog
 
     // MARK: - Privacy & Security (SettingsPrivacyPage.swift)
 
-    public const string PrivacySummaryText = "With a local engine (Parakeet, Moonshine), what you dictate stays on this PC unless AI clean-up is on (edits need it too). The other engines send audio to the provider you chose, with your key. Questions to the assistant go to the AI you chose with a picture of your screen, unless you answer with your own local model. Fast voice and hands-free send your voice to the provider you picked for them. PleyCompanion has no account and no server of its own.";
+    public const string PrivacySummaryText = "Avec un moteur local (Parakeet, Moonshine), ce que vous dictez reste sur ce PC, sauf si la correction par IA est activée (les modifications en ont aussi besoin). Les autres moteurs envoient l’audio au fournisseur choisi, avec votre clé. Les questions à l’assistant vont à l’IA choisie avec une image de votre écran, sauf si vous répondez avec votre propre modèle local. La voix rapide et le mode mains libres envoient votre voix au fournisseur choisi pour eux. PleyCompanion n’a ni compte ni serveur.";
 
-    public const string MicrophonePermissionDetail = "Listens only during a take. With This PC as the engine, audio never leaves it.";
+    public const string MicrophonePermissionDetail = "N’écoute que pendant une dictée. Avec un moteur local, l’audio ne quitte jamais ce PC.";
 
     /// <summary>A path as the page shows it: the profile and local app data folders as their %VARIABLES%.</summary>
     public static string DisplayPath(string path)
@@ -656,28 +656,28 @@ public sealed class SettingsCatalog
             Item(FileSearchSettings.Excluded, "Recherche de fichiers", "Dossiers exclus",
                 "Jamais montrés dans le lanceur. Un dossier ou un nom par ligne. Vide n’exclut rien.",
                 ["exclure", "exclus", "dossiers", "folders", "masquer", "appdata", "node_modules", "confidentialité"]),
-            Item("privacy.readNearbyText", "Permissions", "Read nearby text", "Helps spell names and terms on screen right.",
+            Item("privacy.readNearbyText", "Permissions", "Lire le texte proche", "Aide à écrire correctement les noms et termes visibles à l’écran.",
                 ["context", "screen", "spelling", "names", "ui automation", "accessibility"]),
-            Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause before sending my screen", "A moment to press esc before Clicky sends your screen.",
+            Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause avant d’envoyer mon écran", "Un instant pour appuyer sur Échap avant que l’assistant envoie votre écran.",
                 ["screenshot", "screen", "cancel", "esc", "send", "wait", "consent"]),
-            Item("privacy.memoryOnThisMac", "What it keeps", "Keep my memory on this PC only", "History, dictionary and styles stay here. Questions to Clicky still go online.",
+            Item("privacy.memoryOnThisMac", "What it keeps", "Garder ma mémoire sur ce PC uniquement", "Historique, dictionnaire et styles restent ici. Les questions à l’assistant passent toujours en ligne.",
                 ["local", "memory", "cloud", "sync", "data"]),
-            Item("privacy.incognito", "What it keeps", "Incognito", "Takes still paste, but nothing is saved to history.", ["private", "history", "don't save"]),
-            Item("privacy.clipboardHistory", "What it keeps", "Clipboard history", "Capture what you copy, so it shows in history too.",
+            Item("privacy.incognito", "What it keeps", "Navigation privée", "Les dictées sont collées, mais rien n’est enregistré dans l’historique.", ["private", "history", "don't save"]),
+            Item("privacy.clipboardHistory", "What it keeps", "Historique du presse-papiers", "Retient ce que vous copiez, pour le retrouver aussi dans l’historique.",
                 ["clipboard", "copy", "pasteboard"]),
-            Item("privacy.retryFailedTakes", "What it keeps", "Keep failed takes to retry", "Up to 100 takes or 1 GB. Off removes them now.",
+            Item("privacy.retryFailedTakes", "What it keeps", "Garder les dictées échouées pour réessayer", "Jusqu’à 100 dictées ou 1 Go. Désactivé, elles sont supprimées tout de suite.",
                 ["retry", "audio", "recording", "failed", "network"]),
-            Item("privacy.deleteTakes", "What it keeps", "Delete all takes", "Your dictionary and snippets stay.", ["delete", "wipe", "history", "erase", "data"]),
-            Item("privacy.whereHistory", "Where things live", "History", DisplayPath(OpenClickyPaths.DictationDatabaseFile),
+            Item("privacy.deleteTakes", "What it keeps", "Supprimer toutes les dictées", "Votre dictionnaire et vos extraits sont conservés.", ["delete", "wipe", "history", "erase", "data"]),
+            Item("privacy.whereHistory", "Where things live", "Historique", DisplayPath(OpenClickyPaths.DictationDatabaseFile),
                 ["sqlite", "database", "file", "folder", "takes"]),
-            Item("privacy.whereSpace", "Where things live", "Styles, dictionary, snippets", DisplayPath(OpenClickyPaths.DictationDirectory),
+            Item("privacy.whereSpace", "Where things live", "Styles, dictionnaire, extraits", DisplayPath(OpenClickyPaths.DictationDirectory),
                 ["json", "file", "folder", "shortcuts"]),
-            Item("privacy.whereKeys", "Where things live", "Keys and account", DisplayPath(OpenClickyPaths.ShellSettingsFile),
+            Item("privacy.whereKeys", "Where things live", "Clés et compte", DisplayPath(OpenClickyPaths.ShellSettingsFile),
                 ["shell.json", "token", "file", "key"]),
             new()
             {
                 Id = "privacy.summary", Section = "Where things live", Chrome = SettingsItemChrome.Footer,
-                Title = "Privacy summary", Detail = PrivacySummaryText, Keywords = ["policy", "privacy", "what leaves", "readme"],
+                Title = "Résumé de la confidentialité", Detail = PrivacySummaryText, Keywords = ["policy", "privacy", "what leaves", "readme"],
             },
         ];
     }
@@ -700,7 +700,7 @@ public sealed class SettingsCatalog
                 ["version", "about", "build", "mit", "license", "à propos", "licence"]),
             Item("about.source", "Help", "Code source et crédits", "PleyCompanion sur GitHub, et OpenClicky, le projet dont il est issu. Licence MIT.",
                 ["github", "source", "license", "licence", "mit", "code", "openclicky", "crédits", "credits"]),
-            Item("about.reportBug", "Help", "Report a bug", "Attach the log. It lists what each take did, not what you said.",
+            Item("about.reportBug", "Help", "Signaler un problème", "Joignez le journal. Il décrit ce que chaque dictée a fait, pas ce que vous avez dit.",
                 ["bug", "log", "issue", "problem", "feedback", "app.log"]),
         ];
     }

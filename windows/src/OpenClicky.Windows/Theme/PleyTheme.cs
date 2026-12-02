@@ -76,8 +76,8 @@ public static class PleyTheme
 
     /// <summary>
     /// A message inside a window: what happened (title), why and what to do (detail), and an optional action. Write
-    /// both in plain French, without codes or exception text: « Le modèle n’a pas pu être téléchargé » then « Vérifie
-    /// ta connexion, puis réessaie. Tes réglages n’ont pas changé. »
+    /// both in plain French, without codes or exception text: « Le modèle n’a pas pu être téléchargé » then « Vérifiez
+    /// votre connexion, puis réessayez. Vos réglages n’ont pas changé. »
     /// </summary>
     public static Border Message(PleyMessageKind kind, string title, string? detail = null, UIElement? action = null)
     {

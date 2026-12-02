@@ -100,9 +100,9 @@ internal static class PleyGallery
         messages.Children.Add(Spaced(PleyTheme.Message(PleyMessageKind.Success, "Sauvegarde terminée",
             "142 notes, 38 extraits et 12 dessins enregistrés dans Documents.")));
         messages.Children.Add(Spaced(PleyTheme.Message(PleyMessageKind.Warning, "Insertion impossible dans cette fenêtre",
-            "Cette application refuse le texte dicté. Le texte est copié : colle-le avec Ctrl + V.")));
+            "Cette application refuse le texte dicté. Le texte est copié : collez-le avec Ctrl + V.")));
         messages.Children.Add(Spaced(PleyTheme.Message(PleyMessageKind.Error, "Le téléchargement a échoué",
-            "Vérifie ta connexion, puis réessaie. Tes réglages n’ont pas changé.",
+            "Vérifiez votre connexion, puis réessayez. Vos réglages n’ont pas changé.",
             PleyTheme.MakeButton("Pley.Button.Secondary", "Réessayer"))));
         page.Children.Add(Labelled(messages, "PleyTheme.Message (Pley.Message, .Success, .Warning, .Error)"));
 

@@ -39,7 +39,7 @@ Fenêtre construite en code :
 PleyTheme.Install(this, reduceMotion);            // composants + contraste élevé + animations
 var save = PleyTheme.MakeButton("Pley.Button.Primary", "Enregistrer");
 panel.Children.Add(PleyTheme.Message(PleyMessageKind.Error, "Le téléchargement a échoué",
-    "Vérifie ta connexion, puis réessaie. Tes réglages n’ont pas changé."));
+    "Vérifiez votre connexion, puis réessayez. Vos réglages n’ont pas changé."));
 PleyToast.Show(PleyMessageKind.Success, "Sauvegarde terminée", "142 notes enregistrées dans Documents.");
 ```
 
@@ -104,7 +104,7 @@ Segoe Fluent Icons, avec repli Segoe MDL2 Assets (`Pley.Icons`). Un pictogramme 
 
 ## Messages d’erreur
 
-Un message dit **ce qui s’est passé**, puis **quoi faire**, en français simple, sans code d’erreur ni texte d’exception (ceux-ci vont dans `app.log`, sans données personnelles). Il rassure quand c’est vrai (« Tes réglages n’ont pas changé »). Il propose au plus une action. Les messages d’erreur sont annoncés tout de suite aux lecteurs d’écran, les autres poliment.
+Un message dit **ce qui s’est passé**, puis **quoi faire**, en français simple, sans code d’erreur ni texte d’exception (ceux-ci vont dans `app.log`, sans données personnelles). Il rassure quand c’est vrai (« Vos réglages n’ont pas changé »). Il vouvoie, comme le reste de l’application, et propose au plus une action. Les messages d’erreur sont annoncés tout de suite aux lecteurs d’écran, les autres poliment.
 
 ## Notifications
 

@@ -57,7 +57,7 @@ public sealed class TrayIcon : IDisposable
         message.StartsWith("Échec", StringComparison.Ordinal) ? PleyMessageKind.Warning : PleyMessageKind.Success,
         "Raccourci du lanceur", message, ToolTipIcon.Info, 5000);
     public void NotifyShortcutConflict() => Notify(PleyMessageKind.Warning, "Raccourci du lanceur indisponible",
-        "Une autre application l’utilise déjà. Ouvre le lanceur depuis le menu de l’icône PleyCompanion pour en choisir un autre.", ToolTipIcon.Info, 5000);
+        "Une autre application l’utilise déjà. Ouvrez le lanceur depuis le menu de l’icône PleyCompanion pour en choisir un autre.", ToolTipIcon.Info, 5000);
     public event Action? OpenWindowRequested;
     public event Action? OpenIslandRequested;
     public event Action? SettingsRequested;
@@ -108,7 +108,7 @@ public sealed class TrayIcon : IDisposable
             try
             {
                 PleyToast.Show(PleyMessageKind.Info, $"{AppIdentity.Name} {version} est disponible",
-                    "Les nouveautés s’affichent avant l’installation. Tes réglages et tes données sont conservés.",
+                    "Les nouveautés s’affichent avant l’installation. Vos réglages et vos données sont conservés.",
                     "Voir la mise à jour", () => UpdateRequested?.Invoke());
             }
             catch (Exception error)
