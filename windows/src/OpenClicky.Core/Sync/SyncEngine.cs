@@ -187,6 +187,7 @@ public sealed class SyncEngine
                 AtomicFile.WriteAllBytes(KeyPath, protector.Protect(key));
                 // A new ledger: this PC's items are scanned again, and joined as old when the folder already has others.
                 SaveState(new SyncState { DeviceId = Guid.NewGuid().ToString("N"), FolderId = folderId });
+                devices = null;
                 preferences.Set(SyncSettings.FolderKey, folder);
                 if (!preferences.Contains(SyncSettings.CategoriesKey)) preferences.Set(SyncSettings.CategoriesKey, SyncSettings.DefaultCategories);
                 preferences.Set(SyncSettings.EnabledKey, true);
@@ -215,6 +216,8 @@ public sealed class SyncEngine
             TryDelete(KeyPath);
             TryDelete(StatePath);
             LastReport = null;
+            devices = null;
+            lastSync = null;
             AppLog.Write("sync: stopped");
         }
     }
@@ -231,16 +234,27 @@ public sealed class SyncEngine
         lock (confirmedRemovals) recoveries.Add(categoryId);
     }
 
-    /// <summary>This PC and the others the folder had at the last synchronisation.</summary>
+    private volatile IReadOnlyList<SyncDevice>? devices;
+    private DateTimeOffset? lastSync;
+
+    /// <summary>This PC and the others the folder had at the last synchronisation. Read from the disk once, then kept
+    /// up to date by each synchronisation (the window calls it on the interface thread).</summary>
     public IReadOnlyList<SyncDevice> Devices()
     {
+        if (devices is { } known) return known;
         var state = LoadState();
-        var devices = new List<SyncDevice>();
-        if (state is null) return devices;
-        devices.Add(new SyncDevice(state.DeviceId, SyncSettings.DeviceName(preferences), state.LastWrittenAt, AppVersion, IsThisPc: true));
+        lastSync = state?.LastSync;
+        return devices = DevicesOf(state);
+    }
+
+    private List<SyncDevice> DevicesOf(SyncState? state)
+    {
+        var list = new List<SyncDevice>();
+        if (state is null) return list;
+        list.Add(new SyncDevice(state.DeviceId, SyncSettings.DeviceName(preferences), state.LastWrittenAt, AppVersion, IsThisPc: true));
         foreach (var (id, remote) in state.Remotes.OrderBy(pair => pair.Value.Name, StringComparer.CurrentCultureIgnoreCase))
-            devices.Add(new SyncDevice(id, remote.Name ?? "PC sans nom", remote.WrittenAt, remote.AppVersion, IsThisPc: false, remote.Problem));
-        return devices;
+            list.Add(new SyncDevice(id, remote.Name ?? "PC sans nom", remote.WrittenAt, remote.AppVersion, IsThisPc: false, remote.Problem));
+        return list;
     }
 
     // MARK: - Synchronising
@@ -418,6 +432,8 @@ public sealed class SyncEngine
 
         state.LastSync = at;
         SaveState(state);
+        lastSync = at;
+        devices = DevicesOf(state);
         foreach (var category in available.Where(category => !category.CanSync))
             problems.Add($"{category.Title} : pas synchronisé pour le moment (le module n’est pas prêt).");
         return new SyncReport
@@ -704,7 +720,14 @@ public sealed class SyncEngine
     }
 
     /// <summary>When this PC last synchronised, null when never.</summary>
-    public DateTimeOffset? LastSync => LoadState()?.LastSync;
+    public DateTimeOffset? LastSync
+    {
+        get
+        {
+            _ = Devices();
+            return lastSync;
+        }
+    }
 
     private SyncState? LoadState()
     {
