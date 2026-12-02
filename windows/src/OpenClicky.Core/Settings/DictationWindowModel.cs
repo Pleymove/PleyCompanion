@@ -101,7 +101,7 @@ public static class DictationSettingsPages
     {
         DictationSettingsPage.Dictation => "Dictée",
         DictationSettingsPage.Clicky => "Assistant",
-        DictationSettingsPage.Island => "Island",
+        DictationSettingsPage.Island => "Encoche",
         DictationSettingsPage.Account => "Clés API",
         DictationSettingsPage.Privacy => "Confidentialité",
         DictationSettingsPage.General => "Général",

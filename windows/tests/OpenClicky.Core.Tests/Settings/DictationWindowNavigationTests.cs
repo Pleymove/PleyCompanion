@@ -99,7 +99,7 @@ public sealed class DictationWindowNavigationTests
     [Fact]
     public void TheSidebarListsTheVoiceModelPages()
     {
-        Assert.Equal(["Dictée", "Assistant", "Reconnaissance vocale", "Synthèse vocale", "Island", "Clés API", "Confidentialité", "Général"],
+        Assert.Equal(["Dictée", "Assistant", "Reconnaissance vocale", "Synthèse vocale", "Encoche", "Clés API", "Confidentialité", "Général"],
             DictationDestination.SidebarOrder.Select(destination => destination.Title));
     }
 
