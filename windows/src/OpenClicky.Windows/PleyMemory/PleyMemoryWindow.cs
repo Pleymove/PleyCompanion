@@ -515,7 +515,7 @@ internal sealed class PleyMemoryWindow : Window
             Title = "Choisir le dossier du coffre Obsidian",
             Multiselect = false,
         };
-        if (memory.Settings.VaultPath is { } current && Directory.Exists(current)) dialog.InitialDirectory = current;
+        if (memory.Settings.VaultPath is { } current && System.IO.Directory.Exists(current)) dialog.InitialDirectory = current;
         if (dialog.ShowDialog(this) != true) return;
         var check = ObsidianVault.Check(dialog.FolderName);
         if (!check.IsUsable)
