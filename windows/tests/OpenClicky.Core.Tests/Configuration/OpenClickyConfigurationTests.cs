@@ -188,7 +188,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.False(written);
         Assert.Equal(original, File.ReadAllText(filePath));
         var reading = Assert.IsType<OpenClickyConfiguration.SettingsFileReading.Unreadable>(OpenClickyConfiguration.ReadSettingsFile(filePath));
-        Assert.Equal("\"voiceSeconds\" has the wrong kind of value", reading.Reason);
+        Assert.Equal("« voiceSeconds » n’a pas le bon type de valeur", reading.Reason);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.False(OpenClickyConfiguration.Update(filePath, settings => settings.Token = "new"));
         Assert.Equal(original, File.ReadAllText(filePath));
         var reading = Assert.IsType<OpenClickyConfiguration.SettingsFileReading.Unreadable>(OpenClickyConfiguration.ReadSettingsFile(filePath));
-        Assert.Equal("it isn't valid json", reading.Reason);
+        Assert.Equal("ce n’est pas du JSON valide", reading.Reason);
     }
 
     [Fact]

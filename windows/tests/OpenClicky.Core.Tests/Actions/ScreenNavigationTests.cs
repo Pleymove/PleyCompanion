@@ -93,6 +93,13 @@ public sealed class ScreenNavigationTests : IDisposable
         Assert.True(ScreenNavigation.ClickIsRisky("button", "Place order"));
         Assert.True(ScreenNavigation.ClickIsRisky("account", "Delete account"));
         Assert.True(ScreenNavigation.ClickIsRisky("menu", "Sign out"));
+        // French pages and apps too.
+        Assert.True(ScreenNavigation.ClickIsRisky("bouton", "Envoyer"));
+        Assert.True(ScreenNavigation.ClickIsRisky("bouton", "Valider la commande"));
+        Assert.True(ScreenNavigation.ClickIsRisky("compte", "Supprimer le compte"));
+        Assert.True(ScreenNavigation.ClickIsRisky("menu", "Se déconnecter"));
+        Assert.True(ScreenNavigation.ClickIsRisky("bouton", "S’abonner"));
+        Assert.False(ScreenNavigation.ClickIsRisky("lien", "Voir les commandes"));
         // Whole words only: a link to someone's posts or a sort order is fine.
         Assert.False(ScreenNavigation.ClickIsRisky("first link", "Used Nissan R34 Skyline for Sale"));
         Assert.False(ScreenNavigation.ClickIsRisky("posts tab", "Posts"));

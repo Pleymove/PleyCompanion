@@ -116,10 +116,10 @@ public static class ClaudeUsagePolicy
     {
         if (until is not { } resetsAt) return "";
         var seconds = (int)Math.Floor((resetsAt - now).TotalSeconds);
-        if (seconds < 60) return "resets soon";
+        if (seconds < 60) return "réinitialisation imminente";
         var hours = seconds / 3600;
         var minutes = seconds % 3600 / 60;
-        return hours > 0 ? $"resets {hours} h {minutes} m" : $"resets {minutes} m";
+        return hours > 0 ? $"réinitialisation dans {hours} h {minutes} min" : $"réinitialisation dans {minutes} min";
     }
 }
 

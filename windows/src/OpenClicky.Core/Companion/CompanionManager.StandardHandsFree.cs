@@ -81,7 +81,7 @@ public sealed partial class CompanionManager
             {
                 isStandardHandsFreeOn = false;
                 SetAlwaysListening(false);
-                Overlay.StreamCursorCaption("hands-free couldn't open the microphone. check the microphone in settings, dictation.", holdSeconds: 6);
+                Overlay.StreamCursorCaption("La conversation continue n’a pas pu ouvrir le microphone. Vérifiez-le dans Paramètres › Dictée.", holdSeconds: 6);
             });
             return;
         }
@@ -260,7 +260,7 @@ public sealed partial class CompanionManager
             case UtteranceDetector.Event.Started:
                 AppLog.Write("hands-free (standard): speech started");
                 NoteHandsFreeActivity();
-                ShowAskCaption("listening…", 30);
+                ShowAskCaption("J’écoute…", 30);
                 break;
             case UtteranceDetector.Event.Discarded:
                 Overlay.DismissCursorCaption();
@@ -269,7 +269,7 @@ public sealed partial class CompanionManager
                 TurnLatency.Begin(Conversations.VoiceTurnMark.SpeechEnded);
                 isStandardHandsFreeTranscribing = true;
                 SetStandardHandsFreeAccepting(false);
-                ShowAskCaption("transcribing…", 30);
+                ShowAskCaption("Transcription…", 30);
                 _ = AskStandardHandsFreeTurnAsync(finished.Samples);
                 break;
         }
@@ -318,7 +318,7 @@ public sealed partial class CompanionManager
             }
             // From here it is a Ctrl + Win question like any other.
             LastTranscript = heard;
-            ShowAskCaption($"“{heard}” · thinking…", 30);
+            ShowAskCaption($"« {heard} » · je réfléchis…", 30);
             SendTranscriptToClaudeWithScreenshot(heard);
         });
     }

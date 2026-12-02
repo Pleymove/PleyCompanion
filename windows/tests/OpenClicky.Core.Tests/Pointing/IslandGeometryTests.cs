@@ -163,6 +163,6 @@ public class HUDPlacementTests
         Assert.Equal(HUDPlacement.Notch, HUDPlacements.FromRawValue(null));
         Assert.Equal(HUDPlacement.Right, HUDPlacements.FromRawValue("right"));
         Assert.Equal("notch", HUDPlacement.Notch.RawValue());
-        Assert.Contains("tray", HUDPlacement.Hidden.Detail());
+        Assert.Contains("zone de notification", HUDPlacement.Hidden.Detail());
     }
 }

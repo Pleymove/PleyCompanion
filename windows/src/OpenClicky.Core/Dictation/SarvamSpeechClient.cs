@@ -30,13 +30,13 @@ public sealed class SarvamSpeechException : Exception
 
     private static string Describe(SarvamSpeechErrorKind kind, int status, string detail) => kind switch
     {
-        SarvamSpeechErrorKind.NoKey => "sarvam needs your key. paste it under settings → account.",
-        SarvamSpeechErrorKind.KeyRefused => "sarvam did not accept the key. check it under settings → account.",
-        SarvamSpeechErrorKind.OutOfCredits => "sarvam says this key is out of credits (dashboard.sarvam.ai).",
-        SarvamSpeechErrorKind.Busy => "sarvam is busy. try again in a moment.",
-        SarvamSpeechErrorKind.Refused => $"sarvam refused ({status}): {detail}",
-        SarvamSpeechErrorKind.Unreadable => $"sarvam's answer could not be read: {detail}",
-        _ => $"couldn't reach sarvam: {detail}",
+        SarvamSpeechErrorKind.NoKey => "Sarvam a besoin de votre clé. Collez-la dans Paramètres › Clés API.",
+        SarvamSpeechErrorKind.KeyRefused => "Sarvam n’a pas accepté la clé. Vérifiez-la dans Paramètres › Clés API.",
+        SarvamSpeechErrorKind.OutOfCredits => "Sarvam indique que cette clé n’a plus de crédits (dashboard.sarvam.ai).",
+        SarvamSpeechErrorKind.Busy => "Sarvam est occupé. Réessayez dans un instant.",
+        SarvamSpeechErrorKind.Refused => $"Sarvam a refusé ({status}) : {detail}",
+        SarvamSpeechErrorKind.Unreadable => $"La réponse de Sarvam est illisible : {detail}",
+        _ => $"Impossible de joindre Sarvam : {detail}",
     };
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class SarvamSpeechClient
             }
         }
         catch (JsonException) { }
-        throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "there was no transcript in it");
+        throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "elle ne contenait aucune transcription");
     }
 
     public static HttpRequestMessage TranscriptionRequest(byte[] wav, DictationLanguage language, IReadOnlyList<string> keyterms, string key, Uri host,
@@ -315,7 +315,7 @@ public sealed class SarvamSpeechClient
 
     public static string DecodeChat(byte[] data) =>
         BackendTakePolisher.ChatCompletionContent(data)?.Trim()
-        ?? throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "there was no message in it");
+        ?? throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "elle ne contenait aucun message");
 
     public static HttpRequestMessage ChatRequest(string system, string user, int maxTokens, string key, Uri host)
     {
@@ -392,7 +392,7 @@ public sealed class SarvamSpeechClient
             }
         }
         catch (Exception error) when (error is JsonException or FormatException) { }
-        throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "there was no audio in it");
+        throw new SarvamSpeechException(SarvamSpeechErrorKind.Unreadable, detail: "elle ne contenait aucun audio");
     }
 
     // MARK: plumbing

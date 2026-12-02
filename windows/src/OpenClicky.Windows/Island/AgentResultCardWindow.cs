@@ -53,7 +53,7 @@ public sealed class AgentResultCardWindow : Window
     {
         this.model = model;
         this.screens = screens;
-        Title = "OpenClicky agent";
+        Title = "Agent PleyCompanion";
         FloatingWindowSupport.Configure(this, clickThrough: false);
         SizeToContent = SizeToContent.Height;
         Width = CardWidth + ShadowMargin * 2;
@@ -63,7 +63,7 @@ public sealed class AgentResultCardWindow : Window
         // Title, status, close.
         var header = new DockPanel { LastChildFill = true };
         var closeGlyph = Glyph(Icons.Close, 8, DS.Brush(Colors.White, 0.7));
-        var close = Clickable(closeGlyph, model.Close, "close", DS.Brush(Colors.White, 0.12), new CornerRadius(9));
+        var close = Clickable(closeGlyph, model.Close, "Fermer", DS.Brush(Colors.White, 0.12), new CornerRadius(9));
         close.Width = 18;
         close.Height = 18;
         close.Margin = new Thickness(8, 0, 0, 0);
@@ -81,7 +81,7 @@ public sealed class AgentResultCardWindow : Window
         loadingRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         loadingSpinner.Margin = new Thickness(0, 0, 8, 0);
         loadingRow.Children.Add(loadingSpinner);
-        loadingRow.Children.Add(Text("Loading…", 11, DS.Brush(Colors.White, 0.6)));
+        loadingRow.Children.Add(Text("Chargement…", 11, DS.Brush(Colors.White, 0.6)));
         stack.Children.Add(loadingRow);
 
         // The summary (selectable, at most 90 tall) and Copy.
@@ -109,7 +109,7 @@ public sealed class AgentResultCardWindow : Window
         stack.Children.Add(summaryScroller);
         copyGlyph = Glyph(Icons.Copy, 10, Brushes.White);
         copyGlyph.Margin = new Thickness(0, 0, 5, 0);
-        copyLabel = Text("Copy", 11, Brushes.White, FontWeights.SemiBold);
+        copyLabel = Text("Copier", 11, Brushes.White, FontWeights.SemiBold);
         copyButton = Clickable(Row(0, copyGlyph, copyLabel), CopySummary, background: DS.Brush(Colors.White, 0.14), cornerRadius: new CornerRadius(12));
         copyButton.Padding = new Thickness(10, 5, 10, 5);
         copyButton.HorizontalAlignment = HorizontalAlignment.Left;
@@ -127,7 +127,7 @@ public sealed class AgentResultCardWindow : Window
         DockPanel.SetDock(keyboardGlyph, Dock.Right);
         followUp.Children.Add(keyboardGlyph);
         var fieldHost = new Grid();
-        followUpPlaceholder = Text("Follow up with agent", 12, DS.Brush(Colors.White, 0.45), FontWeights.Medium);
+        followUpPlaceholder = Text("Poursuivre avec l’agent", 12, DS.Brush(Colors.White, 0.45), FontWeights.Medium);
         followUpField = ComposerView.MakeField(12);
         followUpField.FontWeight = FontWeights.Medium;
         followUpField.TextChanged += (_, _) => followUpPlaceholder.Visibility = followUpField.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
@@ -268,10 +268,10 @@ public sealed class AgentResultCardWindow : Window
             return;
         }
         copyGlyph.Text = Icons.CheckMark;
-        copyLabel.Text = "Copied";
+        copyLabel.Text = "Copié";
         await Task.Delay(1500);
         copyGlyph.Text = Icons.Copy;
-        copyLabel.Text = "Copy";
+        copyLabel.Text = "Copier";
     }
 
     private void TakeKeyboard()

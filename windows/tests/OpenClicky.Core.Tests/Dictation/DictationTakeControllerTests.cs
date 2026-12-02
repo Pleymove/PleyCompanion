@@ -249,7 +249,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal(TakePasteOutcome.Verified, rows[0].PasteOutcome);
         Assert.Equal("notepad.exe", rows[0].AppProcessName);
         Assert.Equal("offline", rows[0].Engine);
-        Assert.Equal(DictationOrbPhase.Done("moved to text box"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Inséré dans la zone de texte"), h.Orb.Phase);
     });
 
     [Fact]
@@ -261,10 +261,10 @@ public sealed class DictationTakeControllerTests
         h.Handle(Tapped);
         await TakeHarness.WaitUntil(() => h.State == TakeState.Idle, 4);
         Assert.Equal(TakeState.Idle, h.State);
-        Assert.Equal("hold right Ctrl to talk", h.Controller.IdleHint);
+        Assert.Equal($"Maintenez {h.Settings.DictationKey.KeycapLabel()} pour parler", h.Controller.IdleHint);
         // Quietly: straight back to rest with the hint, no "cancelled" on the orb.
         Assert.Equal(DictationOrbPhase.Idle, h.Orb.Phase);
-        Assert.Equal("hold right Ctrl to talk", h.Orb.Hint);
+        Assert.Equal($"Maintenez {h.Settings.DictationKey.KeycapLabel()} pour parler", h.Orb.Hint);
         // The orb never showed the take, even after the tap window.
         await Task.Delay(TimeSpan.FromSeconds(CompanionShortcutRecognizer.TapMaxHoldSeconds + 0.15));
         Assert.Equal(DictationOrbPhase.Idle, h.Orb.Phase);
@@ -281,7 +281,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal(before, h.Orb.Phase);
         await TakeHarness.WaitUntil(() => h.Orb.Phase == DictationOrbPhase.Listening, 4);
         Assert.Equal(DictationOrbPhase.Listening, h.Orb.Phase);
-        Assert.Equal("release to transcribe", h.Orb.Hint);
+        Assert.Equal("Relâchez pour transcrire", h.Orb.Hint);
     });
 
     [Fact]
@@ -292,7 +292,7 @@ public sealed class DictationTakeControllerTests
         h.Handle(Tapped);
         Assert.Equal(TakeState.Listening, h.State);
         Assert.Equal(0, h.Capture.Stops);
-        Assert.Equal("say it, then tap right Ctrl", h.Orb.Hint);
+        Assert.Equal($"Parlez, puis appuyez sur {h.Settings.DictationKey.KeycapLabel()}", h.Orb.Hint);
         h.Handle(Pressed);
         Assert.Equal(TakeState.Finishing, h.State);
         Assert.Equal(1, h.Capture.Stops);
@@ -396,7 +396,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal(TakeState.Idle, h.State);
         Assert.Empty(h.Pasted);
         Assert.Empty(h.Rows());
-        Assert.Equal(DictationOrbPhase.Failed("didn't catch that"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("Je n’ai pas compris"), h.Orb.Phase);
     });
 
     /// <summary>The tour's practice take is heard and recorded but never typed or pasted into the app in front.</summary>
@@ -427,7 +427,7 @@ public sealed class DictationTakeControllerTests
         h.Capture.DeliverFinal("no");
         await h.WaitForState(TakeState.Idle);
         Assert.Empty(h.Pasted);
-        Assert.Equal(DictationOrbPhase.Failed("didn't catch that. check the microphone"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("Je n’ai pas compris. Vérifiez le microphone"), h.Orb.Phase);
 
         h.Handle(Pressed);
         await h.WaitForState(TakeState.Listening);
@@ -449,7 +449,7 @@ public sealed class DictationTakeControllerTests
         h.Capture.CancelCurrentDictation(preserveDraftText: false);
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(TakeState.Idle, h.State);
-        Assert.Equal(DictationOrbPhase.Failed("didn't catch that"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("Je n’ai pas compris"), h.Orb.Phase);
     });
 
     /// <summary>F-30: a start that came back with no session and no message left the orb saying "moving your words" until esc.</summary>
@@ -462,7 +462,7 @@ public sealed class DictationTakeControllerTests
         h.Handle(Held);
         await h.WaitForState(TakeState.Idle, 3);
         Assert.Equal(TakeState.Idle, h.State);
-        Assert.Equal(DictationOrbPhase.Failed("couldn't open the microphone"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("Impossible d’ouvrir le microphone"), h.Orb.Phase);
         Assert.Empty(h.Pasted);
 
         h.Handle(Pressed);
@@ -497,7 +497,7 @@ public sealed class DictationTakeControllerTests
         // Nowhere to put them: on the clipboard, one line on the orb, no box.
         Assert.Equal(["Hello"], h.Copied);
         Assert.False(h.Orb.IsBoxOpen);
-        Assert.Equal(DictationOrbPhase.Done("the app changed. copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("L’application a changé. Copié, appuyez sur Ctrl+V"), h.Orb.Phase);
         Assert.Equal(TakePasteOutcome.LeftOnPasteboard, h.Rows()[0].PasteOutcome);
     });
 
@@ -520,7 +520,7 @@ public sealed class DictationTakeControllerTests
         Assert.Empty(h.Copied);
         Assert.Empty(h.Typed);
         Assert.False(h.Orb.IsBoxOpen);
-        Assert.Equal(DictationOrbPhase.Done("not pasting into a password field"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Pas de collage dans un champ de mot de passe"), h.Orb.Phase);
     }, field: TakeHarness.Field("msedge.exe", "Microsoft Edge", "Edit", editable: false, secure: true));
 
     // MARK: no text box at press (the pointer asks for one)
@@ -539,7 +539,7 @@ public sealed class DictationTakeControllerTests
         // Never clicked into one: the words are copied, as before.
         Assert.Empty(h.Pasted);
         Assert.Equal(["Hello"], h.Copied);
-        Assert.Equal(DictationOrbPhase.Done("no text box. copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Aucune zone de texte. Copié, appuyez sur Ctrl+V"), h.Orb.Phase);
     }, field: TakeHarness.ExplorerList);
 
     [Fact]
@@ -577,7 +577,7 @@ public sealed class DictationTakeControllerTests
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(["Hello there"], h.Pasted);
         Assert.Empty(h.Copied);
-        Assert.Equal(DictationOrbPhase.Done("moved to text box"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Inséré dans la zone de texte"), h.Orb.Phase);
         Assert.Equal(TakePasteOutcome.Verified, h.Rows()[0].PasteOutcome);
     }, field: TakeHarness.ExplorerList);
 
@@ -594,7 +594,7 @@ public sealed class DictationTakeControllerTests
         await h.WaitForState(TakeState.Idle);
         Assert.Empty(h.Pasted);
         Assert.Empty(h.Copied);
-        Assert.Equal(DictationOrbPhase.Done("not pasting into a password field"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Pas de collage dans un champ de mot de passe"), h.Orb.Phase);
     }, field: TakeHarness.ExplorerList);
 
     [Fact]
@@ -602,7 +602,7 @@ public sealed class DictationTakeControllerTests
     {
         h.Handle(Pressed);
         Assert.Empty(h.PointerMessages);
-        Assert.Equal("tap / release to transcribe", h.Orb.Hint);
+        Assert.Equal("Appuyez ou relâchez pour transcrire", h.Orb.Hint);
         return Task.CompletedTask;
     });
 
@@ -683,7 +683,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal("Hello there my friend how are you?", record.FormattedText);
         Assert.Equal(TakePasteOutcome.Posted, record.PasteOutcome);
         Assert.Equal(TakeStatus.Complete, record.Status);
-        Assert.Equal(DictationOrbPhase.Done("typed as you spoke"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Tapé pendant que vous parliez"), h.Orb.Phase);
     });
 
     [Fact]
@@ -736,7 +736,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal(["my friend and more words to come"], h.Copied);
         Assert.Equal("my friend and more words to come", h.Orb.BoxText);
         Assert.Equal(TakePasteOutcome.LeftOnPasteboard, h.Rows()[0].PasteOutcome);
-        Assert.Equal(DictationOrbPhase.Done("the app changed. the rest is copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("L’application a changé. Le reste est copié, appuyez sur Ctrl+V"), h.Orb.Phase);
     });
 
     [Fact]
@@ -834,7 +834,7 @@ public sealed class DictationTakeControllerTests
         Assert.Equal(["Hello there"], h.Typed);
         h.Handle(CompanionShortcutEvent.DictationEditModifierJoined);
         Assert.Equal(DictationOrbPhase.Listening, h.Orb.Phase);
-        Assert.Equal("already typing, stopped here. let go, then start an edit", h.Orb.Hint);
+        Assert.Equal("Saisie déjà commencée, arrêtée ici. Relâchez, puis lancez une modification", h.Orb.Hint);
         // The edit instruction is heard but never typed.
         h.Speak("hello there my friend make it formal");
         Assert.Equal(["Hello there"], h.Typed);
@@ -898,7 +898,7 @@ public sealed class DictationTakeControllerTests
         await h.WaitForState(TakeState.Idle);
         Assert.Empty(h.Pasted);
         Assert.Equal(["Hello"], h.Copied);
-        Assert.Equal(DictationOrbPhase.Done("the focus moved. copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Le focus a changé. Copié, appuyez sur Ctrl+V"), h.Orb.Phase);
         Assert.Equal(TakePasteOutcome.LeftOnPasteboard, h.Rows()[0].PasteOutcome);
     });
 
@@ -910,7 +910,7 @@ public sealed class DictationTakeControllerTests
         await h.HoldAndSay("hello");
         Assert.Equal(["Hello"], h.Pasted);
         Assert.Equal(["Hello"], h.Copied);
-        Assert.Equal(DictationOrbPhase.Done("couldn't see it land. copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Insertion non confirmée. Copié, appuyez sur Ctrl+V"), h.Orb.Phase);
         Assert.Equal(TakePasteOutcome.LeftOnPasteboard, h.Rows()[0].PasteOutcome);
     });
 
@@ -922,7 +922,7 @@ public sealed class DictationTakeControllerTests
     {
         // Break the store underneath: every insert from now on fails.
         h.BreakTheStore();
-        foreach (var expectedMessage in new[] { "moved to text box · not saved to history", "moved to text box" })
+        foreach (var expectedMessage in new[] { "Inséré dans la zone de texte · non enregistrée dans l’historique", "Inséré dans la zone de texte" })
         {
             await h.HoldAndSay("hello");
             Assert.Equal(DictationOrbPhase.Done(expectedMessage), h.Orb.Phase);
@@ -943,7 +943,7 @@ public sealed class DictationTakeControllerTests
         var record = h.Rows()[0];
         Assert.Equal(TakeStatus.Failed, record.Status);
         Assert.Equal("Hello there", record.FormattedText);
-        Assert.Equal(DictationOrbPhase.Failed("the socket closed. the rest is copied, press Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("the socket closed. Le reste est copié, appuyez sur Ctrl+V"), h.Orb.Phase);
     });
 
     [Fact]
@@ -979,7 +979,7 @@ public sealed class DictationTakeControllerTests
         await TakeHarness.Settle(0.2);
         Assert.Empty(h.Pasted);
         Assert.Empty(h.Rows());
-        Assert.Equal(DictationOrbPhase.Failed("cancelled, that was a shortcut"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("Annulé, c’était un raccourci"), h.Orb.Phase);
     });
 
     // MARK: hey clicky and the clean-up switch (F-18)
@@ -1076,7 +1076,7 @@ public sealed class DictationTakeControllerTests
         await h.HoldAndSay("hello there");
         Assert.Equal(["Polished."], h.Pasted);
         Assert.Equal(1, h.PolisherBuilds);
-        Assert.Equal(["formal", "casual", "shorter"], h.Orb.QuickRewrites);
+        Assert.Equal(["formel", "décontracté", "plus court"], h.Orb.QuickRewrites);
     }, polisher: new CountingPolisher());
 
     // MARK: retained audio and its retry
@@ -1107,7 +1107,7 @@ public sealed class DictationTakeControllerTests
         h.Capture.SendError("the network went away");
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(!engine.IsOnDevice(), h.Controller.RetryableTakeId is not null);
-        if (!engine.IsOnDevice()) Assert.Equal(DictationOrbPhase.Failed("the network went away · take saved, retry from history"), h.Orb.Phase);
+        if (!engine.IsOnDevice()) Assert.Equal(DictationOrbPhase.Failed("the network went away · dictée gardée, réessayez depuis l’historique"), h.Orb.Phase);
     });
 
     [Fact]
@@ -1139,7 +1139,7 @@ public sealed class DictationTakeControllerTests
         Assert.Empty(h.Pasted);
         Assert.Equal("Hello again", h.Orb.BoxText);
         Assert.True(h.Orb.IsBoxOpen);
-        Assert.Equal(DictationOrbPhase.Done("retried · copy from the box"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Nouvel essai · copiez depuis la bulle"), h.Orb.Phase);
     });
 
     // MARK: the inactivity timeout
@@ -1169,7 +1169,7 @@ public sealed class DictationTakeControllerTests
     public Task TheOrbIsLikeATapOfTheKey() => TakeHarness.Run(async h =>
     {
         h.Controller.OrbClicked();
-        Assert.Equal("say it, then tap the orb", h.Orb.Hint);
+        Assert.Equal("Parlez, puis touchez l’orbe", h.Orb.Hint);
         await h.WaitForState(TakeState.Listening);
         // Released keys do not end a take the orb started.
         h.Handle(Held);
@@ -1189,7 +1189,7 @@ public sealed class DictationTakeControllerTests
         h.Handle(CompanionShortcutEvent.EscapePressed);
         await TakeHarness.WaitUntil(() => h.Orb.Phase == DictationOrbPhase.Idle, 4);
         Assert.Equal(DictationOrbPhase.Idle, h.Orb.Phase);
-        Assert.Equal("tap / hold right Ctrl to talk", h.Orb.Hint);
+        Assert.Equal($"Appuyez ou maintenez {h.Settings.DictationKey.KeycapLabel()} pour parler", h.Orb.Hint);
     });
 
     [Fact]

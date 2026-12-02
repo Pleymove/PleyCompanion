@@ -139,7 +139,7 @@ public static class AnswerProviderHttpSupport
             if (JsonHelpers.String(errorObject["message"]) is { Length: > 0 } topLevelMessage) return topLevelMessage;
             if (JsonHelpers.String(errorObject["detail"]) is { Length: > 0 } detail) return detail;
         }
-        if (trimmedErrorBody.Length == 0) return "the request was refused with no explanation";
+        if (trimmedErrorBody.Length == 0) return "la demande a été refusée sans explication";
         return trimmedErrorBody.Length > 300 ? trimmedErrorBody[..300] : trimmedErrorBody;
     }
 
@@ -363,7 +363,7 @@ public sealed class OpenAIChatAnswerProvider(AnswerSource source, string apiKey,
     {
         if ((selfHostedUrl ?? source.ChatCompletionsUrl()) is not { } chatCompletionsUrl)
         {
-            throw new AnswerProviderException(source, 0, $"{source.DisplayName()} does not offer an OpenAI-compatible chat endpoint");
+            throw new AnswerProviderException(source, 0, $"{source.DisplayName()} ne propose pas d’accès de discussion compatible OpenAI");
         }
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, chatCompletionsUrl)
         {
@@ -443,7 +443,7 @@ public sealed class OpenAIChatStreamAccumulator
         if (JsonHelpers.TryParse(dataPayload) is not JsonObject streamEvent) return LineOutcome.Nothing;
         if (streamEvent.TryGetPropertyValue("error", out var streamError) && streamError is not null)
         {
-            var errorMessage = JsonHelpers.String((streamError as JsonObject)?["message"]) ?? JsonHelpers.String(streamError) ?? "the stream broke off";
+            var errorMessage = JsonHelpers.String((streamError as JsonObject)?["message"]) ?? JsonHelpers.String(streamError) ?? "la réponse s’est interrompue";
             throw new MidStreamException(errorMessage);
         }
         if ((streamEvent["choices"] as JsonArray)?.FirstOrDefault() is not JsonObject firstChoice) return LineOutcome.Nothing;

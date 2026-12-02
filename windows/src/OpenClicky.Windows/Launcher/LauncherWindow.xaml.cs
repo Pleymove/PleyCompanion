@@ -303,7 +303,7 @@ public partial class LauncherWindow : Window
         else if (notice != null) Status.Text = notice;
         else if (searchingFiles || catalogLoading) Status.Text = "Recherche en cours…";
         else if (filesOnly && Query.Text.Trim().Length < 2) Status.Text = "Saisissez au moins deux caractères pour rechercher des fichiers.";
-        else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur cet ordinateur · Tab pour filtrer";
+        else Status.Text = Results.Items.Count == 0 ? "Essayez un autre nom ou une recherche plus courte." : $"{Results.Items.Count} résultat{(Results.Items.Count > 1 ? "s" : "")} · Sur ce PC · Tab pour filtrer";
     }
 
     private void UpdateActionHint()
@@ -374,7 +374,7 @@ public partial class LauncherWindow : Window
         EmptyState.Visibility = Results.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         bool prompt = filesOnly && Query.Text.Trim().Length < 2;
         EmptyTitle.Text = busy ? "Un instant…" : prompt ? "Vos fichiers, à portée de clavier" : "Aucun résultat";
-        EmptyDetail.Text = busy ? "Recherche sur cet ordinateur…" : prompt
+        EmptyDetail.Text = busy ? "Recherche sur ce PC…" : prompt
             ? "Saisissez au moins deux caractères.\nBureau, Documents, Téléchargements et emplacements indexés."
             : "Essayez un autre nom ou vérifiez l’orthographe.";
         ModeLabel.Text = filesOnly ? "FICHIERS ET DOSSIERS" : filter.IsAll ? "RECHERCHE LOCALE" : $"FILTRE · {filter.Label.ToUpperInvariant()}";

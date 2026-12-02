@@ -67,7 +67,7 @@ public sealed class CodexAnswerProvider(
         }
         catch (Exception)
         {
-            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Couldn't make a scratch folder to run Codex in.");
+            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Impossible de créer un dossier de travail temporaire pour Codex.");
         }
         // The screenshots and the answer file live in the scratch folder, so removing it cleans up all.
         try
@@ -79,7 +79,7 @@ public sealed class CodexAnswerProvider(
             }
             catch (Exception)
             {
-                throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Couldn't save the screenshot for Codex.");
+                throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Impossible d’enregistrer la capture d’écran pour Codex.");
             }
             var outputFilePath = Path.Combine(scratchWorkingDirectory, OutputFileName);
 
@@ -103,7 +103,7 @@ public sealed class CodexAnswerProvider(
             }
             catch (Exception)
             {
-                throw new AnswerProviderException(AnswerSource.CodexPlan, 0, $"Couldn't start Codex at {ExecutablePath}.");
+                throw new AnswerProviderException(AnswerSource.CodexPlan, 0, $"Impossible de lancer Codex depuis {ExecutablePath}.");
             }
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -228,19 +228,19 @@ public sealed class CodexAnswerProvider(
     {
         if (output.TimedOut)
         {
-            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, $"Codex took longer than {(int)timeoutSeconds} seconds to answer.");
+            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, $"Codex a mis plus de {(int)timeoutSeconds} secondes à répondre.");
         }
         if (output.ExitStatus != 0)
         {
             var reason = ErrorMessage(output.StandardOutputText) ?? PlanCLIs.LastNonEmptyLine(output.StandardErrorText);
             throw new AnswerProviderException(AnswerSource.CodexPlan, 0,
-                reason is not null ? HumanSentence(reason) : $"Codex stopped with exit status {output.ExitStatus}.");
+                reason is not null ? HumanSentence(reason) : $"Codex s’est arrêté avec le code de sortie {output.ExitStatus}.");
         }
         var fileAnswer = outputFileContents?.Trim() ?? "";
         var answerText = fileAnswer.Length == 0 ? LastAgentMessage(output.StandardOutputText) ?? "" : fileAnswer;
         if (answerText.Length == 0)
         {
-            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Codex finished without an answer.");
+            throw new AnswerProviderException(AnswerSource.CodexPlan, 0, "Codex s’est terminé sans réponse.");
         }
         return answerText;
     }
@@ -302,12 +302,12 @@ public sealed class CodexAnswerProvider(
         if (lowercasedFailureText.Contains("not logged in") || lowercasedFailureText.Contains("codex login")
             || lowercasedFailureText.Contains("401") || lowercasedFailureText.Contains("unauthorized"))
         {
-            return "Codex is signed out. Open a terminal, run codex login, and sign in with ChatGPT.";
+            return "Codex est déconnecté. Ouvrez un terminal, lancez codex login et connectez-vous avec ChatGPT.";
         }
         if (lowercasedFailureText.Contains("usage limit") || lowercasedFailureText.Contains("rate limit"))
         {
-            return "Your ChatGPT plan has hit its Codex usage limit for now.";
+            return "Votre forfait ChatGPT a atteint sa limite d’utilisation de Codex pour le moment.";
         }
-        return trimmedFailureText.Length == 0 ? "Codex couldn't answer." : $"Codex couldn't answer: {trimmedFailureText}";
+        return trimmedFailureText.Length == 0 ? "Codex n’a pas pu répondre." : $"Codex n’a pas pu répondre : {trimmedFailureText}";
     }
 }

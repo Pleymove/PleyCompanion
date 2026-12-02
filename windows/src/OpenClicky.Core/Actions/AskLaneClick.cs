@@ -52,7 +52,7 @@ public static class AskLaneClick
     public static AskLaneClickRequest? Parse(IReadOnlyDictionary<string, string> arguments)
     {
         if (!TryNumber(arguments, "x", out var x) || !TryNumber(arguments, "y", out var y)) return null;
-        var label = arguments.GetValueOrDefault("label")?.Trim() is { Length: > 0 } named ? named : "that";
+        var label = arguments.GetValueOrDefault("label")?.Trim() is { Length: > 0 } named ? named : "cet élément";
         var text = arguments.GetValueOrDefault("text")?.Trim() ?? "";
         int? screen = TryNumber(arguments, "screen", out var screenNumber) && screenNumber >= 1 ? (int)screenNumber : null;
         // Tool arguments carry a JSON true as "1" (AnswerProviderHttpSupport.ToolArguments); a plan's [ACTION] line may say "true".
@@ -71,22 +71,22 @@ public static class AskLaneClick
     /// <summary>What is said after the click, or instead of it.</summary>
     public static string SpokenSentence(ScreenClickResult result, string label) => result switch
     {
-        ScreenClickResult.Clicked or ScreenClickResult.FollowedLink => $"Clicked {label}.",
-        ScreenClickResult.OpenedLinkInNewTab => $"Opened {label} in a new tab.",
-        ScreenClickResult.UnderTaskbar => $"{Capitalized(label)} is under the taskbar. Say scroll down a little, then ask me again.",
-        ScreenClickResult.OwnWindow => "That spot is on my own window, so I left it.",
-        _ => "Windows won't let me click in an app that runs as administrator. Could you click it?",
+        ScreenClickResult.Clicked or ScreenClickResult.FollowedLink => $"J’ai cliqué sur {label}.",
+        ScreenClickResult.OpenedLinkInNewTab => $"J’ai ouvert {label} dans un nouvel onglet.",
+        ScreenClickResult.UnderTaskbar => $"{Capitalized(label)} est sous la barre des tâches. Dites « descends un peu », puis redemandez-moi.",
+        ScreenClickResult.OwnWindow => "Cet endroit est sur ma propre fenêtre, je n’y ai pas touché.",
+        _ => "Windows ne me laisse pas cliquer dans une application exécutée en tant qu’administrateur. Pouvez-vous cliquer vous-même ?",
     };
 
     /// <summary>Said when the words on the control commit something (ScreenNavigation.ClickIsRisky).</summary>
     public static string RiskySentence(string label) =>
-        $"I've pointed at {label}, but you'll want to click that one yourself.";
+        $"Je vous montre {label}, mais mieux vaut que vous cliquiez vous-même.";
 
-    public const string UnreadableSentence = "I couldn't tell where to click.";
+    public const string UnreadableSentence = "Je n’ai pas compris où cliquer.";
 
     /// <summary>Said when the element could not be found on the screen precisely enough to click it safely (0.13.2): the
     /// pointer shows the estimate as a zone and the person clicks.</summary>
-    public const string NotSureSentence = "Je ne suis pas sûr de l'endroit exact, je te laisse cliquer.";
+    public const string NotSureSentence = "Je ne suis pas sûr de l’endroit exact, je vous laisse cliquer.";
 
     private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }

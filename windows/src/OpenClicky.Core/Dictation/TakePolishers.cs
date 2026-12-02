@@ -44,11 +44,11 @@ public sealed class TakePolishException : Exception
         var statusPart = status == 0 ? "" : $" ({status})";
         var trimmedMessage = message.Trim();
         return new(TakePolishErrorKind.Refused, vendor, status, message,
-            $"{vendor} refused the request{statusPart}" + (trimmedMessage.Length == 0 ? "." : $": {trimmedMessage}"));
+            $"{vendor} a refusé la demande{statusPart}" + (trimmedMessage.Length == 0 ? "." : $" : {trimmedMessage}"));
     }
 
     public static TakePolishException EmptyAnswer(string vendor) =>
-        new(TakePolishErrorKind.EmptyAnswer, vendor, 0, "", $"{vendor} sent back no text.");
+        new(TakePolishErrorKind.EmptyAnswer, vendor, 0, "", $"{vendor} n’a renvoyé aucun texte.");
 
     public static TakePolishException NotSetUp(string sentence) =>
         new(TakePolishErrorKind.NotSetUp, "", 0, sentence, sentence);
@@ -82,13 +82,13 @@ public sealed class BackendPolishException : Exception
     }
 
     public static BackendPolishException InvalidBackendUrl() =>
-        new(BackendPolishErrorKind.InvalidBackendUrl, 0, "", "the openclicky backend address in settings isn't a valid url.");
+        new(BackendPolishErrorKind.InvalidBackendUrl, 0, "", "L’adresse du serveur OpenClicky dans les paramètres n’est pas une URL valide.");
 
     public static BackendPolishException Refused(int status, string message) =>
-        new(BackendPolishErrorKind.Refused, status, message, $"openclicky refused the clean-up ({status}): {message}");
+        new(BackendPolishErrorKind.Refused, status, message, $"Le serveur OpenClicky a refusé la mise au propre ({status}) : {message}");
 
     public static BackendPolishException Unreadable() =>
-        new(BackendPolishErrorKind.Unreadable, 0, "", "openclicky's clean-up answer had no text in it.");
+        new(BackendPolishErrorKind.Unreadable, 0, "", "La mise au propre renvoyée par le serveur OpenClicky ne contenait aucun texte.");
 }
 
 /// <summary>
@@ -204,7 +204,7 @@ public sealed class AccountPolishException : Exception
     public static AccountPolishException Unavailable(int status) =>
         new(null, status, status == 503 ? AccountLimitErrors.ServiceTroubleMessage : CouldNotReach);
 
-    public const string CouldNotReach = "couldn't reach openclicky right now.";
+    public const string CouldNotReach = "Impossible de joindre le serveur OpenClicky pour le moment.";
 }
 
 /// <summary>
@@ -271,7 +271,7 @@ public sealed class AnthropicTakePolisher(string anthropicKey) : ITakePolisher
 
     public static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);
 
-    public string DisplayName => "Claude (your key)";
+    public string DisplayName => "Claude (votre clé)";
 
     public async Task<string> PolishAsync(string system, string user, CancellationToken cancellationToken = default)
     {
@@ -370,7 +370,7 @@ public sealed class AnswerKeyTakePolisher(AnswerSource source, ProviderCredentia
         return null;
     }
 
-    public string DisplayName => $"{Source.ShortName()} (your key)";
+    public string DisplayName => $"{Source.ShortName()} (votre clé)";
 
     public async Task<string> PolishAsync(string system, string user, CancellationToken cancellationToken = default)
     {
@@ -399,7 +399,7 @@ public sealed class AnswerKeyTakePolisher(AnswerSource source, ProviderCredentia
 /// </summary>
 public static class PolishFailureNotice
 {
-    public const string OwnKeyRefusedSentence = "your own api key was refused, so your words were cleaned up locally. check the key in settings, keys & plans.";
+    public const string OwnKeyRefusedSentence = "Votre clé API a été refusée, vos mots ont donc été mis au propre localement. Vérifiez la clé dans Paramètres › Clés API.";
 
     public static string? Sentence(Exception error) => error switch
     {

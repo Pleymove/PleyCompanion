@@ -76,7 +76,7 @@ public class AskLaneControlTests
     [Fact]
     public void ThePauseSaysEscCancels()
     {
-        Assert.Contains("esc to cancel", AskSendPause.Caption);
+        Assert.Contains("Échap pour annuler", AskSendPause.Caption);
         Assert.DoesNotContain("—", AskSendPause.Caption);
     }
 

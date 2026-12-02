@@ -19,7 +19,7 @@ public class AskLaneFrenchFailureTests
         Assert.Contains("clé", AskLaneFailures.FrenchAskFailureSentence(Refused(401)));
         Assert.Contains("écran", AskLaneFailures.FrenchAskFailureSentence(new AskScreenCaptureException(new IOException())));
         Assert.Contains("interrompue", AskLaneFailures.FrenchAskFailureSentence(new ClaudeApiException(ClaudeAPI.MidStreamErrorCode, "x")));
-        Assert.Equal("Quelque chose s’est mal passé. Repose ta question.", AskLaneFailures.FrenchAskFailureSentence(new InvalidOperationException()));
+        Assert.Equal("Quelque chose s’est mal passé. Reposez votre question.", AskLaneFailures.FrenchAskFailureSentence(new InvalidOperationException()));
     }
 
     [Fact]

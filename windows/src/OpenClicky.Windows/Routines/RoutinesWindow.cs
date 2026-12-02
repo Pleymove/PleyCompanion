@@ -332,7 +332,7 @@ internal sealed class RoutinesWindow : Window
     private void PaintSteps()
     {
         stepsPanel.Children.Clear();
-        if (steps.Count == 0) stepsPanel.Children.Add(RoutineUi.Caption(this, "Aucune étape. Ajoute-en une, ou pars d’un modèle."));
+        if (steps.Count == 0) stepsPanel.Children.Add(RoutineUi.Caption(this, "Aucune étape. Ajoutez-en une, ou partez d’un modèle."));
         var available = registry.Available;
         for (var index = 0; index < steps.Count; index++) stepsPanel.Children.Add(StepCard(index, steps[index], available));
     }

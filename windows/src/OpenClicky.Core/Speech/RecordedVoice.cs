@@ -10,6 +10,10 @@
 // (<line>-windows*.mp3, made with windows/scripts/record-windows-voice-lines.ps1) for the person's
 // dictation key sits next to the Mac one.
 //
+// The recordings are in English. When the app answers in another language (French by default in
+// PleyCompanion), spokenInstead gives the line in that language and this PC's voice says it: no English
+// recording plays then, not even a Windows one (0.14, « tout en français »).
+//
 // Gap: the Mac plays these at volume 0.85; IAudioPlayer has no volume, so they play at full volume.
 
 using OpenClicky.Core.Configuration;
@@ -163,6 +167,7 @@ public sealed class RecordedVoice
     private readonly Func<Line, string?>? windowsSentence;
     private readonly Func<string, CancellationToken, Task<byte[]>>? renderSentence;
     private readonly Func<DictationHotkey>? dictationKey;
+    private readonly Func<Line, string?>? spokenInstead;
     private readonly object stateLock = new();
     private CancellationTokenSource? currentLine;
     /// <summary>Tells whoever played the current line that it ended, exactly once.</summary>
@@ -172,11 +177,15 @@ public sealed class RecordedVoice
     /// <param name="renderSentence">This PC's voice, rendering a sentence to audio the player takes.</param>
     /// <param name="dictationKey">The dictation key, which picks the Windows recording that names it; with no
     /// recording for it the sentence (naming that key) is said instead. Null = the default.</param>
+    /// <param name="spokenInstead">The line in the language the app speaks, said by this PC's voice instead of any
+    /// recording; null (or a null sentence) keeps the recordings, which are in English.</param>
     public RecordedVoice(IAudioPlayer player, string? folder = null,
                          Func<Line, string?>? windowsSentence = null,
                          Func<string, CancellationToken, Task<byte[]>>? renderSentence = null,
-                         Func<DictationHotkey>? dictationKey = null)
+                         Func<DictationHotkey>? dictationKey = null,
+                         Func<Line, string?>? spokenInstead = null)
     {
+        this.spokenInstead = spokenInstead;
         this.player = player;
         this.folder = folder ?? DefaultFolder;
         this.windowsSentence = windowsSentence;
@@ -196,6 +205,11 @@ public sealed class RecordedVoice
     /// </summary>
     public bool Play(Line line, Action? onFinished = null)
     {
+        if (spokenInstead?.Invoke(line) is { Length: > 0 } translated && renderSentence is { } renderTranslated)
+        {
+            StartLine(cancellationToken => renderTranslated(translated, cancellationToken), onFinished);
+            return true;
+        }
         var windowsRecording = Path.Combine(folder, WindowsFileName(line, dictationKey?.Invoke() ?? DictationHotkeys.Default));
         if (File.Exists(windowsRecording) && ReadRecording(windowsRecording) is { } windowsAudio)
         {

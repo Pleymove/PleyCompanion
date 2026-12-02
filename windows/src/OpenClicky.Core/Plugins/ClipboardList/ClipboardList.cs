@@ -19,8 +19,8 @@ namespace OpenClicky.Core.Plugins.ClipboardList;
 public static class ClipboardPlugin
 {
     public static IslandComponent Component { get; } = new(
-        IslandPluginRegistry.ClipboardId, "Clipboard", "", 130, IsPlugin: true,
-        SettingsDetail: "Keeps the last 30 things you copied while OpenClicky runs, in memory only. Copies password managers mark as private are skipped.");
+        IslandPluginRegistry.ClipboardId, "Presse-papiers", "", 130, IsPlugin: true,
+        SettingsDetail: "Garde les 30 derniers éléments copiés pendant que PleyCompanion fonctionne, en mémoire uniquement. Les copies que les gestionnaires de mots de passe marquent comme privées sont ignorées.");
 }
 
 /// <summary>What one copy held, reduced to what can be shown in a row and put back on the clipboard.</summary>
@@ -78,9 +78,9 @@ public abstract record ClipboardContent
                 }
                 case Files files:
                 {
-                    if (files.Paths.Count == 0) return "Files";
+                    if (files.Paths.Count == 0) return "Fichiers";
                     var first = Path.GetFileName(files.Paths[0].TrimEnd('\\', '/'));
-                    return files.Paths.Count > 1 ? $"{first} and {files.Paths.Count - 1} more" : first;
+                    return files.Paths.Count > 1 ? $"{first} et {files.Paths.Count - 1} {(files.Paths.Count - 1 == 1 ? "autre" : "autres")}" : first;
                 }
                 case Image image:
                     return image.PixelWidth > 0 && image.PixelHeight > 0 ? $"Image {image.PixelWidth} × {image.PixelHeight}" : "Image";

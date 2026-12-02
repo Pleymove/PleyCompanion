@@ -70,6 +70,30 @@ public static class ReplyLanguage
         }
     }
 
+    /// <summary>The language's name in French, for the Settings sentences: "anglais", "hindi". Falls back to the English name.</summary>
+    public static string FrenchName(string code) => NormalizedCode(code) switch
+    {
+        "en" => "anglais",
+        "hi" => "hindi",
+        "ta" => "tamoul",
+        "te" => "télougou",
+        "bn" => "bengali",
+        "mr" => "marathi",
+        "kn" => "kannada",
+        "ml" => "malayalam",
+        "ur" => "ourdou",
+        "es" => "espagnol",
+        "fr" => "français",
+        "de" => "allemand",
+        "ja" => "japonais",
+        "ko" => "coréen",
+        "zh" => "chinois",
+        "it" => "italien",
+        "pt" => "portugais",
+        "nl" => "néerlandais",
+        _ => EnglishName(code),
+    };
+
     /// <summary>The line a voice preview says, in the language it will speak.</summary>
     public static string PreviewSentence(string code) => code switch
     {

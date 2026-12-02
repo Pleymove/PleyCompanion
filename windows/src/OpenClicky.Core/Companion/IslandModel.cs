@@ -544,7 +544,7 @@ public sealed partial class IslandCompanionModel : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PointerStatusText))] private bool isPointerAwake = true;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ShortcutGrid))] private DictationHotkey dictationKey = DictationHotkeys.Default;
     /// <summary>The dictation engine's name, for the voice pill ("this pc", "Sarvam").</summary>
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(VoicePillToolTip))] private string dictationEngineName = "this pc";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(VoicePillToolTip))] private string dictationEngineName = "ce PC";
     /// <summary>Shown in place of the shortcut grid when the engine can't run; null = the grid.</summary>
     [ObservableProperty] private IslandEngineWarning? engineWarning;
     /// <summary>The voice pill's call to action when the engine can't run ("add sarvam key ›"); null = the green mic.</summary>

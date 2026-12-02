@@ -63,7 +63,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         artworkFrame.Clip = new RectangleGeometry(new Rect(0, 0, IslandDash.ArtworkSize, IslandDash.ArtworkSize), IslandDash.ArtworkRadius, IslandDash.ArtworkRadius);
-        AutomationProperties.SetName(artworkFrame, "artwork");
+        AutomationProperties.SetName(artworkFrame, "Pochette");
         Children.Add(artworkFrame);
 
         trackInfo.Children.Add(title);
@@ -72,17 +72,17 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         trackInfo.Children.Add(Scrubber());
         var transport = new Grid { Margin = new Thickness(0, 2, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        buttons.Children.Add(new IslandIconButton(PreviousGlyph, 15, "previous", () => _ = Store.PreviousAsync()));
-        playPause = new IslandIconButton(PlayGlyph, 20, "play", () => _ = Store.PlayPauseAsync(), frameScale: 1.7);
+        buttons.Children.Add(new IslandIconButton(PreviousGlyph, 15, "Précédent", () => _ = Store.PreviousAsync()));
+        playPause = new IslandIconButton(PlayGlyph, 20, "Lecture", () => _ = Store.PlayPauseAsync(), frameScale: 1.7);
         buttons.Children.Add(playPause);
-        buttons.Children.Add(new IslandIconButton(NextGlyph, 15, "next", () => _ = Store.NextAsync()));
+        buttons.Children.Add(new IslandIconButton(NextGlyph, 15, "Suivant", () => _ = Store.NextAsync()));
         transport.Children.Add(buttons);
         trackInfo.Children.Add(transport);
         SetColumn(trackInfo, 1);
         Children.Add(trackInfo);
 
-        emptyInfo.Children.Add(Text("Nothing playing", 14, DS.HUD.TextBrush, FontWeights.SemiBold));
-        var hint = Text("Play something in Spotify, a browser or Media Player and it shows up here.", 12, IslandDashUi.SecondaryTextBrush,
+        emptyInfo.Children.Add(Text("Aucune lecture en cours", 14, DS.HUD.TextBrush, FontWeights.SemiBold));
+        var hint = Text("Lancez une lecture dans Spotify, un navigateur ou le Lecteur multimédia : elle apparaîtra ici.", 12, IslandDashUi.SecondaryTextBrush,
             wrapping: TextWrapping.Wrap, trimming: TextTrimming.CharacterEllipsis);
         hint.MaxHeight = 50;
         hint.Margin = new Thickness(0, 4, 0, 0);
@@ -169,7 +169,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         title.Text = snapshot.Title;
         artist.Text = snapshot.Artist.Length == 0 ? snapshot.PlayerName : snapshot.Artist;
         playPause.Glyph = snapshot.IsPlaying ? PauseGlyph : PlayGlyph;
-        playPause.SetToolTip(snapshot.IsPlaying ? "pause" : "play");
+        playPause.SetToolTip(snapshot.IsPlaying ? "Pause" : "Lecture");
         Tick();
     }
 
@@ -275,7 +275,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         {
             elapsed.Text = elapsedText;
             remaining.Text = "-" + MediaFormatter.Clock(Math.Max(snapshot.Duration - shownPosition, 0));
-            AutomationProperties.SetName(bar, $"{elapsedText} of {MediaFormatter.Clock(snapshot.Duration)}");
+            AutomationProperties.SetName(bar, $"{elapsedText} sur {MediaFormatter.Clock(snapshot.Duration)}");
         }
     }
 }

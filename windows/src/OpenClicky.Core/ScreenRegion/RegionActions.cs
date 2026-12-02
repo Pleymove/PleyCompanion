@@ -113,13 +113,13 @@ public static class RegionActions
     /// <summary>Every action, in menu order: understanding first, then the text, then keeping things.</summary>
     public static IReadOnlyList<RegionActionInfo> All { get; } =
     [
-        new(RegionActionKind.Explain, IdPrefix + "explain", "Expliquer cette zone", "L'assistant explique ce qu'il voit dans la zone.",
+        new(RegionActionKind.Explain, IdPrefix + "explain", "Expliquer cette zone", "L’assistant explique ce qu’il voit dans la zone.",
             "", KeyE, RegionActionLocality.RemoteAi, false, ["expliquer", "comprendre", "c'est quoi", "explique", "question"]),
-        new(RegionActionKind.ExtractText, IdPrefix + "extract-text", "Extraire le texte", "Lit le texte de la zone avec l'OCR de Windows et l'affiche.",
+        new(RegionActionKind.ExtractText, IdPrefix + "extract-text", "Extraire le texte", "Lit le texte de la zone avec l’OCR de Windows et l’affiche.",
             "", KeyX, RegionActionLocality.Local, true, ["ocr", "lire", "texte", "reconnaissance", "extraire"]),
         new(RegionActionKind.CopyText, IdPrefix + "copy-text", "Copier le texte", "Lit le texte de la zone et le met dans le presse-papiers.",
             "", KeyC, RegionActionLocality.Local, true, ["copier", "ocr", "presse-papiers", "texte"]),
-        new(RegionActionKind.Translate, IdPrefix + "translate", "Traduire", "Traduit le texte de la zone en français, ou en anglais s'il est déjà en français.",
+        new(RegionActionKind.Translate, IdPrefix + "translate", "Traduire", "Traduit le texte de la zone en français, ou en anglais s’il est déjà en français.",
             "", KeyT, RegionActionLocality.RemoteAi, false, ["traduire", "traduction", "anglais", "français", "langue"]),
         new(RegionActionKind.Summarize, IdPrefix + "summarize", "Résumer", "Résume le contenu de la zone en quelques points.",
             "", KeyR, RegionActionLocality.RemoteAi, false, ["résumer", "résumé", "synthèse", "points clés"]),
@@ -127,7 +127,7 @@ public static class RegionActions
             "", KeyN, RegionActionLocality.Local, true, ["note", "pley notes", "garder", "noter"]),
         new(RegionActionKind.ExplainChart, IdPrefix + "explain-chart", "Expliquer un graphique ou un tableau", "Lit les axes, les valeurs et les tendances de la zone.",
             "", KeyG, RegionActionLocality.RemoteAi, false, ["graphique", "tableau", "courbe", "diagramme", "chiffres", "données"]),
-        new(RegionActionKind.Annotate, IdPrefix + "annotate", "Annoter", "L'assistant entoure et nomme les éléments importants de la zone.",
+        new(RegionActionKind.Annotate, IdPrefix + "annotate", "Annoter", "L’assistant entoure et nomme les éléments importants de la zone.",
             "", KeyM, RegionActionLocality.RemoteAi, false, ["annoter", "annotation", "entourer", "marquer", "dessiner"]),
         new(RegionActionKind.SaveCapture, IdPrefix + "save-capture", "Enregistrer une capture", "Enregistre la zone en image PNG dans Images › PleyCompanion.",
             "", KeyS, RegionActionLocality.Local, false, ["capture", "image", "png", "enregistrer", "screenshot"]),
@@ -149,11 +149,11 @@ public static class RegionActions
     };
 
     /// <summary>Said instead of opening the selection when <see cref="Access"/> is <see cref="RegionAccess.Refused"/>.</summary>
-    public const string RefusedSentence = "Je ne regarde pas cette application : la sélection de zone n'est pas disponible ici.";
+    public const string RefusedSentence = "Je ne regarde pas cette application : la sélection de zone n’est pas disponible ici.";
 
-    public const string PausedReason = "L'écran est en pause : seules les actions sur ce PC restent disponibles.";
-    public const string NoAiReason = "Aucun fournisseur IA n'est configuré.";
-    public const string NoOcrReason = "Aucune langue de reconnaissance de texte (OCR) n'est installée sur ce PC.";
+    public const string PausedReason = "L’écran est en pause : seules les actions sur ce PC restent disponibles.";
+    public const string NoAiReason = "Aucun fournisseur IA n’est configuré.";
+    public const string NoOcrReason = "Aucune langue de reconnaissance de texte (OCR) n’est installée sur ce PC.";
 
     /// <summary>The menu for a selection: every action, with the ones that cannot run now greyed out and why.</summary>
     /// <param name="aiAvailable">Something can answer (a key, a plan or an account).</param>

@@ -58,22 +58,22 @@ public sealed record AppConnectPrompt
     /// <summary>The card's first line.</summary>
     public string Headline => Stage switch
     {
-        AppConnectPromptStage.Ask => $"connect {AppName.ToLowerInvariant()} to openclicky?",
-        _ => $"{AppName.ToLowerInvariant()} skill is on",
+        AppConnectPromptStage.Ask => $"Connecter {AppName} à {AppIdentity.Name} ?",
+        _ => $"La compétence {AppName} est activée",
     };
 
     /// <summary>The card's second line.</summary>
     public string Detail => Stage switch
     {
-        AppConnectPromptStage.Ask => $"clicky could act in your {AppName.ToLowerInvariant()} account when you ask.",
-        _ => "account actions need composio: set COMPOSIO_MCP_URL in shell.json.",
+        AppConnectPromptStage.Ask => $"L’assistant pourra agir dans votre compte {AppName} quand vous le lui demandez.",
+        _ => "Les actions dans un compte passent par Composio : renseignez COMPOSIO_MCP_URL dans shell.json.",
     };
 
     /// <summary>The "No" button's title.</summary>
-    public string NeverButtonTitle => $"never for {AppName.ToLowerInvariant()}";
+    public string NeverButtonTitle => $"Jamais pour {AppName}";
 
     /// <summary>The "No" button's tooltip.</summary>
-    public string NeverButtonHelp => $"don't ask again; {AppName}'s skill is left out of what clicky knows";
+    public string NeverButtonHelp => $"Ne plus demander ; la compétence {AppName} est retirée de ce que l’assistant connaît";
 
     /// <summary>The chips the card shows (at most four; the island leaves out any that don't fit whole).</summary>
     public IReadOnlyList<string> ExampleChips => ExamplePrompts.Take(4).Select(example => $"“{example}”").ToList();
@@ -441,7 +441,7 @@ public sealed partial class AppConnectPromptController : ObservableObject, IDisp
 public static class AppConnectFlow
 {
     /// <summary>The activity line shown while the browser sign-in is open.</summary>
-    public const string SigningInActivityText = "Signing in to Composio…";
+    public const string SigningInActivityText = "Connexion à Composio…";
 
     /// <summary>
     /// Makes sure Codex is logged into Composio (opens Composio's page in the browser the first time

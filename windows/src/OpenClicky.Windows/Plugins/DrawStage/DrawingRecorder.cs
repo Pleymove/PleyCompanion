@@ -90,10 +90,10 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         {
             // The drawing's box, with paper behind it now and the buttons gone.
             var bounds = await stage.MeasureAsync(TimeSpan.FromSeconds(3));
-            if (bounds is null || bounds.IsEmpty) return new DrawingSaved(null, null, "nothing is drawn");
+            if (bounds is null || bounds.IsEmpty) return new DrawingSaved(null, null, "rien n’est dessiné");
             await Task.Delay(120, cancellationToken);
             var still = await window.CaptureAsync(png: true);
-            if (still is null) return new DrawingSaved(null, null, "the stage isn't showing");
+            if (still is null) return new DrawingSaved(null, null, "la scène de dessin n’est pas affichée");
             Rectangle crop;
             using (var image = new Bitmap(new MemoryStream(still)))
             {
@@ -160,7 +160,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         {
             AppLog.Write($"draw: the video could not be made ({error.GetType().Name}: {error.Message})");
             try { File.Delete(videoPath); } catch (IOException) { }
-            return new DrawingSaved(null, null, "the video couldn't be made");
+            return new DrawingSaved(null, null, "la vidéo n’a pas pu être créée");
         }
         finally
         {
@@ -300,7 +300,7 @@ internal sealed class DrawingRecorder(DrawStageWindow window, DrawStageControlle
         CancellationToken cancellationToken)
     {
         var recording = await stage.ExportRecordingAsync(TimeSpan.FromSeconds(5));
-        if (recording is null) return new DrawingSaved(null, null, "the drawing's recording isn't available");
+        if (recording is null) return new DrawingSaved(null, null, "l’enregistrement du dessin n’est pas disponible");
         var htmlPath = Path.Combine(Folder, name + DrawingAnimationExport.Extension);
         progress(new DrawingSaveProgress("Création de l’animation…", 0.2));
         var thumbnail = await CaptureThumbnailAsync(cancellationToken);

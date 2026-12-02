@@ -246,7 +246,7 @@ public class AnswerProviderHttpTests
         Assert.Equal("Unauthorized", AnswerProviderHttpSupport.VendorErrorMessage("""{"message":"Unauthorized","request_id":"x"}"""));
         Assert.Equal("Model not found", AnswerProviderHttpSupport.VendorErrorMessage("""{"detail":"Model not found"}"""));
         Assert.Equal("<html>Bad gateway</html>", AnswerProviderHttpSupport.VendorErrorMessage("<html>Bad gateway</html>"));
-        Assert.Equal("the request was refused with no explanation", AnswerProviderHttpSupport.VendorErrorMessage("  "));
+        Assert.Equal("la demande a été refusée sans explication", AnswerProviderHttpSupport.VendorErrorMessage("  "));
     }
 
     // MARK: Gemini request

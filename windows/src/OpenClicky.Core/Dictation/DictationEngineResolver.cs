@@ -57,8 +57,8 @@ public static class DictationEngineResolver
     /// </summary>
     public static string? WithoutAccountReason(DictationEngineChoice choice, bool hasOpenAIKey) => choice switch
     {
-        DictationEngineChoice.AssemblyAI => "assemblyai needed an openclicky account, which pleycompanion does not use",
-        _ => hasOpenAIKey ? null : "needs your openai key",
+        DictationEngineChoice.AssemblyAI => "AssemblyAI demandait un compte OpenClicky, que PleyCompanion n’utilise pas",
+        _ => hasOpenAIKey ? null : "Ajoutez votre clé OpenAI",
     };
 
     /// <summary>
@@ -84,9 +84,9 @@ public static class DictationEngineResolver
             case DictationEngineChoice.Sarvam:
                 return SarvamUnavailableReason(sarvamKey);
             default:
-                if (!isConfigured) return "needs an openclicky account or your openai key";
-                if (kind == AccountKind.Account) return "needs your own key";
-                if (choice == DictationEngineChoice.AssemblyAI && !signedIn) return "needs an openclicky account: assemblyai runs on openclicky's key";
+                if (!isConfigured) return "Ajoutez votre clé OpenAI";
+                if (kind == AccountKind.Account) return NeedsOwnKeyReason;
+                if (choice == DictationEngineChoice.AssemblyAI && !signedIn) return "AssemblyAI demande un compte OpenClicky, que PleyCompanion n’utilise pas";
                 return null;
         }
     }
@@ -113,17 +113,20 @@ public static class DictationEngineResolver
     }
 
     /// <summary>A build without the bundled model (a plain dev build).</summary>
-    public const string MoonshineMissingReason = "the built-in model isn't in this build; pick another engine";
+    public const string MoonshineMissingReason = "Le modèle intégré est absent de cette version ; choisissez un autre moteur";
 
     /// <summary>Pinned to a language other than English: the island says this.</summary>
-    public const string MoonshineLanguageNotHeardReason = "moonshine only hears english; pick english, auto-detect or another engine";
+    public const string MoonshineLanguageNotHeardReason = "Moonshine ne comprend que l’anglais ; choisissez l’anglais, la détection automatique ou un autre moteur";
 
     /// <summary>Sarvam's half of `UnavailableReason`; its provider reads the same function.</summary>
     public static string? SarvamUnavailableReason(string? sarvamKey) =>
-        string.IsNullOrWhiteSpace(sarvamKey) ? "needs your sarvam key" : null;
+        string.IsNullOrWhiteSpace(sarvamKey) ? "Ajoutez votre clé Sarvam" : null;
+
+    /// <summary>A signed-in account whose plan does not cover the engine: the person’s own key is what is missing.</summary>
+    public const string NeedsOwnKeyReason = "Ajoutez votre propre clé";
 
     /// <summary>The ways to get a model, for a Hey Clicky edit or a history question asked with none set up.</summary>
-    public const string HowToGetAModelSentence = "one of your own keys (settings → account), or an openclicky account";
+    public const string HowToGetAModelSentence = "ajoutez une de vos clés dans Paramètres › Clés API";
 
     /// <summary>
     /// The model that polishes takes and answers Hey Clicky: Sarvam with a key, else the person's

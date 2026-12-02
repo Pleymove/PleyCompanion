@@ -175,7 +175,8 @@ internal sealed class SettingsFormView : ScrollViewer
     /// <summary>The page's column: its title, then its sections, no wider than reads well.</summary>
     public static StackPanel PageColumn(string title)
     {
-        var heading = Ui.Text(title, SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
+        // A page opened from a row passes its English key ("Your words"); what is drawn is French (SettingsSectionTitles).
+        var heading = Ui.Text(SettingsSectionTitles.Display(title), SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
         heading.Margin = new Thickness(0, 0, 0, 10);
         return PageColumn(heading);
     }

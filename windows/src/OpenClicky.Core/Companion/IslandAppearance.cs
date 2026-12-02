@@ -80,7 +80,7 @@ public static class IslandLooks
     {
         IslandLook.Blend => "Graphite en haut, de plus en plus transparent vers le bas.",
         IslandLook.Black => "Noir uni partout, comme l’ancienne encoche.",
-        IslandLook.Graphite => "Le graphite de Pley, comme le launcher et les paramètres.",
+        IslandLook.Graphite => "Le graphite de Pley, comme le lanceur et les paramètres.",
         _ => "Transparent partout, teinté de graphite pour que le texte reste lisible.",
     };
 

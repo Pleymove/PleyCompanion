@@ -96,7 +96,7 @@ public sealed partial class CompanionManager
         if (VoiceState != CompanionVoiceState.Idle || pointerPresence != PointerPresence.Always || preferences.GetString(PointerPresenceKey) is not null) return;
         AppLog.Write($"pointer: hides until a shake now, after {useCount} uses");
         SetPointerPresence(newPresence);
-        ShowQuietNotice("from now on i'll stay out of the way. shake the mouse when you want me. you can change this in settings, clicky.");
+        ShowQuietNotice("Désormais, je reste discret. Secouez la souris quand vous avez besoin de moi. Vous pouvez changer cela dans Paramètres › Assistant.");
     }
 
     // MARK: - The window

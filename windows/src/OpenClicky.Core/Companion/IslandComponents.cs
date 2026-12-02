@@ -187,14 +187,14 @@ public static class IslandComponentRegistry
 
     /// <summary>The dashboard (IslandHome.cs): its height and width follow the columns that are on, so the island
     /// model asks <see cref="IslandHomeLayout"/> rather than this record's fixed height.</summary>
-    public static IslandComponent Home { get; } = new(HomeId, "Home", "", IslandHomeLayout.ShortcutsHeight);
+    public static IslandComponent Home { get; } = new(HomeId, "Accueil", "", IslandHomeLayout.ShortcutsHeight);
 
     /// <summary>Today's body row: dock or release the pointer, (i), and the shortcuts (or the engine warning).
     /// 45 under the band; a side drawer stacks the dock button over the grid (IslandLayout.FullHeight).</summary>
-    public static IslandComponent Shortcuts { get; } = new(ShortcutsId, "Shortcuts", "", 45);
+    public static IslandComponent Shortcuts { get; } = new(ShortcutsId, "Raccourcis", "", 45);
 
     /// <summary>The take's words so far, while a take is live and for a moment after it lands.</summary>
-    public static IslandComponent Transcript { get; } = new(TranscriptId, "Transcript", "", 52)
+    public static IslandComponent Transcript { get; } = new(TranscriptId, "Transcription", "", 52)
     {
         IsAvailable = context => context.ContextualKey == TranscriptId,
     };

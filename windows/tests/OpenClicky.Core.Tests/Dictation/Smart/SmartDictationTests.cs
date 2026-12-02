@@ -670,7 +670,7 @@ public sealed class SmartDictationControllerTests
         var store = Attach(h, preferences => preferences);
         Assert.Equal(DictationModeKind.Raw, h.Controller.CycleSmartMode());
         Assert.Equal(DictationModeKind.Raw, store.Current.Mode);
-        Assert.Equal(DictationOrbPhase.Done("mode de dictée : Brute"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Done("Mode de dictée : Brute"), h.Orb.Phase);
         await Task.CompletedTask;
     });
 }

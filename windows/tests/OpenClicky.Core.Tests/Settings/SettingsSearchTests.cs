@@ -185,8 +185,8 @@ public sealed class SettingsSearchTests
     {
         Assert.Equal(["R Ctrl", "Win"], SettingsCatalog.KeysFor("keyboard.talk", DictationHotkey.RightControl).Keys);
         Assert.Equal(["Ctrl", "Win"], SettingsCatalog.KeysFor("keyboard.talk", DictationHotkey.RightAlt).Keys);
-        Assert.Equal(["right Alt", "Ctrl"], SettingsCatalog.KeysFor("keyboard.edit", DictationHotkey.RightAlt).Keys);
-        Assert.Equal("or right Ctrl twice", SettingsCatalog.KeysFor("keyboard.cancel", DictationHotkey.RightControl).Gesture);
+        Assert.Equal(["Alt droit", "Ctrl"], SettingsCatalog.KeysFor("keyboard.edit", DictationHotkey.RightAlt).Keys);
+        Assert.Equal("ou Ctrl droit deux fois", SettingsCatalog.KeysFor("keyboard.cancel", DictationHotkey.RightControl).Gesture);
         Assert.Contains("Ctrl gauche", SettingsCatalog.DictationKeyDetail(DictationHotkey.RightControl), StringComparison.Ordinal);
     }
 }

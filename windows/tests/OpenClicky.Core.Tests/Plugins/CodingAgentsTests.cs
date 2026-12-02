@@ -36,11 +36,11 @@ public class CodingAgentsTests
             Line(new JsonObject { ["type"] = "api-request", ["requestId"] = "x" }));
         var parse = AgentSessionParser.ParseClaudeTail(tail);
         Assert.Equal(new AgentActivity.Tool("Edit", "Hero.cs"), parse.Activity);
-        Assert.Equal("editing Hero.cs", parse.Activity.Line);
+        Assert.Equal("modifie Hero.cs", parse.Activity.Line);
         Assert.Equal("C:\\Users\\me\\Code\\app", parse.Cwd);
         var bash = AgentSessionParser.ParseClaudeTail(Assistant([Block("tool_use", ("name", "Bash"), ("input", new JsonObject { ["command"] = "git status --short && git log --oneline -5" }))], "tool_use"));
         // The first 40 characters of the command, trailing space trimmed.
-        Assert.Equal("running: git status --short && git log --oneline", bash.Activity.Line);
+        Assert.Equal("exécute : git status --short && git log --oneline", bash.Activity.Line);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class CodingAgentsTests
         var call = Line(new JsonObject { ["type"] = "response_item", ["payload"] = new JsonObject { ["type"] = "function_call", ["name"] = "shell", ["arguments"] = "{\"command\":[\"npm\",\"test\"]}" } });
         var parse = AgentSessionParser.ParseCodexTail(string.Join("\n", meta, call));
         Assert.Equal("C:\\Users\\me\\Code\\site", parse.Cwd);
-        Assert.Equal("running: npm test", parse.Activity.Line);
+        Assert.Equal("exécute : npm test", parse.Activity.Line);
         var done = Line(new JsonObject { ["type"] = "event_msg", ["payload"] = new JsonObject { ["type"] = "task_complete", ["last_agent_message"] = "ok" } });
         Assert.IsType<AgentActivity.Idle>(AgentSessionParser.ParseCodexTail(string.Join("\n", meta, call, done)).Activity);
         var reasoning = Line(new JsonObject { ["type"] = "response_item", ["payload"] = new JsonObject { ["type"] = "reasoning", ["summary"] = new JsonArray() } });
@@ -123,9 +123,9 @@ public class CodingAgentsTests
             var watcher = new AgentSessionWatcher(new AgentLogRoots(Path.Combine(root, "claude", "projects"), Path.Combine(root, "codex", "sessions")), () => now);
             watcher.RefreshNow();
             Assert.Equal(["app", "site", "app"], watcher.Sessions.Select(session => session.Project));
-            Assert.Equal("reading README.md", watcher.Sessions[0].Activity.Line);
+            Assert.Equal("lit README.md", watcher.Sessions[0].Activity.Line);
             Assert.Equal(2, watcher.LiveCount);   // the Codex one is waiting on its prompt
-            Assert.Equal("claude · reading README.md", watcher.PeekLine);
+            Assert.Equal("claude · lit README.md", watcher.PeekLine);
             Assert.False(watcher.IsPolling);
             watcher.SetEnabled(true);
             Assert.True(watcher.IsPolling);
@@ -182,9 +182,9 @@ public class CodingAgentsTests
             index < 2 ? new AgentActivity.Thinking() : new AgentActivity.Idle(), now.AddSeconds(-60 * index))).ToList();
         var rows = AgentRow.For(sessions, now);
         Assert.Equal(3, rows.Count);
-        Assert.True(rows[0].Agent == "claude" && rows[0].IsLive && rows[0].Line == "thinking");
-        Assert.Equal("done 2 min ago", rows[2].Line);
-        Assert.Equal("+2 more", AgentRow.OverflowText(5));
+        Assert.True(rows[0].Agent == "claude" && rows[0].IsLive && rows[0].Line == "réfléchit");
+        Assert.Equal("terminé il y a 2 min", rows[2].Line);
+        Assert.Equal("+2 de plus", AgentRow.OverflowText(5));
         Assert.Null(AgentRow.OverflowText(3));
     }
 
@@ -214,9 +214,9 @@ public class CodingAgentsTests
     public void ResetsReadShortAndTheSignInIsReadAtMostEveryHalfHour()
     {
         var now = DateTimeOffset.Now;
-        Assert.Equal("resets 2 h 10 m", ClaudeUsagePolicy.ResetText(now.AddSeconds(2 * 3600 + 10 * 60 + 5), now));
-        Assert.Equal("resets 35 m", ClaudeUsagePolicy.ResetText(now.AddSeconds(35 * 60), now));
-        Assert.Equal("resets soon", ClaudeUsagePolicy.ResetText(now.AddSeconds(30), now));
+        Assert.Equal("réinitialisation dans 2 h 10 min", ClaudeUsagePolicy.ResetText(now.AddSeconds(2 * 3600 + 10 * 60 + 5), now));
+        Assert.Equal("réinitialisation dans 35 min", ClaudeUsagePolicy.ResetText(now.AddSeconds(35 * 60), now));
+        Assert.Equal("réinitialisation imminente", ClaudeUsagePolicy.ResetText(now.AddSeconds(30), now));
         Assert.Equal("", ClaudeUsagePolicy.ResetText(null, now));
         Assert.True(ClaudeUsagePolicy.ShouldReadCredentials(null, now));
         Assert.False(ClaudeUsagePolicy.ShouldReadCredentials(now.AddSeconds(-1799), now));

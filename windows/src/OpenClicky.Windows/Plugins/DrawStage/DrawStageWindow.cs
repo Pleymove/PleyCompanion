@@ -156,7 +156,7 @@ internal sealed class DrawStageWindow : IDrawStageSurface, IDisposable
         // No redirection surface: the composition tree is the window's only content, alpha and all. Layered (fully
         // opaque as a layer) + transparent: the mouse goes to whatever is under the drawing.
         const uint exStyle = WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
-        windowHandle = NativeMethods.CreateWindowEx(exStyle, className, "OpenClicky drawing", WS_POPUP, 0, 0, 1, 1, 0, 0, windowClass.hInstance, 0);
+        windowHandle = NativeMethods.CreateWindowEx(exStyle, className, "Dessin PleyCompanion", WS_POPUP, 0, 0, 1, 1, 0, 0, windowClass.hInstance, 0);
         if (windowHandle == 0) throw new InvalidOperationException("CreateWindowEx failed: " + Marshal.GetLastWin32Error());
         SetLayeredWindowAttributes(windowHandle, 0, 255, LWA_ALPHA);
         if (!FloatingWindowSupport.AllowsScreenCapture) WindowCaptureExclusion.Exclude(windowHandle);

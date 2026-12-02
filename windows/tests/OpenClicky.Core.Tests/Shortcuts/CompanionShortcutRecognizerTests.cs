@@ -228,8 +228,8 @@ public class DictationHotkeyTests
     [Fact]
     public void LabelsAndKeys()
     {
-        Assert.Equal("right Ctrl", DictationHotkey.RightControl.KeycapLabel());
-        Assert.Equal("Caps Lock", DictationHotkey.CapsLock.KeycapLabel());
+        Assert.Equal("Ctrl droit", DictationHotkey.RightControl.KeycapLabel());
+        Assert.Equal("Verr. Maj", DictationHotkey.CapsLock.KeycapLabel());
         Assert.Equal("right alt", DictationHotkey.RightAlt.DisplayName());
         Assert.Equal(VirtualKeys.RightShift, DictationHotkey.RightShift.VirtualKey());
         Assert.Null(DictationHotkey.RightControl.IsDown(VirtualKeys.LeftControl, PhysicalModifiers.LeftControl));

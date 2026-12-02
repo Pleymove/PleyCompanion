@@ -31,19 +31,19 @@ public static class PointerShowsChoices
 
     public static string Title(this PointerShowsChoice choice) => choice switch
     {
-        PointerShowsChoice.WhileTalking => "While I talk",
-        PointerShowsChoice.Always => "Always",
-        PointerShowsChoice.WhileMoving => "While the mouse moves",
-        _ => "After a shake",
+        PointerShowsChoice.WhileTalking => "Quand je parle",
+        PointerShowsChoice.Always => "Toujours",
+        PointerShowsChoice.WhileMoving => "Quand la souris bouge",
+        _ => "Après une secousse",
     };
 
     /// <summary>The pointer's line under the picker.</summary>
     public static string Detail(this PointerShowsChoice choice) => choice switch
     {
-        PointerShowsChoice.WhileTalking => "Appears when you ask and leaves once Clicky is done.",
-        PointerShowsChoice.Always => "Follows the mouse everywhere.",
-        PointerShowsChoice.WhileMoving => "Fades a few seconds after the mouse rests.",
-        _ => "Hidden until you shake, or until Clicky needs it.",
+        PointerShowsChoice.WhileTalking => "Apparaît quand vous posez une question et disparaît quand l’assistant a terminé.",
+        PointerShowsChoice.Always => "Suit la souris partout.",
+        PointerShowsChoice.WhileMoving => "S’efface quelques secondes après l’arrêt de la souris.",
+        _ => "Masqué jusqu’à ce que vous secouiez la souris, ou que l’assistant en ait besoin.",
     };
 
     /// <summary>

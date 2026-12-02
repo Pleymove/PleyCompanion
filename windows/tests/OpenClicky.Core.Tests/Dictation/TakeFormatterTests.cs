@@ -152,7 +152,7 @@ public sealed class TakeFormatterTests
             Script = DictationScript.Roman,
         };
         var prompt = TakeFormatter.SystemPrompt(context);
-        Assert.Contains("Style (other apps)", prompt);
+        Assert.Contains("Style (autres applications)", prompt);
         Assert.Contains("\"FlowsXR\" (heard as \"flows xr\")", prompt);
         Assert.Contains("Malayalam (ml)", prompt);
         Assert.Contains("roman letters", prompt);

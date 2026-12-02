@@ -513,7 +513,7 @@ internal sealed class QuicklinksWindow : Window
         listEmpty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (editingId is not null) SelectInList(editingId);
         if (status.Text.Length == 0 || status.Text.StartsWith("Liens enregistrés", StringComparison.Ordinal))
-            status.Text = $"Liens enregistrés sur cet ordinateur : {links.Count}";
+            status.Text = $"Liens enregistrés sur ce PC : {links.Count}";
     }
 
     private ListBoxItem RowFor(Quicklink link)

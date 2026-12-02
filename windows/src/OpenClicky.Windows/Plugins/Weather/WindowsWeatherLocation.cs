@@ -68,7 +68,7 @@ internal sealed class WindowsWeatherLocation : IWeatherLocationSource
             throw new WeatherLocationException("no location fix", error);
         }
         var point = position.Coordinate.Point.Position;
-        return new WeatherPlace(TownName(position) ?? "My Location", point.Latitude, point.Longitude);
+        return new WeatherPlace(TownName(position) ?? "Ma position", point.Latitude, point.Longitude);
     }
 
     private static string? TownName(Geoposition position)

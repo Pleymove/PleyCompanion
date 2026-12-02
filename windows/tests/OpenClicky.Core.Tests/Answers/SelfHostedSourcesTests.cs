@@ -169,7 +169,7 @@ public class SelfHostedSourcesTests
     {
         var error = await Assert.ThrowsAsync<AnswerProviderException>(() =>
             AnswerProviderFactory.MakeAsync(AnswerSource.LMStudio, new ProviderCredentials(null, null, null), new Dictionary<string, string>()));
-        Assert.Contains("settings, models", error.Message);
+        Assert.Contains("paramètres des modèles locaux", error.Message);
     }
 
     // MARK: - who writes drawings

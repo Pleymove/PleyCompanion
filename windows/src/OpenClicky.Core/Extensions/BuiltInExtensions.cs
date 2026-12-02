@@ -61,7 +61,7 @@ public static class BuiltInExtensions
         Command("calculer", "Calculer", "Tapez un calcul ou « calc … »", "", "calc", "calcul"));
 
     public static ExtensionManifest ClipboardManifest { get; } = Manifest(Clipboard, "Historique du presse-papiers",
-        "Retrouve ce que tu as copié (« pp »), chiffré sur ce PC, sans les copies des gestionnaires de mots de passe.", "",
+        "Retrouve ce que vous avez copié (« pp »), chiffré sur ce PC, sans les copies des gestionnaires de mots de passe.", "",
         [ExtensionPermission.ClipboardRead, ExtensionPermission.ClipboardWrite, ExtensionPermission.TextInsert],
         Command("historique", "Historique du presse-papiers", "Tapez « pp »", "", "pp"));
 
@@ -72,22 +72,22 @@ public static class BuiltInExtensions
         Command("nouvelle", "Nouvelle note", "« note … » crée une note", "", "note"));
 
     public static ExtensionManifest DrawingsManifest { get; } = Manifest(Drawings, "Bibliothèque des dessins",
-        "Retrouve tes dessins et animations enregistrés et les rouvre dans la scène de dessin.", "",
+        "Retrouve vos dessins et animations enregistrés et les rouvre dans la scène de dessin.", "",
         [ExtensionPermission.DrawingsRead, ExtensionPermission.FilesRead, ExtensionPermission.ClipboardWrite],
         Command("dessins", "Rechercher dans les dessins", "Tapez le titre d’un dessin", ""));
 
     public static ExtensionManifest QuicklinksManifest { get; } = Manifest(Quicklinks, "Liens rapides",
-        "Ouvre tes sites favoris et tes recherches enregistrées avec un mot-clé.", "",
+        "Ouvre vos sites favoris et vos recherches enregistrées avec un mot-clé.", "",
         [ExtensionPermission.WebOpen, ExtensionPermission.ClipboardWrite],
         Command("liens", "Liens rapides", "Tapez le mot-clé d’un lien", ""));
 
     public static ExtensionManifest SnippetsManifest { get; } = Manifest(Snippets, "Extraits",
-        "Insère tes textes enregistrés dans la fenêtre active, jamais dans un champ de mot de passe.", "",
+        "Insère vos textes enregistrés dans la fenêtre active, jamais dans un champ de mot de passe.", "",
         [ExtensionPermission.TextInsert, ExtensionPermission.ClipboardWrite],
         Command("extraits", "Extraits", "Tapez le nom ou le mot-clé d’un extrait", ""));
 
     public static ExtensionManifest FilesManifest { get; } = Manifest(Files, "Recherche de fichiers",
-        "Cherche tes fichiers par l’index de Windows, hors des dossiers exclus.", "",
+        "Cherche vos fichiers par l’index de Windows, hors des dossiers exclus.", "",
         [ExtensionPermission.FilesRead, ExtensionPermission.ClipboardWrite],
         Command("fichiers", "Rechercher des fichiers", "Tapez au moins deux lettres", ""));
 
@@ -132,7 +132,7 @@ public static class BuiltInExtensions
             Parameters = [new ActionParameter("url", "Adresse", ActionParameterKind.Url) { MaxLength = 2048, Placeholder = "https://" }],
             Describe = arguments => $"Ouvrir {arguments["url"]}",
         },
-        new("folders.open", "Ouvrir un dossier", "Ouvre un dossier dans l’Explorateur.", "",
+        new("folders.open", "Ouvrir un dossier", "Ouvre un dossier dans l’Explorateur de fichiers.", "",
             ExtensionPermission.FilesRead, (arguments, context, _) =>
             {
                 var path = arguments["path"].Trim();

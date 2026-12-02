@@ -25,7 +25,7 @@ public static class AnswerSourceCheck
         /// <summary>The line the Test button leaves in its row.</summary>
         public string Sentence => this switch
         {
-            Works works => $"✓ Works. It answered in {works.Seconds.ToString("0.0", CultureInfo.InvariantCulture)} s.",
+            Works works => $"✓ Ça fonctionne. Réponse en {works.Seconds.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')} s.",
             Failed failed => failed.Message,
             _ => "",
         };
@@ -50,7 +50,7 @@ public static class AnswerSourceCheck
             {
                 case AnswerSource.Anthropic:
                 {
-                    if (credentials.AnthropicKey is not { } key) return new Outcome.Failed("Add the key first.");
+                    if (credentials.AnthropicKey is not { } key) return new Outcome.Failed("Ajoutez d’abord la clé.");
                     using var request = new HttpRequestMessage(HttpMethod.Get, AnthropicModelsUrl);
                     request.SetHeader("x-api-key", key);
                     request.SetHeader("anthropic-version", DirectProviderRequests.AnthropicVersion);
@@ -60,10 +60,10 @@ public static class AnswerSourceCheck
                     var status = (int)response.StatusCode;
                     return status == 200
                         ? new Outcome.Works(stopwatch.Elapsed.TotalSeconds)
-                        : new Outcome.Failed(status == 401 ? "Anthropic didn’t accept this key." : $"Anthropic answered {status}.");
+                        : new Outcome.Failed(status == 401 ? "Anthropic n’a pas accepté cette clé." : $"Anthropic a répondu {status}.");
                 }
                 case AnswerSource.OpenClickyAccount:
-                    return new Outcome.Failed("The free credits are checked by asking Clicky.");
+                    return new Outcome.Failed("Les crédits gratuits se vérifient en posant une question à l’assistant.");
                 default:
                 {
                     var provider = makeProvider is not null
@@ -77,7 +77,7 @@ public static class AnswerSourceCheck
                     var seconds = stopwatch.Elapsed.TotalSeconds;
                     return result.Text.ToLowerInvariant().Contains("red")
                         ? new Outcome.Works(seconds)
-                        : new Outcome.Failed($"It answered “{Prefix(result.Text, 40)}” instead of red.");
+                        : new Outcome.Failed($"Il a répondu « {Prefix(result.Text, 40)} » au lieu de « red » (rouge).");
                 }
             }
         }

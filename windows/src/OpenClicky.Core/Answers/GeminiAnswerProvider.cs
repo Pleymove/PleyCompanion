@@ -239,7 +239,7 @@ public sealed class GeminiStreamAccumulator
         }
         if (streamEvent["promptFeedback"] is JsonObject promptFeedback && JsonHelpers.String(promptFeedback["blockReason"]) is { } blockReason)
         {
-            throw new StreamRefusalException($"Gemini would not answer this question ({blockReason})");
+            throw new StreamRefusalException($"Gemini a refusé de répondre à cette question ({blockReason})");
         }
         if ((streamEvent["candidates"] as JsonArray)?.FirstOrDefault() is not JsonObject firstCandidate) return [];
         if (JsonHelpers.String(firstCandidate["finishReason"]) is { } candidateFinishReason) FinishReason = candidateFinishReason;

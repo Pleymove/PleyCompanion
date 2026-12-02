@@ -105,7 +105,7 @@ public static class DictationModes
     {
         DictationModeKind.AppStyle => "Le style choisi pour chaque application, comme avant.",
         DictationModeKind.Raw => "Les mots reconnus, sans retouche par l’IA. Rien ne quitte le PC.",
-        DictationModeKind.Corrected => "Orthographe, grammaire et ponctuation corrigées, tes mots gardés.",
+        DictationModeKind.Corrected => "Orthographe, grammaire et ponctuation corrigées, vos mots gardés.",
         DictationModeKind.Professional => "Un ton professionnel et des phrases complètes.",
         DictationModeKind.Natural => "Un ton naturel et fluide, sans hésitations.",
         DictationModeKind.Concise => "L’essentiel, en moins de mots.",

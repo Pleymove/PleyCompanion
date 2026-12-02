@@ -30,7 +30,7 @@ public sealed class AppRegionTests
     {
         Assert.Equal("india", AppRegion.India.RawValue());
         Assert.Equal(AppRegion.World, RawValues.FromRawValue<AppRegion>("world"));
-        Assert.Equal("Rest of the world", AppRegion.World.Title());
+        Assert.Equal("Reste du monde", AppRegion.World.Title());
     }
 }
 
@@ -73,6 +73,14 @@ public sealed class ReplyLanguageTests
         Assert.Equal("English", ReplyLanguage.EnglishName("en"));
         Assert.StartsWith("Always speak and write in Hindi. Every reply is in Hindi:", ReplyLanguage.Instruction("hi"));
         Assert.EndsWith("say in Hindi that you did not catch that and ask them to say it again.", ReplyLanguage.Instruction("hi"));
+    }
+
+    [Fact]
+    public void TheSettingsNameTheLanguageInFrench()
+    {
+        Assert.Equal("anglais", ReplyLanguage.FrenchName("en"));
+        Assert.Equal("ourdou", ReplyLanguage.FrenchName("ur-PK"));
+        Assert.Equal("français", ReplyLanguage.FrenchName("fr"));
     }
 }
 

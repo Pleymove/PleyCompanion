@@ -75,7 +75,7 @@ public sealed class AudioAndSystemInfoTests
     {
         var text = SystemInfoText.Text(control.Info);
         Assert.Contains("Disque C: : 200 Go libres sur 1 To", text);
-        Assert.Contains("Processeur : Processeur de test · 16 threads", text);
+        Assert.Contains("Processeur : Processeur de test · 16 processeurs logiques", text);
         Assert.Contains("PleyCompanion : 0.14.0-beta.1", text);
         Assert.Equal(8, text.Split(Environment.NewLine).Length);
     }

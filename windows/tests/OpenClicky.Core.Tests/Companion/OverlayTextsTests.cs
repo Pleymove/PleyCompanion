@@ -18,13 +18,13 @@ public class OverlayTextsTests
     [Fact]
     public void ThePhrasesAreFrenchAndWrapAround()
     {
-        Assert.Equal("C'est ici", OverlayTexts.PointPhrase(0));
+        Assert.Equal("C’est ici", OverlayTexts.PointPhrase(0));
         Assert.Equal("Trouvé", OverlayTexts.PointPhrase(4));
-        Assert.Equal("C'est ici", OverlayTexts.PointPhrase(5));
+        Assert.Equal("C’est ici", OverlayTexts.PointPhrase(5));
         Assert.Equal("Trouvé", OverlayTexts.PointPhrase(-1));
-        Assert.Equal("Je pense que c'est ici", OverlayTexts.Searching);
+        Assert.Equal("Je pense que c’est ici", OverlayTexts.Searching);
         Assert.Equal("Je ne le trouve pas", OverlayTexts.NotFound);
-        Assert.Equal("PleyCompanion pointer", OverlayTexts.WindowTitle);
+        Assert.Equal("Pointeur PleyCompanion", OverlayTexts.WindowTitle);
         Assert.DoesNotContain(OverlayTexts.Keys.Select(OverlayTexts.Text), text => text.Contains("OpenClicky", StringComparison.OrdinalIgnoreCase));
     }
 

@@ -111,22 +111,22 @@ public class CompanionManagerTests
     public void TheVoicePillNamesWhatIsMissingAndOpensThePageThatFixesIt()
     {
         Assert.Null(IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Offline, null));
-        Assert.Equal("add sarvam key ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Sarvam, "needs a sarvam key"));
+        Assert.Equal("Ajouter la clé Sarvam ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Sarvam, "needs a sarvam key"));
         Assert.Equal(DictationSettingsPage.Account, IslandVoiceDestination.SetupPage(DictationEngineChoice.Sarvam, "needs a sarvam key"));
-        Assert.Equal("download parakeet ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Parakeet, "not downloaded"));
-        Assert.Equal("pick a language parakeet hears ›",
+        Assert.Equal("Télécharger Parakeet ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Parakeet, "not downloaded"));
+        Assert.Equal("Choisir une langue comprise par Parakeet ›",
             IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Parakeet, DictationEngineResolver.ParakeetLanguageNotHeardReason));
-        Assert.Equal("open language settings",
+        Assert.Equal("Ouvrir les réglages de langue",
             IslandVoiceDestination.ButtonTitle(DictationEngineChoice.Parakeet, DictationEngineResolver.ParakeetLanguageNotHeardReason));
-        Assert.Equal("set up backend ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.OpenClicky, "needs an account"));
+        Assert.Equal("Configurer la dictée ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.OpenClicky, "needs an account"));
         Assert.Equal(DictationSettingsPage.Account, IslandVoiceDestination.SetupPage(DictationEngineChoice.OpenClicky, "needs an account"));
         Assert.Equal(DictationSettingsPage.Account, IslandVoiceDestination.SetupPage(DictationEngineChoice.OpenClicky, "needs your own key"));
         Assert.Equal(DictationSettingsPage.Dictation, IslandVoiceDestination.SetupPage(DictationEngineChoice.Parakeet, "not downloaded"));
-        Assert.Equal("pick english or auto-detect ›",
+        Assert.Equal("Choisir l’anglais ou la détection automatique ›",
             IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Moonshine, DictationEngineResolver.MoonshineLanguageNotHeardReason));
-        Assert.Equal("open language settings",
+        Assert.Equal("Ouvrir les réglages de langue",
             IslandVoiceDestination.ButtonTitle(DictationEngineChoice.Moonshine, DictationEngineResolver.MoonshineLanguageNotHeardReason));
-        Assert.Equal("pick another engine ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Moonshine, DictationEngineResolver.MoonshineMissingReason));
+        Assert.Equal("Choisir un autre moteur ›", IslandVoiceDestination.BlockedPillLabel(DictationEngineChoice.Moonshine, DictationEngineResolver.MoonshineMissingReason));
         Assert.Equal(DictationSettingsPage.Dictation, IslandVoiceDestination.SetupPage(DictationEngineChoice.Moonshine, DictationEngineResolver.MoonshineMissingReason));
     }
 
@@ -166,7 +166,7 @@ public class CompanionManagerTests
             Stage = Core.Agent.AppConnectPromptStage.ComposioMissing,
         };
         var card = CompanionManager.IslandConnectCard(prompt)!;
-        Assert.Equal("gmail skill is on", card.Headline);
+        Assert.Equal("La compétence Gmail est activée", card.Headline);
         Assert.Equal(Core.Companion.AppConnectPromptStage.ComposioMissing, card.Stage);
         Assert.Equal(["archive the newsletters"], card.ExamplePrompts);
     }

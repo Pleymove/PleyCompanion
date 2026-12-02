@@ -91,7 +91,7 @@ internal class SheetWindow : WpfUi.FluentWindow
     }
 
     /// <summary>A yes/no question, as the Mac's confirmationDialog. Returns whether the destructive action was chosen.</summary>
-    public static bool Confirm(Window? owner, DictationSettings settings, string title, string message, string actionTitle, string cancelTitle = "Cancel")
+    public static bool Confirm(Window? owner, DictationSettings settings, string title, string message, string actionTitle, string cancelTitle = "Annuler")
     {
         var confirmed = false;
         var sheet = new SheetWindow(owner, settings, OpenClicky.Core.Configuration.AppIdentity.Name, 420);

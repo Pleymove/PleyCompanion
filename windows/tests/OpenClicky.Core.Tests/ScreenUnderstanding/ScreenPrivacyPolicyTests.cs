@@ -171,7 +171,7 @@ public class ScreenPrivacyPolicyTests
     [Fact]
     public void TheSentencesAreFrench()
     {
-        Assert.Equal("Je ne regarde pas ton écran en ce moment.", ScreenPrivacyPolicy.SpokenSentence(ScreenWithheldReason.Paused));
+        Assert.Equal("Je ne regarde pas votre écran en ce moment.", ScreenPrivacyPolicy.SpokenSentence(ScreenWithheldReason.Paused));
         Assert.Equal("Je ne regarde pas cette application.", ScreenPrivacyPolicy.SpokenSentence(ScreenWithheldReason.ExcludedApp));
     }
 }

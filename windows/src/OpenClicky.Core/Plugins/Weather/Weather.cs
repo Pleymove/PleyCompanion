@@ -151,20 +151,20 @@ public sealed record WeatherCondition(WeatherSymbol Symbol, string Word, Weather
         var rainSky = isDay ? WeatherSky.RainDay : WeatherSky.RainNight;
         return weatherCode switch
         {
-            0 => isDay ? new(WeatherSymbol.Sun, "Sunny", WeatherSky.ClearDay) : new(WeatherSymbol.Moon, "Clear", WeatherSky.ClearNight),
+            0 => isDay ? new(WeatherSymbol.Sun, "Ensoleillé", WeatherSky.ClearDay) : new(WeatherSymbol.Moon, "Dégagé", WeatherSky.ClearNight),
             1 or 2 => isDay
-                ? new(WeatherSymbol.CloudSun, weatherCode == 1 ? "Mostly Clear" : "Partly Cloudy", WeatherSky.PartlyCloudyDay)
-                : new(WeatherSymbol.CloudMoon, weatherCode == 1 ? "Mostly Clear" : "Partly Cloudy", WeatherSky.PartlyCloudyNight),
-            3 => new(WeatherSymbol.Cloud, "Cloudy", overcastSky),
-            45 or 48 => new(WeatherSymbol.Fog, "Fog", overcastSky),
-            51 or 53 or 55 or 56 or 57 => new(WeatherSymbol.Drizzle, "Drizzle", rainSky),
-            61 or 63 or 65 => new(WeatherSymbol.Rain, "Rain", rainSky),
-            66 or 67 => new(WeatherSymbol.Rain, "Sleet", rainSky),
-            80 or 81 or 82 => new(WeatherSymbol.Rain, "Showers", rainSky),
-            71 or 73 or 75 or 77 or 85 or 86 => new(WeatherSymbol.Snow, "Snow", overcastSky),
-            95 or 96 or 99 => new(WeatherSymbol.Thunderstorm, "Thunderstorm", WeatherSky.Storm),
+                ? new(WeatherSymbol.CloudSun, weatherCode == 1 ? "Plutôt dégagé" : "Partiellement nuageux", WeatherSky.PartlyCloudyDay)
+                : new(WeatherSymbol.CloudMoon, weatherCode == 1 ? "Plutôt dégagé" : "Partiellement nuageux", WeatherSky.PartlyCloudyNight),
+            3 => new(WeatherSymbol.Cloud, "Nuageux", overcastSky),
+            45 or 48 => new(WeatherSymbol.Fog, "Brouillard", overcastSky),
+            51 or 53 or 55 or 56 or 57 => new(WeatherSymbol.Drizzle, "Bruine", rainSky),
+            61 or 63 or 65 => new(WeatherSymbol.Rain, "Pluie", rainSky),
+            66 or 67 => new(WeatherSymbol.Rain, "Pluie verglaçante", rainSky),
+            80 or 81 or 82 => new(WeatherSymbol.Rain, "Averses", rainSky),
+            71 or 73 or 75 or 77 or 85 or 86 => new(WeatherSymbol.Snow, "Neige", overcastSky),
+            95 or 96 or 99 => new(WeatherSymbol.Thunderstorm, "Orage", WeatherSky.Storm),
             // A code outside the documented set: show a plain cloud rather than nothing.
-            _ => new(WeatherSymbol.Cloud, "Cloudy", overcastSky),
+            _ => new(WeatherSymbol.Cloud, "Nuageux", overcastSky),
         };
     }
 }

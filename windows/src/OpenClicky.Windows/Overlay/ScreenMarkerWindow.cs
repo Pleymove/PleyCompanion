@@ -78,12 +78,12 @@ public sealed class ScreenMarkerWindow : IScreenMarkerSurface, IDisposable
             Padding = new Thickness(16, 8, 16, 8), IsHitTestVisible = false,
             Child = new TextBlock
             {
-                Text = "Draw round what you want to ask about  ·  Esc to cancel", Foreground = Brushes.White, FontSize = 15,
+                Text = "Entourez ce sur quoi porte votre question  ·  Échap pour annuler", Foreground = Brushes.White, FontSize = 15,
                 FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
             },
         };
         canvas.Children.Add(hint);
-        window = new Window { Content = canvas, Title = "OpenClicky marker" };
+        window = new Window { Content = canvas, Title = "Marqueur PleyCompanion" };
         FloatingWindowSupport.Configure(window, clickThrough: false, noActivate: false);
         window.Left = screen.BoundsInDips.X;
         window.Top = screen.BoundsInDips.Y;

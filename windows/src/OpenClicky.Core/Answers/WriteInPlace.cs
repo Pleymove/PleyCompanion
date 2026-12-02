@@ -283,15 +283,15 @@ public static class WriteInPlaceOutcomeExtensions
     public static string SpokenSentence(this WriteInPlaceOutcome outcome) => outcome switch
     {
         WriteInPlaceOutcome.Replaced or WriteInPlaceOutcome.ProbablyReplaced =>
-            "it's in place. press control z if you want yours back.",
+            "C’est remplacé. Appuyez sur Ctrl+Z pour retrouver votre version.",
         WriteInPlaceOutcome.TargetGone =>
-            "you moved on before i finished, so i didn't change anything. click back into the text and ask again.",
+            "Vous êtes passé à autre chose avant que j’aie fini, donc je n’ai rien changé. Cliquez de nouveau dans le texte et redemandez.",
         WriteInPlaceOutcome.LeftOnClipboard =>
-            "i couldn't put it in, so the new version is on your clipboard. press control v where you want it.",
+            "Je n’ai pas pu l’insérer, la nouvelle version est donc dans le presse-papiers. Appuyez sur Ctrl+V à l’endroit voulu.",
         // Windows has no Accessibility permission to point at; UI Automation simply failed.
         WriteInPlaceOutcome.NoAccessibility =>
-            "i couldn't reach the text in that app to write it in. click into the text box and ask again.",
-        _ => "i didn't get a new version to put in. please ask again.",
+            "Je n’ai pas pu atteindre le texte dans cette application. Cliquez dans la zone de texte et redemandez.",
+        _ => "Je n’ai pas reçu de nouvelle version à insérer. Redemandez, s’il vous plaît.",
     };
 }
 

@@ -177,7 +177,7 @@ public sealed partial class CompanionManager
     {
         await Task.Delay(TimeSpan.FromSeconds(6));
         if (Overlay.IsCursorCaptionVisible) return;
-        Overlay.StreamCursorCaption($"press {TalkKeysCaption} and introduce yourself");
+        Overlay.StreamCursorCaption($"Maintenez {TalkKeysCaption} et présentez-vous");
     }
 
     /// <summary>Asks Claude for something to point at during onboarding; never over a voice answer in progress.</summary>
@@ -260,7 +260,7 @@ public sealed partial class CompanionManager
     private async Task SayHelloLaterAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(1.6));
-        Overlay.StreamCursorCaption("hi! i’m clicky. i follow your pointer, and point at things when you ask.", holdSeconds: 6);
+        Overlay.StreamCursorCaption($"Bonjour ! Je suis {IslandTexts.ProductName}. Je suis votre pointeur, et je vous montre des éléments à l’écran quand vous le demandez.", holdSeconds: 6);
         // "Hi! I'm Clicky. Let me show you three quick things.", recorded and bundled.
         RecordedVoice.Play(Speech.RecordedVoice.Line.TourHello);
     }

@@ -64,7 +64,7 @@ public sealed partial class DictationOrbState : ObservableObject, IDictationOrb
     [ObservableProperty] private DictationOrbPhase phase = DictationOrbPhase.Idle;
     [ObservableProperty] private string liveTranscript = "";
     [ObservableProperty] private string? boxText;
-    [ObservableProperty] private string boxReason = "your last take";
+    [ObservableProperty] private string boxReason = "Votre dernière dictée";
     [ObservableProperty] private bool isBoxOpen;
     [ObservableProperty] private double audioLevel;
     [ObservableProperty] private string? hint;

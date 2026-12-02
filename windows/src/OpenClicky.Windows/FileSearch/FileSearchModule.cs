@@ -59,7 +59,7 @@ internal sealed class ShellFileActions : IFileActions
     {
         Exists(path);
         if (!ExplorerReveal.Select(path))
-            throw new InvalidOperationException($"L’Explorateur n’a pas pu afficher « {Path.GetFileName(path.TrimEnd('\\'))} ».");
+            throw new InvalidOperationException($"L’Explorateur de fichiers n’a pas pu afficher « {Path.GetFileName(path.TrimEnd('\\'))} ».");
     }
 
     private static void Start(string path, string? verb)

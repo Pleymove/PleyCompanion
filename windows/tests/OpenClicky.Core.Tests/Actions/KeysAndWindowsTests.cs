@@ -141,15 +141,15 @@ public class KeysAndWindowsTests
     public async Task EachResultIsSaidPlainly()
     {
         var executor = new KeysExecutor();
-        Assert.Equal("Pressed tab 3 times.", await SayAsync(executor, new DesktopAction.PressKeys([KeyChords.Parse("tab")!], 3)));
-        Assert.Equal("Pressed ctrl+a, ctrl+c.", await SayAsync(executor, new DesktopAction.PressKeys(KeyChords.ParseSequence("ctrl+a, ctrl+c")!, 1)));
-        Assert.Equal("Typed it.", await SayAsync(executor, new DesktopAction.TypeText("hi")));
-        Assert.Equal("Switched to Brave.", await SayAsync(executor, new DesktopAction.ControlWindow(WindowCommand.Focus, "brave")));
+        Assert.Equal("J’ai appuyé sur tab 3 fois.", await SayAsync(executor, new DesktopAction.PressKeys([KeyChords.Parse("tab")!], 3)));
+        Assert.Equal("J’ai appuyé sur ctrl+a, ctrl+c.", await SayAsync(executor, new DesktopAction.PressKeys(KeyChords.ParseSequence("ctrl+a, ctrl+c")!, 1)));
+        Assert.Equal("C’est tapé.", await SayAsync(executor, new DesktopAction.TypeText("hi")));
+        Assert.Equal("Voici Brave.", await SayAsync(executor, new DesktopAction.ControlWindow(WindowCommand.Focus, "brave")));
         Assert.Equal(["press tab x3", "press ctrl+a,ctrl+c x1", "type hi", "window focus brave"], executor.Calls);
 
         executor.TypeResult = KeyInputResult.PasswordField;
-        Assert.Contains("password", await SayAsync(executor, new DesktopAction.TypeText("secret")));
+        Assert.Contains("mot de passe", await SayAsync(executor, new DesktopAction.TypeText("secret")));
         executor.WindowResult = new WindowControlResult(null, AppNotRunning: true);
-        Assert.Equal("brave isn't open.", await SayAsync(executor, new DesktopAction.ControlWindow(WindowCommand.Focus, "brave")));
+        Assert.Equal("brave n’est pas ouvert.", await SayAsync(executor, new DesktopAction.ControlWindow(WindowCommand.Focus, "brave")));
     }
 }

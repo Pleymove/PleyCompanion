@@ -248,7 +248,7 @@ public static class OpenClickyConfiguration
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return new SettingsFileReading.Unreadable($"it can't be opened ({exception.Message})");
+            return new SettingsFileReading.Unreadable($"il ne peut pas être ouvert ({exception.Message})");
         }
         // An empty file has nothing in it to lose.
         if (string.IsNullOrWhiteSpace(text)) return new SettingsFileReading.Readable(new OpenClickyShellSettings(), new JsonObject());
@@ -261,7 +261,7 @@ public static class OpenClickyConfiguration
         {
             jsonObject = null;
         }
-        if (jsonObject is null) return new SettingsFileReading.Unreadable("it isn't valid json");
+        if (jsonObject is null) return new SettingsFileReading.Unreadable("ce n’est pas du JSON valide");
         try
         {
             return new SettingsFileReading.Readable(OpenClickyShellSettings.Decode(text), jsonObject);
@@ -269,11 +269,11 @@ public static class OpenClickyConfiguration
         catch (JsonException exception) when (!string.IsNullOrEmpty(exception.Path))
         {
             var fieldPath = exception.Path.StartsWith("$.", StringComparison.Ordinal) ? exception.Path[2..] : exception.Path.TrimStart('$');
-            return new SettingsFileReading.Unreadable($"\"{fieldPath}\" has the wrong kind of value");
+            return new SettingsFileReading.Unreadable($"« {fieldPath} » n’a pas le bon type de valeur");
         }
         catch (Exception exception) when (exception is JsonException or NotSupportedException or InvalidOperationException)
         {
-            return new SettingsFileReading.Unreadable($"it doesn't read ({exception.Message})");
+            return new SettingsFileReading.Unreadable($"il est illisible ({exception.Message})");
         }
     }
 
@@ -281,7 +281,7 @@ public static class OpenClickyConfiguration
     public static string? SettingsFileProblem { get; private set; }
 
     public static string UnreadableSettingsFileSentence(string reason) =>
-        $"your settings file ({SettingsFilePath}) has a mistake in it: {reason}. openclicky won't change it until it's fixed.";
+        $"Votre fichier de réglages ({SettingsFilePath}) contient une erreur : {reason}. PleyCompanion ne le modifiera pas tant qu’elle ne sera pas corrigée.";
 
     private static bool IsRealSettingsFile(string filePath) =>
         string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(SettingsFilePath), StringComparison.OrdinalIgnoreCase);

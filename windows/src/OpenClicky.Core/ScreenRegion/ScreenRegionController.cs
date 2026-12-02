@@ -119,7 +119,7 @@ public sealed class ScreenRegionController
             if (capture is null)
             {
                 log("screen region: nothing captured");
-                host.ShowNotice("La capture de l'écran a échoué.");
+                host.ShowNotice("La capture de l’écran a échoué.");
                 return;
             }
             log($"screen region: open ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels}, {masks.Count} masked, {access})");
@@ -139,7 +139,7 @@ public sealed class ScreenRegionController
         catch (Exception error)
         {
             log($"screen region: failed to open ({error.GetType().Name})");
-            host.ShowNotice("La sélection de zone n'a pas pu s'ouvrir.");
+            host.ShowNotice("La sélection de zone n’a pas pu s’ouvrir.");
         }
         finally
         {
@@ -198,7 +198,7 @@ public sealed class ScreenRegionController
         catch (Exception error)
         {
             log($"screen region: {action.Id} failed ({error.GetType().Name})");
-            host.ShowNotice("L'action n'a pas pu aboutir.");
+            host.ShowNotice("L’action n’a pas pu aboutir.");
         }
     }
 

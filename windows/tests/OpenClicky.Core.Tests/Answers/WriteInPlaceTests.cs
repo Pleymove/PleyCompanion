@@ -82,8 +82,8 @@ public class WriteInPlaceTests
     [Fact]
     public void EachOutcomeSaysWhatHappened()
     {
-        Assert.Contains("control z", WriteInPlaceOutcome.Replaced.SpokenSentence());
-        Assert.Contains("didn't change anything", WriteInPlaceOutcome.TargetGone.SpokenSentence());
+        Assert.Contains("Ctrl+Z", WriteInPlaceOutcome.Replaced.SpokenSentence());
+        Assert.Contains("je n’ai rien changé", WriteInPlaceOutcome.TargetGone.SpokenSentence());
         Assert.False(WriteInPlaceOutcome.TargetGone.DidReplace());
         foreach (var outcome in Enum.GetValues<WriteInPlaceOutcome>())
         {

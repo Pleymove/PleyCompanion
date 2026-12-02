@@ -28,7 +28,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
     private static Brush RowFill => IslandDashUi.TileFillBrush;
     private static Brush RowHover => IslandDashUi.HoverFillBrush;
 
-    private readonly TextBlock heading = Text("Clipboard", 12, IslandDashUi.SecondaryTextBrush, FontWeights.SemiBold);
+    private readonly TextBlock heading = Text("Presse-papiers", 12, IslandDashUi.SecondaryTextBrush, FontWeights.SemiBold);
     private readonly Border clear;
     private readonly StackPanel rows = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly ScrollViewer scroller;
@@ -43,7 +43,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
         var header = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(heading, Dock.Left);
         header.Children.Add(heading);
-        clear = IslandDashUi.PillButton("Clear", Store.Clear, "forget everything in this list");
+        clear = IslandDashUi.PillButton("Effacer", Store.Clear, "Oublier tout le contenu de cette liste");
         DockPanel.SetDock(clear, Dock.Right);
         header.Children.Add(clear);
         Children.Add(header);
@@ -80,7 +80,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
     {
         var entries = Store.History.Entries;
         var isEmpty = entries.Count == 0;
-        heading.Text = isEmpty ? "Clipboard" : "Copied lately";
+        heading.Text = isEmpty ? "Presse-papiers" : "Copiés récemment";
         clear.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
         emptyMessage.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
         scroller.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
@@ -111,7 +111,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
         row.MouseEnter += (_, _) => row.Background = RowHover;
         row.MouseLeave += (_, _) => row.Background = RowFill;
         AutomationProperties.SetName(row, entry.Content.Label);
-        AutomationProperties.SetHelpText(row, "copies it again");
+        AutomationProperties.SetHelpText(row, "Le copie à nouveau");
         return row;
     }
 

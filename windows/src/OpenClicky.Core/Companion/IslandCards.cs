@@ -37,15 +37,15 @@ public sealed record AppConnectPrompt(
     AppConnectPromptStage Stage = AppConnectPromptStage.Ask)
 {
     public string Headline => Stage == AppConnectPromptStage.Ask
-        ? $"connect {AppName.ToLowerInvariant()} to openclicky?"
-        : $"{AppName.ToLowerInvariant()} skill is on";
+        ? $"Connecter {AppName} à {Configuration.AppIdentity.Name} ?"
+        : $"La compétence {AppName} est activée";
 
     public string Detail => Stage == AppConnectPromptStage.Ask
-        ? $"clicky could act in your {AppName.ToLowerInvariant()} account when you ask."
-        : "account actions need composio: set COMPOSIO_MCP_URL in shell.json.";
+        ? $"L’assistant pourra agir dans votre compte {AppName} quand vous le lui demandez."
+        : "Les actions dans un compte passent par Composio : renseignez COMPOSIO_MCP_URL dans shell.json.";
 
-    public string NeverTitle => $"never for {AppName.ToLowerInvariant()}";
-    public string NeverToolTip => $"don't ask again; {AppName}'s skill is left out of what clicky knows";
+    public string NeverTitle => $"Jamais pour {AppName}";
+    public string NeverToolTip => $"Ne plus demander ; la compétence {AppName} est retirée de ce que l’assistant connaît";
 
     /// <summary>Records compare lists by reference; two cards with the same words are the same card.</summary>
     public bool Equals(AppConnectPrompt? other) =>
@@ -155,65 +155,72 @@ public static class FirstRunTourCards
     public static FirstRunTourCard Make(FirstRunTourStep step, FirstRunTourCardInputs inputs)
     {
         var none = Array.Empty<string>();
-        var dictationKeyLabel = inputs.DictationKey.KeycapLabel();
+        var dictationKeyLabel = IslandTexts.KeyName(inputs.DictationKey);
         switch (step)
         {
             case FirstRunTourStep.Meet:
-                return new FirstRunTourCard(step, "hi, i’m clicky",
-                    "your pointer’s new sidekick. i’ll show you three things. it takes about a minute.",
-                    none, TourSymbols.Wave, null, false, null, false, null, "let’s go", "skip tour");
+                return new FirstRunTourCard(step, $"Bonjour, je suis {IslandTexts.ProductName}",
+                    "Le nouveau compagnon de votre pointeur. Je vais vous montrer trois choses, en une minute environ.",
+                    none, TourSymbols.Wave, null, false, null, false, null, LetsGoTitle, "Passer la visite");
             case FirstRunTourStep.Dictate:
                 // Many laptops have no right Ctrl; right Alt (beside the space bar) works from its first press.
                 return new FirstRunTourCard(step,
-                    inputs.DictationKey == DictationHotkeys.Default ? "hold right ctrl or right alt and say something" : $"hold {dictationKeyLabel} and say something",
+                    inputs.DictationKey == DictationHotkeys.Default ? "Maintenez Ctrl droit ou Alt droit et dites quelque chose" : $"Maintenez {dictationKeyLabel} et dites quelque chose",
                     inputs.DictationKey == DictationHotkeys.Default
-                        ? "no right ctrl? right alt is just right of the space bar. try “bonjour, voici ma première dictée”, then let go."
-                        : "try “bonjour, voici ma première dictée”, then let go.",
+                        ? "Pas de Ctrl droit ? Alt droit se trouve juste à droite de la barre d’espace. Essayez « Bonjour, voici ma première dictée », puis relâchez."
+                        : "Essayez « Bonjour, voici ma première dictée », puis relâchez.",
                     new[] { IslandTexts.ShortKeycapLabel(inputs.DictationKey) }, null, inputs.Status, inputs.StatusIsGood,
                     inputs.MicrophoneName, inputs.OffersMicrophoneChange, null,
-                    inputs.SuggestsBuiltInMicrophone ? "use built-in mic" : null, "skip");
+                    inputs.SuggestsBuiltInMicrophone ? "Utiliser le micro intégré" : null, "Passer");
             case FirstRunTourStep.Account when inputs.AccountCardAsksForEmail:
-                return new FirstRunTourCard(step, "switch on asking",
-                    "add your email for a free account and i’ll answer questions and do things for you. no password.",
+                return new FirstRunTourCard(step, "Activer les questions",
+                    "Ajoutez votre adresse e-mail pour un compte gratuit : je répondrai à vos questions et j’agirai pour vous. Sans mot de passe.",
                     none, TourSymbols.Envelope, inputs.Status, inputs.StatusIsGood, null, false,
                     inputs.NeedsCode ? FirstRunTourFieldKind.Code : FirstRunTourFieldKind.Email,
-                    inputs.NeedsCode ? "confirm" : "start", "skip");
+                    inputs.NeedsCode ? "Confirmer" : "Commencer", "Passer");
             case FirstRunTourStep.Account:
-                return new FirstRunTourCard(step, "you’re on a free account",
-                    "it has a limited number of free credits. if you already pay for openai, claude or another ai, add that key in settings and use it right here.",
-                    none, TourSymbols.Sparkles, null, false, null, false, null, "add my key", "continue");
+                return new FirstRunTourCard(step, "Vous utilisez un compte gratuit",
+                    "Il comprend un nombre limité de crédits gratuits. Si vous payez déjà OpenAI, Claude ou une autre IA, ajoutez cette clé dans les paramètres pour l’utiliser ici.",
+                    none, TourSymbols.Sparkles, null, false, null, false, null, "Ajouter ma clé", "Continuer");
             case FirstRunTourStep.Talk when inputs.IsShowingDemo:
-                return new FirstRunTourCard(step, "watch this",
-                    "i’m looking at your screen. i’ll point at something and tell you about it.",
-                    none, TourSymbols.Eye, null, false, null, false, null, null, "skip");
+                return new FirstRunTourCard(step, "Regardez",
+                    "Je regarde votre écran. Je vais vous montrer un élément et vous en parler.",
+                    none, TourSymbols.Eye, null, false, null, false, null, null, "Passer");
             case FirstRunTourStep.Talk:
-                return new FirstRunTourCard(step, inputs.CanAsk ? "your turn: ask me something" : "you can ask me things too",
+                return new FirstRunTourCard(step, inputs.CanAsk ? "À vous : posez-moi une question" : "Vous pouvez aussi me poser des questions",
                     inputs.CanAsk
-                        ? $"hold {inputs.DictationKey.TalkKeysText()} and ask “what’s this?” about anything on your screen. i answer out loud and point."
-                        : "about anything on your screen, out loud, and i’ll point at it. add your email to switch it on, free.",
+                        ? $"Maintenez {IslandTexts.TalkKeysName(inputs.DictationKey)} et demandez « Qu’est-ce que c’est ? » à propos de n’importe quel élément de l’écran. Je réponds à voix haute et je vous le montre."
+                        : $"À voix haute, sur tout ce qui est à l’écran, et je vous le montre. {NeedsProviderSentence}",
                     inputs.DictationKey.TalkKeycapLabels(), null, inputs.Status, inputs.StatusIsGood, null, false, null,
-                    inputs.CanAsk ? "next" : "add email", "skip");
+                    inputs.CanAsk ? NextTitle : SetUpTitle, "Passer");
             case FirstRunTourStep.Act:
-                return new FirstRunTourCard(step, inputs.CanAsk ? "hand me a task" : "i can do things for you too",
-                    inputs.CanAsk ? TaskExamples(inputs.UsesAgent, inputs.DictationKey) : "open apps, make folders, and more, just by asking. add your email to switch it on, free.",
+                return new FirstRunTourCard(step, inputs.CanAsk ? "Confiez-moi une tâche" : "Je peux aussi agir pour vous",
+                    inputs.CanAsk ? TaskExamples(inputs.UsesAgent, inputs.DictationKey) : $"Ouvrir des applications, créer des dossiers et plus encore, simplement en le demandant. {NeedsProviderSentence}",
                     inputs.DictationKey.TalkKeycapLabels(), null, inputs.Status, inputs.StatusIsGood, null, false, null,
-                    inputs.CanAsk ? "next" : "add email", "skip");
+                    inputs.CanAsk ? NextTitle : SetUpTitle, "Passer");
             case FirstRunTourStep.Done:
-                return new FirstRunTourCard(step, "you’re all set",
-                    "hover the island at the top any time. keys, microphone and the rest live in settings.",
-                    none, TourSymbols.Checkmark, null, false, null, false, null, "open settings", "done");
+                return new FirstRunTourCard(step, "Tout est prêt",
+                    "Survolez l’encoche en haut de l’écran à tout moment. Les touches, le microphone et le reste se règlent dans les paramètres.",
+                    none, TourSymbols.Checkmark, null, false, null, false, null, "Ouvrir les paramètres", "Terminé");
             default:
-                return new FirstRunTourCard(step, "open me when your pc starts?",
-                    $"then {dictationKeyLabel} works from the moment you sign in, without opening me first.",
+                return new FirstRunTourCard(step, "Me lancer au démarrage du PC ?",
+                    $"Ainsi, {dictationKeyLabel} fonctionne dès l’ouverture de votre session, sans avoir à m’ouvrir d’abord.",
                     none, TourSymbols.Power, inputs.Status, inputs.StatusIsGood, null, false, null,
-                    inputs.StatusIsGood ? null : "yes, open at sign-in", inputs.StatusIsGood ? "close" : "not now");
+                    inputs.StatusIsGood ? null : "Oui, lancer à l’ouverture de session", inputs.StatusIsGood ? "Fermer" : "Pas maintenant");
         }
     }
 
+    /// <summary>The meet card's primary button, which the pointer also names when it points at it.</summary>
+    public const string LetsGoTitle = "C’est parti";
+    public const string NextTitle = "Suivant";
+    /// <summary>Talk and act without any AI provider: the button opens Settings → Clés API (FirstRunTourController.PrimaryAction).</summary>
+    public const string SetUpTitle = "Configurer";
+    private const string NeedsProviderSentence = "Pour l’activer, choisissez un fournisseur d’IA ou ajoutez une clé dans les paramètres.";
+
     /// <summary>What to try on the task step: the agent (own keys) works in apps; a free account has the quick actions.</summary>
     public static string TaskExamples(bool usesAgent, DictationHotkey dictationKey = DictationHotkeys.Default) => usesAgent
-        ? $"hold {dictationKey.TalkKeysText()} and say “add a note to my notes: buy milk”, or “organize my downloads folder so it’s easier to find things”."
-        : $"hold {dictationKey.TalkKeysText()} and say “make a folder on my desktop called hello clicky”, or “open notepad”.";
+        ? $"Maintenez {IslandTexts.TalkKeysName(dictationKey)} et dites « Ajoute une note : acheter du lait » ou « Range mon dossier Téléchargements pour que je retrouve plus facilement mes fichiers »."
+        : $"Maintenez {IslandTexts.TalkKeysName(dictationKey)} et dites « Crée un dossier sur mon bureau appelé Bonjour Pley » ou « Ouvre le Bloc-notes ».";
 
     /// <summary>The keycaps' press, pressed down together and held, then let go, every 2.4 s (KeyboardSketch.pressAmount).</summary>
     public static double PressAmount(double timeSeconds)
@@ -262,12 +269,16 @@ public sealed partial class AgentResultCardModel : ObservableObject
     {
         get
         {
-            if (IsWorking) return "Working";
+            if (IsWorking) return "En cours";
             return Status switch
             {
-                "completed" or "done" => "Done",
+                "completed" or "done" => "Terminé",
                 "loading" => "…",
-                "error" => "Error",
+                "error" => "Erreur",
+                "interrupted" => "Interrompu",
+                "cancelled" or "canceled" => "Annulé",
+                "failed" => "Échec",
+                "running" or "working" => "En cours",
                 "" => "",
                 _ => char.ToUpperInvariant(Status[0]) + Status[1..],
             };

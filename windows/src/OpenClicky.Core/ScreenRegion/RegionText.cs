@@ -90,14 +90,14 @@ public static class RegionText
         return lineCount <= 1 ? "Texte copié." : $"{lineCount} lignes copiées.";
     }
 
-    public const string NoTextSentence = "Je n'ai trouvé aucun texte dans cette zone.";
+    public const string NoTextSentence = "Je n’ai trouvé aucun texte dans cette zone.";
     public const string OcrFailedSentence = "La lecture du texte a échoué.";
 
     /// <summary>The note's title: its first line, cut at a word under 60 characters, or « Zone de l'écran · date ».</summary>
     public static string NoteTitle(string text, DateTimeOffset now)
     {
         var first = text.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0) ?? "";
-        if (first.Length == 0) return $"Zone de l'écran · {now.ToString("d MMM HH:mm", Culture)}";
+        if (first.Length == 0) return $"Zone de l’écran · {now.ToString("d MMM HH:mm", Culture)}";
         if (first.Length <= 60) return first;
         var cut = first[..60];
         var space = cut.LastIndexOf(' ');
@@ -127,7 +127,7 @@ public static class RegionCaptureFiles
 
     /// <summary>« Capture enregistrée dans Images › PleyCompanion. »</summary>
     public const string SavedSentence = "Capture enregistrée dans Images › PleyCompanion.";
-    public const string FailedSentence = "La capture n'a pas pu être enregistrée.";
+    public const string FailedSentence = "La capture n’a pas pu être enregistrée.";
 }
 
 /// <summary>The questions the AI actions ask about the selected zone (the ask lane adds the screenshot and a close-up).</summary>

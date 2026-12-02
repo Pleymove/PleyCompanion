@@ -83,7 +83,7 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
         try
         {
             await CloudVoiceSpeaker.AudioAsync("ok", SpeechVoiceChoices.FromStored(voiceId), cancellationToken: cancellationToken);
-            return "✓ Works. It can speak your answers.";
+            return "✓ Fonctionne. Cette voix peut lire vos réponses.";
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -113,26 +113,26 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
         string sentence;
         if (picked != SpeechVoiceChoice.Automatic && picked != speaking)
         {
-            var standIn = speaking == SpeechVoiceChoice.Account ? "the free voice" : "this PC’s voice";
+            var standIn = speaking == SpeechVoiceChoice.Account ? "la voix gratuite" : "la voix de ce PC";
             sentence = VoiceModelCatalog.FindVoice(picked) is not null
                 ? $"{speaking.Title()} · {picked.Title()} indisponible pour la langue ou le modèle sélectionné."
-                : $"{standIn}: {picked.Title()} needs its key under Clés API.";
+                : $"{standIn} : {picked.Title()} demande sa clé dans Clés API.";
         }
         else
         {
             sentence = speaking switch
             {
-                SpeechVoiceChoice.OpenAI => "OpenAI, on your own key.",
-                SpeechVoiceChoice.ElevenLabs => "ElevenLabs, on your own key.",
-                SpeechVoiceChoice.Google => "Google Cloud, on your own key.",
-                SpeechVoiceChoice.Gemini => "Google Gemini, on your own key.",
-                SpeechVoiceChoice.Polly => "Amazon Polly, on your own key.",
-                SpeechVoiceChoice.Sarvam => "Sarvam, on your own key.",
+                SpeechVoiceChoice.OpenAI => "OpenAI, avec votre propre clé.",
+                SpeechVoiceChoice.ElevenLabs => "ElevenLabs, avec votre propre clé.",
+                SpeechVoiceChoice.Google => "Google Cloud, avec votre propre clé.",
+                SpeechVoiceChoice.Gemini => "Google Gemini, avec votre propre clé.",
+                SpeechVoiceChoice.Polly => "Amazon Polly, avec votre propre clé.",
+                SpeechVoiceChoice.Sarvam => "Sarvam, avec votre propre clé.",
                 SpeechVoiceChoice.Piper => "Piper Siwis, sur ce PC.",
                 SpeechVoiceChoice.Pocket => "Pocket TTS Estelle, sur ce PC.",
-                SpeechVoiceChoice.Kokoro => "Kokoro, on this PC. Free, offline, nothing counted.",
-                SpeechVoiceChoice.Account => "ElevenLabs, through OpenClicky.",
-                _ => "this PC’s voice. Free, offline, nothing counted.",
+                SpeechVoiceChoice.Kokoro => "Kokoro, sur ce PC. Gratuit, hors ligne, sans décompte.",
+                SpeechVoiceChoice.Account => "ElevenLabs, par le service hérité d’OpenClicky.",
+                _ => "la voix de ce PC. Gratuite, hors ligne, sans décompte.",
             };
         }
         return new VoicePickerState

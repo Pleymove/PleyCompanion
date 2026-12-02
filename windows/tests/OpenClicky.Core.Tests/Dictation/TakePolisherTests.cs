@@ -60,10 +60,10 @@ public sealed class AccountTakePolisherTests
     public void PolishErrorsReadAsPlainSentences()
     {
         Assert.Equal(AccountLimitError.DailyLimit.Message(), AccountPolishException.ForLimit(AccountLimitError.DailyLimit).Message);
-        Assert.Equal("couldn't reach openclicky right now.", AccountPolishException.Unavailable(0).Message);
+        Assert.Equal("Impossible de joindre le serveur OpenClicky pour le moment.", AccountPolishException.Unavailable(0).Message);
         Assert.Equal(AccountLimitErrors.ServiceTroubleMessage, AccountPolishException.Unavailable(503).Message);
-        Assert.Equal("couldn't reach openclicky right now.", AccountPolishException.Unavailable(500).Message);
-        Assert.Equal("couldn't reach openclicky right now.", AccountPolishException.ForLimit(AccountLimitError.TtsBudget).Message);
+        Assert.Equal("Impossible de joindre le serveur OpenClicky pour le moment.", AccountPolishException.Unavailable(500).Message);
+        Assert.Equal("Impossible de joindre le serveur OpenClicky pour le moment.", AccountPolishException.ForLimit(AccountLimitError.TtsBudget).Message);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class AnswerKeyTakePolisherTests
         var polisher = new AnswerKeyTakePolisher(AnswerSource.OpenRouter, new ProviderCredentials(null, null, null, openRouterKey: "o")) { Completion = completion };
         Assert.Equal("Tidy words.", await polisher.PolishAsync("s", "tidy words"));
         Assert.Equal((AnswerSource.OpenRouter, "openai/gpt-4.1-mini", "s", "tidy words", 1024), completion.Asked);
-        Assert.Equal("OpenRouter (your key)", polisher.DisplayName);
+        Assert.Equal("OpenRouter (votre clé)", polisher.DisplayName);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class PolishErrorTests
         Assert.Equal(TakePolishErrorKind.Refused, error.Kind);
         Assert.Equal("anthropic", error.Vendor);
         Assert.Equal(401, error.Status);
-        Assert.StartsWith("anthropic refused", error.Message);
+        Assert.StartsWith("anthropic a refusé", error.Message);
         Assert.Equal(PolishFailureNotice.OwnKeyRefusedSentence, PolishFailureNotice.Sentence(error));
     }
 
@@ -202,7 +202,7 @@ public sealed class PolishErrorTests
         };
         Assert.Equal("Hello.", await polisher.PolishAsync("tidy", "hello"));
         Assert.Equal("ak-user", sent!.HeaderValue("x-api-key"));
-        Assert.Equal("Claude (your key)", polisher.DisplayName);
+        Assert.Equal("Claude (votre clé)", polisher.DisplayName);
     }
 
     [Fact]
@@ -220,16 +220,16 @@ public sealed class PolishErrorTests
     {
         var context = new TakeFormattingContext { Style = DictationSpace.Empty.Style("slack.exe") };
         Assert.Equal("Shorter.", await HeyClickyEditor.EditAsync("a longer text", "shorter", context, new TakeFormatterTests.FixedPolisher("\"Shorter.\"")));
-        Assert.Contains("Style for this app (work messaging): Clear and quick", HeyClickyEditor.SystemPrompt(context));
+        Assert.Contains("Style for this app (messagerie pro): Clear and quick", HeyClickyEditor.SystemPrompt(context));
         Assert.Equal("Instruction: shorter\n\nText:\na longer text", HeyClickyEditor.UserPrompt("a longer text", "shorter"));
     }
 
     [Fact]
     public void RefusalsReadAsSentences()
     {
-        Assert.Equal("anthropic refused the request (401): bad", TakePolishException.Refused("anthropic", 401, " bad ").Message);
-        Assert.Equal("openai refused the request.", TakePolishException.Refused("openai", 0, "").Message);
-        Assert.Equal("openai sent back no text.", TakePolishException.EmptyAnswer("openai").Message);
-        Assert.Equal("openclicky refused the clean-up (500): boom", BackendPolishException.Refused(500, "boom").Message);
+        Assert.Equal("anthropic a refusé la demande (401) : bad", TakePolishException.Refused("anthropic", 401, " bad ").Message);
+        Assert.Equal("openai a refusé la demande.", TakePolishException.Refused("openai", 0, "").Message);
+        Assert.Equal("openai n’a renvoyé aucun texte.", TakePolishException.EmptyAnswer("openai").Message);
+        Assert.Equal("Le serveur OpenClicky a refusé la mise au propre (500) : boom", BackendPolishException.Refused(500, "boom").Message);
     }
 }

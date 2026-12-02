@@ -135,11 +135,11 @@ public static class WindowCommands
     /// <summary>Said after it worked: "Minimized Chrome.", "Switched to Brave."</summary>
     public static string Sentence(this WindowCommand command, string window) => command switch
     {
-        WindowCommand.Minimize => $"Minimized {window}.",
-        WindowCommand.Maximize => $"Maximized {window}.",
-        WindowCommand.Restore => $"Restored {window}.",
-        WindowCommand.Close => $"Closed {window}.",
-        _ => $"Switched to {window}.",
+        WindowCommand.Minimize => $"J’ai réduit {window}.",
+        WindowCommand.Maximize => $"J’ai agrandi {window}.",
+        WindowCommand.Restore => $"J’ai restauré {window}.",
+        WindowCommand.Close => $"J’ai fermé {window}.",
+        _ => $"Voici {window}.",
     };
 }
 

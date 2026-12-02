@@ -33,33 +33,33 @@ public static class PermissionSteps
     /// <summary>What the permission is for, in the card's own words.</summary>
     public static string Headline(this PermissionStep step) => step switch
     {
-        PermissionStep.OnlineSpeech => "windows dictation needs online speech",
-        _ => "i need the microphone to hear you",
+        PermissionStep.OnlineSpeech => "La dictée Windows a besoin de la reconnaissance vocale en ligne",
+        _ => "J’ai besoin du microphone pour vous entendre",
     };
 
     /// <summary>The line under the headline before the button was pressed.</summary>
     public static string Detail(this PermissionStep step) => step switch
     {
-        PermissionStep.OnlineSpeech => "it sends what you dictate to microsoft’s speech service. turn it on?",
-        _ => "only while you hold a shortcut or go hands-free.",
+        PermissionStep.OnlineSpeech => "Elle envoie ce que vous dictez au service vocal de Microsoft. L’activer ?",
+        _ => "Uniquement quand vous maintenez un raccourci ou passez en mains libres.",
     };
 
     /// <summary>The line once the request is out and Windows' privacy settings are open.</summary>
     public static string WaitingDetail(this PermissionStep step) => step switch
     {
-        PermissionStep.OnlineSpeech => "switch on online speech recognition in settings, then dictate again.",
-        _ => "switch on microphone access for desktop apps in settings.",
+        PermissionStep.OnlineSpeech => "Activez la reconnaissance vocale en ligne dans Paramètres › Confidentialité et sécurité › Voix, puis dictez à nouveau.",
+        _ => "Dans Paramètres › Confidentialité et sécurité › Microphone, autorisez les applications de bureau à accéder au microphone.",
     };
 
     public static string ButtonTitle(this PermissionStep step) => step switch
     {
-        PermissionStep.OnlineSpeech => "turn on",
-        _ => "grant",
+        PermissionStep.OnlineSpeech => "Activer",
+        _ => "Autoriser",
     };
 
     public static string WaitingButtonTitle(this PermissionStep step) => step switch
     {
-        _ => "open",
+        _ => "Ouvrir",
     };
 }
 
@@ -97,7 +97,7 @@ public sealed record PermissionPrompt(PermissionStep Step, PermissionStatus Stat
         get
         {
             var steps = PermissionSteps.Relevant(Status);
-            return $"step {steps.ToList().IndexOf(Step) + 1} of {steps.Count}";
+            return $"Étape {steps.ToList().IndexOf(Step) + 1} sur {steps.Count}";
         }
     }
 }

@@ -36,9 +36,9 @@ public static class PointerPresenceExtensions
 
     public static string Label(this PointerPresence presence) => presence switch
     {
-        PointerPresence.Always => "always",
-        PointerPresence.WhileMoving => "while the mouse moves",
-        _ => "after a shake",
+        PointerPresence.Always => "toujours",
+        PointerPresence.WhileMoving => "quand la souris bouge",
+        _ => "après une secousse",
     };
 }
 

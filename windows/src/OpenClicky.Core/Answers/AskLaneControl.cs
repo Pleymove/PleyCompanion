@@ -52,7 +52,7 @@ public static class AskLaneEscape
 public static class AskSendPause
 {
     public const double DefaultSeconds = 1.2;
-    public const string Caption = "sending your screen · esc to cancel";
+    public const string Caption = "Envoi de votre écran · Échap pour annuler";
 
     /// <summary>
     /// How long to wait before capturing the screen, or null to capture at once. A guide's own
@@ -90,7 +90,7 @@ public static class AskSendPause
 public static class UnsureMarker
 {
     public const string Marker = "[UNSURE]";
-    public const string IslandStatus = "not sure · tell me what you see";
+    public const string IslandStatus = "Pas sûr · dites-moi ce que vous voyez";
 
     /// <summary>Matches the marker however a model spaces or cases it ("[unsure]", "[ UNSURE ]").</summary>
     private static readonly Regex MarkerPattern = new(@"\[\s*unsure\s*\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);

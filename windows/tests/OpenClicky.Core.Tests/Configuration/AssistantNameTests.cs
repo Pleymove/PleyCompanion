@@ -20,11 +20,14 @@ public class AssistantNameTests
     public void ALongNameIsCut() => Assert.Equal(AssistantName.MaximumLength, AssistantName.Cleaned(new string('a', 80))!.Length);
 
     [Fact]
-    public void TheDefaultNameLeavesPromptsAsTheyAre()
+    public void TheDefaultNameIsGivenToTheModelsAsPley()
     {
         const string prompt = "you're openclicky, a friendly companion.";
-        Assert.Equal(prompt, AssistantName.Introduce(prompt, "OpenClicky"));
-        Assert.Equal(prompt, AssistantName.Introduce(prompt, "openclicky"));
+        foreach (var name in new[] { "OpenClicky", "openclicky" })
+        {
+            var introduced = AssistantName.Introduce(prompt, name);
+            Assert.Equal("you're Pley, a friendly companion.", introduced);
+        }
     }
 
     [Fact]

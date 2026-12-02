@@ -59,7 +59,7 @@ public sealed class ScreenRegionLauncherProvider : ILauncherProvider
     private LauncherItem SelectRow(int score)
     {
         var shortcut = shortcutLabel();
-        var subtitle = "Sélectionner une partie de l'écran, puis choisir quoi en faire" + (shortcut is null ? "" : $" · {shortcut}");
+        var subtitle = "Sélectionner une partie de l’écran, puis choisir quoi en faire" + (shortcut is null ? "" : $" · {shortcut}");
         return new LauncherItem(SelectId, "Sélectionner une zone de l'écran", subtitle, SelectGlyph, Category, score,
             new LauncherAction("Sélectionner", _ => start(null)) { Glyph = SelectGlyph });
     }

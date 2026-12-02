@@ -85,12 +85,16 @@ public static class DesktopActionLocations
     /// <summary>How the assistant refers to the folder when it speaks.</summary>
     public static string SpokenName(this DesktopActionLocation location) => location switch
     {
-        DesktopActionLocation.Desktop => "your Desktop",
-        DesktopActionLocation.Downloads => "your Downloads folder",
-        DesktopActionLocation.Documents => "your Documents folder",
-        DesktopActionLocation.Workspace => "your OpenClicky folder",
-        _ => "your home folder",
+        DesktopActionLocation.Desktop => "votre Bureau",
+        DesktopActionLocation.Downloads => "votre dossier Téléchargements",
+        DesktopActionLocation.Documents => "votre dossier Documents",
+        DesktopActionLocation.Workspace => $"votre dossier {AppIdentity.Name}",
+        _ => "votre dossier personnel",
     };
+
+    /// <summary>Where something is, as said in a sentence: « sur votre Bureau », « dans votre dossier Documents ».</summary>
+    public static string SpokenPlace(this DesktopActionLocation location) =>
+        (location == DesktopActionLocation.Desktop ? "sur " : "dans ") + location.SpokenName();
 }
 
 /// <summary>
@@ -177,7 +181,7 @@ public abstract record DesktopActionOutcome
         WindowAppNotRunning => SpokenSentence + " Call open_app if they want it opened.",
         Scrolled { Amount: ScrollAmount.Continuous } => SpokenSentence + " It keeps going on its own. Say so in a few words; when they say stop (or 'that's enough', 'hold on'), call stop_scrolling.",
         Scrolled => SpokenSentence + " The latest screenshot shows the page now. If it looks the same as the one before, say the page didn't move (it may already be at the top or bottom, or a pop-up may be in the way) instead of saying it scrolled. Otherwise say only a word or two.",
-        Failed { Reason: "nothing is playing" } => "Nothing is playing that Windows can control, so nothing was paused. If they meant a video on a web page, call click on that video now (it pauses or plays the way a mouse click does); otherwise tell them nothing is playing.",
+        Failed { Reason: DesktopActionRunner.NothingPlayingReason } => "Nothing is playing that Windows can control, so nothing was paused. If they meant a video on a web page, call click on that video now (it pauses or plays the way a mouse click does); otherwise tell them nothing is playing.",
         FoundFiles found => $"Files whose names match {found.Query}, best first (the first is selected in File Explorer, which is in the latest screenshot):\n"
             + string.Join("\n", found.Files.Select(file => $"{Path.GetFileName(file.TrimEnd('\\', '/'))} — in {Path.GetFileName(Path.GetDirectoryName(file.TrimEnd('\\', '/')) ?? "")}"))
             + "\nSay how many and name the first one or two briefly; never read folder paths character by character.",
@@ -214,82 +218,94 @@ public abstract record DesktopActionOutcome
 
     public string SpokenSentence => this switch
     {
-        OpenedApp opened => $"Opened {opened.ApplicationName}.",
-        AppNotFound missing => $"I couldn't find an app called {missing.ApplicationName}.",
-        CreatedFolder created => $"Created {created.Name} on {created.Location.SpokenName()}.",
-        FolderAlreadyExists existing => $"{existing.Name} is already on {existing.Location.SpokenName()}.",
-        Revealed revealed => $"Showing {revealed.Name} on {revealed.Location.SpokenName()}.",
-        NothingToReveal nothing => $"I couldn't find {nothing.Name} on {nothing.Location.SpokenName()}.",
-        OpenedUrl => "Opened it in your browser.",
-        VolumeSet volume => $"Volume set to {volume.Level} percent.",
-        MediaControlled => "Done.",
-        PlayerControlled player => player.Command == "pause" ? "Paused." : "Playing.",
-        Searched searched => $"Searching for {searched.Query}.",
-        InvalidQuery => "I didn't catch what to search for.",
+        OpenedApp opened => $"J’ai ouvert {opened.ApplicationName}.",
+        AppNotFound missing => $"Je n’ai trouvé aucune application nommée {missing.ApplicationName}.",
+        CreatedFolder created => $"J’ai créé {created.Name} {created.Location.SpokenPlace()}.",
+        FolderAlreadyExists existing => $"{existing.Name} existe déjà {existing.Location.SpokenPlace()}.",
+        Revealed revealed => $"Voici {revealed.Name} {revealed.Location.SpokenPlace()}.",
+        NothingToReveal nothing => $"Je n’ai pas trouvé {nothing.Name} {nothing.Location.SpokenPlace()}.",
+        OpenedUrl => "C’est ouvert dans votre navigateur.",
+        VolumeSet volume => $"Volume réglé à {volume.Level} pour cent.",
+        MediaControlled => "C’est fait.",
+        PlayerControlled player => player.Command == "pause" ? "En pause." : "Lecture reprise.",
+        Searched searched => $"Je cherche {searched.Query}.",
+        InvalidQuery => "Je n’ai pas compris quoi chercher.",
         MinimizedWindows { KeptApp: null } minimized => minimized.Count == 0
-            ? "Nothing to minimize."
-            : $"Minimized {minimized.Count} window{(minimized.Count == 1 ? "" : "s")}.",
+            ? "Rien à réduire."
+            : $"J’ai réduit {WindowCount(minimized.Count)}.",
         MinimizedWindows minimized => minimized.Count == 0
-            ? $"Nothing else to minimize; {minimized.KeptApp} stays up."
-            : $"Minimized {minimized.Count} window{(minimized.Count == 1 ? "" : "s")}; {minimized.KeptApp} stays up.",
+            ? $"Rien d’autre à réduire ; {minimized.KeptApp} reste affiché."
+            : $"J’ai réduit {WindowCount(minimized.Count)} ; {minimized.KeptApp} reste affiché.",
         RestoredWindows { App: null } restored => restored.Count == 0
-            ? "I hadn't minimized anything."
-            : $"Brought {restored.Count} window{(restored.Count == 1 ? "" : "s")} back.",
+            ? "Je n’avais rien réduit."
+            : $"J’ai rétabli {WindowCount(restored.Count)}.",
         // Zero is not a failure: the app had nothing minimized and is now in front.
-        RestoredWindows restored => restored.Count == 0 ? $"{restored.App} is in front now." : $"Brought {restored.App} back.",
-        WindowAppNotRunning notRunning => $"{notRunning.App} isn't open.",
-        OpenedInbox => "Here's your inbox.",
-        DraftedEmail drafted => $"Drafted an email to {drafted.To}; it's open for you to check. I don't send email — you do.",
-        InvalidRecipient => "I didn't catch who it's for.",
-        PlayingTrack playing => playing.Artist.Length == 0 ? $"Playing {playing.Name}." : $"Playing {playing.Name} by {playing.Artist}.",
-        OpenedTrack opened => (opened.Artist.Length == 0 ? $"Opened {opened.Name}" : $"Opened {opened.Name} by {opened.Artist}") + " in Spotify; press play if it hasn't started.",
-        OpenedSpotifySearch search => $"I couldn't look that up, so I opened Spotify's search for {search.Query}; pick one.",
-        SpotifyStarting => "Spotify is starting; give it a moment and ask again.",
-        SpotifyNotInstalled => "Spotify isn't installed on this PC.",
-        PlayFailed => "Spotify didn't play it.",
-        InvalidName => "That name has characters a folder can't have.",
-        InvalidAppName => "That app name has characters an app name can't have.",
-        UnknownLocation unknown => $"I don't know where {unknown.Raw} is.",
-        InvalidUrl => "That doesn't look like a web address I can open.",
+        RestoredWindows restored => restored.Count == 0 ? $"{restored.App} est maintenant au premier plan." : $"J’ai rétabli {restored.App}.",
+        WindowAppNotRunning notRunning => $"{notRunning.App} n’est pas ouvert.",
+        OpenedInbox => "Voici votre boîte de réception.",
+        DraftedEmail drafted => $"J’ai préparé un e-mail pour {drafted.To} ; il est ouvert pour que vous le relisiez. Je n’envoie jamais d’e-mail : c’est vous qui l’envoyez.",
+        InvalidRecipient => "Je n’ai pas compris à qui il est destiné.",
+        PlayingTrack playing => playing.Artist.Length == 0 ? $"Je lance {playing.Name}." : $"Je lance {playing.Name} de {playing.Artist}.",
+        OpenedTrack opened => (opened.Artist.Length == 0 ? $"J’ai ouvert {opened.Name}" : $"J’ai ouvert {opened.Name} de {opened.Artist}") + " dans Spotify ; appuyez sur lecture si ça n’a pas démarré.",
+        OpenedSpotifySearch search => $"Je n’ai pas pu le trouver, alors j’ai ouvert la recherche Spotify pour {search.Query} ; choisissez un titre.",
+        SpotifyStarting => "Spotify démarre ; patientez un instant, puis redemandez.",
+        SpotifyNotInstalled => "Spotify n’est pas installé sur ce PC.",
+        PlayFailed => "Spotify n’a pas lancé la lecture.",
+        InvalidName => "Ce nom contient des caractères interdits dans un nom de dossier.",
+        InvalidAppName => "Ce nom d’application contient des caractères interdits.",
+        UnknownLocation unknown => $"Je ne sais pas où se trouve {unknown.Raw}.",
+        InvalidUrl => "Cela ne ressemble pas à une adresse web que je peux ouvrir.",
         // The Mac's TCC prompt has no Windows twin; Controlled folder access (Windows Security) is
         // what refuses a write to Documents or the Desktop, and it is allowed from there.
-        PermissionDenied denied => $"Windows hasn't allowed access to {denied.Location.SpokenName()}. Windows Security can allow it.",
+        PermissionDenied denied => $"Windows n’autorise pas l’accès à {denied.Location.SpokenName()}. Vous pouvez l’autoriser dans Sécurité Windows.",
         Scrolled { Amount: ScrollAmount.End } scrolled => scrolled.Direction switch
         {
-            ScrollDirection.Up => "Scrolled to the top.",
-            ScrollDirection.Down => "Scrolled to the bottom.",
-            _ => $"Scrolled all the way {scrolled.Direction.RawValue()}.",
+            ScrollDirection.Up => "Je suis remonté tout en haut.",
+            ScrollDirection.Down => "Je suis descendu tout en bas.",
+            _ => $"J’ai fait défiler jusqu’au bout {SpokenDirection(scrolled.Direction)}.",
         },
-        Scrolled { Amount: ScrollAmount.Little } scrolled => $"Scrolled {scrolled.Direction.RawValue()} a little.",
-        Scrolled { Amount: ScrollAmount.Slow } scrolled => $"Scrolled {scrolled.Direction.RawValue()} slowly.",
-        Scrolled { Amount: ScrollAmount.Continuous } scrolled => $"Scrolling {scrolled.Direction.RawValue()}; say stop when you want me to stop.",
-        Scrolled scrolled => $"Scrolled {scrolled.Direction.RawValue()}.",
-        PressedKeys { Times: > 1 } pressed => $"Pressed {pressed.Keys} {pressed.Times} times.",
-        PressedKeys pressed => $"Pressed {pressed.Keys}.",
-        TypedText => "Typed it.",
-        WontTypePassword => "That's a password box, so I won't type in it. You type that one.",
+        Scrolled { Amount: ScrollAmount.Little } scrolled => $"J’ai fait défiler un peu {SpokenDirection(scrolled.Direction)}.",
+        Scrolled { Amount: ScrollAmount.Slow } scrolled => $"J’ai fait défiler lentement {SpokenDirection(scrolled.Direction)}.",
+        Scrolled { Amount: ScrollAmount.Continuous } scrolled => $"Je fais défiler {SpokenDirection(scrolled.Direction)} ; dites stop quand vous voulez que j’arrête.",
+        Scrolled scrolled => $"J’ai fait défiler {SpokenDirection(scrolled.Direction)}.",
+        PressedKeys { Times: > 1 } pressed => $"J’ai appuyé sur {pressed.Keys} {pressed.Times} fois.",
+        PressedKeys pressed => $"J’ai appuyé sur {pressed.Keys}.",
+        TypedText => "C’est tapé.",
+        WontTypePassword => "C’est un champ de mot de passe, je n’y tape rien. Tapez-le vous-même.",
         WindowControlled controlled => controlled.Command.Sentence(controlled.Window),
-        NothingToScroll => "There's no window in front for me to scroll.",
-        StoppedScrolling => "Stopped.",
-        WasNotScrolling => "I wasn't scrolling.",
-        NothingInFront => "There's no app in front for me to search.",
-        InputBlocked => "Windows won't let me do that in an app that runs as administrator.",
-        OpenedFolder { Name: null } opened => $"Opened {opened.Location.SpokenName()}.",
-        OpenedFolder opened => $"Opened {opened.Name} on {opened.Location.SpokenName()}.",
+        NothingToScroll => "Il n’y a aucune fenêtre au premier plan à faire défiler.",
+        StoppedScrolling => "J’ai arrêté.",
+        WasNotScrolling => "Je ne faisais pas défiler la page.",
+        NothingInFront => "Il n’y a aucune application au premier plan où le faire.",
+        InputBlocked => "Windows ne me laisse pas faire cela dans une application exécutée en tant qu’administrateur.",
+        OpenedFolder { Name: null } opened => $"J’ai ouvert {opened.Location.SpokenName()}.",
+        OpenedFolder opened => $"J’ai ouvert {opened.Name} {opened.Location.SpokenPlace()}.",
         FoundFiles found => found.Files.Count == 1
-            ? $"Found {FileName(found.Files[0])}; it's selected in File Explorer."
-            : $"Found {found.Files.Count} matches; {FileName(found.Files[0])} is selected in File Explorer.",
-        NoFilesFound missing => $"I couldn't find a file called {missing.Query} on this PC.",
-        SearchedPage searched => $"Looking for {searched.Text} on the page.",
-        NoFindBar => "This app didn't open a find bar, so I didn't type anything.",
-        SwitchedTab switched => $"Here's {switched.Title}.",
-        NoBrowserOpen => "There's no browser open for me to switch tabs in.",
-        NoSuchTab => "I couldn't find that tab.",
-        Failed failed => $"That didn't work: {failed.Reason}.",
-        _ => "Done.",
+            ? $"J’ai trouvé {FileName(found.Files[0])} ; il est sélectionné dans l’Explorateur de fichiers."
+            : $"J’ai trouvé {found.Files.Count} résultats ; {FileName(found.Files[0])} est sélectionné dans l’Explorateur de fichiers.",
+        NoFilesFound missing => $"Je n’ai trouvé aucun fichier nommé {missing.Query} sur ce PC.",
+        SearchedPage searched => $"Je cherche {searched.Text} sur la page.",
+        NoFindBar => "Cette application n’a pas ouvert de barre de recherche, donc je n’ai rien tapé.",
+        SwitchedTab switched => $"Voici {switched.Title}.",
+        NoBrowserOpen => "Aucun navigateur n’est ouvert, je ne peux pas changer d’onglet.",
+        NoSuchTab => "Je n’ai pas trouvé cet onglet.",
+        Failed failed => $"Ça n’a pas marché : {failed.Reason}.",
+        _ => "C’est fait.",
     };
 
     private static string FileName(string path) => Path.GetFileName(path.TrimEnd('\\', '/'));
+
+    /// <summary>« 1 fenêtre », « 4 fenêtres ».</summary>
+    private static string WindowCount(int count) => count == 1 ? "1 fenêtre" : $"{count} fenêtres";
+
+    /// <summary>The direction as said in a sentence: « vers le haut », « vers la gauche ».</summary>
+    private static string SpokenDirection(ScrollDirection direction) => direction switch
+    {
+        ScrollDirection.Up => "vers le haut",
+        ScrollDirection.Down => "vers le bas",
+        ScrollDirection.Left => "vers la gauche",
+        _ => "vers la droite",
+    };
 }
 
 /// <summary>Argument checks. Both return null for anything the fast lane will not act on.</summary>
@@ -441,12 +457,12 @@ public abstract record DesktopAction
     public const string PressKeysToolName = "press_keys";
     public const string TypeTextToolName = "type_text";
     public const string WindowToolName = "window";
-    public const string KeysArgumentMessage = "I can press keys like tab, enter, the arrows, or shortcuts like ctrl+c; not that one";
+    public const string KeysArgumentMessage = "je peux appuyer sur des touches comme Tab, Entrée ou les flèches, ou sur des raccourcis comme Ctrl+C, mais pas sur celle-là";
     /// <summary>The longest text one type_text call types.</summary>
     public const int MaximumTypedCharacters = 2000;
 
-    public const string VolumeArgumentMessage = "I need a volume between 0 and 100";
-    public const string ScrollArgumentMessage = "I need up, down, left or right";
+    public const string VolumeArgumentMessage = "il me faut un volume entre 0 et 100";
+    public const string ScrollArgumentMessage = "il me faut une direction : haut, bas, gauche ou droite";
     /// <summary>Typed into a find bar, so a shorter cap than a web search's.</summary>
     public const int FindOnPageMaximumLength = 100;
 
@@ -758,7 +774,7 @@ public abstract record DesktopAction
                     return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.InvalidRecipient());
                 }
                 var body = DesktopActionValidation.EmailBody(StringArgument("body"));
-                if (body.Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need something to write"));
+                if (body.Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut un texte à écrire"));
                 var app = StringArgument("app");
                 return new DesktopActionParseResult.Action(new DraftEmail(recipient, StringArgument("subject"), body, app.Length == 0 ? null : app));
             }
@@ -792,7 +808,7 @@ public abstract record DesktopAction
             case TypeTextToolName:
             {
                 var text = arguments?["text"] is JsonValue textValue && textValue.GetValueKind() == JsonValueKind.String ? textValue.GetValue<string>() : "";
-                if (text.Trim().Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need the words to type"));
+                if (text.Trim().Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut les mots à taper"));
                 return new DesktopActionParseResult.Action(new TypeText(text.Length > MaximumTypedCharacters ? text[..MaximumTypedCharacters] : text));
             }
 
@@ -800,10 +816,10 @@ public abstract record DesktopAction
             {
                 if (WindowCommands.Named(StringArgument("action")) is not { } command)
                 {
-                    return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need minimize, maximize, restore, close or focus"));
+                    return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut réduire, agrandir, restaurer, fermer ou afficher"));
                 }
                 var app = StringArgument("app");
-                if (command == WindowCommand.Focus && app.Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("I need the app to switch to"));
+                if (command == WindowCommand.Focus && app.Length == 0) return new DesktopActionParseResult.BadArguments(new DesktopActionOutcome.Failed("il me faut le nom de l’application à afficher"));
                 return new DesktopActionParseResult.Action(new ControlWindow(command, app.Length == 0 ? null : app));
             }
 
@@ -919,6 +935,9 @@ public sealed class DesktopActionRunner
     /// <summary>"play" is here for when no player session took it: the media key is the next best thing.</summary>
     private static readonly string[] MediaActions = ["playpause", "next", "previous", "play"];
 
+    /// <summary>Why a pause did nothing; the Realtime tool output recognises it and tells the model to try a click on the video.</summary>
+    public const string NothingPlayingReason = "rien n’est en lecture";
+
     private readonly IDesktopActionExecutor executor;
     private readonly string homeDirectory;
     private readonly Func<string> workspaceDirectory;
@@ -1030,7 +1049,7 @@ public sealed class DesktopActionRunner
     {
         var playerTookIt = await executor.ControlPlayerAsync(command == "pause" ? PlayerCommand.Pause : PlayerCommand.Play).ConfigureAwait(false);
         if (playerTookIt) return new DesktopActionOutcome.PlayerControlled(command);
-        if (command == "pause") return new DesktopActionOutcome.Failed("nothing is playing");
+        if (command == "pause") return new DesktopActionOutcome.Failed(NothingPlayingReason);
         executor.SendMediaKey("playpause");
         return new DesktopActionOutcome.MediaControlled(command);
     }
@@ -1063,14 +1082,14 @@ public sealed class DesktopActionRunner
             case DesktopAction.OpenApp openApp:
             {
                 if (executor.FindApplication(openApp.Name) is not { } application) return new DesktopActionOutcome.AppNotFound(openApp.Name);
-                if (!executor.LaunchApplication(application)) return new DesktopActionOutcome.Failed($"{openApp.Name} didn't start");
+                if (!executor.LaunchApplication(application)) return new DesktopActionOutcome.Failed($"{openApp.Name} n’a pas démarré");
                 return new DesktopActionOutcome.OpenedApp(openApp.Name);
             }
 
             case DesktopAction.OpenUrl openUrl:
             {
                 if (DesktopActionValidation.WebUrl(openUrl.Raw) is not { } url) return new DesktopActionOutcome.InvalidUrl();
-                if (!executor.OpenUrl(url)) return new DesktopActionOutcome.Failed("the browser didn't open");
+                if (!executor.OpenUrl(url)) return new DesktopActionOutcome.Failed("le navigateur ne s’est pas ouvert");
                 return new DesktopActionOutcome.OpenedUrl(openUrl.Raw.Trim());
             }
 
@@ -1106,7 +1125,7 @@ public sealed class DesktopActionRunner
                 {
                     return new DesktopActionOutcome.NothingToReveal(name, reveal.Location);
                 }
-                if (!executor.RevealInExplorer(target)) return new DesktopActionOutcome.Failed("File Explorer didn't open");
+                if (!executor.RevealInExplorer(target)) return new DesktopActionOutcome.Failed("l’Explorateur de fichiers ne s’est pas ouvert");
                 return new DesktopActionOutcome.Revealed(name, reveal.Location);
             }
 
@@ -1121,17 +1140,17 @@ public sealed class DesktopActionRunner
             {
                 if (!MediaActions.Contains(mediaControl.Action))
                 {
-                    return new DesktopActionOutcome.Failed($"I don't know how to {mediaControl.Action}");
+                    return new DesktopActionOutcome.Failed($"je ne sais pas faire « {mediaControl.Action} »");
                 }
                 // Pause and play normally go to the player (PerformAsync); here only as the key.
-                if (mediaControl.Action == "pause") return new DesktopActionOutcome.Failed("nothing is playing");
+                if (mediaControl.Action == "pause") return new DesktopActionOutcome.Failed(NothingPlayingReason);
                 executor.SendMediaKey(mediaControl.Action == "play" ? "playpause" : mediaControl.Action);
                 return new DesktopActionOutcome.MediaControlled(mediaControl.Action);
             }
 
             case DesktopAction.WebSearch webSearch:
             {
-                if (!executor.OpenUrl(webSearch.Site.Url(webSearch.Query))) return new DesktopActionOutcome.Failed("the browser didn't open");
+                if (!executor.OpenUrl(webSearch.Site.Url(webSearch.Query))) return new DesktopActionOutcome.Failed("le navigateur ne s’est pas ouvert");
                 return new DesktopActionOutcome.Searched(webSearch.Query, webSearch.Site);
             }
 
@@ -1148,7 +1167,7 @@ public sealed class DesktopActionRunner
             case DesktopAction.CheckEmail checkEmail:
             {
                 var app = extras.ChooseEmailApp(checkEmail.App);
-                if (!executor.OpenUrl(app.InboxUrl())) return new DesktopActionOutcome.Failed("the browser didn't open");
+                if (!executor.OpenUrl(app.InboxUrl())) return new DesktopActionOutcome.Failed("le navigateur ne s’est pas ouvert");
                 return new DesktopActionOutcome.OpenedInbox(app);
             }
 
@@ -1157,9 +1176,9 @@ public sealed class DesktopActionRunner
                 if (DesktopActionValidation.Recipient(draftEmail.To) is not { } recipient) return new DesktopActionOutcome.InvalidRecipient();
                 var subject = DesktopActionValidation.EmailSubject(draftEmail.Subject);
                 var body = DesktopActionValidation.EmailBody(draftEmail.Body);
-                if (body.Length == 0) return new DesktopActionOutcome.Failed("I need something to write");
+                if (body.Length == 0) return new DesktopActionOutcome.Failed("il me faut un texte à écrire");
                 var app = extras.ChooseEmailApp(draftEmail.App);
-                if (!executor.OpenUrl(app.ComposeUrl(recipient, subject, body))) return new DesktopActionOutcome.Failed("the browser didn't open");
+                if (!executor.OpenUrl(app.ComposeUrl(recipient, subject, body))) return new DesktopActionOutcome.Failed("le navigateur ne s’est pas ouvert");
                 return new DesktopActionOutcome.DraftedEmail(app, recipient, body.Length);
             }
 
@@ -1196,19 +1215,19 @@ public sealed class DesktopActionRunner
                 if (openFolder.Name is null)
                 {
                     // The workspace exists once something was made in it; until then there is nothing to open.
-                    if (!Directory.Exists(directory)) return new DesktopActionOutcome.Failed("that folder isn't there yet");
-                    if (!executor.OpenFolder(directory)) return new DesktopActionOutcome.Failed("File Explorer didn't open");
+                    if (!Directory.Exists(directory)) return new DesktopActionOutcome.Failed("ce dossier n’existe pas encore");
+                    if (!executor.OpenFolder(directory)) return new DesktopActionOutcome.Failed("l’Explorateur de fichiers ne s’est pas ouvert");
                     return new DesktopActionOutcome.OpenedFolder(null, openFolder.Location);
                 }
                 if (DesktopActionValidation.FolderName(openFolder.Name) is not { } name) return new DesktopActionOutcome.InvalidName();
                 var target = Path.Combine(directory, name);
                 if (!Directory.Exists(target)) return new DesktopActionOutcome.NothingToReveal(name, openFolder.Location);
-                if (!executor.OpenFolder(target)) return new DesktopActionOutcome.Failed("File Explorer didn't open");
+                if (!executor.OpenFolder(target)) return new DesktopActionOutcome.Failed("l’Explorateur de fichiers ne s’est pas ouvert");
                 return new DesktopActionOutcome.OpenedFolder(name, openFolder.Location);
             }
 
             default:
-                return new DesktopActionOutcome.Failed("I don't know that action");
+                return new DesktopActionOutcome.Failed("je ne connais pas cette action");
         }
     }
 

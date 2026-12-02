@@ -81,7 +81,7 @@ public class VoiceActionsTests
         Assert.Equal(new DesktopActionOutcome.Searched("rotary engines", WebSearchSite.Web), outcome);
         Assert.Single(executor.OpenedUrls);
         Assert.True(outcome.ThenLooksAtScreen);
-        Assert.Equal("Searching for rotary engines.", outcome.SpokenSentence);
+        Assert.Equal("Je cherche rotary engines.", outcome.SpokenSentence);
         Assert.Contains("latest screenshot", outcome.ToolOutput);
     }
 
@@ -92,15 +92,15 @@ public class VoiceActionsTests
     {
         var executor = new FakeExecutor { Minimize = keep => keep == "Slack" ? null : 4, Restore = app => app is null ? 4 : 0 };
         var runner = Runner(executor);
-        Assert.Equal("Minimized 4 windows.", (await runner.PerformAsync(new DesktopAction.MinimizeAll(null))).SpokenSentence);
-        Assert.Equal("Minimized 4 windows; Terminal stays up.", (await runner.PerformAsync(new DesktopAction.MinimizeAll("Terminal"))).SpokenSentence);
+        Assert.Equal("J’ai réduit 4 fenêtres.", (await runner.PerformAsync(new DesktopAction.MinimizeAll(null))).SpokenSentence);
+        Assert.Equal("J’ai réduit 4 fenêtres ; Terminal reste affiché.", (await runner.PerformAsync(new DesktopAction.MinimizeAll("Terminal"))).SpokenSentence);
         var notRunning = await runner.PerformAsync(new DesktopAction.MinimizeAll("Slack"));
         Assert.Equal(new DesktopActionOutcome.WindowAppNotRunning("Slack"), notRunning);
         Assert.Contains("open_app", notRunning.ToolOutput);
-        Assert.Equal("Brought 4 windows back.", (await runner.PerformAsync(new DesktopAction.RestoreWindows(null))).SpokenSentence);
-        Assert.Equal("Terminal is in front now.", (await runner.PerformAsync(new DesktopAction.RestoreWindows("Terminal"))).SpokenSentence);
-        Assert.Equal("Nothing to minimize.", new DesktopActionOutcome.MinimizedWindows(0, null).SpokenSentence);
-        Assert.Equal("I hadn't minimized anything.", new DesktopActionOutcome.RestoredWindows(0, null).SpokenSentence);
+        Assert.Equal("J’ai rétabli 4 fenêtres.", (await runner.PerformAsync(new DesktopAction.RestoreWindows(null))).SpokenSentence);
+        Assert.Equal("Terminal est maintenant au premier plan.", (await runner.PerformAsync(new DesktopAction.RestoreWindows("Terminal"))).SpokenSentence);
+        Assert.Equal("Rien à réduire.", new DesktopActionOutcome.MinimizedWindows(0, null).SpokenSentence);
+        Assert.Equal("Je n’avais rien réduit.", new DesktopActionOutcome.RestoredWindows(0, null).SpokenSentence);
     }
 
     [Fact]
@@ -155,8 +155,8 @@ public class VoiceActionsTests
     {
         var executor = new FakeExecutor { PlayerTakesCommands = true };
         var runner = Runner(executor);
-        Assert.Equal("Paused.", (await runner.PerformAsync(new DesktopAction.MediaControl("pause"))).SpokenSentence);
-        Assert.Equal("Playing.", (await runner.PerformAsync(new DesktopAction.MediaControl("play"))).SpokenSentence);
+        Assert.Equal("En pause.", (await runner.PerformAsync(new DesktopAction.MediaControl("pause"))).SpokenSentence);
+        Assert.Equal("Lecture reprise.", (await runner.PerformAsync(new DesktopAction.MediaControl("play"))).SpokenSentence);
         Assert.Empty(executor.MediaKeys);
 
         executor.PlayerTakesCommands = false;
@@ -210,7 +210,7 @@ public class VoiceActionsTests
         // Opened but not confirmed: the sentence never claims a song that may not be playing.
         executor.PlayResult = SpotifyPlayResult.Opened;
         var opened = await Runner(executor, Tracks(track)).PerformAsync(new DesktopAction.PlayMusic("blinding lights"));
-        Assert.Contains("press play", opened.SpokenSentence);
+        Assert.Contains("appuyez sur lecture", opened.SpokenSentence);
 
         var searchExecutor = new FakeExecutor();
         var noTrack = await Runner(searchExecutor).PerformAsync(new DesktopAction.PlayMusic("lo-fi beats"));
@@ -266,7 +266,7 @@ public class VoiceActionsTests
         var draft = await runner.PerformAsync(new DesktopAction.DraftEmail("ana@example.com", "Late", "I'll be late", "outlook"));
         Assert.Equal(new DesktopActionOutcome.DraftedEmail(EmailApp.Outlook, "ana@example.com", 12), draft);
         Assert.StartsWith("https://outlook.live.com/mail/0/deeplink/compose", executor.OpenedUrls[^1].AbsoluteUri);
-        Assert.Contains("I don't send email", draft.SpokenSentence);
+        Assert.Contains("Je n’envoie jamais d’e-mail", draft.SpokenSentence);
         Assert.Contains("you never send email", draft.ToolOutput);
         // The log never carries who it was for or what it said.
         Assert.DoesNotContain("ana@", draft.LogDescription);

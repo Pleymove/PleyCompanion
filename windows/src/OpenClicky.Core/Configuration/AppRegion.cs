@@ -23,8 +23,8 @@ public static class AppRegions
 
     public static string Title(this AppRegion region) => region switch
     {
-        AppRegion.India => "India",
-        _ => "Rest of the world",
+        AppRegion.India => "Inde",
+        _ => "Reste du monde",
     };
 
     /// <summary>Whether the settings offer what only Indian users need.</summary>
