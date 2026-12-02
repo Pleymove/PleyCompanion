@@ -77,6 +77,8 @@ public sealed class ClipCapturePolicyTests
     [InlineData("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U")]
     public void SecretsAreSkipped(string text)
     {
+        // The shape alone, with no clock in the way (a busy runner once spent the whole limit compiling the search).
+        Assert.True(ClipSecrets.LooksLikeSecret(text, ShapeOnly));
         Assert.True(ClipSecrets.LooksLikeSecret(text));
         Assert.Equal(ClipSkipReason.LooksLikeSecret, Decide(ClipCapture.FromText(text)));
         Assert.Equal(ClipSkipReason.None, Decide(ClipCapture.FromText(text), settings: ClipHistorySettings.Default with { SkipSecrets = false }));
@@ -88,7 +90,19 @@ public sealed class ClipCapturePolicyTests
     [InlineData("3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
     [InlineData("BEGIN PUBLIC KEY")]
     [InlineData("desk-chair-catalogue-2026-blue-edition")]
-    public void OrdinaryTextIsNotASecret(string text) => Assert.False(ClipSecrets.LooksLikeSecret(text));
+    public void OrdinaryTextIsNotASecret(string text) => Assert.False(ClipSecrets.LooksLikeSecret(text, ShapeOnly));
+
+    /// <summary>Long enough that the search never runs out of time, so these tests check the shapes only.</summary>
+    private static readonly TimeSpan ShapeOnly = TimeSpan.FromMinutes(1);
+
+    [Fact]
+    public void ASearchThatRunsOutOfTimeCountsAsASecret()
+    {
+        // Ordinary text, but far too long to search within one tick: the copy must be refused, never kept unchecked.
+        var text = string.Concat(Enumerable.Repeat("compte rendu de la réunion, aucune clé ici. ", 40_000));
+        Assert.False(ClipSecrets.LooksLikeSecret(text, ShapeOnly));
+        Assert.True(ClipSecrets.LooksLikeSecret(text, TimeSpan.FromTicks(1)));
+    }
 
     [Fact]
     public void EveryReasonHasAFrenchExplanation()
