@@ -477,6 +477,8 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
             services.MainThread.Post(ApplyHearingForAccount);
     }
 
+    private DictationKeeper? dictationKeeper;
+
     public void Start()
     {
         if (isStarted) return;
@@ -494,6 +496,8 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         try { services.Shortcuts.Start(); }
         catch (Exception error) { AppLog.Write($"shortcuts: couldn't start the keyboard hook: {error.Message}"); }
         ApplyHearingForAccount();
+        // Parakeet kept in memory between takes when shell.json says "dictationKeepReady": "always" (off by default).
+        dictationKeeper ??= new DictationKeeper();
         // A key or token changed in shell.json: the open Realtime session was minted with the old one.
         OpenClickyConfiguration.CredentialsChanged += OnCredentialsChanged;
         OpenClickyConfiguration.SettingsChanged += OnSettingsChangedForHearing;

@@ -35,7 +35,18 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     public ParakeetDictation(LocalSttModel model, IProcessRunner processes, string executablePath, IMainThread? mainThread)
         : base(model.Info, model.Package, HelperFlag, processes, executablePath, mainThread) { }
 
-    public void PrepareForTake() => WarmUp(() => TranscribeAsync([]));
+    public void PrepareForTake()
+    {
+        UnloadedForMemoryPressure = false;
+        WarmUp(() => TranscribeAsync([]));
+    }
+
+    /// <summary>Loads the model, or keeps it loaded past the helper's quiet spell (DictationKeepReady "always").</summary>
+    public void KeepReady()
+    {
+        if (UnloadedForMemoryPressure) return;
+        KeepEngineLoaded(() => TranscribeAsync([]));
+    }
 
     /// <summary>Decode 16 kHz mono PCM16 audio.</summary>
     public async Task<string> TranscribeAsync(byte[] pcm16, CancellationToken cancellationToken = default)

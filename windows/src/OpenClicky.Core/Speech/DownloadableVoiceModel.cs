@@ -217,7 +217,32 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
     /// <summary>Ends whatever keeps the model in memory (the helper; Pocket's kept-ready server too).</summary>
     protected virtual Task UnloadEnginesAsync() => helper.UnloadAsync();
 
-    public void UnloadForMemoryPressure() => _ = UnloadAsync();
+    public void UnloadForMemoryPressure()
+    {
+        UnloadedForMemoryPressure = true;
+        _ = UnloadAsync();
+    }
+
+    /// <summary>Freed because memory ran low: nothing reloads it on its own until a person uses it again.</summary>
+    public bool UnloadedForMemoryPressure { get; protected set; }
+
+    /// <summary>Whether the engine is in memory now (its helper runs).</summary>
+    public bool IsEngineLoaded => helper.IsRunning;
+
+    /// <summary>
+    /// Keeps a loaded engine from ending after its quiet spell, or loads it, in the background. Skipped while the model
+    /// is busy (in use, so loaded) or already loading, so it never queues ahead of a person's request.
+    /// </summary>
+    protected void KeepEngineLoaded(Func<Task> touch)
+    {
+        if (!IsModelInstalled || inference.CurrentCount == 0 || Interlocked.Exchange(ref warming, 1) != 0) return;
+        _ = Task.Run(async () =>
+        {
+            try { await touch().ConfigureAwait(false); }
+            catch (Exception error) { AppLog.Write($"{Info.Id}: keeping ready failed ({error.Message})"); }
+            finally { Interlocked.Exchange(ref warming, 0); }
+        });
+    }
 
     protected void WarmUp(Func<Task> load)
     {

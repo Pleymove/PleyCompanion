@@ -121,6 +121,14 @@ public sealed class OpenClickyShellSettings
     /// null plays progressively, "off" waits for each whole piece as 0.12.5 to 0.13.0-beta.5 did.</summary>
     [JsonPropertyName("localVoiceProgressive")] public string? LocalVoiceProgressive { get; set; }
 
+    /// <summary>How Parakeet is kept ready for dictation and questions (DictationKeepReadyChoices): null loads it when
+    /// Ctrl + Win is pressed and frees it after three quiet minutes, "always" loads it at start-up and keeps it.</summary>
+    [JsonPropertyName("dictationKeepReady")] public string? DictationKeepReady { get; set; }
+
+    /// <summary>Whether, in hands-free mode, speaking while the answer is being spoken stops it (BargeInChoice): null or
+    /// "off" keeps the microphone deaf while the answer plays, "on" listens for a voice clearly louder than the answer.</summary>
+    [JsonPropertyName("handsFreeInterrupt")] public string? HandsFreeInterrupt { get; set; }
+
     /// <summary>Voice-only keys: ElevenLabs, Google Cloud TTS, Amazon Polly ("accessKeyId:secretKey[:region]").</summary>
     [JsonPropertyName("elevenLabsApiKey")] public string? ElevenLabsApiKey { get; set; }
     [JsonPropertyName("googleCloudApiKey")] public string? GoogleCloudApiKey { get; set; }
