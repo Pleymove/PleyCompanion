@@ -15,6 +15,11 @@ public static class AnnotationIntent
     /// <summary>La préférence qui fait suivre aux tracés leurs éléments (défilement, déplacement), activée par défaut.</summary>
     public const string FollowPreferenceKey = "annotations.follow";
 
+    /// <summary>La préférence de l'option B du suivi de secours, désactivée par défaut : une ancre sur une fenêtre sans
+    /// élément à suivre relit sa petite zone une fois après une entrée, et ses tracés reviennent si rien n'a changé
+    /// (<see cref="ContentFingerprint"/>).</summary>
+    public const string FingerprintPreferenceKey = "annotations.fingerprint";
+
     /// <summary>Le temps pendant lequel une explication annotée reste affichée après sa dernière phrase, sauf si la personne la garde.</summary>
     public const double FadeAfterSeconds = 8;
 
