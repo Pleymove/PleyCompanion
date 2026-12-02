@@ -25,11 +25,62 @@ public sealed class NotesLauncherTests : IDisposable
         catch (IOException) { }
     }
 
+    [Fact]
+    public void ALauncherFavouriteFindsTheNoteAgainAfterARename()
+    {
+        var note = store.Create("Courses", "pain #maison");
+        var id = $"notes:{note.Id}";
+        store.Edit(note.Id, "Courses du samedi", "pain #maison");
+        var found = provider.Find(id);
+        Assert.NotNull(found);
+        Assert.Equal(id, found!.Id);
+        Assert.Equal("Courses du samedi", found.Title);
+        Assert.False(found.IsPrivate);
+        Assert.Null(provider.Find("notes:new"));
+        Assert.Null(provider.Find("notes:arrange"));
+        Assert.Null(provider.Find($"notes:bin:{note.Id}"));
+        Assert.Null(provider.Find($"snippets:{note.Id}"));
+        store.MoveToBin(note.Id);
+        Assert.Null(provider.Find(id));
+    }
+
+    [Fact]
+    public void TheNewNoteRowWithTypedTextIsNeverRemembered()
+    {
+        var typed = provider.Search(new LauncherQuery("note acheter du pain")).First(item => item.Id == "notes:new");
+        Assert.True(typed.IsPrivate);
+        var empty = provider.Search(new LauncherQuery("")).First(item => item.Id == "notes:new");
+        Assert.False(empty.IsPrivate);
+    }
+
+    [Fact]
+    public async Task TheSelectedNoteShowsItsTextAndFactsInThePreview()
+    {
+        var note = store.Create("Courses", "- [ ] pain #maison #Été");
+        store.SetFavorite(note.Id, true);
+        var row = provider.Search(new LauncherQuery("courses")).First(item => item.Id == $"notes:{note.Id}");
+        Assert.NotNull(row.LoadPreview);
+        var preview = await row.LoadPreview!(CancellationToken.None);
+        Assert.NotNull(preview);
+        Assert.Equal("- [ ] pain #maison #Été", preview!.Text);
+        Assert.Equal("Courses", preview.Title);
+        Assert.Equal(["Modifiée", "Étiquettes", "Favori"], preview.Facts.Select(fact => fact.Label));
+        Assert.Equal("#maison #ete", preview.Facts[1].Value);
+    }
+
     private sealed class FakeWindows : INoteWindows
     {
         public List<(string Id, bool Activate)> Opened { get; } = [];
+        public List<(string Id, NoteExportFormat Format)> Exported { get; } = [];
+        public int Arranged { get; private set; }
+        public int ClosedAll { get; private set; }
+        public int Count { get; set; }
         public void Open(string noteId, bool activate) => Opened.Add((noteId, activate));
         public void Close(string noteId) { }
+        public int OpenCount => Count;
+        public void ArrangeOpen() => Arranged++;
+        public void CloseAll() => ClosedAll++;
+        public void Export(string noteId, NoteExportFormat format) => Exported.Add((noteId, format));
     }
 
     private static readonly LauncherInvocation Invocation = new(0, new LauncherQuery(""));
@@ -147,7 +198,8 @@ public sealed class NotesLauncherTests : IDisposable
         var startsPinned = store.Find(courses.Id)!.Window.IsPinned;
         string PinTitle(bool pinned) => pinned ? "Ne plus épingler" : "Épingler au premier plan";
         var menu = LauncherActions.Menu(Find());
-        Assert.Equal(["Ouvrir", "Copier le texte", "Modifier", PinTitle(startsPinned), "Mettre à la corbeille"], menu.Select(entry => entry.Title));
+        Assert.Equal(["Ouvrir", "Copier le texte", "Modifier", PinTitle(startsPinned), "Ajouter aux favoris",
+            "Exporter en Markdown (.md)…", "Exporter en texte (.txt)…", "Mettre à la corbeille"], menu.Select(entry => entry.Title));
 
         LauncherActions.Find(menu, LauncherShortcut.Edit)!.Action.Run(Invocation);
         Assert.Equal((courses.Id, true), Assert.Single(windows.Opened));
@@ -178,5 +230,52 @@ public sealed class NotesLauncherTests : IDisposable
         Assert.False(AnswerDisplayPolicy.IsLong("Oui, c’est en haut à droite."));
         Assert.True(AnswerDisplayPolicy.IsLong(new string('a', AnswerDisplayPolicy.LongAnswerCharacters)));
         Assert.True(AnswerDisplayPolicy.IsLong("1. un\n2. deux\n3. trois\n4. quatre"));
+    }
+
+    [Fact]
+    public void FavouritesComeFirstAndCtrlDTogglesThem()
+    {
+        var old = service.Create("Ancienne idée", open: false);
+        service.Create("Récente", open: false);
+        service.Create("Plus récente", open: false);
+        service.Create("La plus récente", open: false);
+        Assert.DoesNotContain(provider.Search(new LauncherQuery("")), item => item.Id == $"notes:{old.Id}");
+        var row = provider.Search(new LauncherQuery("ancienne")).First(item => item.Id == $"notes:{old.Id}");
+        var favourite = LauncherActions.Find(LauncherActions.Menu(row), LauncherShortcut.Favorite)!;
+        Assert.Equal("Ajouter aux favoris", favourite.Title);
+        favourite.Action.Run(Invocation);
+        Assert.True(store.Find(old.Id)!.Favorite);
+        var empty = provider.Search(new LauncherQuery("")).ToList();
+        Assert.Equal($"notes:{old.Id}", empty[1].Id);
+        Assert.StartsWith("★ ", empty[1].Subtitle);
+        Assert.Equal($"notes:{old.Id}", Assert.Single(provider.Search(new LauncherQuery("favoris"))).Id);
+    }
+
+    [Fact]
+    public void LabelsAndMatchedLinesFindNotes()
+    {
+        var courses = service.Create("Courses\npain\nlait demi-écrémé #maison", open: false);
+        var row = Assert.Single(provider.Search(new LauncherQuery("#maison")), item => item.Id.StartsWith("notes:", StringComparison.Ordinal) && item.Id != "notes:new");
+        Assert.Equal($"notes:{courses.Id}", row.Id);
+        var byText = provider.Search(new LauncherQuery("ecreme")).First(item => item.Id == $"notes:{courses.Id}");
+        Assert.Contains("lait demi-écrémé", byText.Subtitle);
+    }
+
+    [Fact]
+    public void NotesExportAndOpenNotesCanBeArranged()
+    {
+        var note = service.Create("À exporter", open: false);
+        var row = provider.Search(new LauncherQuery("exporter")).First(item => item.Id == $"notes:{note.Id}");
+        LauncherActions.Menu(row).Single(entry => entry.Title == "Exporter en Markdown (.md)…").Action.Run(Invocation);
+        LauncherActions.Menu(row).Single(entry => entry.Title == "Exporter en texte (.txt)…").Action.Run(Invocation);
+        Assert.Equal([(note.Id, NoteExportFormat.Markdown), (note.Id, NoteExportFormat.Text)], windows.Exported);
+
+        Assert.DoesNotContain(provider.Search(new LauncherQuery("ranger")), item => item.Id == "notes:arrange");
+        windows.Count = 3;
+        provider.Search(new LauncherQuery("ranger")).Single(item => item.Id == "notes:arrange").Primary.Run(Invocation);
+        Assert.Equal(1, windows.Arranged);
+        Assert.Contains(provider.Search(new LauncherQuery("notes")), item => item.Id == "notes:close-all");
+        provider.Search(new LauncherQuery("fermer toutes")).Single(item => item.Id == "notes:close-all").Primary.Run(Invocation);
+        Assert.Equal(1, windows.ClosedAll);
     }
 }

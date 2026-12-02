@@ -116,8 +116,9 @@ public sealed record MarkdownDocument(IReadOnlyList<MarkdownBlock> Blocks)
                     for (var index = 0; index < list.Items.Count; index++)
                     {
                         var item = list.Items[index];
-                        var marker = list.IsOrdered ? $"{list.Start + index}. " : "• ";
-                        if (item.IsChecked is { } isChecked) marker += isChecked ? "☑ " : "☐ ";
+                        // A task's box stands for its bullet (« ☐ pain », not « • ☐ pain »).
+                        var marker = item.IsChecked is { } isChecked ? (isChecked ? "☑ " : "☐ ")
+                            : list.IsOrdered ? $"{list.Start + index}. " : "• ";
                         var inner = new StringBuilder();
                         AppendBlocks(inner, item.Blocks, "");
                         var lines = inner.ToString().TrimEnd().Split('\n');

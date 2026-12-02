@@ -233,7 +233,7 @@ public sealed class MarkdownParserTests
     public void PlainTextDropsTheSyntax()
     {
         const string text = "# Titre\n\nDu **gras** et un [lien](https://example.org).\n\n- [ ] pain\n- [x] lait\n\n1. un\n2. deux\n\n| a | b |\n|---|---|\n| 1 | 2 |";
-        Assert.Equal("Titre\nDu gras et un lien.\n• ☐ pain\n• ☑ lait\n1. un\n2. deux\na\tb\n1\t2", MarkdownDocument.Parse(text).ToPlainText());
+        Assert.Equal("Titre\nDu gras et un lien.\n☐ pain\n☑ lait\n1. un\n2. deux\na\tb\n1\t2", MarkdownDocument.Parse(text).ToPlainText());
     }
 
     [Fact]

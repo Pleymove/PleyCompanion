@@ -14,6 +14,18 @@ public interface INoteWindows
 
     /// <summary>Closes the window without deleting the note.</summary>
     void Close(string noteId);
+
+    /// <summary>How many note windows are open.</summary>
+    int OpenCount => 0;
+
+    /// <summary>« Ranger les notes ouvertes » (NoteArrangement): side by side at the right of the screen.</summary>
+    void ArrangeOpen() { }
+
+    /// <summary>Closes every note window; the notes stay.</summary>
+    void CloseAll() { }
+
+    /// <summary>Asks where to save the note as a Markdown or text file, then writes it (NoteExport).</summary>
+    void Export(string noteId, NoteExportFormat format) { }
 }
 
 /// <summary>Turns the assistant's written text into notes. Set once by the app; null in tests and tools.</summary>
@@ -111,8 +123,9 @@ public sealed class PleyNotesService : IAnswerNotes
     /// </summary>
     public NoteWindowState AnswerWindow(bool open)
     {
-        var window = Store.NewWindow(open);
-        return Store.NewNoteLook == NoteLook.Default ? window with { Font = NoteFonts.AnswerDefaultId } : window;
+        // The Markdown choice saved for new notes is for personal notes: an answer is always rendered unless switched off.
+        var window = Store.NewWindow(open) with { RenderMarkdown = null };
+        return Store.NewNoteLook with { RenderMarkdown = null } == NoteLook.Default ? window with { Font = NoteFonts.AnswerDefaultId } : window;
     }
 
     /// <summary>A temporary answer note's window was closed: to the bin, unless the person kept it.</summary>

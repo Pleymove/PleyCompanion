@@ -65,13 +65,13 @@ public sealed record NoteWindowState
     public bool? RenderMarkdown { get; init; }
 
     /// <summary>This window's look (background, outline, text, pinning) without its place, size or open state.</summary>
-    public NoteLook Look => new(IsPinned, Background, ShowBorder, Font, FontSize, TextColor);
+    public NoteLook Look => new(IsPinned, Background, ShowBorder, Font, FontSize, TextColor, RenderMarkdown);
 
     /// <summary>The same place, size and open state with <paramref name="look"/>.</summary>
     public NoteWindowState WithLook(NoteLook look) => this with
     {
         IsPinned = look.IsPinned, Background = look.Background, ShowBorder = look.ShowBorder,
-        Font = look.Font, FontSize = look.FontSize, TextColor = look.TextColor,
+        Font = look.Font, FontSize = look.FontSize, TextColor = look.TextColor, RenderMarkdown = look.RenderMarkdown,
     };
 
     /// <summary>The same state with sizes clamped to what the window accepts.</summary>
@@ -97,7 +97,8 @@ public sealed record NoteLook(
     bool ShowBorder = true,
     string Font = NoteFonts.DefaultId,
     double FontSize = NoteWindowState.DefaultFontSize,
-    string TextColor = NoteColors.DefaultId)
+    string TextColor = NoteColors.DefaultId,
+    bool? RenderMarkdown = null)
 {
     public static NoteLook Default { get; } = new();
 }
@@ -128,8 +129,18 @@ public sealed record PleyNote
 
     public NoteWindowState Window { get; init; } = new();
 
+    /// <summary>A favourite: listed first in Alt + Espace. Null (not written) for the others, so older files read unchanged.</summary>
+    public bool? IsFavorite { get; init; }
+
     [JsonIgnore]
     public bool IsDeleted => DeletedAt is not null;
+
+    [JsonIgnore]
+    public bool Favorite => IsFavorite == true;
+
+    /// <summary>The « #mot » labels written in the text (<see cref="NoteTags"/>).</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Tags => NoteTags.Of(Content);
 
     /// <summary>The title, else the text's first line, else « Note sans titre ».</summary>
     [JsonIgnore]

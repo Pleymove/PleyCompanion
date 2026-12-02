@@ -1,6 +1,7 @@
 // The notes' floating windows (Core's INoteWindows): one window per open note, reopened at the next start where they
 // were, closed without deleting anything. Quitting PleyCompanion (or Windows signing out) keeps them marked open.
 
+using System.IO;
 using System.Windows;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Notes;
@@ -66,6 +67,75 @@ internal sealed class NoteWindowManager : INoteWindows, IDisposable
     public void Close(string noteId)
     {
         if (windows.TryGetValue(noteId, out var window)) window.Close();
+    }
+
+    public int OpenCount => windows.Values.Count(window => window.IsVisible);
+
+    /// <summary>
+    /// « Ranger les notes ouvertes »: side by side at the right of the screen where most of them are, the most recently
+    /// changed at the top right, each keeping its size (Core NoteArrangement).
+    /// </summary>
+    public void ArrangeOpen()
+    {
+        var open = windows.Values.Where(window => window.IsVisible)
+            .OrderByDescending(window => Store.Find(window.NoteId)?.UpdatedAt ?? DateTimeOffset.MinValue)
+            .ToList();
+        if (open.Count == 0) return;
+        var work = SystemParameters.WorkArea;
+        var area = new NoteArea(work.Left, work.Top, work.Width, work.Height);
+        var spots = NoteArrangement.Arrange(open.Select(window => (window.NoteId, window.ActualWidth, window.ActualHeight)).ToList(), area);
+        foreach (var (id, left, top) in spots)
+        {
+            if (!windows.TryGetValue(id, out var window)) continue;
+            window.Left = left;
+            window.Top = top;
+            if (Store.Find(id) is { } note) Store.SetWindow(id, note.Window with { Left = left, Top = top });
+        }
+        AppLog.Write($"notes: {spots.Count} open notes arranged");
+    }
+
+    /// <summary>« Fermer toutes les notes »: the windows close, the notes stay (a temporary answer goes to the bin, as when closed).</summary>
+    public void CloseAll()
+    {
+        foreach (var window in windows.Values.ToList()) window.Close();
+    }
+
+    /// <summary>Asks where to save the note, then writes it as Markdown or plain text (UTF-8). Nothing else leaves the PC.</summary>
+    public void Export(string noteId, NoteExportFormat format)
+    {
+        if (Store.Find(noteId) is not { IsDeleted: false } note) return;
+        windows.TryGetValue(noteId, out var owner);
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = format == NoteExportFormat.Markdown ? "Exporter la note en Markdown" : "Exporter la note en texte",
+            FileName = NoteExport.FileName(note, format),
+            DefaultExt = NoteExport.Extension(format),
+            Filter = format == NoteExportFormat.Markdown ? "Markdown (*.md)|*.md|Tous les fichiers (*.*)|*.*" : "Texte (*.txt)|*.txt|Tous les fichiers (*.*)|*.*",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            AddExtension = true,
+            OverwritePrompt = true,
+        };
+        if (dialog.ShowDialog(owner) != true) return;
+        _ = WriteExportAsync(dialog.FileName, NoteExport.Content(note, format), format, owner);
+    }
+
+    /// <summary>
+    /// Writes the exported file off the UI thread (a slow network share must not freeze the notes or the launcher), then
+    /// comes back to the dispatcher only to show the result. Every failure is caught here: the task is never left unobserved.
+    /// </summary>
+    private static async Task WriteExportAsync(string path, string content, NoteExportFormat format, NoteWindow? owner)
+    {
+        try
+        {
+            await Task.Run(() => File.WriteAllText(path, content, new System.Text.UTF8Encoding(false)));
+            if (owner is { IsVisible: true }) owner.Notify($"Exportée : {Path.GetFileName(path)}");
+            AppLog.Write($"notes: exported as {format}");
+        }
+        catch (Exception error)
+        {
+            if (owner is { IsVisible: true }) owner.Notify("L’export a échoué : le fichier n’a pas pu être écrit.");
+            AppLog.Write($"notes: export failed: {error.GetType().Name}");
+        }
     }
 
     /// <summary>A new empty note, opened and ready to type in (Ctrl + N in a note).</summary>
