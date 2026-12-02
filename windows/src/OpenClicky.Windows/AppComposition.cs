@@ -65,6 +65,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Snippets.SnippetsModule snippets;
     private readonly SmartDictationModule smartDictation;
     private readonly ClipHistory.ClipHistoryModule clipHistory;
+    private readonly ScreenRegion.ScreenRegionModule screenRegion;
     /// <summary>Mission 2: local conversation history (off by default), its window and the microphone indicator.</summary>
     private readonly Conversations.ConversationsModule conversations;
     private readonly DispatcherTimer memoryWatch;
@@ -231,6 +232,9 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Drawings library: saved drawings and animations, reopened only through the confined stage.
         var drawings = DrawingLibraryModule.Create(Companion, drawingRecorder, preferences);
         providers.Register(drawings.Provider);
+        // Screen region selection (Alt + Maj + S): OCR, copy, note and capture on this PC; explain, translate… through the ask lane.
+        screenRegion = ScreenRegion.ScreenRegionModule.Create(platform, preferences, Companion, notes, dispatcher);
+        providers.Register(screenRegion.LauncherProvider);
         // Saved conversations (Mission 2): only while the local history is on; « conv … » shows only them.
         conversations = Conversations.ConversationsModule.Create(Companion, preferences, dispatcher, CopyText);
         providers.Register(conversations.LauncherProvider);
@@ -540,6 +544,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: snippets not stopped cleanly: {error.Message}"); }
         try { clipHistory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: clipboard history not stopped cleanly: {error.Message}"); }
+        try { screenRegion.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: screen region not stopped cleanly: {error.Message}"); }
         try { conversations.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         mouseTalkObservation.Dispose();

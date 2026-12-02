@@ -55,7 +55,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
         new(DictationSettingsPage.Clicky, "Dessins",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut"])
+            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
             { Intro = "Les modèles que vous faites tourner vous-même, sur ce PC ou un autre de votre réseau." },

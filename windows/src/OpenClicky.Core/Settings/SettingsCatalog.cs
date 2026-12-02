@@ -327,6 +327,8 @@ public sealed class SettingsCatalog
                 ["annotations", "empreinte", "relire", "défilement", "jeu", "bureau à distance", "image", "fingerprint", "scroll", "remote"]),
             Item("clicky.markerShortcut", "Entourer l’écran avec", "Touches pour entourer une partie de l’écran et poser une question dessus, quand les réponses dessinées sont activées. Word utilise Ctrl+Alt+M pour les commentaires.",
                 ["entourer", "marquer", "raccourci", "marker", "mark", "circle", "highlight", "shortcut", "hotkey", "keys", "ctrl+alt+m", "screen", "ask about"]),
+            Item(OpenClicky.Core.ScreenRegion.RegionShortcut.PreferenceKey, "Sélectionner une zone avec", "Touches pour sélectionner une partie de l’écran puis l’expliquer, en lire le texte (OCR sur ce PC), le copier, le traduire, le résumer, en faire une note ou l’enregistrer. Chaque action peut aussi recevoir son propre raccourci depuis le lanceur (Ctrl + K › Attribuer un raccourci global).",
+                ["zone", "sélection", "sélectionner", "capture", "ocr", "texte", "traduire", "résumer", "raccourci", "région", "region", "screenshot", "alt+maj+s", "écran"]),
         ];
     }
 

@@ -44,6 +44,8 @@ internal sealed partial class SettingsRowFactory
                 return Ui.Card(DrawingInstructionsRow(item, query));
             case "clicky.markerShortcut":
                 return Ui.Card(MarkerShortcutRow(item, query));
+            case OpenClicky.Core.ScreenRegion.RegionShortcut.PreferenceKey:
+                return Ui.Card(ScreenRegionShortcutRow(item, query));
             case "clicky.drawingScriptFont":
                 return new LiveContent(() => Ui.Card(ScriptFontRow(item, query)), Changes.Shell);
             case "clicky.pieceMaker":
@@ -272,6 +274,17 @@ internal sealed partial class SettingsRowFactory
                 OpenClickyConfiguration.Update(saved => saved.MarkerShortcut = MarkerShortcuts.RawValue(choice));
                 ShellSettingsRevision.NoteChanged();
             },
+            200);
+        return Ui.Row(item.Title, item.Detail, query, picker);
+    }
+
+    /// <summary>The keys that open the screen region selection (0.14), or none (the launcher's « Sélectionner une zone » always works).</summary>
+    private Grid ScreenRegionShortcutRow(SettingsItem item, string query)
+    {
+        var preferences = services.Preferences;
+        var picker = Ui.Picker(OpenClicky.Core.ScreenRegion.RegionShortcut.Choices.Select(each => (each.Choice, each.Title)),
+            OpenClicky.Core.ScreenRegion.RegionShortcut.Load(preferences),
+            choice => OpenClicky.Core.ScreenRegion.RegionShortcut.Save(preferences, choice),
             200);
         return Ui.Row(item.Title, item.Detail, query, picker);
     }
