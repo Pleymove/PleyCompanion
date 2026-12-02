@@ -148,6 +148,19 @@ public sealed class ObsidianVaultTests : IDisposable
     }
 
     [Fact]
+    public void APrivateTagInAMultilineYamlListKeepsTheNoteOut()
+    {
+        vault.Write("Journal.md", "---\ntags:\n  - perso\n  - prive\n---\nTrès personnel.");
+        vault.Write("Carnet.md", "---\ntitle: Carnet\ntag:\n- \"Private\"\n---\nSecret.");
+        vault.Write("Voyages.md", "---\ntags:\n  - voyage\naliases:\n  - prive\n---\nJapon en avril.");
+        var index = ObsidianVault.BuildIndex(vault.Root, "PleyCompanion");
+        Assert.Equal(["Voyages.md"], index.Notes.Select(note => note.RelativePath));
+        Assert.Equal(2, index.SkippedPrivate);
+        Assert.True(ObsidianVault.IsPrivate("tags:\r\n  - privé\r\n", ""));
+        Assert.False(ObsidianVault.IsPrivate("tags:\n  - voyage\nprivate: false\n", ""));
+    }
+
+    [Fact]
     public void APrivateMarkFarDownTheNoteStillKeepsItOut()
     {
         vault.Write("Longue et privée.md", new string('z', ObsidianVault.MaximumNoteCharacters + 2000) + "\nfin #prive");

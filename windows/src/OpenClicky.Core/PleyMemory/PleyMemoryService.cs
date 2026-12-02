@@ -320,32 +320,38 @@ public sealed class PleyMemoryService : IPleyMemory, IDisposable
     {
         var settings = Settings;
         if (!settings.WritesVault) return "L’écriture dans le coffre est désactivée.";
-        lock (vaultGate)
-        {
-            var existing = ObsidianVault.ReadMemoryFile(settings.VaultPath!, settings.VaultFolder);
-            if (existing is not null && Hash(existing) != preferences.GetString(LastVaultHashKey))
-                MergeUnderVaultGate(existing, settings);
-            var markdown = MemoryMarkdown.Render(Store.Facts, now());
-            var problem = ObsidianVault.WriteMemoryFile(settings.VaultPath!, settings.VaultFolder, markdown);
-            if (problem is null)
-            {
-                preferences.Set(LastVaultHashKey, Hash(markdown));
-                preferences.SetJson(ExportedLinesKey, new ExportedLines
-                {
-                    Place = PlaceOf(settings),
-                    Lines = Store.Facts.ToDictionary(fact => fact.Id, fact => LineHash(fact.Kind, MemoryMarkdown.LineText(fact.Text)), StringComparer.Ordinal),
-                });
-                LastExportAt = now();
-                AppLog.Write($"memory: written to the vault ({Store.Count} memories)");
-            }
-            else
-            {
-                AppLog.Write("memory: vault write refused");
-            }
-            LastVaultProblem = problem;
-        }
+        lock (vaultGate) LastVaultProblem = ExportUnderVaultGate(settings);
         VaultChanged?.Invoke();
         return LastVaultProblem;
+    }
+
+    private string? ExportUnderVaultGate(MemorySettings settings)
+    {
+        var existing = ObsidianVault.ReadMemoryFile(settings.VaultPath!, settings.VaultFolder);
+        if (existing is not null && Hash(existing) != preferences.GetString(LastVaultHashKey)
+            && MergeUnderVaultGate(existing, settings).Problem is { } refused)
+        {
+            // Rewriting the file now would drop the refused lines (memory full, read-only, secret) from the vault for
+            // good: it is left as the user wrote it until they are dealt with (Revue Codex de la stable 0.14.0).
+            AppLog.Write("memory: vault write skipped, lines refused");
+            return refused + " Le fichier du coffre n’est pas réécrit tant que ces lignes y restent.";
+        }
+        var markdown = MemoryMarkdown.Render(Store.Facts, now());
+        var problem = ObsidianVault.WriteMemoryFile(settings.VaultPath!, settings.VaultFolder, markdown);
+        if (problem is not null)
+        {
+            AppLog.Write("memory: vault write refused");
+            return problem;
+        }
+        preferences.Set(LastVaultHashKey, Hash(markdown));
+        preferences.SetJson(ExportedLinesKey, new ExportedLines
+        {
+            Place = PlaceOf(settings),
+            Lines = Store.Facts.ToDictionary(fact => fact.Id, fact => LineHash(fact.Kind, MemoryMarkdown.LineText(fact.Text)), StringComparer.Ordinal),
+        });
+        LastExportAt = now();
+        AppLog.Write($"memory: written to the vault ({Store.Count} memories)");
+        return null;
     }
 
     /// <summary>Takes in the memory file of the vault: new lines are added, changed lines update their memory.</summary>

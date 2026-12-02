@@ -226,8 +226,41 @@ public static partial class ObsidianVault
     {
         if (PrivateFrontMatter().IsMatch(frontMatter)) return true;
         if (PrivateTagList().IsMatch(frontMatter)) return true;
+        if (HasPrivateTagItem(frontMatter)) return true;
         return PrivateTag().IsMatch(body);
     }
+
+    /// <summary>« tags: » followed by a YAML list on the next lines (« - prive »), which the one-line pattern misses
+    /// (Revue Codex de la stable 0.14.0).</summary>
+    private static bool HasPrivateTagItem(string frontMatter)
+    {
+        var inTags = false;
+        foreach (var raw in frontMatter.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (FrontMatterKeyLine().Match(line) is { Success: true } key)
+            {
+                inTags = key.Groups["key"].Value.ToLowerInvariant() is "tags" or "tag";
+                continue;
+            }
+            if (!inTags) continue;
+            if (TagListItem().Match(line) is { Success: true } item)
+            {
+                if (PrivateWord().IsMatch(item.Groups["value"].Value)) return true;
+            }
+            else if (line.Trim().Length > 0) inTags = false;
+        }
+        return false;
+    }
+
+    [GeneratedRegex(@"^(?<key>[A-Za-z][\w-]*)\s*:")]
+    private static partial Regex FrontMatterKeyLine();
+
+    [GeneratedRegex(@"^\s*-\s*(?<value>.*)$")]
+    private static partial Regex TagListItem();
+
+    [GeneratedRegex(@"(?i)\b(?:prive|privé|private)\b")]
+    private static partial Regex PrivateWord();
 
     [GeneratedRegex(@"(?im)^\s*(?:pley|pley-memory|pleycompanion)\s*:\s*(?:false|non|no|off)\s*$|^\s*(?:private|prive|privé)\s*:\s*(?:true|oui|yes|on)\s*$")]
     private static partial Regex PrivateFrontMatter();

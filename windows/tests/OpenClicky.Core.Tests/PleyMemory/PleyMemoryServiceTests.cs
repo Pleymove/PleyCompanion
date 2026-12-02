@@ -154,6 +154,41 @@ public sealed class PleyMemoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void ALineRefusedFromTheVaultStaysInTheFile()
+    {
+        TurnOn(writeVault: true);
+        for (var i = 0; i < MemoryStore.MaximumFacts; i++) Assert.True(store.Add($"Souvenir {i} de la liste.").Succeeded);
+        Assert.Null(service.ExportToVaultNow());
+        var file = Path.Combine(vault.Root, "PleyCompanion", ObsidianVault.MemoryFileName);
+
+        // Added in Obsidian while the memory is full (Revue Codex de la stable 0.14.0): refused, but never erased.
+        File.AppendAllText(file, "- J’ai deux enfants.\n");
+        var problem = service.ExportToVaultNow();
+        Assert.NotNull(problem);
+        Assert.Contains("pas réécrit", problem);
+        Assert.Equal(problem, service.LastVaultProblem);
+        Assert.Contains("J’ai deux enfants.", File.ReadAllText(file));
+        Assert.Equal(MemoryStore.MaximumFacts, store.Count);
+
+        // Once there is room, the line comes in and the file is written again.
+        store.Delete(store.Facts[0].Id);
+        Assert.Null(service.ExportToVaultNow());
+        Assert.Contains(store.Facts, fact => fact.Text == "J’ai deux enfants.");
+        Assert.Contains("J’ai deux enfants.", File.ReadAllText(file));
+        Assert.Equal(MemoryStore.MaximumFacts, store.Count);
+    }
+
+    [Fact]
+    public void ANoteTaggedPrivateInAYamlListNeverReachesThePrompt()
+    {
+        vault.Write("Journal.md", "---\ntags:\n  - perso\n  - prive\n---\nCuisson du gâteau au chocolat chez ma sœur.");
+        TurnOn(readVault: true);
+        service.RebuildVaultIndexNow();
+        Assert.Empty(service.VaultIndex!.Notes);
+        Assert.DoesNotContain("sœur", service.PromptLines("Quelle cuisson pour le gâteau au chocolat ?"));
+    }
+
+    [Fact]
     public void AFileWeWroteIsNotReadBackAsChanges()
     {
         TurnOn(writeVault: true);
