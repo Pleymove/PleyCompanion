@@ -170,6 +170,10 @@ public sealed partial class CompanionManager
         if (!isStandardHandsFreeOn || !answerVoicePlayer.IsPlaying) return;
         AppLog.Write(FormattableString.Invariant($"hands-free (standard): answer interrupted by voice (bar {threshold:0.000}, echo {echo:0.000})"));
         InterruptCurrentAnswer(includingAgentWork: false);
+        // A cancelled answer skips its own reset to idle (as StopSpeaking): without it, a voice that then proves too
+        // short, or is not understood, would leave hands-free waiting for an answer that never ends.
+        VoiceState = CompanionVoiceState.Idle;
+        Overlay.ScheduleTransientHideIfNeeded();
         standardHandsFreeBargeInSince = DateTimeOffset.Now;
         SetStandardHandsFreeBargeInListening(false);
         var events = new List<UtteranceDetector.Event>();

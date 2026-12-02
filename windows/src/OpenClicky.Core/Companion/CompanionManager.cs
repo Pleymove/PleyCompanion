@@ -535,6 +535,8 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
     {
         if (!isStarted) return;
         isStarted = false;
+        dictationKeeper?.Dispose();
+        dictationKeeper = null;
         StopDictation();
         PermissionPromptController.Dismiss();
         AppConnectPromptController.Stop();
