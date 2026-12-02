@@ -102,6 +102,13 @@ public static class GuidedStepRules
         }
         return NextStepRequestOpening + " what i asked was: " + guideGoal + ")";
     }
+
+    /// <summary>How it starts when the person said « répète » or « je ne trouve pas » while a step waited (GuidedStepVoiceCommand).</summary>
+    public const string RepeatStepRequestOpening = "(i can't find it or i missed it. show me that same step again.";
+
+    /// <summary>The question OpenClicky asks for the person when they want the step that waits shown again.</summary>
+    public static string RepeatStepRequest(string guideGoal) =>
+        RepeatStepRequestOpening + " this is my screen now. what i asked was: " + guideGoal + ")";
 }
 
 /// <summary>
