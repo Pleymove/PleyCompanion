@@ -2,7 +2,7 @@
 // sent through SendInput to a launcher that holds the foreground, over real Notes, Quicklinks and Snippets stores
 // kept in a throwaway folder. Nothing is opened in a browser, nothing is pasted into another application.
 //
-// D. (gestion du launcher) favourites at home, an alias, a personal global shortcut pressed for real, the preview pane
+// D. (gestion du launcher) favourites at home, an alias, personal keywords, a personal global shortcut pressed for real, the preview pane
 // and a slow provider (contract v2).
 //
 // Run with "--pley-smoke-launcher-actions <folder>". Writes <folder>\results.txt (one line per check), PNG captures of
@@ -265,6 +265,23 @@ internal static class LauncherActionsProbe
                 await Type("SG");
                 Check(window.Results.Items.Count > 0 && Property(window.Results.Items[0], "Name") == "Signature du bureau"
                     && Property(window.Results.Items[0], "Section") == "Alias « sg »", "Taper l’alias « SG » met l’extrait en premier");
+                // Personal keywords: several words, typed by their start, shown in their own group.
+                await Keys(Control, K);
+                await Type("mots");
+                await Keys(Enter);
+                Check(window.PromptOpen && window.ActionFilter.IsFocused, "« Ajouter des mots-clés… » ouvre la saisie des mots-clés");
+                await Type("papeterie, bureau");
+                Capture("keywords-dialog");
+                await Keys(Enter);
+                Check(!window.PromptOpen && window.Status.Text.Contains("papeterie, bureau", StringComparison.Ordinal), $"Les mots-clés sont enregistrés : « {window.Status.Text} »");
+                await Keys(Control, A);
+                await Keys(Back);
+                await Type("pape");
+                Check(window.Results.Items.Count > 0 && Property(window.Results.Items[0], "Name") == "Signature du bureau"
+                    && Property(window.Results.Items[0], "Section") == "Mots-clés", "Taper « pape » retrouve l’extrait par son mot-clé");
+                await Keys(Control, A);
+                await Keys(Back);
+                await Type("SG");
                 await Keys(Control, K);
                 await Type("lanceur");
                 await Keys(Enter);

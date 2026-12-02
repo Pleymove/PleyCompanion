@@ -82,6 +82,30 @@ public sealed class LauncherPersonalizationTests : IDisposable
     }
 
     [Fact]
+    public void KeywordsAreSharedFoldedFoundByTheirStartAndSurviveARestart()
+    {
+        var memory = Open();
+        Assert.Null(memory.SetKeywords(Seen("notes:1", "Déclaration 2026", "Notes"), " Impôts, banque ; Banque  "));
+        Assert.Equal(["impots", "banque"], memory.Find("notes:1")!.Keywords!);
+        Assert.Null(memory.SetKeywords(Seen("apps:bank", "Ma banque"), "banque"));
+        memory.RecordUse(Seen("apps:bank", "Ma banque"));
+        // Several rows may share a keyword; the most used comes first, a keyword typed in full before a start.
+        Assert.Equal(["apps:bank", "notes:1"], memory.ByKeyword("BAN").Select(memory => memory.Key));
+        Assert.Equal(["notes:1"], memory.ByKeyword("impo").Select(memory => memory.Key));
+        Assert.Equal(["notes:1"], memory.ByKeyword("imp ban").Select(memory => memory.Key));
+        Assert.Empty(memory.ByKeyword("b"));
+        Assert.Empty(memory.ByKeyword("nkq"));
+        Assert.Equal(["impots", "banque"], Open().Find("notes:1")!.Keywords!);
+        // Rules: one word each, the alias characters, at most eight; empty removes them and lets an unused row go.
+        Assert.NotNull(memory.SetKeywords(Seen("notes:1"), "a/b"));
+        Assert.NotNull(memory.SetKeywords(Seen("notes:1"), new string('a', LauncherPersonalization.MaxAliasLength + 1)));
+        Assert.NotNull(memory.SetKeywords(Seen("notes:1"), string.Join(",", Enumerable.Range(1, LauncherPersonalization.MaxKeywords + 1).Select(i => $"m{i}"))));
+        Assert.Null(memory.SetKeywords(Seen("notes:1"), ""));
+        Assert.Null(memory.Find("notes:1"));
+        Assert.Equal(["apps:bank"], memory.ByKeyword("banque").Select(memory => memory.Key));
+    }
+
+    [Fact]
     public void ShortcutsAreCheckedAgainstWindowsPleyCompanionAndOtherRows()
     {
         var memory = Open();
