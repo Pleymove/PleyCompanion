@@ -38,18 +38,30 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     public ParakeetDictation(LocalSttModel model, IProcessRunner processes, string executablePath, IMainThread? mainThread)
         : base(model.Info, model.Package, HelperFlag, processes, executablePath, mainThread) => Model = model;
 
-    public void PrepareForTake()
+    /// <summary>Loads the model ahead of a dictation take, in the stored dictation language.</summary>
+    public void PrepareForTake() => PrepareForTake(DictationSettings.StoredLanguage().BareCode);
+
+    /// <summary>Loads the model ahead of a take heard in <paramref name="language"/> (null: auto-detect). Whisper and Canary
+    /// load for one language, so warming up in another would load the model twice (Codex review of #65).</summary>
+    public void PrepareForTake(string? language)
     {
         UnloadedForMemoryPressure = false;
-        WarmUp(() => TranscribeAsync([]));
+        WarmUp(() => TranscribeAsync([], language));
     }
 
-    /// <summary>Loads the model, or keeps it loaded past the helper's quiet spell (DictationKeepReady "always").</summary>
+    /// <summary>Loads the model, or keeps it loaded past the helper's quiet spell (DictationKeepReady "always"), in the
+    /// language of the last take, so keeping it ready never reloads it for another language.</summary>
     public void KeepReady()
     {
         if (UnloadedForMemoryPressure) return;
-        KeepEngineLoaded(() => TranscribeAsync([]));
+        var language = lastHeard is { } heard ? heard.Code : DictationSettings.StoredLanguage().BareCode;
+        KeepEngineLoaded(() => TranscribeAsync([], language));
     }
+
+    private sealed record HeardLanguage(string? Code);
+
+    /// <summary>The language of the last request (null inside: auto-detect); null until the first one.</summary>
+    private volatile HeardLanguage? lastHeard;
 
     /// <summary>The catalog entry this instance runs (its engine, files and languages).</summary>
     public LocalSttModel Model { get; }
@@ -62,6 +74,7 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     /// use it; Canary, which cannot detect the language, falls back to the assistant's.</summary>
     public async Task<string> TranscribeAsync(byte[] pcm16, string? language, CancellationToken cancellationToken = default)
     {
+        lastHeard = new HeardLanguage(language);
         var request = new ParakeetEngineRequest(Convert.ToBase64String(pcm16), Package.ModelFolder, Model.Info.Id,
             Model.LanguageHint(language, ReplyLanguage.CurrentCode));
         var reply = await RunAsync<ParakeetEngineRequest, ParakeetEngineReply>(request,
