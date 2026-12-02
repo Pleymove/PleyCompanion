@@ -118,6 +118,21 @@ public sealed class MemorySyncTests : IDisposable
     }
 
     [Fact]
+    public void AFullMemoryNeverLosesThisPcsVersionOfAConflict()
+    {
+        var tea = a.Store.Add("Je préfère le thé.").Fact!;
+        ConnectBoth();
+        Assert.True(a.Store.Update(tea.Id, "Je préfère le thé vert.", tea.Kind).Succeeded);
+        a.Sync();
+        // The other PC changed it too, and its memory is full: its own sentence must not be replaced without its copy.
+        Assert.True(b.Store.Update(tea.Id, "Je préfère le thé noir.", tea.Kind).Succeeded);
+        for (var index = b.Store.Count; index < MemoryStore.MaximumFacts; index++) b.Store.Add($"Souvenir numéro {index} pour remplir.");
+        Assert.Equal(MemoryStore.MaximumFacts, b.Store.Count);
+        b.Engine.SyncNow(false);
+        Assert.Equal("Je préfère le thé noir.", b.Store.Get(tea.Id)?.Text);
+    }
+
+    [Fact]
     public void AStoreNotReadOrReadBadlyIsNeverSynchronised()
     {
         using var notRead = new MemoryPc("PC lent", Start, load: false);

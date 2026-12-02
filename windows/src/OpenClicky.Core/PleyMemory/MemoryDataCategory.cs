@@ -70,6 +70,8 @@ public sealed class MemoryDataCategory(Func<MemoryStore?> store, string filePath
         if (store() is not { } memory) return false;
         if (beside && memory.Get(incoming.Id) is { } here && MemoryText.Comparable(here.Text) == MemoryText.Comparable(incoming.Text))
         {
+            // Both versions must fit, or nothing changes: the conflict waits for the next synchronisation (Revue Codex).
+            if (!memory.CanWrite || memory.Count >= MemoryStore.MaximumFacts) return false;
             copyAfterReplace = here;
             return true;
         }

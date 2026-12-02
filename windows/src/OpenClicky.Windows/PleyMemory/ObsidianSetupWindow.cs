@@ -3,13 +3,16 @@
 // download page, or the official winget package in a console they see. PleyCompanion never needs Obsidian to write the
 // memory as Markdown, and nothing here is sent anywhere. Detection and vault work run off the interface thread.
 
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Dictation;
 using OpenClicky.Core.PleyMemory;
+using OpenClicky.Windows.Theme;
 
 namespace OpenClicky.Windows.PleyMemory;
 
@@ -29,6 +32,7 @@ internal sealed class ObsidianSetupWindow : Window
     private readonly CheckBox readBox;
     private readonly TextBlock status;
     private readonly CancellationTokenSource closing = new();
+    private readonly IDisposable appearanceObservation;
     private string parentFolder;
     private bool busy;
 
@@ -146,10 +150,27 @@ internal sealed class ObsidianSetupWindow : Window
 
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Close(); e.Handled = true; } };
-        Closed += (_, _) => closing.Cancel();
+        // High contrast, the Windows animation setting and "Réduire les animations", like every Pley window (Revue Codex).
+        ApplyAppearance();
+        SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+        appearanceObservation = preferences.Observe(DictationSettings.Keys.ReduceAnimation, () => Dispatcher.InvokeAsync(ApplyAppearance));
+        Closed += (_, _) =>
+        {
+            closing.Cancel();
+            SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
+            appearanceObservation.Dispose();
+        };
         ShowLocation();
         Loaded += async (_, _) => await DetectAsync();
     }
+
+    private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is null or nameof(SystemParameters.HighContrast) or nameof(SystemParameters.ClientAreaAnimation))
+            Dispatcher.InvokeAsync(ApplyAppearance);
+    }
+
+    private void ApplyAppearance() => PleyAppearance.Apply(this, preferences.GetBool(DictationSettings.Keys.ReduceAnimation));
 
     private async Task DetectAsync()
     {
