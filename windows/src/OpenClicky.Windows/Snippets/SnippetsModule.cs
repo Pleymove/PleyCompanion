@@ -49,6 +49,9 @@ public sealed class SnippetsModule : IDisposable
 
     public SnippetStore Store { get; }
 
+    /// <summary>The clipboard's text, for {presse-papiers} when the manager copies a snippet.</summary>
+    internal Func<string?> ReadClipboardText { get; private init; } = () => null;
+
     /// <summary>To register in the launcher (Id "snippets", Order 40, category « Extraits »).</summary>
     public SnippetLauncherProvider LauncherProvider { get; }
 
@@ -75,10 +78,17 @@ public sealed class SnippetsModule : IDisposable
             ReadFocusedFieldAsync = platform.FocusedElements.SnapshotAsync,
             Paste = text => WindowsDictationHost.Paste(text, platform.TextInserter),
             CopyToClipboard = platform.TextInserter.CopyToClipboard,
+            ReadClipboardText = platform.Clipboard.GetText,
             OwnProcessId = Environment.ProcessId,
         };
-        var expansion = new SnippetExpansionService(store, platform.KeyboardMonitor, platform.FrontmostApp, platform.FocusedElements, platform.TextInserter);
-        var module = new SnippetsModule(store, new SnippetDelivery(store, host), expansion, preferences, dispatcher);
+        var expansion = new SnippetExpansionService(store, platform.KeyboardMonitor, platform.FrontmostApp, platform.FocusedElements, platform.TextInserter)
+        {
+            ReadClipboardText = platform.Clipboard.GetText,
+        };
+        var module = new SnippetsModule(store, new SnippetDelivery(store, host), expansion, preferences, dispatcher)
+        {
+            ReadClipboardText = platform.Clipboard.GetText,
+        };
         module.LauncherProvider.Delivered += result =>
         {
             if (result.Outcome != SnippetDeliveryOutcome.Inserted) module.Notice?.Invoke(result.Message);

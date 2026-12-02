@@ -55,6 +55,9 @@ internal sealed class SnippetExpansionService : IDisposable
     /// <summary>Raised after an expansion (or a refusal worth telling), with a French sentence. On a worker thread.</summary>
     public event Action<string>? Expanded;
 
+    /// <summary>The clipboard's text, for {presse-papiers}; read only when the expanded snippet holds it.</summary>
+    public Func<string?> ReadClipboardText { get; init; } = () => null;
+
     public bool IsEnabled => enabled;
 
     /// <summary>
@@ -214,7 +217,7 @@ internal sealed class SnippetExpansionService : IDisposable
                 AppLog.Write("snippets: expansion stopped, Windows refused the Backspace keys");
                 return;
             }
-            var text = SnippetText.Prepare(candidate.Snippet.Content, DateTimeOffset.Now);
+            var text = SnippetText.Prepare(candidate.Snippet.Content, DateTimeOffset.Now, ReadClipboardText);
             var outcome = WindowsDictationHost.Paste(text, textInserter);
             store.RecordUse(candidate.Snippet.Id);
             AppLog.Write($"snippets: abbreviation expanded ({outcome})");

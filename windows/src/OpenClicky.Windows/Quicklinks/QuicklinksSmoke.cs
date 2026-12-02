@@ -89,6 +89,28 @@ internal static class QuicklinksSmoke
                 Check(store.Links.Count == count, "un premier clic ne supprime rien");
                 window.AskDelete();
                 Check(store.Links.Count == count - 1, "le second clic supprime le lien");
+
+                // 6. Raycast's « Export Quicklinks » file: web links added once, folders and app links skipped.
+                var raycastFile = Path.Combine(storeFolder, "raycast-quicklinks.json");
+                File.WriteAllText(raycastFile, """
+                    [
+                      { "link": "https://duckduckgo.com/?q={argument name=\"query\"}", "name": "DuckDuckGo" },
+                      { "link": "https://www.youtube.com/results?search_query={argument}", "name": "YouTube Raycast" },
+                      { "openWith": "Finder", "link": "~/Downloads", "name": "Téléchargements" }
+                    ]
+                    """, new UTF8Encoding(false));
+                count = store.Links.Count;
+                var expected = store.Links.Any(link => link.Url == "https://www.youtube.com/results?search_query={query}") ? 1 : 2;
+                await window.ImportFileAsync(raycastFile);
+                await Capture(window, folder, "5-import-raycast");
+                Check(store.Links.Count == count + expected, $"import Raycast : {store.Links.Count - count} lien(s) ajouté(s) sur {expected} attendu(s), dossier ignoré — {window.StatusText}");
+                Check(store.Links.Any(link => link.Name == "DuckDuckGo" && link.Url == "https://duckduckgo.com/?q={query}"), "argument Raycast converti en {query}");
+                await window.ImportFileAsync(raycastFile);
+                Check(store.Links.Count == count + expected, "un second import n’ajoute rien");
+                var snippetFile = Path.Combine(storeFolder, "raycast-snippets.json");
+                File.WriteAllText(snippetFile, """[{ "name": "Salut", "text": "Bonjour", "keyword": "!sa" }]""", new UTF8Encoding(false));
+                await window.ImportFileAsync(snippetFile);
+                Check(window.StatusText.Contains("fenêtre Extraits", StringComparison.Ordinal), $"fichier d’extraits orienté vers Extraits — {window.StatusText}");
                 Check(desktop.Opened == 0, "aucun navigateur ouvert pendant le test");
 
                 window.Close();

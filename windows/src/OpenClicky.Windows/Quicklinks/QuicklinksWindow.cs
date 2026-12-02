@@ -4,6 +4,7 @@
 // deleting asks for a second click on the same button.
 
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -125,15 +126,24 @@ internal sealed class QuicklinksWindow : Window
         var newButton = AccentButton("", "Nouveau lien");
         newButton.ToolTip = "Ctrl + N";
         newButton.Click += (_, _) => ShowNew(null, null);
+        // Raycast's « Export Quicklinks » file, or a PleyCompanion quicklinks.json.
+        var importButton = QuietButton(new TextBlock { Text = "Importer…" }, "Importer des liens rapides (Raycast ou PleyCompanion)");
+        importButton.ToolTip = "Importer le fichier JSON de la commande « Export Quicklinks » de Raycast";
+        importButton.Margin = new Thickness(8, 0, 0, 0);
+        importButton.VerticalAlignment = VerticalAlignment.Center;
+        importButton.Click += (_, _) => PickAndImport(importButton);
+        var bottomRow = new StackPanel { Orientation = Orientation.Horizontal };
+        bottomRow.Children.Add(newButton);
+        bottomRow.Children.Add(importButton);
         var left = new DockPanel { Margin = new Thickness(22, 16, 12, 0) };
         var filterBox = new Grid();
         filterBox.Children.Add(filter);
         filterBox.Children.Add(filterHint);
         DockPanel.SetDock(filterBox, Dock.Top);
-        DockPanel.SetDock(newButton, Dock.Bottom);
+        DockPanel.SetDock(bottomRow, Dock.Bottom);
         DockPanel.SetDock(listEmpty, Dock.Top);
         left.Children.Add(filterBox);
-        left.Children.Add(newButton);
+        left.Children.Add(bottomRow);
         left.Children.Add(listEmpty);
         left.Children.Add(list);
 
@@ -426,6 +436,64 @@ internal sealed class QuicklinksWindow : Window
         urlBox.Text = urlBox.Text.Insert(caret, QuicklinkUrl.Placeholder);
         urlBox.CaretIndex = caret + QuicklinkUrl.Placeholder.Length;
         urlBox.Focus();
+    }
+
+    // MARK: Import
+
+    private async void PickAndImport(Button importButton)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Importer des liens rapides",
+            Filter = "Liens rapides JSON (*.json)|*.json|Tous les fichiers (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        importButton.IsEnabled = false;
+        try { await ImportFileAsync(dialog.FileName); }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            AppLog.Write($"quicklinks: import failed ({error.GetType().Name})");
+            status.Text = "L’import n’a pas pu se terminer.";
+        }
+        finally { importButton.IsEnabled = true; }
+    }
+
+    /// <summary>
+    /// Reads, parses and imports one file off the UI thread (a slow network share must not freeze the window),
+    /// then says what happened in the status line, details in its tooltip. Call on the UI thread.
+    /// </summary>
+    internal async Task ImportFileAsync(string path)
+    {
+        status.ToolTip = null;
+        status.Text = "Import en cours…";
+        var outcome = await Task.Run(() => ImportOffTheUiThread(path));
+        status.Text = outcome.Text;
+        status.ToolTip = outcome.Details;
+    }
+
+    /// <summary>Runs on a pool thread: file, JSON and store only, no WPF object.</summary>
+    private (string Text, string? Details) ImportOffTheUiThread(string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > QuicklinkExchange.MaxImportBytes) return ("Le fichier est trop volumineux (plus de 5 Mo).", null);
+            var file = QuicklinkExchange.Parse(File.ReadAllBytes(path));
+            if (file.Error is { } error) return (error, error);
+            var report = store.Import(file.Drafts);
+            var summary = report.Summary;
+            if (file.Skipped.Count > 0)
+                summary += file.Skipped.Count == 1 ? " 1 lien non web ignoré." : $" {file.Skipped.Count} liens non web ignorés.";
+            var details = file.Skipped.Concat(report.Rejected).Concat(file.Notes).ToList();
+            AppLog.Write($"quicklinks: import added {report.Added}, {report.Duplicates} duplicates, {file.Skipped.Count + report.Rejected.Count} skipped");
+            return details.Count > 0
+                ? (summary + " Survolez ce message pour le détail.", string.Join("\n", details))
+                : (summary, null);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return ("Le fichier n’a pas pu être lu.", null);
+        }
     }
 
     // MARK: List
