@@ -14,6 +14,12 @@ namespace OpenClicky.Core.Speech;
 
 public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
 {
+    /// <summary>
+    /// The archive entries to unpack (paths inside the archive); null: everything. sherpa-onnx's Whisper archives hold
+    /// the full-precision files beside the int8 ones the app uses: unpacking only these saves up to a gigabyte on disk.
+    /// </summary>
+    public IReadOnlyList<string>? Members { get; init; }
+
     /// <summary>The free space an automatic download asks for: the archive and the unpacked model
     /// side by side, with room to spare.</summary>
     public const long AutomaticDownloadFreeSpace = 2_000_000_000;
@@ -30,7 +36,7 @@ public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
         var archive = await FetchAsync(folder, written => progress(Math.Min(1, written / (double)Bytes)), cancellationToken).ConfigureAwait(false);
         try
         {
-            await UnpackAsync(archive, folder, unpacker, cancellationToken, validateStaging).ConfigureAwait(false);
+            await UnpackAsync(archive, folder, unpacker, cancellationToken, validateStaging, Members).ConfigureAwait(false);
         }
         finally
         {
@@ -120,7 +126,8 @@ public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
     /// mid-unpack and failed with "the offline speech model didn't load" (2026-10-29). A folder move on one volume is
     /// immediate, so the model appears whole or not at all.
     /// </summary>
-    internal static async Task UnpackAsync(string archive, string folder, IProcessRunner unpacker, CancellationToken cancellationToken, Func<string, bool>? validateStaging = null)
+    internal static async Task UnpackAsync(string archive, string folder, IProcessRunner unpacker, CancellationToken cancellationToken,
+        Func<string, bool>? validateStaging = null, IReadOnlyList<string>? members = null)
     {
         var staging = Path.Combine(folder, ".unpacking");
         TryDeleteFolder(staging);
@@ -130,7 +137,7 @@ public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
             var result = await unpacker.RunAsync(new ProcessLaunchRequest
             {
                 Command = TarExecutablePath,
-                Arguments = ["-xjf", archive, "-C", staging],
+                Arguments = TarArguments(archive, staging, members),
             }, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.ExitCode != 0) throw ModelDownloadException.UnpackFailed($"tar exited with {result.ExitCode}");
             cancellationToken.ThrowIfCancellationRequested();
@@ -160,6 +167,10 @@ public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
             TryDeleteFolder(staging);
         }
     }
+
+    /// <summary>bsdtar's arguments: unpack <paramref name="archive"/> into <paramref name="staging"/>, only <paramref name="members"/> when given.</summary>
+    internal static IReadOnlyList<string> TarArguments(string archive, string staging, IReadOnlyList<string>? members) =>
+        [ "-xjf", archive, "-C", staging, .. members ?? [] ];
 
     private static void TryDeleteFolder(string path)
     {

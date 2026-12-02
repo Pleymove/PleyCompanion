@@ -38,7 +38,9 @@ public static class SherpaHelperMain
             SherpaHelperProtocol.Run<KokoroEngineRequest, KokoroHelperReply>(idleInput, output, request => new KokoroHelperReply(Convert.ToBase64String(engine.Generate(request))));
             return 0;
         }
-        var model = args.Contains(ParakeetFlag) ? OfflineRecognizerModel.Parakeet
+        // Every downloadable recognition model (Parakeet, Whisper, Canary, Moonshine Base) runs behind the Parakeet flag, one
+        // helper per model: the request names the model, so the helper builds the right engine.
+        var model = args.Contains(ParakeetFlag) ? OfflineRecognizerModel.Downloadable
             : args.Contains(MoonshineFlag) ? OfflineRecognizerModel.Moonshine
             : null;
         if (model is not null)
@@ -110,9 +112,9 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
     {
         var folder = request.ModelFolder;
         var config = new OfflineTtsConfig();
-        if (model.Choice == SpeechVoiceChoice.Piper)
+        if (model.VitsModelFile is { } vitsModel)
         {
-            config.Model.Vits.Model = Path.Combine(folder, "fr_FR-siwis-medium.onnx");
+            config.Model.Vits.Model = Path.Combine(folder, vitsModel);
             config.Model.Vits.Tokens = Path.Combine(folder, "tokens.txt");
             config.Model.Vits.DataDir = Path.Combine(folder, "espeak-ng-data");
         }
@@ -145,32 +147,68 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
 }
 
 /// <summary>A model sherpa-onnx's OfflineRecognizer runs in a helper: its log name, the check that its
-/// files are there, and its configuration for a model folder.</summary>
-internal sealed record OfflineRecognizerModel(string Name, Func<string, bool> IsInstalledIn, Func<string, OfflineRecognizerConfig> Config)
+/// files are there, and its configuration for a model folder, for the request's model and language.</summary>
+internal sealed record OfflineRecognizerModel(Func<ParakeetEngineRequest, LocalSttModel> Resolve, Func<string, bool>? FixedCheck = null)
 {
-    /// <summary>NVIDIA's Parakeet TDT 0.6B v3 (int8), a transducer (ParakeetEngine.swift).</summary>
-    public static readonly OfflineRecognizerModel Parakeet = new("parakeet", ParakeetDictation.IsInstalledIn, modelFolder =>
-    {
-        var config = BaseConfig();
-        config.ModelConfig.Transducer.Encoder = Path.Combine(modelFolder, "encoder.int8.onnx");
-        config.ModelConfig.Transducer.Decoder = Path.Combine(modelFolder, "decoder.int8.onnx");
-        config.ModelConfig.Transducer.Joiner = Path.Combine(modelFolder, "joiner.int8.onnx");
-        config.ModelConfig.Tokens = Path.Combine(modelFolder, "tokens.txt");
-        config.ModelConfig.ModelType = "nemo_transducer";
-        return config;
-    });
+    /// <summary>The downloadable models (VoiceModelCatalog.Recognition), picked by the request's model id; a request
+    /// without one (an older app talking to this helper) is Parakeet V3's transducer, as before.</summary>
+    public static readonly OfflineRecognizerModel Downloadable = new(request =>
+        VoiceModelCatalog.Recognition.FirstOrDefault(model => model.Info.Id == request.ModelId) ?? VoiceModelCatalog.ParakeetV3);
 
     /// <summary>Useful Sensors' Moonshine tiny (English, int8), the model that ships inside the app.</summary>
-    public static readonly OfflineRecognizerModel Moonshine = new("moonshine", MoonshineDictation.IsInstalledIn, modelFolder =>
+    public static readonly OfflineRecognizerModel Moonshine = new(_ => BundledMoonshine, MoonshineDictation.IsInstalledIn);
+
+    private static readonly LocalSttModel BundledMoonshine = VoiceModelCatalog.ParakeetV3 with
+    {
+        Info = VoiceModelCatalog.Moonshine,
+        Engine = LocalSttEngine.Moonshine,
+        Files = LocalSttFiles.For(LocalSttEngine.Moonshine),
+    };
+
+    public bool IsInstalledIn(LocalSttModel model, string modelFolder) =>
+        FixedCheck?.Invoke(modelFolder) ?? model.Package.HasRequiredFiles(modelFolder);
+
+    /// <summary>sherpa-onnx's configuration for <paramref name="model"/>'s files in <paramref name="modelFolder"/>.</summary>
+    public static OfflineRecognizerConfig Config(LocalSttModel model, string modelFolder, string? language)
     {
         var config = BaseConfig();
-        config.ModelConfig.Moonshine.Preprocessor = Path.Combine(modelFolder, "preprocess.onnx");
-        config.ModelConfig.Moonshine.Encoder = Path.Combine(modelFolder, "encode.int8.onnx");
-        config.ModelConfig.Moonshine.UncachedDecoder = Path.Combine(modelFolder, "uncached_decode.int8.onnx");
-        config.ModelConfig.Moonshine.CachedDecoder = Path.Combine(modelFolder, "cached_decode.int8.onnx");
-        config.ModelConfig.Tokens = Path.Combine(modelFolder, "tokens.txt");
+        string At(int index) => Path.Combine(modelFolder, model.Files[index]);
+        switch (model.Engine)
+        {
+            case LocalSttEngine.Whisper:
+                config.ModelConfig.Whisper.Encoder = At(0);
+                config.ModelConfig.Whisper.Decoder = At(1);
+                config.ModelConfig.Tokens = At(2);
+                // Empty: Whisper detects the language from the first seconds.
+                config.ModelConfig.Whisper.Language = language ?? "";
+                config.ModelConfig.Whisper.Task = "transcribe";
+                break;
+            case LocalSttEngine.Canary:
+                config.ModelConfig.Canary.Encoder = At(0);
+                config.ModelConfig.Canary.Decoder = At(1);
+                config.ModelConfig.Tokens = At(2);
+                config.ModelConfig.Canary.SrcLang = language ?? "en";
+                config.ModelConfig.Canary.TgtLang = language ?? "en";
+                config.ModelConfig.Canary.UsePnc = 1;
+                break;
+            case LocalSttEngine.Moonshine:
+                config.ModelConfig.Moonshine.Preprocessor = At(0);
+                config.ModelConfig.Moonshine.Encoder = At(1);
+                config.ModelConfig.Moonshine.UncachedDecoder = At(2);
+                config.ModelConfig.Moonshine.CachedDecoder = At(3);
+                config.ModelConfig.Tokens = At(4);
+                break;
+            default:
+                // NVIDIA's Parakeet TDT (int8), a transducer (ParakeetEngine.swift).
+                config.ModelConfig.Transducer.Encoder = At(0);
+                config.ModelConfig.Transducer.Decoder = At(1);
+                config.ModelConfig.Transducer.Joiner = At(2);
+                config.ModelConfig.Tokens = At(3);
+                config.ModelConfig.ModelType = "nemo_transducer";
+                break;
+        }
         return config;
-    });
+    }
 
     private static OfflineRecognizerConfig BaseConfig()
     {
@@ -185,27 +223,36 @@ internal sealed record OfflineRecognizerModel(string Name, Func<string, bool> Is
 }
 
 /// <summary>A dictation model through sherpa-onnx's OfflineRecognizer: the whole take decoded at once.</summary>
-internal sealed class OfflineRecognizerHelperEngine(OfflineRecognizerModel model) : IDisposable
+internal sealed class OfflineRecognizerHelperEngine(OfflineRecognizerModel engines) : IDisposable
 {
     private OfflineRecognizer? recognizer;
+    /// <summary>What the loaded recognizer was built for: a different model, folder or language builds it again
+    /// (Whisper and Canary take the language when they load; it changes only when the person changes it).</summary>
+    private (string Id, string Folder, string? Language)? loaded;
 
     /// <summary>The words in the request's audio; loads the model first if it isn't. An empty request only
     /// loads it (the warm-up when the dictation key goes down).</summary>
     public ParakeetEngineReply Transcribe(ParakeetEngineRequest request)
     {
-        if (recognizer is null)
+        var model = engines.Resolve(request);
+        var wanted = (model.Info.Id, request.ModelFolder, request.Language);
+        if (recognizer is null || loaded != wanted)
         {
+            recognizer?.Dispose();
+            recognizer = null;
+            loaded = null;
             var startedAt = DateTime.UtcNow;
-            if (!model.IsInstalledIn(request.ModelFolder)) throw new ParakeetException(ParakeetException.ModelNotLoadedMessage);
+            if (!engines.IsInstalledIn(model, request.ModelFolder)) throw new ParakeetException(ParakeetException.ModelNotLoadedMessage);
             try
             {
-                recognizer = new OfflineRecognizer(model.Config(request.ModelFolder));
+                recognizer = new OfflineRecognizer(OfflineRecognizerModel.Config(model, request.ModelFolder, request.Language));
             }
             catch (Exception)
             {
                 throw new ParakeetException(ParakeetException.ModelNotLoadedMessage);
             }
-            Console.Error.WriteLine($"{model.Name}: model loaded in {(DateTime.UtcNow - startedAt).TotalSeconds:0.0} s");
+            loaded = wanted;
+            Console.Error.WriteLine($"{model.Info.Id}: model loaded in {(DateTime.UtcNow - startedAt).TotalSeconds:0.0} s");
         }
         byte[] pcm16;
         try { pcm16 = Convert.FromBase64String(request.Pcm16Base64); }
