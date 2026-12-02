@@ -486,7 +486,7 @@ public sealed partial class CompanionManager
         }
         else
         {
-            SpeakWithSystemVoice(AskLaneFailures.AskFailureSentence(error));
+            SpeakWithSystemVoice(ReplyLanguage.CurrentCode == "fr" ? AskLaneFailures.FrenchAskFailureSentence(error) : AskLaneFailures.AskFailureSentence(error));
         }
     }
 
@@ -496,10 +496,8 @@ public sealed partial class CompanionManager
     {
         // One session per answer, so a late or failed free voice hands the rest of this answer to the local voice
         // and the next answer tries again (AccountVoiceGuard.cs).
-        var answerVoiceSession = answerVoicePlayer.MakeAnswerSession();
-        return new(new SpeechQueue(
-                answerVoiceSession.AudioAsync,
-                (audio, cancellationToken) => answerVoicePlayer.PlayToCompletionAsync(audio, cancellationToken)),
+        // Estelle plays each piece while it is still being generated (AnswerVoicePlayer.MakeSpeechQueue).
+        return new(answerVoicePlayer.MakeSpeechQueue(),
             onVoiceStarts: () => services.MainThread.Post(onVoiceStarts),
             onPointTag: pointTag => services.MainThread.Post(() => onPointTag(pointTag)));
     }

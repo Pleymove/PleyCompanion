@@ -134,6 +134,39 @@ public sealed class ClaudeAPI
         public (int Status, byte[] Body) StatusAndBody => (Status, RefusalBody);
     }
 
+    /// <summary>
+    /// How long to wait before sending a question again when Anthropic could not take it, before any word of the answer
+    /// came: a dropped or refused connection, or an overloaded or failing server (500, 502, 503, 504, 529). Null for
+    /// everything else, including a limit (429), a refused key and the caller's cancellation: those are said at once.
+    /// </summary>
+    public static TimeSpan? TransientRetryDelay(int? status, Exception? error)
+    {
+        // A timeout already waited long enough: it is said at once, not doubled.
+        if (error is not null) return error is HttpRequestException or IOException && AskLaneFailures.IsUnreachable(error) ? TimeSpan.FromMilliseconds(400) : null;
+        return status is 500 or 502 or 503 or 504 or 529 ? TimeSpan.FromSeconds(1) : null;
+    }
+
+    /// <summary>A question on an own Anthropic key, sent a second time once after a passing failure (TransientRetryDelay).</summary>
+    private static async Task<StreamingAnswerStart> StartDirectAnswerWithOneRetryAsync(HttpRequestMessage request, Func<HttpRequestMessage> makeRetry, CancellationToken cancellationToken)
+    {
+        TimeSpan? delay;
+        try
+        {
+            var start = await StartStreamingAnswerAsync(request, cancellationToken).ConfigureAwait(false);
+            delay = start.StreamingResponse is null ? TransientRetryDelay(start.Status, null) : null;
+            if (delay is null) return start;
+            AppLog.Write($"claude: answer refused ({start.Status}), sent again once");
+        }
+        catch (Exception error) when (TransientRetryDelay(null, error) is { } wait)
+        {
+            delay = wait;
+            AppLog.Write($"claude: connection failed ({error.GetType().Name}), sent again once");
+        }
+        await Task.Delay(delay.Value, cancellationToken).ConfigureAwait(false);
+        using var retry = makeRetry();
+        return await StartStreamingAnswerAsync(retry, cancellationToken).ConfigureAwait(false);
+    }
+
     private static async Task<StreamingAnswerStart> StartStreamingAnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var response = await HttpClients.Shared.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
@@ -313,7 +346,7 @@ public sealed class ClaudeAPI
                                             sent => StartStreamingAnswerAsync(sent, cancellationToken),
                                             start => Task.FromResult(start.StatusAndBody),
                                             signIn).ConfigureAwait(false)
-            : await StartStreamingAnswerAsync(request, cancellationToken).ConfigureAwait(false);
+            : await StartDirectAnswerWithOneRetryAsync(request, () => MakeApiRequest(route, Credentials(), body).Request, cancellationToken).ConfigureAwait(false);
         if (streamingAnswerStart.StreamingResponse is not { } response)
         {
             throw new BackendHttpException(BackendHttpException.ServiceKind.Answers, streamingAnswerStart.Status, streamingAnswerStart.RefusalBody);
