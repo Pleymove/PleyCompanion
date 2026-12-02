@@ -49,6 +49,8 @@ public sealed class UtteranceDetector
     public const int WarmUpFrames = 50;
 
     public float NoiseFloor { get; private set; } = MinimumLevel / LevelOverNoise;
+    /// <summary>Whether the room has been heard long enough for <see cref="NoiseFloor"/> to mean something.</summary>
+    public bool IsWarm => recentLevels.Count >= WarmUpFrames;
     public bool IsInTurn { get; private set; }
 
     private readonly List<float> recentLevels = [];
@@ -85,6 +87,14 @@ public sealed class UtteranceDetector
         recentLevels.Clear();
         NoiseFloor = MinimumLevel / LevelOverNoise;
         EndTurn();
+    }
+
+    /// <summary>Starts over with a room already known (a voice heard over the answer is handed on at once, without the
+    /// second of warm-up).</summary>
+    public void Seed(float noiseFloor)
+    {
+        Reset();
+        for (var index = 0; index < WarmUpFrames; index++) NoteLevel(noiseFloor);
     }
 
     private void EndTurn()

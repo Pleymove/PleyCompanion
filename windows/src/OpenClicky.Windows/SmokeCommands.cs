@@ -447,6 +447,8 @@ internal static class SmokeCommands
             }
         }
 
+        await Speech.DictationLatencyProbe.RunAsync(ultra, dictation, pcm, report, cancellationToken);
+
         var pocket = runtime.FindVoice(SpeechVoiceChoice.Pocket)!;
         pocket.Download();
         await WaitForModelAsync(() => pocket.State, cancellationToken);
@@ -481,6 +483,7 @@ internal static class SmokeCommands
             catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { }
         }
         await Speech.VoiceLatencyProbe.RunAsync((PocketVoice)pocket, report, Path.GetDirectoryName(Path.GetFullPath(reportPath))!, cancellationToken);
+        Speech.BargeInProbe.Run(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, pcm, report);
         await pocket.RemoveAsync();
         if (pocket.IsModelInstalled || SpeechVoiceChoices.Current() != SpeechVoiceChoice.Kokoro)
             throw new InvalidOperationException("Pocket removal or local fallback failed.");

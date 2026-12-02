@@ -61,3 +61,23 @@ Historique des réglages du tampon de démarrage (même sonde) :
 - Lecture progressive : le même processus `generate` qu'avant, son WAV lu pendant qu'il est écrit. Les durées audio sont identiques à l'avant (2,12 / 5,88 / 13,64 s) ; les échantillons ne sont pas identiques bit à bit d'un lancement à l'autre (le moteur n'est pas strictement reproductible), comme deux lancements de l'avant. Pocket marque une pause dans sa sortie à chaque nouvelle phrase d'un morceau, d'où le tampon de 600 ms pour un morceau de plusieurs phrases. Désactivable : `shell.json`, `localVoiceProgressive` = `off`.
 - Serveur gardé prêt (`pocket-tts serve`) : gain plus faible que la lecture progressive sur le premier morceau, et le serveur officiel n'a ni jeton d'accès ni contrôle de l'en-tête Host. Son interruption est irrégulière : 13 ms, 29 ms puis 3 563 ms selon les runs. Il reste désactivé par défaut (`localVoiceKeepReady` = `listening` ou `always` pour l'essayer).
 - Parakeet Ultra : 2 516 ms à froid, 479 ms à chaud pour 3 s d'audio. Le préchargement à l'appui de Ctrl + Win existe déjà. Piste non traitée : une lecture des mots en direct (toutes les secondes, sur toute la prise) encore en cours au relâchement retarde la transcription finale.
+
+## Parakeet Ultra gardé prêt et interruption par la voix (PR #45)
+
+Deux options, **désactivées par défaut**, mesurées dans le test vocal Windows (`--pley-smoke-voice-fr`, run [46779982910](https://github.com/Pleymove/PleyCompanion/actions/runs/46779982910), job `windows-client`).
+
+**Parakeet Ultra gardé prêt** (`shell.json` : `"dictationKeepReady": "always"`). Par défaut, le modèle se charge à l'appui de Ctrl + Win et se libère après 3 minutes sans prise. Délai entre le relâchement et le texte final, prise envoyée en temps réel avec les mots en direct :
+
+| Prise | Après une pause (défaut) | Gardé prêt |
+|---|---|---|
+| Courte (1,2 s) | 2 137 ms | 228 ms |
+| Phrase (3,23 s) | 816 ms | 390 ms |
+
+Mêmes mots dans les deux cas. Le prix : 699 Mo de mémoire privée (734 Mo de mémoire de travail) pour le processus d'Ultra, tant que l'application tourne. La mémoire basse libère toujours le modèle, qui attend alors la prise suivante. Un premier run (46777059943) donnait 2 701 → 382 ms pour la prise courte.
+
+**Interruption d'Estelle par la voix en mains libres** (`"handsFreeInterrupt": "on"`). Sans annulation d'écho : la voix doit être nettement plus forte que l'écho de la réponse capté par le micro. Réglages balayés sur les trois vraies pièces d'Estelle (21,6 s) mélangées comme écho à trois niveaux, avec une seconde vraie voix par-dessus :
+
+- Aucune fausse interruption sur Estelle seule, pour toutes les combinaisons essayées (marge 1,5 à 2,5, 6 à 12 trames sur 15).
+- Réglage retenu, marge 2 et 8 trames sur 15 : une voix 4 fois plus forte que l'écho arrête Estelle (540 ms en moyenne, silence initial de la voix compris), 8 fois en 420 ms ; avec un casque, une voix à RMS 0,02 en 420 ms. Une voix 2 fois plus forte que l'écho n'interrompt pas.
+- Le premier réglage (marge 2,5, 12 trames sur 15) ratait une voix calme au casque : c'est ce qui a fait changer les valeurs.
+- Une vraie pièce (réverbération, couleur des haut-parleurs) reste à vérifier à la main. D'où la désactivation par défaut et le conseil du casque.
