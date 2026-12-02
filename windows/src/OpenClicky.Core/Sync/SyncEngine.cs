@@ -86,6 +86,9 @@ public sealed class SyncEngine
     public const int FormatVersion = 1;
     public const int MaxRemoteEntries = 200_000;
 
+    /// <summary>Damaged-file copies remembered per category (older ones are long handled).</summary>
+    public const int MaxRecoveryMarks = 10;
+
     private static readonly byte[] CheckText = "pleycompanion-sync-check"u8.ToArray();
 
     private readonly Preferences preferences;
@@ -353,6 +356,20 @@ public sealed class SyncEngine
                 {
                     recover = recoveries.Remove(category.Id);
                     confirm = confirmedRemovals.Remove(category.Id);
+                }
+                // A damaged file set aside since the last synchronisation (this run or before a restart): what it lost
+                // comes back from the other PCs, never removed there.
+                if (category.SyncRecoveryMark is { } mark && !state.HandledRecoveries(category.Id).Contains(mark, StringComparer.Ordinal))
+                {
+                    var handled = state.HandledRecoveries(category.Id);
+                    handled.Add(mark);
+                    if (handled.Count > MaxRecoveryMarks) handled.RemoveRange(0, handled.Count - MaxRecoveryMarks);
+                    if (!starting)
+                    {
+                        recover = true;
+                        AppLog.Write($"sync: {category.Id} restarted from a damaged file, taking its items back from the other PCs");
+                        problems.Add($"{category.Title} : le fichier était abîmé. Les éléments des autres PC sont récupérés, rien n’y est supprimé.");
+                    }
                 }
                 if (recover)
                 {
@@ -712,6 +729,7 @@ public sealed class SyncEngine
         [JsonPropertyName("lastWritten")] public string? LastWritten { get; set; }
         [JsonPropertyName("lastWrittenAt")] public DateTimeOffset? LastWrittenAt { get; set; }
         [JsonPropertyName("lastSync")] public DateTimeOffset? LastSync { get; set; }
+        [JsonPropertyName("recovered")] public Dictionary<string, List<string>>? Recovered { get; set; }
     }
 
     private sealed class SyncState
@@ -723,6 +741,12 @@ public sealed class SyncEngine
         public string? LastWritten { get; set; }
         public DateTimeOffset? LastWrittenAt { get; set; }
         public DateTimeOffset? LastSync { get; set; }
+
+        /// <summary>Per category, the damaged-file copies already recovered from (ISyncableCategory.SyncRecoveryMark).</summary>
+        public Dictionary<string, List<string>> Recovered { get; } = new(StringComparer.Ordinal);
+
+        public List<string> HandledRecoveries(string categoryId) =>
+            Recovered.TryGetValue(categoryId, out var marks) ? marks : Recovered[categoryId] = [];
     }
 
     /// <summary>When this PC last synchronised, null when never.</summary>
@@ -755,6 +779,7 @@ public sealed class SyncEngine
                 state.Categories[id] = ledger;
             }
             foreach (var (id, remote) in file.Remotes) state.Remotes[id] = remote;
+            foreach (var (id, marks) in file.Recovered ?? []) state.Recovered[id] = marks.Where(mark => mark.Length is > 0 and <= 260).TakeLast(MaxRecoveryMarks).ToList();
             return state;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
@@ -775,6 +800,7 @@ public sealed class SyncEngine
                 Earlier = entry.Value.Earlier?.ToList(),
             })),
             Remotes = new Dictionary<string, RemoteState>(state.Remotes),
+            Recovered = state.Recovered.Where(pair => pair.Value.Count > 0).ToDictionary(pair => pair.Key, pair => pair.Value.ToList()),
         };
         try
         {

@@ -53,6 +53,30 @@ public sealed record SyncActionResult(string Key, bool Succeeded, string? Proble
     public bool KeyMissing { get; init; }
 }
 
+/// <summary>Finds the copies of a damaged file that a store set aside beside it.</summary>
+public static class SetAsideFiles
+{
+    /// <summary>The newest file matching <paramref name="pattern"/> in the folder of <paramref name="filePath"/> (names
+    /// carry a sortable date), null when none or the folder can't be read.</summary>
+    public static string? Latest(string filePath, string pattern)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(filePath));
+            if (directory is null || !Directory.Exists(directory)) return null;
+            return Directory.EnumerateFiles(directory, pattern).Select(Path.GetFileName).Max(StringComparer.Ordinal);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>« name.illisible-*.ext » beside « name.ext » (snippets, links).</summary>
+    public static string? LatestUnreadableCopy(string filePath) =>
+        Latest(filePath, $"{Path.GetFileNameWithoutExtension(filePath)}.illisible-*{Path.GetExtension(filePath)}");
+}
+
 /// <summary>A category that can be synchronised between PCs.</summary>
 public interface ISyncableCategory : DataLibrary.IDataCategory
 {
@@ -62,6 +86,11 @@ public interface ISyncableCategory : DataLibrary.IDataCategory
     /// <summary>False while its store can't be trusted (notes that failed to load, routines not started yet): the category
     /// is skipped, so an empty store is never read as « everything was removed ».</summary>
     bool CanSync { get; }
+
+    /// <summary>Names the copy of a damaged file that the store set aside before starting empty (null when there is
+    /// none). When a new one appears, Pley Sync takes this category's items back from the other PCs instead of sending
+    /// their removal: what a damaged file lost is never removed elsewhere, even after a restart.</summary>
+    string? SyncRecoveryMark { get; }
 
     /// <summary>This PC's items and entry; called off the interface thread (the category marshals to its store).</summary>
     SyncSnapshot TakeSyncSnapshot(bool includeSecretLooking, CancellationToken cancellationToken);

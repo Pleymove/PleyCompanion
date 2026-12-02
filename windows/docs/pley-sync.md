@@ -49,6 +49,7 @@ Chaque PC tient un registre par élément (`%LOCALAPPDATA%\PleyCompanion\sync\et
 - **Un PC qui rejoint** un dossier existant : ce qu’il avait déjà compte comme ancien. Les versions du dossier gagnent (une copie est gardée en cas de différence), ses propres éléments sont ajoutés aux autres PC.
 - **Horloges décalées** : un changement est toujours daté après la version qu’il suit, même si l’horloge du PC retarde.
 - **Suppressions en masse retenues** : si au moins 10 éléments et au moins la moitié d’une catégorie disparaissent d’un coup (ou toute une catégorie, à partir de 3), la suppression n’est pas envoyée. La fenêtre propose « Supprimer aussi sur les autres PC » ou « Récupérer depuis les autres PC ». Un module qui n’a pas pu lire ses données (notes en lecture seule, routines pas encore prêtes, illisibles, trop volumineuses ou d’une version plus récente) n’est pas synchronisé.
+- **Fichier abîmé mis de côté** (notes, extraits, liens rapides, routines) : le module repart vide et garde une copie du fichier à côté (`*.illisible-*`, `routines.json.broken-*`). Dès qu’une nouvelle copie apparaît, même après un redémarrage, Pley Sync ne propage aucune suppression pour ce module : il récupère ses éléments depuis les autres PC, une seule fois par copie, et le signale dans la fenêtre.
 - Les suppressions sont oubliées après 180 jours : un PC éteint plus longtemps peut faire revenir un élément supprimé.
 
 ## Quand
@@ -57,8 +58,8 @@ Trente secondes après le démarrage, puis toutes les 3 minutes tant que PleyCom
 
 ## Fichiers
 
-- Core : `windows/src/OpenClicky.Core/Sync/**` (chiffrement, registre et fusion, moteur, réglages, commande Alt + Espace) ; tests : `windows/tests/OpenClicky.Core.Tests/Sync/**` (42 tests, dont deux PC simulés sur un même dossier).
-- Mes données : `ItemCategory<T>` implémente `ISyncableCategory` ; suppression unitaire par catégorie (`Remove`), marque « (copie en conflit) » (`BesideMark`), une note de la corbeille revient au lieu d’être doublée, préfixe `sync.` dans `LocalOnlyPrefixes`.
+- Core : `windows/src/OpenClicky.Core/Sync/**` (chiffrement, registre et fusion, moteur, réglages, commande Alt + Espace) ; tests : `windows/tests/OpenClicky.Core.Tests/Sync/**` (45 tests, dont deux PC simulés sur un même dossier).
+- Mes données : `ItemCategory<T>` implémente `ISyncableCategory` ; suppression unitaire par catégorie (`Remove`), copie d’un fichier abîmé (`SyncRecoveryMark`), marque « (copie en conflit) » (`BesideMark`), une note de la corbeille revient au lieu d’être doublée, préfixe `sync.` dans `LocalOnlyPrefixes`.
 - Windows : `windows/src/OpenClicky.Windows/Sync/**` (module, fenêtre, protection DPAPI).
 - Lignes d’intégration (commit séparé) : `AppComposition.cs`, `SettingsCatalog.cs`, `SettingsLayout.cs`, `SettingsPrivacyPage.cs`.
 
