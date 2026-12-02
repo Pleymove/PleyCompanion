@@ -226,9 +226,15 @@ internal sealed class ExtensionsWindow : Window
     internal string StatusText => status.Text;
 
     /// <summary>The question before a sensitive action asked by a local extension (on the UI thread).</summary>
-    internal static bool AskSensitive(ActionDefinition action, string description) =>
-        MessageBox.Show($"{description}\n\nCette action est sensible. L’autoriser cette fois-ci ?", $"{action.Title} · PleyCompanion",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    internal static bool AskSensitive(ActionDefinition action, string description, Window? owner = null)
+    {
+        var text = $"{description}\n\nCette action est sensible. L’autoriser cette fois-ci ?";
+        var caption = $"{action.Title} · PleyCompanion";
+        // Owned by the routine's window (topmost), so the question is never hidden behind it.
+        return (owner is { IsLoaded: true }
+            ? MessageBox.Show(owner, text, caption, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)
+            : MessageBox.Show(text, caption, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No)) == MessageBoxResult.Yes;
+    }
 
     private void OnHostChanged() => Dispatcher.InvokeAsync(RefreshList);
 

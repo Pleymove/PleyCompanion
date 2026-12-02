@@ -49,8 +49,9 @@ internal sealed class RoutinesModule
             AppLog.Write("routine: already running, second launch refused");
             return;
         }
-        var window = new RoutineRunWindow(routine, host.Actions, Runner, preferences,
-            (action, description) => dispatcher.InvokeAsync(() => ExtensionsWindow.AskSensitive(action, description)).Task,
+        RoutineRunWindow? window = null;
+        window = new RoutineRunWindow(routine, host.Actions, Runner, preferences,
+            (action, description) => dispatcher.InvokeAsync(() => ExtensionsWindow.AskSensitive(action, description, window)).Task,
             edit: r => ShowEditor(r.Id));
         window.Show();
     });
