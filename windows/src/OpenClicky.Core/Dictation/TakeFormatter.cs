@@ -214,8 +214,13 @@ public static class TakeFormatter
     // MARK: model pass
 
     /// <summary>The local pass, then the model's rewrite when there is one to ask and the style wants it.</summary>
-    public static async Task<FormattedTake> FormatAsync(string raw, TakeFormattingContext context, ITakePolisher? polisher, bool wantsModel,
-                                                        CancellationToken cancellationToken = default)
+    public static Task<FormattedTake> FormatAsync(string raw, TakeFormattingContext context, ITakePolisher? polisher, bool wantsModel,
+                                                  CancellationToken cancellationToken = default) =>
+        FormatAsync(raw, context, polisher, wantsModel, ModelTimeout, cancellationToken);
+
+    /// <summary>The same with its own limit for the model (tests: a slow model given up on without waiting 3 s on a busy runner).</summary>
+    internal static async Task<FormattedTake> FormatAsync(string raw, TakeFormattingContext context, ITakePolisher? polisher, bool wantsModel,
+                                                          TimeSpan modelTimeout, CancellationToken cancellationToken)
     {
         var local = FormatLocally(raw, context);
         if (local.ExpandedShortcut is not null || local.Text.Length == 0 || !ModelPassWanted(context, wantsModel)) return local;
@@ -228,7 +233,7 @@ public static class TakeFormatter
         var system = SystemPrompt(context);
         try
         {
-            var polished = await WithTimeout(ModelTimeout, token => polisher.PolishTakeAsync(system, raw, token), cancellationToken).ConfigureAwait(false);
+            var polished = await WithTimeout(modelTimeout, token => polisher.PolishTakeAsync(system, raw, token), cancellationToken).ConfigureAwait(false);
             var cleaned = UnwrapModelAnswer(polished);
             if (cleaned.Length == 0 || !LooksLikeTheSameTake(cleaned, raw)) return local with { FormattingDegraded = true };
             return new FormattedTake(cleaned, null, false);
