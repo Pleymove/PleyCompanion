@@ -242,6 +242,7 @@ public static class BuiltInExtensions
         [LauncherProviderIds.Files] = Files,
         ["system"] = SystemCommands,
         ["windows"] = SystemCommands,
+        ["audio"] = SystemCommands,
     };
 
     /// <summary>
