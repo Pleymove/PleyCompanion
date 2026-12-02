@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.FileSearch;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.ScreenUnderstanding;
@@ -32,6 +33,10 @@ internal sealed partial class SettingsRowFactory
                 return PreferenceToggleRow(item, query, ScreenPrivacySettings.MaskPasswordFieldsKey, true);
             case ScreenPrivacySettings.ExcludedAppsKey:
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, ExcludedAppsBox()));
+            case FileSearchSettings.Enabled:
+                return PreferenceToggleRow(item, query, FileSearchSettings.Enabled, true);
+            case FileSearchSettings.Excluded:
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, ExcludedFoldersBox()));
             case "privacy.readNearbyText":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ReadNearbyText, isOn => Settings.ReadNearbyText = isOn, nameof(DictationSettings.ReadNearbyText));
             case "privacy.pauseBeforeSendingScreen":
@@ -100,6 +105,27 @@ internal sealed partial class SettingsRowFactory
         }
         box.LostKeyboardFocus += (_, _) => Commit();
         box.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Commit(); };
+        return box;
+    }
+
+    /// <summary>The folders the file search never shows, one per line; saved when the box loses focus. Empty excludes none.</summary>
+    private TextBox ExcludedFoldersBox()
+    {
+        var preferences = services.Preferences;
+        string Read() => FileExclusions.FromPreferences(preferences.GetStringArray(FileSearchSettings.Excluded)).ToText();
+        var box = new TextBox
+        {
+            Text = Read(), MinWidth = 260, MaxWidth = 360, MinHeight = 76, MaxHeight = 160, AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top,
+        };
+        Ui.AutomationProperties(box, "Dossiers exclus de la recherche de fichiers");
+        void Commit()
+        {
+            var entries = FileExclusions.FromText(box.Text).Entries.ToArray();
+            preferences.Set(FileSearchSettings.Excluded, entries);
+            box.Text = Read();
+        }
+        box.LostKeyboardFocus += (_, _) => Commit();
         return box;
     }
 

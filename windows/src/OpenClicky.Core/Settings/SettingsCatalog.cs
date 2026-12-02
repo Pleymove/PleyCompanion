@@ -6,6 +6,7 @@
 
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.FileSearch;
 using OpenClicky.Core.Plugins;
 using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
@@ -640,6 +641,13 @@ public sealed class SettingsCatalog
             Item(ScreenPrivacySettings.MaskPasswordFieldsKey, "Écran", "Masquer les champs de mot de passe",
                 "Un champ de mot de passe visible est recouvert avant l’envoi de l’écran.",
                 ["mot de passe", "password", "masquer", "champ", "capture", "confidentialité"]),
+            // 0.13.0-beta.7: what Alt + Espace searches among your files (FileSearchSettings, read on every search).
+            Item(FileSearchSettings.Enabled, "Recherche de fichiers", "Fichiers dans Alt + Espace",
+                "Les fichiers et dossiers apparaissent dans le lanceur, trouvés par l’index de Windows. Rien ne quitte le PC.",
+                ["fichiers", "files", "dossiers", "recherche", "search", "index", "lanceur", "launcher"]),
+            Item(FileSearchSettings.Excluded, "Recherche de fichiers", "Dossiers exclus",
+                "Jamais montrés dans le lanceur. Un dossier ou un nom par ligne. Vide n’exclut rien.",
+                ["exclure", "exclus", "dossiers", "folders", "masquer", "appdata", "node_modules", "confidentialité"]),
             Item("privacy.readNearbyText", "Permissions", "Read nearby text", "Helps spell names and terms on screen right.",
                 ["context", "screen", "spelling", "names", "ui automation", "accessibility"]),
             Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause before sending my screen", "A moment to press esc before Clicky sends your screen.",
