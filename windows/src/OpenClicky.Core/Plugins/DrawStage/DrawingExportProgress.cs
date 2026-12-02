@@ -37,7 +37,8 @@ public static class DrawingExportProgress
         return seconds switch
         {
             < 10 => "moins de 10 s restantes",
-            < 60 => $"environ {(int)Math.Round(seconds / 5) * 5} s restantes",
+            // Rounded to 5 s, never « 60 s » (it reads « 1 min », as the next step does).
+            < 57.5 => $"environ {(int)Math.Round(seconds / 5) * 5} s restantes",
             < 90 => "environ 1 min restante",
             _ => $"environ {(int)Math.Round(seconds / 60)} min restantes",
         };

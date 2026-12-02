@@ -49,6 +49,9 @@ public sealed class DrawingExportProgressTests
         Assert.Equal("moins de 10 s restantes", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(20), 0.9));
         Assert.Equal("environ 40 s restantes", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(40), 0.5));
         Assert.Equal("environ 1 min restante", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(25), 0.25));
+        // Seen on Windows: 58 s left read « environ 60 s » next to « environ 1 min ».
+        Assert.Equal("environ 1 min restante", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(58), 0.5));
+        Assert.Equal("environ 55 s restantes", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(56), 0.5));
         Assert.Equal("environ 3 min restantes", DrawingExportProgress.Remaining(TimeSpan.FromSeconds(60), 0.25));
         Assert.Equal("Enregistrement de la vidéo… 50 % · environ 40 s restantes",
             DrawingExportProgress.Text("Enregistrement de la vidéo…", TimeSpan.FromSeconds(40), 0.5));
