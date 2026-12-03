@@ -1,0 +1,36 @@
+name: Windows x64 - Voxtral temps réel (transcribe.cpp)
+
+# Mission 2 (0.14) : le moteur transcribe.cpp et Voxtral. Ce workflow ne publie rien et n'utilise aucun secret.
+# hf-metadata relit sur Hugging Face la révision et les SHA-256 des modèles GGUF épinglés dans le code
+# (Core/Speech/Transcribe/TranscribeCppModels.cs) et échoue s'ils ne correspondent plus.
+
+on:
+  pull_request:
+    paths:
+      - 'windows/src/OpenClicky.Core/Speech/Transcribe/**'
+      - 'windows/src/OpenClicky.Windows/Speech/Transcribe/**'
+      - 'windows/src/OpenClicky.Windows/TranscribeNative.targets'
+      - '.github/workflows/windows-voxtral.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hf-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Relire les révisions et les SHA-256 des modèles Voxtral GGUF
+        run: |
+          set -euo pipefail
+          for repo in handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf handy-computer/Voxtral-Small-24B-2507-gguf; do
+            sha=$(curl -sSf "https://huggingface.co/api/models/$repo" | jq -r '.sha')
+            echo "## $repo @ $sha"
+            curl -sSf "https://huggingface.co/api/models/$repo/tree/$sha" \
+              | jq -r '.[] | select(.lfs != null) | "\(.path) \(.lfs.size) \(.lfs.oid)"'
+          done | tee hf-metadata.txt
+          for repo in mistralai/Voxtral-Mini-4B-Realtime-2602 mistralai/Voxtral-Small-24B-2507; do
+            echo "## $repo licence: $(curl -sSf "https://huggingface.co/api/models/$repo" | jq -r '.cardData.license // .tags // "?"' | tr '\n' ' ')"
+          done | tee -a hf-metadata.txt
+          { echo '### Modèles Voxtral GGUF sur Hugging Face'; echo; echo '```'; cat hf-metadata.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
