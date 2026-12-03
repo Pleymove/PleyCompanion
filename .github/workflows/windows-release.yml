@@ -1085,7 +1085,9 @@ jobs:
     # next beta: the published 0.14.0-beta.4 installer, then this build's installer over it, with the
     # same checks as the upgrade from the last stable version (profile, models and keys kept, clean start).
     # The real in-app update from the published beta is checked on GitHub after publication (windows-verify-release.yml).
+    # A push to main builds no installer (windows-publish.yml makes the release one): nothing to upgrade to then.
     needs: windows-client
+    if: ${{ github.event_name != 'push' }}
     runs-on: windows-2025
     timeout-minutes: 20
     defaults:
