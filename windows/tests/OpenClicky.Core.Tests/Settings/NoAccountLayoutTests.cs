@@ -64,4 +64,12 @@ public class AboutCreditsTests
         Assert.Contains("Prasanth Sasikumar", AppVersion.Credits);
         Assert.StartsWith("https://github.com/prasanthsasikumar/openclicky", AppVersion.UpstreamUrl);
     }
+
+    [Fact]
+    public void AboutCreditsTheBundledSpeechEnginesAndTheirLicences()
+    {
+        Assert.Contains("sherpa-onnx (Apache 2.0", AppVersion.ThirdPartyCredits);
+        Assert.Contains("transcribe.cpp (MIT", AppVersion.ThirdPartyCredits);
+        Assert.Contains("Voxtral : Apache 2.0, Mistral AI", AppVersion.ThirdPartyCredits);
+    }
 }

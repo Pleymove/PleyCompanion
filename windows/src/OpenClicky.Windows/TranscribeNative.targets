@@ -1,0 +1,74 @@
+<!--
+  The transcribe.cpp engine (0.14, Mission 2): the official prebuilt Windows x64 bundle of transcribe.cpp 0.5.2 (MIT,
+  handy-computer/transcribe.cpp), with its CPU and Vulkan backends, copied beside PleyCompanion.exe in « transcribe\ ».
+  The Voxtral models (Speech/Transcribe) run on it, in a helper process (PleyCompanion.exe - -pley-transcribe-helper).
+
+  - Pinned: one release asset, checked against its SHA-256 before anything is unpacked; any other file stops the build.
+  - Fetched once per machine (kept under obj\), with Windows' own tar.exe. No other tool, script or package.
+  - Contents: transcribe.dll, ggml*.dll (CPU variants chosen at run time, Vulkan for the GPU), contract.json (version and
+    ABI digest the helper checks before loading) and the licences (transcribe.cpp, ggml, miniz, Silero VAD: MIT).
+  - Vulkan needs no extra install: the NVIDIA, AMD and Intel drivers ship vulkan-1.dll. Without it, the CPU runs the model.
+  - Windows x64 only. Elsewhere (Linux checks, win-arm64) nothing is fetched, and the app reports the engine as absent.
+    TranscribeNativeSkip=true does the same on Windows (an offline build).
+-->
+<Project>
+
+  <PropertyGroup>
+    <TranscribeNativeVersion>0.5.2</TranscribeNativeVersion>
+    <TranscribeNativeHeaderHash>d550d6960224e260</TranscribeNativeHeaderHash>
+    <TranscribeNativeName>transcribe-native-windows-x86_64-cpu-vulkan</TranscribeNativeName>
+    <TranscribeNativeArchive>transcribe-native-$(TranscribeNativeVersion)-windows-x86_64-cpu-vulkan.tar.gz</TranscribeNativeArchive>
+    <TranscribeNativeUrl>https://github.com/handy-computer/transcribe.cpp/releases/download/v$(TranscribeNativeVersion)/$(TranscribeNativeArchive)</TranscribeNativeUrl>
+    <TranscribeNativeSha256>1a6e671b2cbf12020772583b14aad0ee0b23b8264cd5fec376fee1112eb028ae</TranscribeNativeSha256>
+    <TranscribeNativeCache>$(MSBuildThisFileDirectory)obj\transcribe-native\$(TranscribeNativeVersion)\</TranscribeNativeCache>
+    <TranscribeNativeFolder>$(TranscribeNativeCache)$(TranscribeNativeName)\</TranscribeNativeFolder>
+    <TranscribeNativeTar Condition="'$(TranscribeNativeTar)' == ''">$(SystemRoot)\System32\tar.exe</TranscribeNativeTar>
+    <TranscribeNativeSkip Condition="'$(TranscribeNativeSkip)' == '' and !$([MSBuild]::IsOSPlatform('Windows'))">true</TranscribeNativeSkip>
+    <TranscribeNativeSkip Condition="'$(TranscribeNativeSkip)' == '' and '$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != 'win-x64'">true</TranscribeNativeSkip>
+  </PropertyGroup>
+
+  <Target Name="PleyFetchTranscribeNative" BeforeTargets="AssignTargetPaths" Condition="'$(TranscribeNativeSkip)' != 'true'">
+    <PropertyGroup>
+      <_TranscribeNativeMarker>$(TranscribeNativeCache)$(TranscribeNativeSha256).ok</_TranscribeNativeMarker>
+      <_TranscribeNativeArchivePath>$(TranscribeNativeCache)$(TranscribeNativeArchive)</_TranscribeNativeArchivePath>
+    </PropertyGroup>
+
+    <!-- Fetch and check once; the marker names the checked digest. -->
+    <RemoveDir Directories="$(TranscribeNativeFolder)" Condition="!Exists('$(_TranscribeNativeMarker)')" />
+    <DownloadFile SourceUrl="$(TranscribeNativeUrl)" DestinationFolder="$(TranscribeNativeCache)" DestinationFileName="$(TranscribeNativeArchive)"
+                  Retries="3" RetryDelayMilliseconds="5000" Condition="!Exists('$(_TranscribeNativeMarker)')" />
+    <GetFileHash Files="$(_TranscribeNativeArchivePath)" Algorithm="SHA256" Condition="!Exists('$(_TranscribeNativeMarker)')">
+      <Output TaskParameter="Hash" PropertyName="_TranscribeNativeHash" />
+    </GetFileHash>
+    <Delete Files="$(_TranscribeNativeArchivePath)"
+            Condition="!Exists('$(_TranscribeNativeMarker)') and '$(_TranscribeNativeHash.ToLowerInvariant())' != '$(TranscribeNativeSha256)'" />
+    <Error Text="transcribe.cpp: $(TranscribeNativeArchive) does not match its pinned SHA-256 ($(TranscribeNativeSha256)); it was deleted."
+           Condition="!Exists('$(_TranscribeNativeMarker)') and '$(_TranscribeNativeHash.ToLowerInvariant())' != '$(TranscribeNativeSha256)'" />
+    <Exec Command="&quot;$(TranscribeNativeTar)&quot; -xzf &quot;$(_TranscribeNativeArchivePath)&quot; -C &quot;$(TranscribeNativeCache.TrimEnd('\'))&quot;"
+          Condition="!Exists('$(_TranscribeNativeMarker)')" />
+
+    <!-- The bundle must be the release the helper was written for (TranscribeCppEngineFacts). -->
+    <ReadLinesFromFile File="$(TranscribeNativeFolder)contract.json">
+      <Output TaskParameter="Lines" ItemName="_TranscribeNativeContract" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_TranscribeNativeContractText>@(_TranscribeNativeContract, ' ')</_TranscribeNativeContractText>
+    </PropertyGroup>
+    <Error Text="transcribe.cpp: the bundle is not $(TranscribeNativeVersion) (ABI $(TranscribeNativeHeaderHash))."
+           Condition="!$(_TranscribeNativeContractText.Contains('&quot;$(TranscribeNativeVersion)&quot;')) or !$(_TranscribeNativeContractText.Contains('&quot;$(TranscribeNativeHeaderHash)&quot;')) or !Exists('$(TranscribeNativeFolder)transcribe.dll')" />
+    <Touch Files="$(_TranscribeNativeMarker)" AlwaysCreate="true" Condition="!Exists('$(_TranscribeNativeMarker)')" />
+    <Delete Files="$(_TranscribeNativeArchivePath)" ContinueOnError="true" />
+
+    <ItemGroup>
+      <_TranscribeNativeFiles Include="$(TranscribeNativeFolder)*.dll;$(TranscribeNativeFolder)contract.json" />
+      <_TranscribeNativeLicenses Include="$(TranscribeNativeFolder)licenses\**\*" />
+      <Content Include="@(_TranscribeNativeFiles)"
+               Link="transcribe\%(_TranscribeNativeFiles.Filename)%(_TranscribeNativeFiles.Extension)"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <Content Include="@(_TranscribeNativeLicenses)"
+               Link="transcribe\licenses\%(_TranscribeNativeLicenses.RecursiveDir)%(_TranscribeNativeLicenses.Filename)%(_TranscribeNativeLicenses.Extension)"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

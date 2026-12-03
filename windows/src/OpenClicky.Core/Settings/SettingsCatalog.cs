@@ -795,4 +795,8 @@ public static class AppVersion
     /// <summary>The credit line under the version in About.</summary>
     public const string Credits = "Gratuit, sans compte ni abonnement. Logiciel libre sous licence MIT, issu d’OpenClicky "
         + "(© 2026 Prasanth Sasikumar et les contributeurs d’OpenClicky).";
+
+    /// <summary>The speech engines and models bundled or offered, with their licences (shown in About, under the credit line).</summary>
+    public const string ThirdPartyCredits = "Moteurs vocaux : sherpa-onnx (Apache 2.0, k2-fsa) et transcribe.cpp (MIT, Handy). "
+        + "Modèles Voxtral : Apache 2.0, Mistral AI. Les licences de chaque modèle sont indiquées sur sa fiche.";
 }
