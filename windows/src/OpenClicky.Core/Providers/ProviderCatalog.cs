@@ -26,7 +26,7 @@ public enum ProviderAvailability
     Available,
     /// <summary>Offered, never picked automatically, with a warning.</summary>
     Experimental,
-    /// <summary>No longer offered: it never answers, and an old setting that asked for it is ignored with a notice.</summary>
+    /// <summary>Hidden in distributed builds: it never answers, and an old setting that asked for it is ignored with a notice. The code stays.</summary>
     Retired,
 }
 
@@ -59,15 +59,18 @@ public sealed record ProviderDescriptor(
 public static class ProviderCatalog
 {
     /// <summary>
-    /// Why the Claude Code plan is retired (3 December 2026). Anthropic's Claude Code legal and compliance page:
+    /// Why the Claude Code plan is hidden (3 December 2026), kept in the code until Anthropic confirms otherwise.
+    /// Anthropic's Claude Code legal and compliance page, « Can customers offer Claude Code in their products? »:
+    /// running Claude Code in a product requires its Commercial Terms unless mutually agreed, the binary must run
+    /// unmodified, and each end user authenticates with their own credentials. « Authentication and credential use »:
     /// "Anthropic does not permit third-party developers to offer Claude.ai login into their own applications, or to
-    /// route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users." and "Developers
-    /// building products or services that interact with Claude's capabilities, including those using the Agent SDK,
-    /// should use API key authentication". PleyCompanion is shared with other people, so it uses Claude through the
-    /// Anthropic API only.
+    /// route requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users" and developers
+    /// "should use API key authentication". PleyCompanion replaces Claude Code's system prompt, removes its tools and
+    /// uses it as the model behind its own assistant: compliance is not clearly established, so the source is never
+    /// offered nor routed in distributed builds (no experimental switch), and Claude is reached through the API.
     /// </summary>
     public const string ClaudeCodeRetiredNote =
-        "Retiré : les conditions d’Anthropic n’autorisent pas une application tierce à faire passer ses requêtes par un abonnement Claude (Pro, Max). Utilisez une clé API Anthropic.";
+        "Masqué en attendant une confirmation d’Anthropic : ses conditions n’autorisent pas clairement une application tierce à faire répondre son assistant par un abonnement Claude (Pro, Max). Utilisez une clé API Anthropic.";
 
     public const string AnthropicKeyUrl = "https://console.anthropic.com/settings/keys";
     public const string CodexInstallUrl = "https://developers.openai.com/codex/cli";

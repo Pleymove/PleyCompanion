@@ -49,7 +49,7 @@ public sealed class ProviderCatalogTests
     {
         var descriptor = ProviderCatalog.Descriptor(AnswerSource.ClaudeCodePlan);
         Assert.Equal(ProviderAvailability.Retired, descriptor.Availability);
-        Assert.Contains("conditions d’Anthropic", descriptor.AvailabilityNote, StringComparison.Ordinal);
+        Assert.Contains("confirmation d’Anthropic", descriptor.AvailabilityNote, StringComparison.Ordinal);
         Assert.False(new ProviderCredentials(null, null, null, claudeCodePlanOn: true).CanAnswer(AnswerSource.ClaudeCodePlan));
         Assert.Empty(new ProviderCredentials(null, null, null, claudeCodePlanOn: true).AnswerSourcesInOrder);
         // An old shell.json with the switch on still loads, and still says it.
