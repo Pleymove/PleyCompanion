@@ -11,7 +11,7 @@ public sealed class AppIconColorTests
     [Fact]
     public void FiveColoursInTheMacsOrder()
     {
-        Assert.Equal(["Signal", "Ultraviolet", "Sunset", "Paper", "Aqua"], AppIconColors.AllCases.Select(color => color.Title()));
+        Assert.Equal(["Signal", "Ultraviolet", "Crépuscule", "Papier", "Aqua"], AppIconColors.AllCases.Select(color => color.Title()));
     }
 
     [Fact]

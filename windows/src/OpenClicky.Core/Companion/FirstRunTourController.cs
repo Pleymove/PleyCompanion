@@ -515,7 +515,7 @@ public sealed class FirstRunTourController
                 }
                 else
                 {
-                    // "add my key": Settings → Clés API has the key fields; the tour carries on.
+                    // "add my key": Settings → Fournisseurs IA has the key fields; the tour carries on.
                     companion.ShowSettings(DictationSettingsPage.Account);
                     Advance();
                 }

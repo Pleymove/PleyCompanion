@@ -65,7 +65,7 @@ public sealed class ModelDownloadRow : IModelDownload
 
 public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload parakeet, IAudioPlayer previewPlayer) : ISettingsServices
 {
-    public const string PreviewSentence = "hi, i'm clicky. this is how i sound.";
+    public const string PreviewSentence = "Bonjour, je suis votre compagnon. Voici comment je sonne.";
 
     public IModelDownload Kokoro { get; } = kokoro;
 
@@ -116,7 +116,7 @@ public sealed class LiveSettingsServices(IModelDownload kokoro, IModelDownload p
             var standIn = speaking == SpeechVoiceChoice.Account ? "la voix gratuite" : "la voix de ce PC";
             sentence = VoiceModelCatalog.FindVoice(picked) is not null
                 ? $"{speaking.Title()} · {picked.Title()} indisponible pour la langue ou le modèle sélectionné."
-                : $"{standIn} : {picked.Title()} demande sa clé dans Clés API.";
+                : $"{standIn} : {picked.Title()} demande sa clé dans Fournisseurs IA.";
         }
         else
         {
