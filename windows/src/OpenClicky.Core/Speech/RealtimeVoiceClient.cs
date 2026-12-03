@@ -110,10 +110,10 @@ public sealed class RealtimeVoiceException : Exception
 
     private static string Describe(RealtimeVoiceErrorKind kind, string detail) => kind switch
     {
-        RealtimeVoiceErrorKind.NotConfigured => "OpenClicky backend token is not configured.",
-        RealtimeVoiceErrorKind.NotConnected => "Realtime session is not connected.",
-        RealtimeVoiceErrorKind.Backend => $"Realtime session could not be created: {detail}",
-        RealtimeVoiceErrorKind.Audio => $"Audio setup failed: {detail}",
+        RealtimeVoiceErrorKind.NotConfigured => "La voix rapide n’est pas configurée : ajoutez votre clé OpenAI ou Gemini.",
+        RealtimeVoiceErrorKind.NotConnected => "La voix rapide n’est pas connectée.",
+        RealtimeVoiceErrorKind.Backend => $"La voix rapide n’a pas pu démarrer : {detail}",
+        RealtimeVoiceErrorKind.Audio => $"Le son n’a pas pu être préparé : {detail}",
         _ => detail,
     };
 }
@@ -190,16 +190,16 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
     /// <summary>What a refused socket handshake means, in words a person can act on.</summary>
     public static string HandshakeFailureDescription(int? statusCode, string underlyingError, string provider = "OpenAI") => statusCode switch
     {
-        401 => $"{provider} refused the realtime session (401): the session key was rejected. Check your sign-in, or your own {provider} key in Settings → Account.",
-        403 => $"{provider} refused the realtime session (403): this key has no access to the realtime model.",
-        429 => $"{provider} refused the realtime session (429): this key is over its rate limit or out of credit.",
-        { } status when status >= 400 => $"{provider} refused the realtime session ({status}).",
+        401 => $"{provider} a refusé la voix rapide (401) : la clé a été rejetée. Vérifiez votre clé {provider} dans Paramètres › Fournisseurs IA.",
+        403 => $"{provider} a refusé la voix rapide (403) : cette clé n’a pas accès au modèle en temps réel.",
+        429 => $"{provider} a refusé la voix rapide (429) : cette clé a dépassé sa limite ou n’a plus de crédit.",
+        { } status when status >= 400 => $"{provider} a refusé la voix rapide ({status}).",
         _ => underlyingError,
     };
 
     /// <summary>The server's close frame in words, with the reason it gave (Gemini explains a refused setup there).</summary>
     public static string CloseDescription(string provider, int? status, string? reason) =>
-        $"{provider} closed the connection ({status}){(string.IsNullOrWhiteSpace(reason) ? "" : $": {reason.Trim()}")}";
+        $"{provider} a fermé la connexion ({status}){(string.IsNullOrWhiteSpace(reason) ? "" : $": {reason.Trim()}")}";
 
     /// <summary>The backend's own error text where it gave one, with the status, so a rejected key reads as a rejected key rather than as JSON.</summary>
     public static string BackendRefusalDescription(int statusCode, byte[] body)
@@ -214,12 +214,12 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         {
         }
         stated ??= Encoding.UTF8.GetString(body).Trim();
-        var detail = string.IsNullOrEmpty(stated) ? "no client secret" : stated;
+        var detail = string.IsNullOrEmpty(stated) ? "aucune clé de session" : stated;
         return statusCode switch
         {
-            401 or 403 => $"the backend refused ({statusCode}): {detail}. Check your sign-in, or your own OpenAI key in %USERPROFILE%\\.openclicky\\shell.json.",
+            401 or 403 => $"Le serveur a refusé ({statusCode}) : {detail}. Vérifiez votre clé OpenAI dans Paramètres › Fournisseurs IA.",
             0 => detail,
-            _ => $"the backend answered {statusCode}: {detail}",
+            _ => $"Le serveur a répondu {statusCode} : {detail}",
         };
     }
 
@@ -767,7 +767,7 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         _ = Task.Delay(TimeSpan.FromSeconds(10)).ContinueWith(_ => mainThread.Post(() =>
         {
             if (handshakeSource != source) return;
-            FailPendingHandshake(new RealtimeVoiceException(RealtimeVoiceErrorKind.Backend, $"{ProviderName} did not answer the realtime connection within 10 seconds."));
+            FailPendingHandshake(new RealtimeVoiceException(RealtimeVoiceErrorKind.Backend, $"{ProviderName} n’a pas répondu à la voix rapide en 10 secondes."));
         }), TaskScheduler.Default);
         await source.Task;
     }
@@ -1332,7 +1332,7 @@ public sealed partial class RealtimeVoiceClient : ObservableObject, IDisposable
         var consent = microphonePermission?.ReadConsent() ?? MicrophoneConsent.Unknown;
         if (!isAudioWired) Log(MicrophoneAuthorizationDescription(consent));
         if (consent is MicrophoneConsent.DeniedForDevice or MicrophoneConsent.DeniedForAllApps or MicrophoneConsent.DeniedForDesktopApps)
-            throw new RealtimeVoiceException(RealtimeVoiceErrorKind.Audio, "microphone access is denied for OpenClicky (Settings → Privacy & security → Microphone)");
+            throw new RealtimeVoiceException(RealtimeVoiceErrorKind.Audio, "L’accès au microphone est refusé (Paramètres Windows › Confidentialité et sécurité › Microphone).");
         if (!isAudioWired)
         {
             isAudioWired = true;

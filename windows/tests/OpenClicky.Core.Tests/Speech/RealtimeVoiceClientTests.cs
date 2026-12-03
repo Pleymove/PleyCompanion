@@ -90,8 +90,8 @@ public class RealtimeConnectionRuleTests
     {
         var rejected = RealtimeVoiceClient.HandshakeFailureDescription(401, "bad server response");
         Assert.Contains("401", rejected);
-        Assert.Contains("rejected", rejected);
-        Assert.Contains("rate limit", RealtimeVoiceClient.HandshakeFailureDescription(429, "x"));
+        Assert.Contains("rejetée", rejected);
+        Assert.Contains("limite", RealtimeVoiceClient.HandshakeFailureDescription(429, "x"));
         Assert.Equal("offline", RealtimeVoiceClient.HandshakeFailureDescription(null, "offline"));
         Assert.Equal("closed", RealtimeVoiceClient.HandshakeFailureDescription(101, "closed"));
     }
@@ -104,7 +104,7 @@ public class RealtimeConnectionRuleTests
         Assert.Contains("401", description);
         Assert.DoesNotContain("{", description);
         Assert.Contains("quota exceeded", RealtimeVoiceClient.BackendRefusalDescription(500, """{"error":{"message":"quota exceeded"}}"""u8.ToArray()));
-        Assert.Equal("no client secret", RealtimeVoiceClient.BackendRefusalDescription(0, []));
+        Assert.Equal("aucune clé de session", RealtimeVoiceClient.BackendRefusalDescription(0, []));
     }
 
     [Fact]

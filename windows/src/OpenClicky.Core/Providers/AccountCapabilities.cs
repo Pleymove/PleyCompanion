@@ -23,7 +23,9 @@ public sealed record AccountCapabilities(AccountKind Kind, bool OwnRealtimeKey =
     {
         settings ??= OpenClickyConfiguration.Settings;
         preferences ??= Preferences.Shared;
-        var signedIn = settings.Token.Trim().Length > 0;
+        // An old OpenClicky token left in shell.json counts for nothing while hosted accounts are off (PleyCompanion):
+        // it must not make fast voice or hands-free look available (Mission 5).
+        var signedIn = OpenClickyConfiguration.HostedAccountsEnabled && settings.Token.Trim().Length > 0;
         return new AccountCapabilities(
             KindFor(OpenClickyConfiguration.UsesOwnKeysFor(settings), signedIn, preferences.GetString(AccountProfileStore.PlanKey)),
             RealtimeVoiceProviders.HasOwnKey(ProviderCredentials.FromSettings(settings)));
@@ -47,7 +49,7 @@ public sealed record AccountCapabilities(AccountKind Kind, bool OwnRealtimeKey =
     public bool HearsOnDevice => Kind != AccountKind.OwnKeys;
     public string PolishPath => Kind == AccountKind.OwnKeys ? "/v1/chat/completions" : "/v1/polish";
     /// <summary>The Agents tab's line under a disabled composer; signed out has nothing to explain.</summary>
-    public string? AgentUnavailableHint => Kind == AccountKind.Account ? "agent tasks need your own key for now." : null;
+    public string? AgentUnavailableHint => Kind == AccountKind.Account ? "Les tâches d’agent demandent votre propre clé." : null;
     /// <summary>At most two screenshots go with an account's question (the backend refuses more).</summary>
     public int? MaxAskScreens => Kind == AccountKind.Account ? 2 : null;
 }

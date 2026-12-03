@@ -102,7 +102,7 @@ public static class DictationEngineChoices
         DictationEngineChoice.Parakeet => "Parakeet, sur ce PC",
         DictationEngineChoice.Sarvam => "Sarvam",
         DictationEngineChoice.OpenClicky => "OpenAI, avec votre clé",
-        _ => "AssemblyAI (ancien service OpenClicky)",
+        _ => "AssemblyAI (ancien service, indisponible)",
     };
 
     /// <summary>The title of the "how to dictate" row on the Your words page.</summary>
@@ -130,7 +130,7 @@ public static class DictationEngineChoices
         DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Votre voix reste sur ce PC.",
         DictationEngineChoice.Sarvam => "L’audio est envoyé à Sarvam avec votre clé.",
         DictationEngineChoice.OpenClicky => "L’audio est envoyé à OpenAI avec votre clé.",
-        _ => "L’audio est envoyé à AssemblyAI par l’ancien serveur OpenClicky.",
+        _ => "L’audio était envoyé à AssemblyAI par un ancien service, qui n’existe plus.",
     };
 
     /// <summary>What the engine does and what it needs, under its name in Settings.</summary>
@@ -143,7 +143,7 @@ public static class DictationEngineChoices
             : $"Le modèle ouvert de NVIDIA, hors ligne. Anglais et 24 langues européennes. Téléchargement de {ParakeetFacts.DownloadSizeText}.",
         DictationEngineChoice.Sarvam => "Saaras comprend onze langues indiennes. Facturé par Sarvam sur votre clé.",
         DictationEngineChoice.OpenClicky => "Whisper chez OpenAI, facturé par OpenAI sur votre propre clé.",
-        _ => "Les mots apparaissent pendant que vous parlez. Nécessite l’ancien serveur OpenClicky, que PleyCompanion n’utilise pas.",
+        _ => "Ce moteur passait par un ancien service, qui n’existe plus. Choisissez Parakeet ou un autre moteur.",
     };
 
     /// <summary>The short note on the right of the engine in Settings while it can't be used yet.</summary>
@@ -329,14 +329,16 @@ public sealed record DictationLanguage(string Code, string Name, string NativeNa
         return [.. offered, current];
     }
 
-    /// <summary>What "Pin one" starts on when nothing was pinned before.</summary>
-    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("en-US");
+    /// <summary>What "Pin one" starts on when nothing was pinned before: French outside India (0.14, French only).</summary>
+    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("fr-FR");
 
     private static List<DictationLanguage> IndianChoices =>
         Choices.Where(choice => choice != Auto && choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
 
+    /// <summary>French first (0.14, French only), then the others in their order.</summary>
     private static List<DictationLanguage> WorldChoices =>
-        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
+        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal))
+            .OrderBy(choice => choice.Code == "fr-FR" ? 0 : 1).ToList();
 }
 
 /// <summary>Every dictation preference, as one observable object backed by Preferences.</summary>

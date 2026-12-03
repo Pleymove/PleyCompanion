@@ -30,7 +30,7 @@ public sealed class OpenClickyShellSettings
 
     [JsonPropertyName("parakeetModel")] public string? ParakeetModel { get; set; }
 
-    /// <summary>The language OpenClicky speaks and transcribes ("en", "hi"). Unset is English.</summary>
+    /// <summary>The assistant's language. Since 0.14 always "fr" (ReplyLanguage.Fixed, written once by MigrateToFixedLanguage); kept so older versions read it.</summary>
     [JsonPropertyName("language")] public string? Language { get; set; }
 
     /// <summary>Opt in to launching at login.</summary>

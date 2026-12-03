@@ -12,9 +12,8 @@ namespace OpenClicky.Core.Tests.Speech;
 public class UrduTests
 {
     [Fact]
-    public void UrduIsOfferedEverywhereAndNamedInItsOwnScript()
+    public void UrduIsNamedForThePrompts()
     {
-        Assert.Contains(ReplyLanguage.Choices, choice => choice.Code == "ur" && choice.Name == "اردو");
         Assert.Equal("Urdu", ReplyLanguage.EnglishName("ur"));
         Assert.Contains("Urdu", ReplyLanguage.Instruction("ur"));
     }

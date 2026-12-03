@@ -21,8 +21,8 @@ namespace OpenClicky.Core.Speech;
 public sealed partial class BuddyDictationManager : ObservableObject, IDictationCapturing, IDisposable
 {
     public static readonly TimeSpan DefaultFinalTranscriptFallbackDelay = TimeSpan.FromSeconds(2.4);
-    public const string MicrophonePermissionRequiredSentence = "microphone permission is required for push to talk.";
-    public const string SpeechRecognitionPermissionRequiredSentence = "speech recognition permission is required for push to talk.";
+    public const string MicrophonePermissionRequiredSentence = "Autorisez le microphone pour dicter (Paramètres Windows › Confidentialité et sécurité › Microphone).";
+    public const string SpeechRecognitionPermissionRequiredSentence = "Autorisez la reconnaissance vocale de Windows pour dicter.";
 
     [ObservableProperty] private bool isRecordingFromKeyboardShortcut;
     [ObservableProperty] private bool isKeyboardShortcutSessionActiveOrFinalizing;
@@ -366,7 +366,7 @@ public sealed partial class BuddyDictationManager : ObservableObject, IDictation
         else
         {
             AppLog.Write($"dictation: recognition error ({transcriptionProvider.DisplayName}): {error.GetType().Name}: {error.Message}");
-            LastErrorMessage = UserFacingErrorMessage(error, "couldn't transcribe that. try again.");
+            LastErrorMessage = UserFacingErrorMessage(error, "Transcription impossible. Réessayez.");
             CancelCurrentDictation(preserveDraftText: false);
         }
     }

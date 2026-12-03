@@ -197,6 +197,6 @@ public class SpeechVoicesTests
     {
         var error = await Assert.ThrowsAsync<CloudVoiceException>(() =>
             CloudVoiceSpeaker.AudioAsync("hi", SpeechVoiceChoice.ElevenLabs, Settings(), "en"));
-        Assert.Equal("ElevenLabs needs a key under Settings → Clés API.", error.Message);
+        Assert.Equal("ElevenLabs demande une clé dans Paramètres › Fournisseurs IA.", error.Message);
     }
 }

@@ -387,7 +387,7 @@ public sealed class ExtensionHost
         if (suspended)
         {
             log($"extensions: {id} suspended after {MaxFailures} failures in a row");
-            Failed?.Invoke($"L’extension « {name} » a été suspendue après plusieurs erreurs. Réactive-la dans la gestion des extensions.");
+            Failed?.Invoke($"L’extension « {name} » a été suspendue après plusieurs erreurs. Réactivez-la dans la gestion des extensions.");
             Changed?.Invoke();
         }
     }
