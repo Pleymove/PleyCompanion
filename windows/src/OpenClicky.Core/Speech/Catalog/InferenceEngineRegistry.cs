@@ -25,6 +25,15 @@ public sealed record InferenceEngine(string Id, VoiceModelKind Kind, string Vers
     /// <summary>Whether the engine can load on this PC now (native library present, CPU features).</summary>
     public Func<bool> IsAvailable { get; init; } = () => true;
 
+    /// <summary>
+    /// Turns a validated recognition entry into the model the runtime runs (its files, package and engine), for an entry
+    /// the code does not already know (VoiceModelCatalog). Null: this engine cannot run new entries yet.
+    /// </summary>
+    public Func<VoiceCatalogModel, LocalSttModel?>? BindStt { get; init; }
+
+    /// <summary>The same for a synthesis entry (Mission 3 sets it for the engines that can run new voices).</summary>
+    public Func<VoiceCatalogModel, LocalTtsModel?>? BindTts { get; init; }
+
     /// <summary>The GPU back-ends this build can use ("cuda", "vulkan"); empty: CPU only.</summary>
     public IReadOnlyList<string> GpuBackends { get; init; } = [];
 }

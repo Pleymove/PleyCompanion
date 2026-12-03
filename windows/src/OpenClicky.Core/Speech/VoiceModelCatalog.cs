@@ -266,8 +266,13 @@ public static class VoiceModelCatalog
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
         [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];
 
+    /// <summary>The recognition model shell.json's parakeetModel names: built-in, or one the downloaded catalog added
+    /// (Catalog/CatalogModels); Parakeet V3 when none fits.</summary>
     public static LocalSttModel SelectedParakeet(string? id) =>
-        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? ParakeetV3;
+        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? Catalog.CatalogModels.FindStt(id) ?? ParakeetV3;
+
+    /// <summary>Whether the code itself knows this recognition model (the helper needs no engine or files for it).</summary>
+    public static bool IsBuiltIn(LocalSttModel model) => Recognition.Any(known => known.Info.Id == model.Info.Id);
 
     public static LocalTtsModel? FindVoice(SpeechVoiceChoice choice) =>
         Synthesis.FirstOrDefault(model => model.Choice == choice);

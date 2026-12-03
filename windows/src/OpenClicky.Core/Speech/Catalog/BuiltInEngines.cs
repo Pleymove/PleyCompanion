@@ -19,6 +19,7 @@ public static class BuiltInEngines
     {
         Label = "sherpa-onnx",
         RequiredFiles = _ => ParakeetFacts.ModelFileNames,
+        BindStt = model => CatalogBindings.Stt(model, LocalSttEngine.NemoTransducer),
         IsAvailable = () => KokoroVoice.EngineIsAvailable(),
     };
 
@@ -28,6 +29,7 @@ public static class BuiltInEngines
         Label = "sherpa-onnx",
         Validate = model => SafeName(Option(model, "filePrefix")) ? null : "Préfixe de fichiers Whisper absent ou invalide.",
         RequiredFiles = model => LocalSttFiles.For(LocalSttEngine.Whisper, Option(model, "filePrefix") ?? ""),
+        BindStt = model => CatalogBindings.Stt(model, LocalSttEngine.Whisper),
         IsAvailable = () => KokoroVoice.EngineIsAvailable(),
     };
 
@@ -37,6 +39,7 @@ public static class BuiltInEngines
         Label = "sherpa-onnx",
         Validate = model => model.Languages is { Count: > 0 } ? null : "Canary doit connaître ses langues.",
         RequiredFiles = _ => LocalSttFiles.For(LocalSttEngine.Canary),
+        BindStt = model => CatalogBindings.Stt(model, LocalSttEngine.Canary),
         IsAvailable = () => KokoroVoice.EngineIsAvailable(),
     };
 
@@ -45,6 +48,7 @@ public static class BuiltInEngines
     {
         Label = "sherpa-onnx",
         RequiredFiles = _ => LocalSttFiles.For(LocalSttEngine.Moonshine),
+        BindStt = model => CatalogBindings.Stt(model, LocalSttEngine.Moonshine),
         IsAvailable = () => KokoroVoice.EngineIsAvailable(),
     };
 

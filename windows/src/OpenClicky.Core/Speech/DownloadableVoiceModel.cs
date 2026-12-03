@@ -102,6 +102,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 fraction => SetState(fraction >= 1 ? ModelInstallState.Unpacking : ModelInstallState.Downloading(fraction)),
                 processes, cancellation.Token,
                 staging => Package.HasRequiredFiles(Path.Combine(staging, Package.ArchiveFolder))).ConfigureAwait(false);
+            Catalog.CatalogModels.OnInstalled(Info.Id);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -122,6 +123,16 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 cancellation.Dispose();
                 SetState(outcome);
             }
+        }
+    }
+
+    /// <summary>Reads again whether the model's files are on disk (after the models folder moved). Skipped while busy.</summary>
+    public void RefreshInstalledState()
+    {
+        lock (installationLock)
+        {
+            if (removing || downloadCancellation is not null) return;
+            SetState(Package.IsInstalled ? ModelInstallState.Installed : ModelInstallState.NotInstalled);
         }
     }
 
@@ -149,6 +160,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         {
             await UnloadEnginesAsync().ConfigureAwait(false);
             if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
+            Catalog.CatalogModels.ForgetInstalled(Info.Id);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

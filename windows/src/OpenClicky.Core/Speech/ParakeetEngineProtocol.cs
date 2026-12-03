@@ -9,11 +9,15 @@ namespace OpenClicky.Core.Speech;
 /// <param name="Pcm16Base64">16 kHz mono 16-bit little-endian PCM, base64. Empty: only load the model.</param>
 /// <param name="ModelId">The catalog id of the recognition model (VoiceModelCatalog.Recognition); absent: Parakeet's transducer.</param>
 /// <param name="Language">The language for Whisper or Canary (ISO 639-1); absent: Whisper detects it.</param>
+/// <param name="Engine">For a model from the downloaded catalog the helper does not know: its LocalSttEngine name.</param>
+/// <param name="Files">For such a model: its file names in the folder, in LocalSttFiles order.</param>
 public sealed record ParakeetEngineRequest(
     [property: JsonPropertyName("pcm16Base64")] string Pcm16Base64,
     [property: JsonPropertyName("modelFolder")] string ModelFolder,
     [property: JsonPropertyName("modelId")] string? ModelId = null,
-    [property: JsonPropertyName("language")] string? Language = null);
+    [property: JsonPropertyName("language")] string? Language = null,
+    [property: JsonPropertyName("engine")] string? Engine = null,
+    [property: JsonPropertyName("files")] IReadOnlyList<string>? Files = null);
 
 public sealed record ParakeetEngineReply([property: JsonPropertyName("text")] string Text);
 

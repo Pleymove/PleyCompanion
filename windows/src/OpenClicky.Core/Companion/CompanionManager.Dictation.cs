@@ -79,7 +79,7 @@ public sealed partial class CompanionManager
         ApplyPreferredMicrophone(DictationSettings.PreferredMicrophoneUID);
         Island.DictationEngineName = controller.EngineDisplayName;
         RefreshEngineWarning();
-        foreach (var model in VoiceModelCatalog.Recognition)
+        foreach (var model in Speech.Catalog.CatalogModels.AllStt())
             if (VoiceModelRuntime.Shared?.FindRecognizer(model) is { } parakeet) parakeet.PropertyChanged += OnParakeetStateChanged;
     }
 
@@ -120,7 +120,7 @@ public sealed partial class CompanionManager
     private void StopDictation()
     {
         DictationSettings.PropertyChanged -= OnDictationSettingsChanged;
-        foreach (var model in VoiceModelCatalog.Recognition)
+        foreach (var model in Speech.Catalog.CatalogModels.AllStt())
             if (VoiceModelRuntime.Shared?.FindRecognizer(model) is { } parakeet) parakeet.PropertyChanged -= OnParakeetStateChanged;
         if (dictationTakeController is { } controller)
         {
