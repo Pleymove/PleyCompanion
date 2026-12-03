@@ -193,22 +193,31 @@ public sealed class ProviderCheckStore(string filePath)
 
     public string FilePath { get; } = filePath;
 
+    // Read once, then kept in memory: the page asks on every redraw, and only this store writes the file.
+    private Dictionary<string, ProviderCheck>? cache;
+
     public IReadOnlyDictionary<string, ProviderCheck> All()
     {
         lock (gate)
         {
-            try
-            {
-                if (!File.Exists(FilePath)) return new Dictionary<string, ProviderCheck>();
-                var checks = JsonSerializer.Deserialize<List<ProviderCheck>>(File.ReadAllText(FilePath), JsonOptions) ?? [];
-                return checks.Where(check => check.SourceId.Length > 0).GroupBy(check => check.SourceId)
-                    .ToDictionary(group => group.Key, group => group.MaxBy(check => check.CheckedAt)!);
-            }
-            catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
-            {
-                AppLog.Write($"providers: provider-checks.json unreadable ({error.GetType().Name}); starting afresh");
-                return new Dictionary<string, ProviderCheck>();
-            }
+            cache ??= Load();
+            return new Dictionary<string, ProviderCheck>(cache);
+        }
+    }
+
+    private Dictionary<string, ProviderCheck> Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return [];
+            var checks = JsonSerializer.Deserialize<List<ProviderCheck>>(File.ReadAllText(FilePath), JsonOptions) ?? [];
+            return checks.Where(check => check.SourceId.Length > 0).GroupBy(check => check.SourceId)
+                .ToDictionary(group => group.Key, group => group.MaxBy(check => check.CheckedAt)!);
+        }
+        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
+        {
+            AppLog.Write($"providers: provider-checks.json unreadable ({error.GetType().Name}); starting afresh");
+            return [];
         }
     }
 
@@ -220,18 +229,9 @@ public sealed class ProviderCheckStore(string filePath)
     {
         lock (gate)
         {
-            var checks = All().Values.Where(other => other.SourceId != check.SourceId).Append(check).OrderBy(other => other.SourceId).ToList();
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-                var temporary = FilePath + ".tmp";
-                File.WriteAllText(temporary, JsonSerializer.Serialize(checks, JsonOptions));
-                File.Move(temporary, FilePath, overwrite: true);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                AppLog.Write($"providers: could not save provider-checks.json ({error.GetType().Name})");
-            }
+            cache ??= Load();
+            cache[check.SourceId] = check;
+            Write();
         }
     }
 
@@ -239,16 +239,29 @@ public sealed class ProviderCheckStore(string filePath)
     {
         lock (gate)
         {
-            var checks = All().Values.Where(other => other.SourceId != source.Id()).ToList();
-            try
+            cache ??= Load();
+            if (!cache.Remove(source.Id())) return;
+            Write();
+        }
+    }
+
+    private void Write()
+    {
+        try
+        {
+            if (cache!.Count == 0)
             {
-                if (checks.Count == 0) { if (File.Exists(FilePath)) File.Delete(FilePath); return; }
-                File.WriteAllText(FilePath, JsonSerializer.Serialize(checks, JsonOptions));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                return;
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                AppLog.Write($"providers: could not update provider-checks.json ({error.GetType().Name})");
-            }
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            var temporary = FilePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(cache.Values.OrderBy(check => check.SourceId).ToList(), JsonOptions));
+            File.Move(temporary, FilePath, overwrite: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Write($"providers: could not save provider-checks.json ({error.GetType().Name})");
         }
     }
 }
