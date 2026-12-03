@@ -230,15 +230,45 @@ public sealed class SettingsCatalog
                 prefix == "stt" ? "STT reconnaissance vocale transcription dictée" : "TTS synthèse vocale voix aperçu"],
         };
 
+        // The dynamic catalog (SettingsVoiceCatalogPage): its header with the recommendations, then the built-in models,
+        // then every model the public sources add, the test, and the models folder.
+        yield return new SettingsItem
+        {
+            Id = "voiceModel.stt.catalog",
+            Title = "Catalogue des modèles",
+            Detail = "Mis à jour automatiquement. Les modèles recommandés pour le français, choisis sur des mesures publiées.",
+            Keywords = ["catalogue", "actualiser", "recommandés", "nouveaux modèles", "Handy", "STT", "reconnaissance vocale"],
+        };
         foreach (var model in VoiceModelCatalog.Recognition) yield return Model("stt", model.Info);
         // The row can explain that a developer build lacks the bundled asset.
         yield return Model("stt", VoiceModelCatalog.Moonshine);
+        yield return new SettingsItem
+        {
+            Id = "voiceModel.stt.browse",
+            Title = "Tous les modèles de reconnaissance",
+            Detail = "Recherche et filtres dans le catalogue complet, avec le statut réel de chaque modèle sur ce PC.",
+            Keywords = ["catalogue", "rechercher", "filtres", "expérimentaux", "Voxtral", "GGUF", "transcribe.cpp", "quantification"],
+        };
         yield return new SettingsItem
         {
             Id = "voiceModel.stt.test",
             Title = "Test de transcription",
             Detail = "Enregistrez cinq secondes et lisez le résultat du moteur de dictée sélectionné.",
             Keywords = ["microphone", "diagnostic", "STT"],
+        };
+        yield return new SettingsItem
+        {
+            Id = "voiceModel.stt.storage",
+            Title = "Dossier des modèles vocaux",
+            Detail = "Emplacement, place occupée, ouverture du dossier et déplacement vers un autre disque.",
+            Keywords = ["dossier", "stockage", "espace disque", "déplacer", "disque", "emplacement", "taille"],
+        };
+        yield return new SettingsItem
+        {
+            Id = "voiceModel.tts.catalog",
+            Title = "Catalogue des voix",
+            Detail = "Mis à jour automatiquement. Les voix recommandées et leurs mesures publiées.",
+            Keywords = ["catalogue", "actualiser", "recommandées", "TTS", "synthèse vocale"],
         };
         foreach (var model in VoiceModelCatalog.Synthesis) yield return Model("tts", model.Info);
     }
