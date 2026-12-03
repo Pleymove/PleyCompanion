@@ -107,5 +107,29 @@ public class HardwareFitTests
     }
 
     [Fact]
+    public void ACatalogFileGetsThePinnedSpecWhenItIsTheSameFile()
+    {
+        var pinned = TranscribeCppModels.VoxtralSmallQ4;
+        var fromCatalog = pinned.File with { Revision = new string('b', 40) };
+        var spec = TranscribeCppModels.SpecFor("voxtral", fromCatalog, streaming: false);
+        Assert.Equal(pinned.WorkingBytes, spec.WorkingBytes);
+        Assert.Equal(fromCatalog, spec.File);
+        Assert.True(spec.IsExperimental);
+        Assert.Equal(TranscribeCppModels.SmallContextTokens, spec.ContextTokens);
+    }
+
+    [Fact]
+    public void AnUnknownCatalogFileGetsAnEstimate()
+    {
+        var file = new GgufFile("handy-computer/Qwen3-ASR-1.7B-gguf", new string('c', 40), "Qwen3-ASR-1.7B-Q8_0.gguf", new string('d', 64), 5_000_000_000, "Q8_0");
+        var spec = TranscribeCppModels.SpecFor("qwen3_asr", file, streaming: false);
+        Assert.Equal(TranscribeCppMode.Offline, spec.Mode);
+        Assert.Equal(file.Bytes * 15 / 100, spec.WorkingBytes);
+        Assert.False(spec.IsExperimental);
+        Assert.Empty(spec.Scores);
+        Assert.Equal(TranscribeCppMode.Streaming, TranscribeCppModels.SpecFor("voxtral_realtime", file, streaming: true).Mode);
+    }
+
+    [Fact]
     public void MemoryReadsInTheUnitsWindowsShows() => Assert.Equal("3,1 Go", HardwareFit.Gigabytes(3_281_439_008));
 }

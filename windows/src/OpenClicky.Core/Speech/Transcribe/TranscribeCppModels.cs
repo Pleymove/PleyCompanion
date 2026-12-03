@@ -90,6 +90,28 @@ public static class TranscribeCppModels
         TranscribeCppMode.Offline, IsExperimental: true, SmallWorkingBytes, [SmallFrench], SmallContextTokens);
 
     public static IReadOnlyList<TranscribeCppSpec> All => [VoxtralMiniQ5, VoxtralMiniQ4, VoxtralSmallQ4];
+
+    /// <summary>
+    /// The spec of a GGUF file from the dynamic catalog: a pinned one above when it is the same file, otherwise an
+    /// estimate from its family and size (decoder cache and buffers, about 15 % of the weights, at least 0.5 GB).
+    /// </summary>
+    /// <param name="family">The GGUF family (general.architecture), e.g. voxtral_realtime.</param>
+    /// <param name="streaming">Whether the catalog says the model streams.</param>
+    public static TranscribeCppSpec SpecFor(string family, GgufFile file, bool streaming)
+    {
+        foreach (var pinned in All)
+            if (string.Equals(pinned.File.Sha256, file.Sha256, StringComparison.OrdinalIgnoreCase) && pinned.File.Bytes == file.Bytes)
+                return pinned with { File = file };
+        var working = family switch
+        {
+            "voxtral_realtime" => RealtimeWorkingBytes,
+            _ => Math.Max(500_000_000, file.Bytes * 15 / 100),
+        };
+        // Voxtral 2507 has a hard-capped context: capping it bounds its cache (TranscribeCppRequest.ContextTokens).
+        var context = family == "voxtral" ? SmallContextTokens : 0;
+        return new TranscribeCppSpec(file, streaming ? TranscribeCppMode.Streaming : TranscribeCppMode.Offline,
+            IsExperimental: file.Bytes > 10_000_000_000, working, [], context);
+    }
 }
 
 /// <summary>The engine bundled with the app (windows/src/OpenClicky.Windows/TranscribeNative.targets).</summary>
