@@ -229,6 +229,7 @@ internal sealed partial class SettingsRowFactory
         text.Children.Add(version);
         // Keeps the MIT licence's credit to OpenClicky in the app (0.12.9).
         text.Children.Add(Ui.Text(AppVersion.Credits, SettingsLook.CaptionSize, SettingsLook.TextSecondary));
+        text.Children.Add(Ui.Text(AppVersion.ThirdPartyCredits, SettingsLook.CaptionSize, SettingsLook.TextSecondary));
         var row = new DockPanel { LastChildFill = true };
         // HStack sets each later child's left margin to its spacing: the gap is given here.
         row.Children.Add(Ui.HStack(14, icon, text));
