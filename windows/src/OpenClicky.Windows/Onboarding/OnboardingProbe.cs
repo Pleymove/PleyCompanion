@@ -44,7 +44,7 @@ internal static class OnboardingProbe
 
                 // Le parcours complet, toutes les étapes.
                 var session = OnboardingSession.Start(store, isReplay: false);
-                session.ChooseModules(Enum.GetValues<OnboardingModule>());
+                session.ChooseModules(Enum.GetValues<OpenClicky.Core.Onboarding.OnboardingModule>());
                 var opening = Stopwatch.StartNew();
                 var window = Open(session, services, note: null);
                 await Settle();
