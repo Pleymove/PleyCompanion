@@ -7,6 +7,10 @@ name: Windows x64 - Voxtral temps réel (transcribe.cpp)
 #   --pley-smoke-voxtral : téléchargement interrompu puis repris, streaming réel d'une prise en français,
 #   réutilisation du modèle, annulation, lecture d'une prise entière. Le runner n'a pas de GPU : tout tourne
 #   sur le processeur, ce qui mesure le cas le plus lent, pas celui d'un PC équipé d'une carte graphique.
+# Déclenchement : à la main, ou sur une PR qui modifie les fichiers ci-dessous uniquement.
+# Coût mesuré : 20 à 30 minutes de runner windows-2025 standard (dépôt public), dont 10 s à 15 min pour
+# télécharger le modèle Q4_K_M (2,8 Go). Pas de cache volontairement : la sonde vérifie le téléchargement
+# interrompu puis repris, et 2,8 Go occuperaient près d'un tiers du cache du dépôt.
 
 on:
   pull_request:
