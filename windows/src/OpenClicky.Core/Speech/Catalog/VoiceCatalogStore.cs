@@ -64,6 +64,14 @@ public sealed class VoiceCatalogStore
 
     public static VoiceCatalogStore? Shared { get; set; }
 
+    private static readonly object SharedGate = new();
+
+    /// <summary>The app's store, created on first use (start-up or the models page, whichever comes first).</summary>
+    public static VoiceCatalogStore EnsureShared()
+    {
+        lock (SharedGate) return Shared ??= new VoiceCatalogStore();
+    }
+
     private readonly object gate = new();
     private readonly string cacheDirectory;
     private readonly string appVersion;

@@ -17,8 +17,17 @@ public static class ModelStorage
     public const string FolderName = "PleyCompanion Models";
 
     /// <summary>Applies shell.json's modelsDirectory (start-up, and after a move).</summary>
-    public static void ApplyStoredFolder() =>
+    public static void ApplyStoredFolder()
+    {
         OpenClickyPaths.UseModelsDirectory(StoredFolder(OpenClickyConfiguration.Settings.ModelsDirectory));
+        StoredFolderApplied = true;
+    }
+
+    /// <summary>
+    /// True once start-up applied the stored folder. The page offers to move the models only then: without it, a moved
+    /// folder would be looked for in the default place after the next start.
+    /// </summary>
+    public static bool StoredFolderApplied { get; private set; }
 
     /// <summary>The stored folder when it is usable, else null (the default folder).</summary>
     public static string? StoredFolder(string? stored)

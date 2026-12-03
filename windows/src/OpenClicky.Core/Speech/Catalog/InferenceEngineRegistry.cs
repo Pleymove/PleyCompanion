@@ -39,6 +39,12 @@ public sealed record InferenceEngine(string Id, VoiceModelKind Kind, string Vers
 
     /// <summary>The GPU back-ends this build can use ("cuda", "vulkan"); empty: CPU only.</summary>
     public IReadOnlyList<string> GpuBackends { get; init; } = [];
+
+    /// <summary>
+    /// The engine's own reading of this PC for a model (« Trop juste pour les 16,0 Go du GPU… »), shown on the model's
+    /// card instead of the generic estimate. Called off the interface thread; null: the generic estimate stays.
+    /// </summary>
+    public Func<VoiceCatalogModel, CancellationToken, Task<string?>>? HardwareSummary { get; init; }
 }
 
 /// <summary>Why a catalog entry cannot be offered on this PC.</summary>
