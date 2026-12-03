@@ -528,7 +528,10 @@ internal sealed partial class SettingsRowFactory
     /// <summary>Moves every model to another folder: unloads them, copies and checks each file (or renames on the same drive), then switches.</summary>
     private async Task MoveModelsAsync(VoiceModelRuntime runtime, string? target)
     {
-        if (services.IsVoiceInputBusy() || runtime.AnyBusy)
+        // Reserved before the first question and kept until the switch is saved: no download or removal can start
+        // meanwhile (Revue Codex), so nothing is written into the folder being left.
+        using var lease = services.IsVoiceInputBusy() || runtime.AnyBusy ? null : ModelStorage.TryBeginMove();
+        if (lease is null || runtime.AnyBusy)
         {
             MessageBox.Show(actions.OwnerWindow, "Arrêtez la dictée ou la conversation vocale, et attendez la fin des téléchargements, avant de déplacer les modèles.",
                 "Dossier des modèles", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -567,9 +570,19 @@ internal sealed partial class SettingsRowFactory
         {
             await runtime.UnloadAllAsync();
             await Task.Run(() => ModelStorage.MoveAsync(current, target, progress, CancellationToken.None));
-            ModelStorage.SaveFolder(target);
-            var removed = await Task.Run(() => ModelStorage.RemoveOld(current));
-            if (!removed) outcome = $"Les modèles sont dans {target}. Une partie de l’ancien dossier était en cours d’utilisation et n’a pas été supprimée : {current}";
+            if (!ModelStorage.SaveFolder(target))
+            {
+                // The settings were not written: the next start would look in the old place, so the move is undone.
+                var restored = await Task.Run(() => ModelStorage.UndoMove(current, target));
+                outcome = restored
+                    ? $"Le déplacement est annulé : le fichier de réglages n’a pas pu être enregistré. Les modèles restent dans {current}."
+                    : $"Le fichier de réglages n’a pas pu être enregistré et les modèles n’ont pas pu être remis à leur place. Ils sont dans {target} : déplacez ce dossier vers {current} avant de relancer PleyCompanion.";
+            }
+            else
+            {
+                var removed = await Task.Run(() => ModelStorage.RemoveOld(current));
+                if (!removed) outcome = $"Les modèles sont dans {target}. Une partie de l’ancien dossier était en cours d’utilisation et n’a pas été supprimée : {current}";
+            }
         }
         catch (Exception error)
         {
@@ -579,6 +592,7 @@ internal sealed partial class SettingsRowFactory
         finally
         {
             modelsMoveProgress = null;
+            lease.Dispose();
             runtime.RefreshInstalledStates();
             ShellSettingsRevision.NoteChanged();
             ModelsStorageChanged?.Invoke();

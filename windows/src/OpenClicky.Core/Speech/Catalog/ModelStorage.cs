@@ -170,12 +170,116 @@ public static class ModelStorage
         }
     }
 
-    /// <summary>Saves the new folder in shell.json and uses it at once (null: back to the default folder).</summary>
-    public static void SaveFolder(string target)
+    /// <summary>
+    /// Saves the new folder in shell.json and uses it at once (the default folder is saved as null). Returns false, and
+    /// changes nothing, when shell.json could not be written (unreadable or locked): the caller then undoes the move
+    /// (UndoMove) so that the next start does not look for the models in the old place.
+    /// </summary>
+    public static bool SaveFolder(string target, Func<Action<OpenClickyShellSettings>, bool>? write = null)
     {
         var stored = PathsEqual(target, OpenClickyPaths.DefaultModelsDirectory) ? null : target;
-        OpenClickyConfiguration.Update(shell => shell.ModelsDirectory = stored);
+        var saved = (write ?? WriteSettings)(shell => shell.ModelsDirectory = stored);
+        if (!saved)
+        {
+            AppLog.Write("models: new folder not saved in the settings, move undone");
+            return false;
+        }
         OpenClickyPaths.UseModelsDirectory(stored);
+        return true;
+    }
+
+    private static bool WriteSettings(Action<OpenClickyShellSettings> change)
+    {
+        var written = OpenClickyConfiguration.Update(OpenClickyConfiguration.SettingsFilePath, change);
+        OpenClickyConfiguration.Reload();
+        return written;
+    }
+
+    /// <summary>
+    /// Puts the models back after a verified move that could not be saved: a renamed folder is renamed back, a copy is
+    /// deleted (the old folder is still whole). Returns false when the models could not be put back (then left in
+    /// <paramref name="target"/>, untouched).
+    /// </summary>
+    public static bool UndoMove(string current, string target)
+    {
+        try
+        {
+            if (Directory.Exists(current) && Directory.EnumerateFileSystemEntries(current).Any())
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            }
+            else if (Directory.Exists(target))
+            {
+                if (Directory.Exists(current)) Directory.Delete(current);
+                Directory.Move(target, current);
+            }
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            AppLog.Write($"models: move not undone ({error.GetType().Name})");
+            return false;
+        }
+    }
+
+    // MARK: - One move at a time, and no download or removal meanwhile
+
+    private static readonly object workGate = new();
+    private static int modelWork;
+    private static bool moving;
+
+    /// <summary>The message shown on a model asked to download while its folder is moving.</summary>
+    public const string MovingMessage = "Le dossier des modèles est en cours de déplacement. Réessayez à la fin du déplacement.";
+
+    public static bool IsMoving
+    {
+        get { lock (workGate) return moving; }
+    }
+
+    /// <summary>
+    /// Starts a download or a removal: false while the models folder is moving. Each true is ended by EndModelWork.
+    /// </summary>
+    public static bool TryBeginModelWork()
+    {
+        lock (workGate)
+        {
+            if (moving) return false;
+            modelWork++;
+            return true;
+        }
+    }
+
+    public static void EndModelWork()
+    {
+        lock (workGate)
+        {
+            if (modelWork > 0) modelWork--;
+        }
+    }
+
+    /// <summary>
+    /// Reserves the models folder for a move, from before the first question to the end of the switch: null while a
+    /// download, a removal or another move is running. Downloads and removals are refused until the lease is disposed.
+    /// </summary>
+    public static IDisposable? TryBeginMove()
+    {
+        lock (workGate)
+        {
+            if (moving || modelWork > 0) return null;
+            moving = true;
+            return new MoveLease();
+        }
+    }
+
+    private sealed class MoveLease : IDisposable
+    {
+        private int disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+            lock (workGate) moving = false;
+        }
     }
 
     /// <summary>Removes the old folder after a verified move; false when something stayed (in use), which is then left.</summary>
