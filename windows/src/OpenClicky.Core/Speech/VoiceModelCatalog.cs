@@ -275,8 +275,7 @@ public static class VoiceModelCatalog
 
     /// <summary>The order the model manager lists them: the Parakeet models first (V3 is the default), then by fit for French.</summary>
     public static readonly IReadOnlyList<LocalSttModel> Recognition =
-        [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase,
-            .. TranscribeCppCatalog.All];
+        [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase];
 
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
         [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];

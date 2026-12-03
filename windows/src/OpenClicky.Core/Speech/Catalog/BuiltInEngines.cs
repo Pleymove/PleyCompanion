@@ -1,5 +1,5 @@
 // The engines PleyCompanion contains since 0.12 (sherpa-onnx through the helper process, Pocket TTS's official runtime).
-// transcribe.cpp (Voxtral) registers itself from Speech/Transcribe when that mission lands.
+// transcribe.cpp (GGUF: Voxtral) is described by Speech/Transcribe/TranscribeCppCatalog and listed here with them.
 
 using OpenClicky.Core.Dictation;
 
@@ -84,7 +84,7 @@ public static class BuiltInEngines
     };
 
     public static IReadOnlyList<InferenceEngine> All { get; } =
-        [SherpaTransducer, SherpaWhisper, SherpaCanary, SherpaMoonshine, SherpaVits, SherpaKokoro, Pocket];
+        [SherpaTransducer, SherpaWhisper, SherpaCanary, SherpaMoonshine, SherpaVits, SherpaKokoro, Pocket, Transcribe.TranscribeCppCatalog.Engine];
 
     public static string? Option(VoiceCatalogModel model, string key) =>
         model.EngineOptions is { } options && options.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
