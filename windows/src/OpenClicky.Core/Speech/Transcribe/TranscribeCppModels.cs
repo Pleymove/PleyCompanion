@@ -111,6 +111,12 @@ public static class TranscribeCppEngineFacts
 
     public static readonly IReadOnlyList<string> GpuBackends = ["vulkan"];
 
+    /// <summary>
+    /// The GGUF families (general.architecture) PleyCompanion has checked with this engine, for the dynamic catalog
+    /// (InferenceEngine.Families). transcribe.cpp loads more of them; each one joins this list after its own CI test.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Families = new HashSet<string>(StringComparer.Ordinal) { "voxtral_realtime", "voxtral" };
+
     public const string HelperFlag = "--pley-transcribe-helper";
 
     /// <summary>The bundle folder for an app in <paramref name="appDirectory"/>.</summary>

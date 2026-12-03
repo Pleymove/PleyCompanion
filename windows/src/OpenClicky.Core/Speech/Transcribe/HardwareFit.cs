@@ -80,7 +80,10 @@ public static class HardwareFit
         }
 
         var gpuNote = gpuRoom > 0
-            ? $"Trop grand pour les {Gigabytes(pc.GpuMemoryBytes)} du GPU {pc.GpuName} (environ {needText} nécessaires, estimation). "
+            ? need <= pc.GpuMemoryBytes
+                // Weights and cache alone would fit, but not with the display and the other programs beside them.
+                ? $"Trop juste pour les {Gigabytes(pc.GpuMemoryBytes)} du GPU {pc.GpuName} : environ {needText} nécessaires (estimation), sans marge pour l’affichage. "
+                : $"Trop grand pour les {Gigabytes(pc.GpuMemoryBytes)} du GPU {pc.GpuName} : environ {needText} nécessaires (estimation). "
             : pc.GpuIsIntegrated && pc.GpuName is not null
                 ? $"Le GPU intégré {pc.GpuName} n’est pas pris en compte. "
                 : "";
@@ -100,7 +103,10 @@ public static class HardwareFit
             $"{gpuNote}Mémoire insuffisante : environ {needText} nécessaires, {Gigabytes(pc.RamBytes)} de mémoire vive.");
     }
 
-    /// <summary>« 3,3 Go » (French decimal comma, one decimal).</summary>
+    /// <summary>
+    /// « 15,5 Go »: memory in the units Windows shows (1 Go = 1024³ bytes), so that a 16 GB card reads « 16,0 Go » as in
+    /// the Task Manager. Download sizes on the cards are Hugging Face's decimal figures.
+    /// </summary>
     public static string Gigabytes(long bytes) =>
-        (bytes / 1e9).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " Go";
+        (bytes / 1_073_741_824.0).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " Go";
 }

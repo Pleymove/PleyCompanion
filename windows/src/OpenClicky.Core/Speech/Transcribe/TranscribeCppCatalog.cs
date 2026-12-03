@@ -2,6 +2,9 @@
 // catalog (Speech/Catalog, Mission 1) lists them from its signed manifest: each is a LocalSttModel whose engine is
 // LocalSttEngine.TranscribeCpp, installed by GgufDownload (one file, resumable) instead of an archive.
 //
+// Ids follow the dynamic catalog's rule (Handy id in lower case, « -gguf », « -- » and the quantization), and each variant
+// has its own folder « transcribe-<id> »: removing a model deletes its folder, so two variants never share one.
+//
 // The cards carry only published figures (never a made-up score): the 1-to-5 bars stay hidden (0), and the detail line
 // gives the published French error rate with its conditions.
 
@@ -15,22 +18,22 @@ public static class TranscribeCppCatalog
     private static readonly ModelLicense Apache2 = ModelLicense.Apache2;
 
     public static readonly LocalSttModel VoxtralMiniRealtime = Model(
-        new("voxtral-mini-4b-realtime-q5", "Voxtral Mini 4B Realtime",
+        new("voxtral-mini-4b-realtime-2602-gguf--q5-k-m", "Voxtral Mini 4B Realtime",
             "Mistral · temps réel · GGUF Q5_K_M · erreurs FLEURS français 6,3 % (publié, Q8_0) · GPU conseillé",
             "13 langues dont le français · détection automatique", "3,3 Go") { License = Apache2 },
-        "VoxtralMini4BRealtimeQ5", TranscribeCppModels.VoxtralMiniQ5, TranscribeCppModels.RealtimeLanguages);
+        "transcribe-voxtral-mini-4b-realtime-2602-gguf--q5-k-m", TranscribeCppModels.VoxtralMiniQ5, TranscribeCppModels.RealtimeLanguages);
 
     public static readonly LocalSttModel VoxtralMiniRealtimeLight = Model(
-        new("voxtral-mini-4b-realtime-q4", "Voxtral Mini 4B Realtime · léger",
+        new("voxtral-mini-4b-realtime-2602-gguf--q4-k-m", "Voxtral Mini 4B Realtime · léger",
             "Mistral · temps réel · GGUF Q4_K_M, 450 Mo de moins · même précision publiée en anglais",
             "13 langues dont le français · détection automatique", "2,8 Go") { License = Apache2 },
-        "VoxtralMini4BRealtimeQ4", TranscribeCppModels.VoxtralMiniQ4, TranscribeCppModels.RealtimeLanguages);
+        "transcribe-voxtral-mini-4b-realtime-2602-gguf--q4-k-m", TranscribeCppModels.VoxtralMiniQ4, TranscribeCppModels.RealtimeLanguages);
 
     public static readonly LocalSttModel VoxtralSmall = Model(
-        new("voxtral-small-24b-q4", "Voxtral Small 24B · expérimental",
+        new("voxtral-small-24b-2507-gguf--q4-k-m", "Voxtral Small 24B · expérimental",
             "Mistral · matériel puissant · GGUF Q4_K_M · sans temps réel · erreurs FLEURS français 3,9 % (publié, Q8_0)",
             "8 langues dont le français · détection automatique", "14,3 Go") { License = Apache2 },
-        "VoxtralSmall24BQ4", TranscribeCppModels.VoxtralSmallQ4, TranscribeCppModels.Voxtral2507Languages);
+        "transcribe-voxtral-small-24b-2507-gguf--q4-k-m", TranscribeCppModels.VoxtralSmallQ4, TranscribeCppModels.Voxtral2507Languages);
 
     /// <summary>The order the model manager lists them, after the sherpa-onnx models.</summary>
     public static IReadOnlyList<LocalSttModel> All => [VoxtralMiniRealtime, VoxtralMiniRealtimeLight, VoxtralSmall];
