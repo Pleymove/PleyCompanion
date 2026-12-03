@@ -15,7 +15,7 @@ PleyCompanion embarque [transcribe.cpp](https://github.com/handy-computer/transc
 | Fichiers GGUF épinglés, mesures publiées, faits du moteur | `src/OpenClicky.Core/Speech/Transcribe/TranscribeCppModels.cs` |
 | Téléchargement reprenable d’un fichier GGUF | `src/OpenClicky.Core/Speech/Transcribe/GgufDownload.cs` |
 | Estimation matérielle (GPU, mémoire vive, disque) | `src/OpenClicky.Core/Speech/Transcribe/HardwareFit.cs` |
-| Entrées du gestionnaire de modèles, sessions de dictée | `src/OpenClicky.Core/Speech/Transcribe/TranscribeCppCatalog.cs` |
+| Moteur « transcribe-cpp » du catalogue, liaison des entrées, sessions de dictée | `src/OpenClicky.Core/Speech/Transcribe/TranscribeCppCatalog.cs` |
 | Sonde Windows `--pley-smoke-voxtral` | `src/OpenClicky.Windows/Speech/Transcribe/VoxtralProbe.cs` |
 | CI : fichiers épinglés revérifiés sur Hugging Face, sonde sur `windows-2025` | `.github/workflows/windows-voxtral.yml` |
 
@@ -39,13 +39,17 @@ PleyCompanion embarque [transcribe.cpp](https://github.com/handy-computer/transc
 
 ## Modèles
 
+Les modèles viennent du catalogue Handy (`windows/catalog/handy-models.json`, compilé dans l’application, puis mis à jour par le catalogue dynamique, voir [voice-catalog.md](voice-catalog.md)). Le moteur s’enregistre sous l’id `transcribe-cpp` dans `BuiltInEngines.All`. Il n’accepte que les familles GGUF vérifiées par la sonde Windows (`voxtral_realtime` et `voxtral`), et seulement un fichier `.gguf` sur huggingface.co épinglé à un commit, avec sa taille et son SHA-256. Les autres familles du catalogue s’affichent avec la raison « Famille de modèle pas encore prise en charge ». Une entrée ne peut apporter que des données, jamais de code ni de moteur.
+
+Les variantes vérifiées sur la CI :
+
 | Id (variante) | Fichier | Taille | Mode |
 |---|---|---:|---|
 | `voxtral-mini-4b-realtime-2602-gguf--q5-k-m` | Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf | 3,28 Go | streaming |
 | `voxtral-mini-4b-realtime-2602-gguf--q4-k-m` | Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf | 2,83 Go | streaming |
 | `voxtral-small-24b-2507-gguf--q4-k-m` | Voxtral-Small-24B-2507-Q4_K_M.gguf | 14,30 Go | hors ligne, expérimental |
 
-Chaque variante a son dossier `transcribe-<id>` dans `%LOCALAPPDATA%\PleyCompanion\Models`. Les ids suivent la règle du catalogue dynamique (Mission 1), qui reprendra ces entrées depuis le catalogue Handy.
+Chaque variante a son dossier `transcribe-<id>` dans `%LOCALAPPDATA%\PleyCompanion\Models`. Quand le fichier du catalogue est l’un de ceux épinglés dans `TranscribeCppModels.cs` (même taille et même SHA-256), l’estimation de mémoire et le mode viennent de ces valeurs vérifiées. Sinon, ils sont estimés à partir de la famille et de la taille.
 
 Voxtral Small 24B : la mémoire nécessaire est estimée à environ 15,5 Go (poids, cache de décodage limité à 8 192 jetons, tampons). transcribe.cpp 0.5.2 charge tout le modèle sur un seul appareil (pas de répartition GPU et processeur) : sur une carte de 16 Go qui affiche aussi l’écran, il est trop juste et tourne sur le processeur, lentement. Il n’est jamais téléchargé automatiquement.
 

@@ -1,44 +1,69 @@
-// How the transcribe.cpp models plug into the model manager and the dictation of 0.14 (Mission 2), until the dynamic
-// catalog (Speech/Catalog, Mission 1) lists them from its signed manifest: each is a LocalSttModel whose engine is
-// LocalSttEngine.TranscribeCpp, installed by GgufDownload (one file, resumable) instead of an archive.
+// How the transcribe.cpp models plug into the model manager and the dictation of 0.14 (Mission 2). The dynamic catalog
+// (Speech/Catalog) lists them from Handy's public catalog: this file registers the engine those entries name
+// (« transcribe-cpp ») and turns a checked entry into a LocalSttModel whose engine is LocalSttEngine.TranscribeCpp,
+// installed by GgufDownload (one file, resumable) instead of an archive.
 //
-// Ids follow the dynamic catalog's rule (Handy id in lower case, « -gguf », « -- » and the quantization), and each variant
-// has its own folder « transcribe-<id> »: removing a model deletes its folder, so two variants never share one.
-//
-// The cards carry only published figures (never a made-up score): the 1-to-5 bars stay hidden (0), and the detail line
-// gives the published French error rate with its conditions.
+// The catalog only brings data: a GGUF file pinned to a Hugging Face commit, with its size and SHA-256, run by the engine
+// compiled into the app. Ids follow the catalog's rule (Handy id in lower case, « -gguf », « -- » and the quantization),
+// and each variant has its own folder « transcribe-<id> »: removing a model deletes its folder, never another's.
 
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Speech.Catalog;
 
 namespace OpenClicky.Core.Speech.Transcribe;
 
 public static class TranscribeCppCatalog
 {
-    private static readonly ModelLicense Apache2 = ModelLicense.Apache2;
+    /// <summary>The runnable ids of the models the CI probe and the documentation name.</summary>
+    public const string VoxtralMiniRealtimeId = "voxtral-mini-4b-realtime-2602-gguf--q5-k-m";
+    public const string VoxtralMiniRealtimeLightId = "voxtral-mini-4b-realtime-2602-gguf--q4-k-m";
+    public const string VoxtralSmallId = "voxtral-small-24b-2507-gguf--q4-k-m";
 
-    public static readonly LocalSttModel VoxtralMiniRealtime = Model(
-        new("voxtral-mini-4b-realtime-2602-gguf--q5-k-m", "Voxtral Mini 4B Realtime",
-            "Mistral · temps réel · GGUF Q5_K_M · erreurs FLEURS français 6,3 % (publié, Q8_0) · GPU conseillé",
-            "13 langues dont le français · détection automatique", "3,3 Go") { License = Apache2 },
-        "transcribe-voxtral-mini-4b-realtime-2602-gguf--q5-k-m", TranscribeCppModels.VoxtralMiniQ5, TranscribeCppModels.RealtimeLanguages);
+    private static readonly Lazy<bool> Bundled = new(() => TranscribeCppEngineFacts.IsBundledIn(AppContext.BaseDirectory));
 
-    public static readonly LocalSttModel VoxtralMiniRealtimeLight = Model(
-        new("voxtral-mini-4b-realtime-2602-gguf--q4-k-m", "Voxtral Mini 4B Realtime · léger",
-            "Mistral · temps réel · GGUF Q4_K_M, 450 Mo de moins · même précision publiée en anglais",
-            "13 langues dont le français · détection automatique", "2,8 Go") { License = Apache2 },
-        "transcribe-voxtral-mini-4b-realtime-2602-gguf--q4-k-m", TranscribeCppModels.VoxtralMiniQ4, TranscribeCppModels.RealtimeLanguages);
+    /// <summary>The engine as the catalog sees it (listed in BuiltInEngines.All, so it is known before any entry is read).</summary>
+    public static readonly InferenceEngine Engine = new(TranscribeCppEngineFacts.EngineId, VoiceModelKind.Stt, TranscribeCppEngineFacts.Version,
+        new HashSet<string>(StringComparer.Ordinal) { VoiceModelDownload.PlainFiles })
+    {
+        Label = "transcribe.cpp",
+        Families = TranscribeCppEngineFacts.Families,
+        GpuBackends = TranscribeCppEngineFacts.GpuBackends,
+        Validate = entry => GgufOf(entry) is null ? "Fichier GGUF absent ou d’une source non vérifiable." : null,
+        RequiredFiles = entry => GgufOf(entry) is { } file ? [file.FileName] : [],
+        BindStt = Bind,
+        IsAvailable = () => TranscribeCppEngine.Shared is not null && Bundled.Value,
+        HardwareSummary = HardwareSummaryAsync,
+    };
 
-    public static readonly LocalSttModel VoxtralSmall = Model(
-        new("voxtral-small-24b-2507-gguf--q4-k-m", "Voxtral Small 24B · expérimental",
-            "Mistral · matériel puissant · GGUF Q4_K_M · sans temps réel · erreurs FLEURS français 3,9 % (publié, Q8_0)",
-            "8 langues dont le français · détection automatique", "14,3 Go") { License = Apache2 },
-        "transcribe-voxtral-small-24b-2507-gguf--q4-k-m", TranscribeCppModels.VoxtralSmallQ4, TranscribeCppModels.Voxtral2507Languages);
+    /// <summary>
+    /// The one GGUF file of a runnable entry (one variant), when it is a plain file on huggingface.co pinned to a commit
+    /// (GgufDownload.Refusal); null otherwise, and the entry is refused.
+    /// </summary>
+    public static GgufFile? GgufOf(VoiceCatalogModel entry)
+    {
+        if (entry.Download is not { Format: VoiceModelDownload.PlainFiles, Files: [var file] }) return null;
+        if (!Uri.TryCreate(file.Url, UriKind.Absolute, out var url) || url.Host != "huggingface.co" || url.Query.Length > 0) return null;
+        // /<organisation>/<repository>/resolve/<commit>/<file>
+        var parts = url.AbsolutePath.Trim('/').Split('/');
+        if (parts.Length != 5 || parts[2] != "resolve" || (file.Path is { } path && path != parts[4])) return null;
+        var gguf = new GgufFile(parts[0] + "/" + parts[1], parts[3], parts[4], file.Sha256.ToLowerInvariant(), file.Bytes,
+            BuiltInEngines.Option(entry, "quant") ?? "");
+        return GgufDownload.Refusal(gguf) is null && gguf.Url.AbsoluteUri == url.AbsoluteUri ? gguf : null;
+    }
 
-    /// <summary>The order the model manager lists them, after the sherpa-onnx models.</summary>
-    public static IReadOnlyList<LocalSttModel> All => [VoxtralMiniRealtime, VoxtralMiniRealtimeLight, VoxtralSmall];
+    /// <summary>A checked catalog entry (one variant) as the model the dictation runs; null when its data does not fit.</summary>
+    public static LocalSttModel? Bind(VoiceCatalogModel entry)
+    {
+        if (entry.Kind != VoiceModelKind.Stt || GgufOf(entry) is not { } file) return null;
+        if (entry.Download?.StorageFolder is not { } folder || !BuiltInEngines.SafeName(folder)) return null;
+        var family = BuiltInEngines.Option(entry, "family") ?? "";
+        var spec = TranscribeCppModels.SpecFor(family, file, entry.Streaming == VoiceStreaming.Native);
+        var languages = entry.Languages is { Count: > 0 } codes ? new HashSet<string>(codes, StringComparer.Ordinal) : null;
+        return Model(CatalogBindings.Info(entry), folder, spec, languages);
+    }
 
-    private static LocalSttModel Model(VoiceModelInfo info, string storageFolder, TranscribeCppSpec spec, IReadOnlySet<string> languages)
+    private static LocalSttModel Model(VoiceModelInfo info, string storageFolder, TranscribeCppSpec spec, IReadOnlySet<string>? languages)
     {
         var file = spec.File;
         var package = new VoiceModelPackage(storageFolder, "", new ModelDownload(file.Url, file.Sha256, file.Bytes),
@@ -53,6 +78,22 @@ public static class TranscribeCppCatalog
             LanguageCodes = languages,
             Gguf = spec,
         };
+    }
+
+    /// <summary>
+    /// The card's reading of this PC (« Sur le GPU … : environ 4,0 Go de mémoire vidéo sur 16,0 Go »): the engine's own
+    /// devices (it starts the helper, loads no model), the RAM and the free disk space. Null when the engine is absent.
+    /// </summary>
+    private static async Task<string?> HardwareSummaryAsync(VoiceCatalogModel entry, CancellationToken cancellationToken)
+    {
+        if (Bind(entry) is not { Gguf: { } spec } model || TranscribeCppEngine.Shared is not { } engine || !Bundled.Value) return null;
+        var info = await engine.InfoAsync(cancellationToken).ConfigureAwait(false);
+        long freeDisk = 0;
+        try { freeDisk = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(OpenClickyPaths.ModelsDirectory))!).AvailableFreeSpace; }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException) { }
+        var pc = HardwareSnapshot.From(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, info.Devices, freeDisk);
+        var fit = HardwareFit.Assess(spec, pc, GgufDownload.PartialBytes(spec.File, model.Package.ModelFolder));
+        return fit.DiskIsEnough ? fit.Summary : fit.Summary + " Espace disque insuffisant pour le téléchargement.";
     }
 
     /// <summary>The file the engine loads for <paramref name="model"/>.</summary>

@@ -6,7 +6,8 @@
 // the workflow). The probe goes through the app's own path, not a shortcut:
 //   1. the bundled engine (transcribe\, contract 0.5.2) answers from its helper process, with its devices;
 //   2. the hardware estimate of the three models on this PC;
-//   3. Voxtral Mini 4B Realtime Q4_K_M is downloaded by the model manager, interrupted, then resumed (HTTP Range) and checked;
+//   3. Voxtral Mini 4B Realtime Q4_K_M, found through the voice catalog (Handy's catalog compiled into the app, engine
+//      « transcribe-cpp » registered), is downloaded by the model manager, interrupted, then resumed (HTTP Range) and checked;
 //   4. a French take is fed to the dictation provider at the microphone's pace (reported: the runner's processor is
 //      slower than real time), then at a third of it: words must come back before the release (real streaming);
 //   5. a second take reuses the loaded model (same helper, no new load);
@@ -19,6 +20,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using OpenClicky.Core.Speech;
+using OpenClicky.Core.Speech.Catalog;
 using OpenClicky.Core.Speech.Transcribe;
 using OpenClicky.Windows.Platform;
 
@@ -78,8 +80,15 @@ internal static class VoxtralProbe
                 report.WriteLine($"      {spec.File.FileName}: {fit.Placement}, {fit.Verdict}. {fit.Summary}");
             }
 
-            // 3. The download, interrupted then resumed, through the model manager.
-            var model = TranscribeCppCatalog.VoxtralMiniRealtimeLight;
+            // 3. The model from the voice catalog, then its download, interrupted then resumed, through the model manager.
+            VoiceCatalogStore.EnsureShared();
+            var entry = CatalogModels.FindEntry(TranscribeCppCatalog.VoxtralMiniRealtimeLightId)
+                ?? throw new InvalidOperationException("Voxtral Mini 4B Realtime Q4_K_M is not in the voice catalog.");
+            var support = InferenceEngineRegistry.Check(entry, VoiceCatalogStore.AppVersionText);
+            Check(support.IsSupported, $"catalog entry {entry.Id} runs on the bundled engine: {support.Support} {support.Reason}");
+            var model = CatalogModels.FindStt(entry.Id) ?? throw new InvalidOperationException("The catalog entry did not bind to a model.");
+            Check(model.Engine == LocalSttEngine.TranscribeCpp && model.Gguf is { Mode: TranscribeCppMode.Streaming },
+                $"bound as a transcribe.cpp streaming model ({model.Gguf?.File.FileName})");
             var runtime = VoiceModelRuntime.Shared ?? throw new InvalidOperationException("VoiceModelRuntime.Shared is not registered.");
             var dictation = runtime.FindRecognizer(model) ?? throw new InvalidOperationException("Voxtral is not in the model manager.");
             var file = model.Gguf!.File;
