@@ -167,6 +167,13 @@ public class TranscribeCppStreamingSessionTests
     }
 
     [Fact]
+    public void TheLatencyIndicatorReadsInFrench()
+    {
+        var report = new StreamingLatencyReport(3, TimeSpan.FromMilliseconds(180), TimeSpan.FromMilliseconds(210.4), TimeSpan.FromMilliseconds(420));
+        Assert.Equal("Mesuré sur ce PC : les mots arrivent environ 210 ms après la voix, texte final 420 ms après le relâchement (3 prises).", report.Summary);
+    }
+
+    [Fact]
     public void CommittedAndTentativeWordsJoinWithOneSpace()
     {
         Assert.Equal("Bonjour le monde", new StreamingTranscript("Bonjour", "le monde", TimeSpan.Zero, 0).Display);

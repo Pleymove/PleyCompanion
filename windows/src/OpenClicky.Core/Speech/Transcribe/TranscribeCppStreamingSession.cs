@@ -36,7 +36,12 @@ public sealed record StreamingTranscript(string Committed, string Tentative, Tim
 /// <param name="LastTakePieceLatency">The average delay of a piece in the last take.</param>
 /// <param name="AveragePieceLatency">The same over every take of this run.</param>
 /// <param name="LastFinalLatency">From the release of the last take to its final text.</param>
-public sealed record StreamingLatencyReport(int Takes, TimeSpan LastTakePieceLatency, TimeSpan AveragePieceLatency, TimeSpan LastFinalLatency);
+public sealed record StreamingLatencyReport(int Takes, TimeSpan LastTakePieceLatency, TimeSpan AveragePieceLatency, TimeSpan LastFinalLatency)
+{
+    /// <summary>The latency indicator of the model's card, in French.</summary>
+    public string Summary => FormattableString.Invariant(
+        $"Mesuré sur ce PC : les mots arrivent environ {Math.Round(AveragePieceLatency.TotalMilliseconds)} ms après la voix, texte final {Math.Round(LastFinalLatency.TotalMilliseconds)} ms après le relâchement ({Takes} {(Takes > 1 ? "prises" : "prise")}).");
+}
 
 public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscriptionSession
 {
