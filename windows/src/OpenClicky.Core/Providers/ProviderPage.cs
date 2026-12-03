@@ -101,6 +101,10 @@ public static class ProviderPage
             };
     }
 
+    /// <summary>The model a question to `source` asks now (null: the source picks its own), the one a test records.</summary>
+    public static string? EffectiveModel(AnswerSource source, OpenClickyShellSettings shell, string anthropicModel) =>
+        source == AnswerSource.Anthropic ? anthropicModel : PickedModel(source, shell) ?? source.DefaultModel();
+
     /// <summary>The model override for `source` in shell.json, or null.</summary>
     public static string? PickedModel(AnswerSource source, OpenClickyShellSettings shell) =>
         shell.AnswerModels is { } models && models.TryGetValue(source.Id(), out var picked) && !string.IsNullOrWhiteSpace(picked) ? picked : null;
@@ -123,9 +127,13 @@ public static class ProviderPage
     /// The state the page shows for `source`: its last real test, if it tested what is set up now (same fingerprint).
     /// A key or an executable being there is never shown as working.
     /// </summary>
-    public static ProviderStatus Status(ProviderCheck? check, string? currentFingerprint)
+    public static ProviderStatus Status(ProviderCheck? check, string? currentFingerprint) => Status(check, currentFingerprint, check?.Model);
+
+    /// <summary>The same, and the test must also have asked `currentModel` (the model changed: « Non testé » again).</summary>
+    public static ProviderStatus Status(ProviderCheck? check, string? currentFingerprint, string? currentModel)
     {
-        if (check is null || currentFingerprint is null || check.Fingerprint != currentFingerprint)
+        static string? Cleaned(string? model) => string.IsNullOrWhiteSpace(model) ? null : model.Trim();
+        if (check is null || currentFingerprint is null || check.Fingerprint != currentFingerprint || Cleaned(check.Model) != Cleaned(currentModel))
         {
             return new ProviderStatus(ProviderCheckState.NotTested, NotTestedSentence, null);
         }

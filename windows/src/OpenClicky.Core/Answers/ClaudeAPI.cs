@@ -327,7 +327,9 @@ public sealed class ClaudeAPI
             usage.Record(route, failure: null);
             return (answer.Text, answer.ToolCalls, stopwatch.Elapsed);
         }
-        catch (Exception error) when (error is not OperationCanceledException && !saidAnything && route.StandsInFor is null
+        // A network timeout (TaskCanceledException without the caller cancelling) is a failure like any other; only the
+        // caller's own cancellation stops here without asking the backup.
+        catch (Exception error) when (!(error is OperationCanceledException && cancellationToken.IsCancellationRequested) && !saidAnything && route.StandsInFor is null
                                       && route.AnsweringSource is { } failedSource
                                       && ProviderRouter.BackupAfterFailure(failedSource, Credentials()) is { } backup)
         {

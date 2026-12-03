@@ -147,8 +147,10 @@ internal sealed partial class SettingsRowFactory
     private UIElement ProviderCard(AnswerSource source, ProviderCredentials credentials, OpenClickyShellSettings shell, string query, Action redraw)
     {
         var anthropicModel = services.Companion.SelectedModel;
-        var check = ProviderCheckStore.Live.Current(source, ProviderConnectionTest.Fingerprint(source, credentials));
-        var status = ProviderPage.Status(check, ProviderConnectionTest.Fingerprint(source, credentials));
+        var fingerprint = ProviderConnectionTest.Fingerprint(source, credentials);
+        var currentModel = ProviderPage.EffectiveModel(source, shell, anthropicModel);
+        // A test counts only for the key and the model it asked: another model is « Non testé » again.
+        var status = ProviderPage.Status(ProviderCheckStore.Live.Current(source, fingerprint, currentModel), fingerprint, currentModel);
         var isTesting = providersState.Testing.Contains(source);
 
         var titleLine = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -257,7 +259,7 @@ internal sealed partial class SettingsRowFactory
         {
             var shell = OpenClickyConfiguration.Settings;
             IReadOnlyDictionary<string, string> overrides = shell.AnswerModels is { } models ? new Dictionary<string, string>(models) : new Dictionary<string, string>();
-            var model = source == AnswerSource.Anthropic ? anthropicModel : ProviderPage.PickedModel(source, shell) ?? source.DefaultModel();
+            var model = ProviderPage.EffectiveModel(source, shell, anthropicModel);
             var fingerprint = ProviderConnectionTest.Fingerprint(source, credentials);
             var check = await Task.Run(() => ProviderConnectionTest.RunAsync(source, model, fingerprint,
                 ProviderConnectionTest.ThroughClaudeAPI(source, credentials, anthropicModel, overrides)));
@@ -420,7 +422,8 @@ internal sealed partial class SettingsRowFactory
             var isOn = shell.UseCodexPlan == true;
             var credentials = ProviderCredentials.Current();
             var fingerprint = ProviderConnectionTest.Fingerprint(AnswerSource.CodexPlan, credentials with { CodexPlanOn = true });
-            var status = ProviderPage.Status(ProviderCheckStore.Live.Current(AnswerSource.CodexPlan, fingerprint), fingerprint);
+            var currentModel = ProviderPage.EffectiveModel(AnswerSource.CodexPlan, shell, services.Companion.SelectedModel);
+            var status = ProviderPage.Status(ProviderCheckStore.Live.Current(AnswerSource.CodexPlan, fingerprint, currentModel), fingerprint, currentModel);
 
             var titleLine = new WrapPanel { Orientation = Orientation.Horizontal };
             titleLine.Children.Add(Ui.Highlighted(item.Title, query));

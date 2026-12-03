@@ -126,6 +126,39 @@ public sealed class ProviderCatalogTests
         Assert.Empty(ollama.Requests);
     }
 
+    private sealed class TimingOutProvider : IAnswerProvider
+    {
+        public Task<AnswerResult> AnswerAsync(AnswerRequest request, Action<string> onTextChunk, CancellationToken cancellationToken = default) =>
+            throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout");
+    }
+
+    [Fact]
+    public async Task ANetworkTimeoutIsAFailureTheBackupAnswers()
+    {
+        // Revue Codex : un délai réseau dépassé (TaskCanceledException sans annulation de l'appelant) n'est pas une annulation.
+        var credentials = new ProviderCredentials(null, null, null, mistralKey: "m", ollamaUrl: "http://localhost:11434",
+                                                  preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Ollama);
+        var ollama = new FakeAnswerProvider(["Rouge."], []);
+        var result = await Api(credentials, source => source == AnswerSource.Mistral ? new TimingOutProvider() : ollama)
+            .AnalyzeImageStreamingAsync(OneImage, "s", null, "q", null, _ => { });
+        Assert.Equal("Rouge.", result.Text);
+        Assert.Equal(AnswerSource.Mistral, usage.Last!.StandsInFor);
+    }
+
+    [Fact]
+    public async Task CancellingByThePersonNeverAsksTheBackup()
+    {
+        var credentials = new ProviderCredentials(null, null, null, mistralKey: "m", ollamaUrl: "http://localhost:11434",
+                                                  preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Ollama);
+        var ollama = new FakeAnswerProvider(["Rouge."], []);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Api(credentials, source => source == AnswerSource.Mistral ? new TimingOutProvider() : ollama)
+                .AnalyzeImageStreamingAsync(OneImage, "s", null, "q", null, _ => { }, cancellation.Token));
+        Assert.Empty(ollama.Requests);
+    }
+
     [Fact]
     public async Task TheMainSourceAnsweringIsRecordedAsSuch()
     {

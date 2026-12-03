@@ -225,6 +225,14 @@ public sealed class ProviderCheckStore(string filePath)
     public ProviderCheck? Current(AnswerSource source, string? fingerprint) =>
         All().TryGetValue(source.Id(), out var check) && fingerprint is not null && check.Fingerprint == fingerprint ? check : null;
 
+    /// <summary>The last test of `source`, if it tested what is set up now: same fingerprint and same model (null: the
+    /// source's own default). Another model may not see images or take tools, so it is « Non testé » again.</summary>
+    public ProviderCheck? Current(AnswerSource source, string? fingerprint, string? model) =>
+        Current(source, fingerprint) is { } check && SameModel(check.Model, model) ? check : null;
+
+    private static bool SameModel(string? tested, string? current) =>
+        string.Equals(string.IsNullOrWhiteSpace(tested) ? null : tested.Trim(), string.IsNullOrWhiteSpace(current) ? null : current.Trim(), StringComparison.Ordinal);
+
     public void Save(ProviderCheck check)
     {
         lock (gate)

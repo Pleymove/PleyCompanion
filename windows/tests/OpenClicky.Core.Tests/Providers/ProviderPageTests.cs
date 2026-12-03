@@ -85,6 +85,34 @@ public sealed class ProviderPageTests
     }
 
     [Fact]
+    public void AnotherModelIsNotTestedAgain()
+    {
+        // Revue Codex : un test ne vaut que pour la clé et le modèle qu'il a interrogés.
+        var check = new ProviderCheck { SourceId = "mistral", Works = true, Model = "mistral-medium-latest", Fingerprint = "abc", CheckedAt = Noon, Message = "ok" };
+        Assert.Equal(ProviderCheckState.Works, ProviderPage.Status(check, "abc", "mistral-medium-latest").State);
+        Assert.Equal(ProviderCheckState.NotTested, ProviderPage.Status(check, "abc", "mistral-large-latest").State);
+        var shell = new OpenClickyShellSettings();
+        Assert.Equal("mistral-medium-latest", ProviderPage.EffectiveModel(AnswerSource.Mistral, shell, "claude-x"));
+        Assert.Equal("claude-x", ProviderPage.EffectiveModel(AnswerSource.Anthropic, shell, "claude-x"));
+        Assert.Null(ProviderPage.EffectiveModel(AnswerSource.CodexPlan, shell, "claude-x"));
+        var folder = Path.Combine(Path.GetTempPath(), $"pley-checks-{Guid.NewGuid():N}");
+        try
+        {
+            var store = new ProviderCheckStore(Path.Combine(folder, "provider-checks.json"));
+            store.Save(check);
+            Assert.NotNull(store.Current(AnswerSource.Mistral, "abc", " mistral-medium-latest "));
+            Assert.Null(store.Current(AnswerSource.Mistral, "abc", "mistral-large-latest"));
+            store.Save(check with { SourceId = "codexPlan", Model = null });
+            Assert.NotNull(store.Current(AnswerSource.CodexPlan, "abc", ""));
+            Assert.Null(store.Current(AnswerSource.CodexPlan, "abc", "gpt-5.5"));
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); } catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    [Fact]
     public void TheModelLineSaysWhichModelIsAsked()
     {
         var shell = new OpenClickyShellSettings();
