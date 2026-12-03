@@ -184,7 +184,7 @@ public sealed class GeminiAnswerProvider(string apiKey, string model, AnswerHttp
     {
         if (StreamGenerateContentUrl(model) is not { } url)
         {
-            throw new AnswerProviderException(AnswerSource.Gemini, 0, $"\"{model}\" is not a model name Gemini can be asked for");
+            throw new AnswerProviderException(AnswerSource.Gemini, 0, $"« {model} » n’est pas un nom de modèle Gemini valide.");
         }
         var httpRequest = new HttpRequestMessage(HttpMethod.Post, url)
         {
@@ -235,7 +235,7 @@ public sealed class GeminiStreamAccumulator
         }
         if (streamEvent["error"] is JsonObject streamError)
         {
-            throw new StreamRefusalException(JsonHelpers.String(streamError["message"]) ?? "the stream broke off");
+            throw new StreamRefusalException(JsonHelpers.String(streamError["message"]) ?? "La réponse s’est interrompue.");
         }
         if (streamEvent["promptFeedback"] is JsonObject promptFeedback && JsonHelpers.String(promptFeedback["blockReason"]) is { } blockReason)
         {

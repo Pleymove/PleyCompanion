@@ -71,7 +71,9 @@ public sealed class ProviderRouteTests
         Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.OpenRouter), ProviderRouter.Route(ProviderCapability.Claude, new("o", null, null, openRouterKey: "r")));
         Assert.Equal(ProviderRoute.AnthropicDirect, ProviderRouter.Route(ProviderCapability.Claude, new(null, "a", null, openRouterKey: "r")));
         Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.CodexPlan), ProviderRouter.Route(ProviderCapability.Claude, new(null, null, account, codexPlanOn: true)));
-        Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.ClaudeCodePlan), ProviderRouter.Route(ProviderCapability.Claude, new(null, null, null, claudeCodePlanOn: true, codexPlanOn: true)));
+        // The Claude Code plan is retired (0.15, Anthropic's terms): an old switch left on never answers.
+        Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.CodexPlan), ProviderRouter.Route(ProviderCapability.Claude, new(null, null, null, claudeCodePlanOn: true, codexPlanOn: true)));
+        Assert.Equal(ProviderRoute.Unavailable(ProviderRouter.NeedsAnthropicKeySentence), ProviderRouter.Route(ProviderCapability.Claude, new(null, null, null, claudeCodePlanOn: true)));
         Assert.Equal(ProviderRoute.Backend, ProviderRouter.Route(ProviderCapability.Claude, new(null, null, account)));
     }
 
@@ -82,8 +84,47 @@ public sealed class ProviderRouteTests
             ProviderRouter.Route(ProviderCapability.Claude, new(null, "a", null, groqKey: "q", preferredAnswerSource: AnswerSource.Groq)));
         Assert.Equal(ProviderRoute.Backend,
             ProviderRouter.Route(ProviderCapability.Claude, new(null, "a", "acct", preferredAnswerSource: AnswerSource.OpenClickyAccount)));
-        Assert.Equal(ProviderRoute.AnthropicDirect,
+    }
+
+    [Fact]
+    public void APickedSourceThatCannotAnswerIsNeverSilentlyReplaced()
+    {
+        // 0.15: picked Mistral without its key used to fall back to the Anthropic key, billed without the person knowing.
+        Assert.Equal(ProviderRoute.Unavailable(ProviderRouter.PreferredSourceUnavailableSentence(AnswerSource.Mistral)),
             ProviderRouter.Route(ProviderCapability.Claude, new(null, "a", null, preferredAnswerSource: AnswerSource.Mistral)));
+        Assert.Contains("Mistral n’est pas configuré", ProviderRouter.PreferredSourceUnavailableSentence(AnswerSource.Mistral), StringComparison.Ordinal);
+        // A retired pick says so.
+        Assert.Equal(ProviderRoute.Unavailable(ProviderRouter.PreferredSourceUnavailableSentence(AnswerSource.ClaudeCodePlan)),
+            ProviderRouter.Route(ProviderCapability.Claude, new(null, "a", null, claudeCodePlanOn: true, preferredAnswerSource: AnswerSource.ClaudeCodePlan)));
+        Assert.Contains("n’est plus proposé", ProviderRouter.PreferredSourceUnavailableSentence(AnswerSource.ClaudeCodePlan), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheChosenBackupStandsInAndItSaysSo()
+    {
+        var withBackup = new ProviderCredentials(null, "a", null, ollamaUrl: "http://localhost:11434",
+                                                 preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Ollama);
+        var route = ProviderRouter.Route(ProviderCapability.Claude, withBackup);
+        Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.Ollama).StandingInFor(AnswerSource.Mistral), route);
+        Assert.Equal(AnswerSource.Mistral, route.StandsInFor);
+        Assert.NotEqual(ProviderRoute.AnswerProvider(AnswerSource.Ollama), route);
+        // A backup that is not set up either: unavailable, not the Anthropic key.
+        var backupNotSetUp = new ProviderCredentials(null, "a", null, preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Groq);
+        Assert.Equal(ProviderRouteKind.Unavailable, ProviderRouter.Route(ProviderCapability.Claude, backupNotSetUp).Kind);
+        // The main source answering: the backup is not used.
+        var mainWorks = new ProviderCredentials(null, "a", null, mistralKey: "m", preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Anthropic);
+        Assert.Equal(ProviderRoute.AnswerProvider(AnswerSource.Mistral), ProviderRouter.Route(ProviderCapability.Claude, mainWorks));
+    }
+
+    [Fact]
+    public void AfterAFailureOnlyTheChosenBackupIsAsked()
+    {
+        var credentials = new ProviderCredentials(null, "a", null, mistralKey: "m", preferredAnswerSource: AnswerSource.Mistral, fallbackAnswerSource: AnswerSource.Anthropic);
+        Assert.Equal(ProviderRoute.AnthropicDirect.StandingInFor(AnswerSource.Mistral), ProviderRouter.BackupAfterFailure(AnswerSource.Mistral, credentials));
+        // The backup itself failing has no backup.
+        Assert.Null(ProviderRouter.BackupAfterFailure(AnswerSource.Anthropic, credentials));
+        // No backup chosen: nothing, even with other keys there.
+        Assert.Null(ProviderRouter.BackupAfterFailure(AnswerSource.Mistral, credentials with { FallbackAnswerSource = null }));
     }
 
     [Fact]
@@ -114,7 +155,8 @@ public sealed class ProviderRouteTests
     [Fact]
     public void TheSettingsBecomeCredentials()
     {
-        var credentials = ProviderCredentials.FromSettings(new() { XaiApiKey = "x", UseCodexPlan = true, AnswerSource = "xai" });
+        var credentials = ProviderCredentials.FromSettings(new() { XaiApiKey = "x", UseCodexPlan = true, AnswerSource = "xai", AnswerFallbackSource = "codexPlan" });
+        Assert.Equal(AnswerSource.CodexPlan, credentials.FallbackAnswerSource);
         Assert.Equal("x", credentials.XaiKey);
         Assert.True(credentials.CodexPlanOn);
         Assert.Equal(AnswerSource.Xai, credentials.PreferredAnswerSource);

@@ -73,12 +73,15 @@ public sealed class ClaudeAPI
     /// <param name="signIn">How a refused sign-in is renewed; null is the live session.</param>
     /// <param name="makeAnswerProvider">The provider for another answer source; null is AnswerProviderFactory with shell.json's `answerModels`.</param>
     /// <param name="warmUpConnection">Open the connection to the next question's host now (once per app run).</param>
+    /// <param name="usage">Where « who really answered » is recorded; null is ProviderUsage.Shared (the page's). A connection test passes its own.</param>
     public ClaudeAPI(Func<string> currentProxyUrl, string model = DefaultModel,
                      Func<ProviderCredentials>? currentCredentials = null,
                      BackendSignIn.SignInRejectionHandling? signIn = null,
                      AnswerProviderMaker? makeAnswerProvider = null,
-                     bool warmUpConnection = true)
+                     bool warmUpConnection = true,
+                     ProviderUsage? usage = null)
     {
+        this.usage = usage ?? ProviderUsage.Shared;
         this.currentProxyUrl = currentProxyUrl;
         Model = model;
         credentialsOverride = currentCredentials;
@@ -90,6 +93,8 @@ public sealed class ClaudeAPI
         // TLS handshake.
         if (warmUpConnection) WarmUpTlsConnectionIfNeeded();
     }
+
+    private readonly ProviderUsage usage;
 
     private ProviderCredentials Credentials() => credentialsOverride?.Invoke() ?? ProviderRouter.CurrentCredentials();
 
@@ -305,14 +310,54 @@ public sealed class ClaudeAPI
         conversationHistory ??= [];
         tools ??= [];
 
-        // Another source answers (an OpenAI-compatible key, Gemini, a Claude Code or Codex plan):
-        // the same question goes to its AnswerProvider, and its text streams back the same way.
+        // The main source answers; if it fails before saying anything, the backup the person chose (if any) is asked
+        // instead, and ProviderUsage records it so the Fournisseurs IA page says who really answered and why. A
+        // failure after the first words is said as it is: half an answer is never finished by another source.
         var route = CurrentRoute();
+        var saidAnything = false;
+        void OnTextChunk(string text)
+        {
+            saidAnything = true;
+            onTextChunk(text);
+        }
+        try
+        {
+            var answer = await AnalyzeImageStreamingOnRouteAsync(route, images, systemPrompt, conversationHistory, userPrompt, tools,
+                                                                 OnTextChunk, cancellationToken, maxTokens, forDrawing).ConfigureAwait(false);
+            usage.Record(route, failure: null);
+            return (answer.Text, answer.ToolCalls, stopwatch.Elapsed);
+        }
+        catch (Exception error) when (error is not OperationCanceledException && !saidAnything && route.StandsInFor is null
+                                      && route.AnsweringSource is { } failedSource
+                                      && ProviderRouter.BackupAfterFailure(failedSource, Credentials()) is { } backup)
+        {
+            AppLog.Write($"answer: {failedSource.Id()} failed before answering ({error.GetType().Name}); asking the chosen backup ({backup.LogName})");
+            var answer = await AnalyzeImageStreamingOnRouteAsync(backup, images, systemPrompt, conversationHistory, userPrompt, tools,
+                                                                 onTextChunk, cancellationToken, maxTokens, forDrawing).ConfigureAwait(false);
+            usage.Record(backup, failure: error.Message);
+            return (answer.Text, answer.ToolCalls, stopwatch.Elapsed);
+        }
+    }
+
+    private async Task<(string Text, IReadOnlyList<ClaudeToolCall> ToolCalls)> AnalyzeImageStreamingOnRouteAsync(
+        ProviderRoute route,
+        IReadOnlyList<(byte[] Data, string Label)> images,
+        string systemPrompt,
+        IReadOnlyList<(string UserPlaceholder, string AssistantResponse)> conversationHistory,
+        string userPrompt,
+        IReadOnlyList<JsonObject> tools,
+        Action<string> onTextChunk,
+        CancellationToken cancellationToken,
+        int maxTokens,
+        bool forDrawing)
+    {
+        // Another source answers (an OpenAI-compatible key, Gemini, a Codex plan):
+        // the same question goes to its AnswerProvider, and its text streams back the same way.
         if (route.Kind == ProviderRouteKind.AnswerProvider)
         {
             var result = await AnswerThroughProviderAsync(route.Source!.Value, images, systemPrompt, conversationHistory,
                                                           userPrompt, tools, maxTokens, onTextChunk, cancellationToken).ConfigureAwait(false);
-            return (result.Text, result.ToolCalls, stopwatch.Elapsed);
+            return (result.Text, result.ToolCalls);
         }
 
         var body = new JsonObject
@@ -395,7 +440,7 @@ public sealed class ClaudeAPI
                 }
             }
 
-            return (accumulatedResponseText.ToString(), ParseToolCalls(sseLines), stopwatch.Elapsed);
+            return (accumulatedResponseText.ToString(), ParseToolCalls(sseLines));
         }
     }
 
