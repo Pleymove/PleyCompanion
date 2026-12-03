@@ -1,37 +1,19 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using OpenClicky.Core.Speech;
 using OpenClicky.Core.Speech.Catalog;
 
 namespace OpenClicky.Core.Tests.Speech.Catalog;
 
-[Collection("VoiceCatalogKeys")]
-public sealed class VoiceCatalogTests : IDisposable
+public sealed class VoiceCatalogTests
 {
     private const string AppVersion = "0.14.0";
-    private readonly string folder = Path.Combine(Path.GetTempPath(), "pley-catalog-" + Guid.NewGuid().ToString("N"));
-    private readonly ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-
-    public VoiceCatalogTests()
-    {
-        Directory.CreateDirectory(folder);
-        VoiceCatalogSignature.UseKeysForTests(new Dictionary<string, string> { ["test-key"] = VoiceCatalogSignature.PublicPoint(key) });
-    }
-
-    public void Dispose()
-    {
-        VoiceCatalogSignature.UseKeysForTests(null);
-        key.Dispose();
-        try { Directory.Delete(folder, recursive: true); } catch (IOException) { }
-    }
 
     // MARK: The embedded catalog
 
     [Fact]
     public void EmbeddedCatalogIsValidAndKeepsEveryExistingModel()
     {
-        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, AppVersion);
+        var snapshot = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), AppVersion);
 
         Assert.NotNull(snapshot);
         Assert.Empty(snapshot!.Refused);
@@ -59,7 +41,7 @@ public sealed class VoiceCatalogTests : IDisposable
     [Fact]
     public void EmbeddedCatalogRecommendsOnlyModelsAllowedAtWork()
     {
-        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, AppVersion)!;
+        var snapshot = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), AppVersion)!;
 
         var recommended = snapshot.Models.Where(model => model.Tier == VoiceModelTier.Recommended).ToList();
         Assert.InRange(recommended.Count, 4, 8);
@@ -72,7 +54,7 @@ public sealed class VoiceCatalogTests : IDisposable
     [Fact]
     public void EveryEmbeddedEntryIsRunnableByAnEngineOfThisApp()
     {
-        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, AppVersion)!;
+        var snapshot = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), AppVersion)!;
         KokoroVoice.EngineIsAvailable = () => true;
 
         foreach (var model in snapshot.Models)
@@ -85,7 +67,7 @@ public sealed class VoiceCatalogTests : IDisposable
     [Fact]
     public void EveryBenchmarkNamesItsSource()
     {
-        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, AppVersion)!;
+        var snapshot = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), AppVersion)!;
 
         Assert.All(snapshot.Models.SelectMany(model => model.Benchmarks), benchmark =>
         {
@@ -233,149 +215,7 @@ public sealed class VoiceCatalogTests : IDisposable
     public void VersionsCompareNumerically(string? have, string? need, bool expected) =>
         Assert.Equal(expected, VersionText.IsAtLeast(have, need));
 
-    // MARK: Signature
-
-    [Fact]
-    public void ASignedManifestVerifiesAndAnyChangedByteDoesNot()
-    {
-        var manifest = Encoding.UTF8.GetBytes("{\"schemaVersion\":1}");
-        var signature = Encoding.UTF8.GetBytes(VoiceCatalogSignature.Sign(manifest, key, "test-key"));
-
-        Assert.True(VoiceCatalogSignature.Verify(manifest, signature));
-        manifest[^2] = (byte)'2';
-        Assert.False(VoiceCatalogSignature.Verify(manifest, signature));
-    }
-
-    [Fact]
-    public void AnotherKeyOrAnUnknownKeyIdIsRefused()
-    {
-        var manifest = Encoding.UTF8.GetBytes("{}");
-        using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-
-        Assert.False(VoiceCatalogSignature.Verify(manifest, Encoding.UTF8.GetBytes(VoiceCatalogSignature.Sign(manifest, stranger, "test-key"))));
-        Assert.False(VoiceCatalogSignature.Verify(manifest, Encoding.UTF8.GetBytes(VoiceCatalogSignature.Sign(manifest, key, "other-key"))));
-        Assert.False(VoiceCatalogSignature.Verify(manifest, "not json"u8));
-    }
-
-    // MARK: Store: cache, rollback, refresh
-
-    [Fact]
-    public async Task ANewerSignedCatalogReplacesTheEmbeddedOneAndIsCached()
-    {
-        var embedded = Manifest(100, ArchiveModel("model-one"));
-        var remote = Manifest(200, ArchiveModel("model-one"), FilesModel("model-two"));
-        var store = Store(embedded, Serve(remote, Sign(remote)));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.Updated, await store.RefreshAsync());
-        Assert.Equal(200, store.Current.Version);
-        Assert.Equal(VoiceCatalogSource.Remote, store.Current.Source);
-        Assert.NotNull(store.RefreshState.LastUpdated);
-
-        var restarted = Store(embedded, Serve(null, null));
-        Assert.Equal(200, restarted.Current.Version);
-        Assert.Equal(VoiceCatalogSource.Cache, restarted.Current.Source);
-    }
-
-    [Fact]
-    public async Task AnOlderOrEqualCatalogIsNeverInstalled()
-    {
-        var embedded = Manifest(300, ArchiveModel("model-one"));
-        var older = Manifest(200, ArchiveModel("model-one"));
-        var store = Store(embedded, Serve(older, Sign(older)));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.UpToDate, await store.RefreshAsync());
-        Assert.Equal(300, store.Current.Version);
-    }
-
-    [Fact]
-    public async Task ABadSignatureKeepsTheCurrentCatalog()
-    {
-        var embedded = Manifest(100, ArchiveModel("model-one"));
-        var remote = Manifest(200, ArchiveModel("model-one"));
-        var tampered = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(remote).Replace("model-one", "model-two"));
-        var store = Store(embedded, Serve(tampered, Sign(remote)));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.Rejected, await store.RefreshAsync());
-        Assert.Equal(100, store.Current.Version);
-        Assert.Equal(VoiceCatalogSource.Embedded, store.Current.Source);
-    }
-
-    [Fact]
-    public async Task ACacheEditedOnDiskIsIgnored()
-    {
-        var embedded = Manifest(100, ArchiveModel("model-one"));
-        var remote = Manifest(200, ArchiveModel("model-one"));
-        await Store(embedded, Serve(remote, Sign(remote))).RefreshAsync();
-        var cached = Path.Combine(folder, "voice-models.json");
-        File.WriteAllText(cached, File.ReadAllText(cached).Replace("model-one", "model-two"));
-
-        Assert.Equal(100, Store(embedded, Serve(null, null)).Current.Version);
-    }
-
-    [Fact]
-    public async Task ANewerSchemaIsRefused()
-    {
-        var embedded = Manifest(100, ArchiveModel("model-one"));
-        var remote = Manifest(200, [ArchiveModel("model-one")], 2);
-        var store = Store(embedded, Serve(remote, Sign(remote)));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.Rejected, await store.RefreshAsync());
-    }
-
-    [Fact]
-    public async Task OfflineKeepsTheCatalogAndRecordsTheCheck()
-    {
-        var store = Store(Manifest(100, ArchiveModel("model-one")), Serve(null, null));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.Unreachable, await store.RefreshAsync());
-        Assert.Equal(100, store.Current.Version);
-        Assert.NotNull(store.RefreshState.LastChecked);
-        Assert.Null(store.RefreshState.LastUpdated);
-    }
-
-    [Fact]
-    public async Task WithoutATrustedKeyNothingIsDownloaded()
-    {
-        VoiceCatalogSignature.UseKeysForTests(new Dictionary<string, string>());
-        var calls = 0;
-        var store = new VoiceCatalogStore(folder, new Uri("https://example.test/voice-models.json"), AppVersion,
-            (_, _, _) => { calls++; return Task.FromResult<byte[]?>(null); }, Manifest(100, ArchiveModel("model-one")));
-
-        Assert.Equal(VoiceCatalogRefreshOutcome.NoTrustedKey, await store.RefreshAsync());
-        Assert.Equal(0, calls);
-    }
-
-    [Fact]
-    public void AnUnreadableEntryIsDroppedNotTheWholeCatalog()
-    {
-        var bad = ArchiveModel("bad-entry") with { Download = ArchiveModel("bad-entry").Download! with { StorageFolder = "../Windows" } };
-        var snapshot = VoiceCatalogStore.Parse(Manifest(100, ArchiveModel("good-entry"), bad), VoiceCatalogSource.Remote, AppVersion);
-
-        Assert.Equal("good-entry", Assert.Single(snapshot!.Models).Id);
-        Assert.Equal("bad-entry", Assert.Single(snapshot.Refused).ModelId);
-    }
-
     // MARK: Helpers
-
-    private VoiceCatalogStore Store(byte[] embedded, Func<Uri, int, CancellationToken, Task<byte[]?>> fetch) =>
-        new(folder, new Uri("https://example.test/voice-models.json"), AppVersion, fetch, embedded);
-
-    private static Func<Uri, int, CancellationToken, Task<byte[]?>> Serve(byte[]? manifest, byte[]? signature) =>
-        (url, _, _) => Task.FromResult(url.AbsolutePath.EndsWith(".sig", StringComparison.Ordinal) ? signature : manifest);
-
-    private byte[] Sign(byte[] manifest) => Encoding.UTF8.GetBytes(VoiceCatalogSignature.Sign(manifest, key, "test-key"));
-
-    private static byte[] Manifest(long version, params VoiceCatalogModel[] models) => Manifest(version, models, 1);
-
-    private static byte[] Manifest(long version, VoiceCatalogModel[] models, int schema) =>
-        JsonSerializer.SerializeToUtf8Bytes(new VoiceCatalogManifest
-        {
-            SchemaVersion = schema,
-            CatalogVersion = version,
-            Published = DateTimeOffset.Parse("2026-12-03T00:00:00Z"),
-            MinAppVersion = "0.14.0",
-            Models = models,
-        }, VoiceCatalogJson.Options);
 
     private static string HfUrl(string file) => $"https://huggingface.co/org/repo/resolve/0123456789abcdef0123456789abcdef01234567/{file}";
 

@@ -91,9 +91,41 @@ public static class CatalogModels
         {
             if (BoundStt.TryGetValue(id, out var bound)) return bound;
         }
-        var entry = VoiceCatalogStore.Shared?.Current.Find(id) ?? InstalledEntries().FirstOrDefault(model => model.Id == id);
+        var entry = FindEntry(id) ?? InstalledEntries().FirstOrDefault(model => model.Id == id);
         return entry is null ? null : Bind(entry);
     }
+
+    /// <summary>
+    /// A catalog entry by id, or one quantization of it ("model-gguf--q5-k-m"): that entry with the variant's id and its
+    /// one file, which is what is downloaded, installed and written to shell.json.
+    /// </summary>
+    public static VoiceCatalogModel? FindEntry(string? id, VoiceCatalogSnapshot? snapshot = null)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        snapshot ??= VoiceCatalogStore.Shared?.Current;
+        if (snapshot?.Find(id) is { } direct) return direct;
+        var (modelId, variant) = HandyCatalog.SplitVariantId(id);
+        return variant is not null && snapshot?.Find(modelId) is { } parent ? WithVariant(parent, variant) : null;
+    }
+
+    /// <summary>The entry narrowed to one of its variants (by slug, "q5-k-m"); null when it has no such variant.</summary>
+    public static VoiceCatalogModel? WithVariant(VoiceCatalogModel entry, string variantSlug)
+    {
+        if (entry.Download is not { } download || entry.Variants?.FirstOrDefault(v => HandyCatalog.Slug(v.Name) == variantSlug) is not { } variant) return null;
+        var options = new Dictionary<string, string>(entry.EngineOptions ?? new Dictionary<string, string>(), StringComparer.Ordinal) { ["quant"] = variant.Name };
+        return entry with
+        {
+            Id = HandyCatalog.VariantId(entry.Id, variant.Name),
+            Name = $"{entry.Name} · {variant.Name}",
+            Download = download with { Files = [variant.File], StorageFolder = HandyCatalog.StorageFolder(HandyCatalog.VariantId(entry.Id, variant.Name)) },
+            EngineOptions = options,
+        };
+    }
+
+    /// <summary>The runnable id of an entry's default file: its variant id when it has variants, else its own id.</summary>
+    public static string DefaultRunnableId(VoiceCatalogModel entry) =>
+        entry.Variants is { Count: > 0 } && entry.EngineOptions?.GetValueOrDefault("quant") is { } quant
+            ? HandyCatalog.VariantId(entry.Id, quant) : entry.Id;
 
     /// <summary>The runnable model for a catalog entry of recognition (built-in object when the code knows the id).</summary>
     public static LocalSttModel? Bind(VoiceCatalogModel entry)
@@ -116,8 +148,9 @@ public static class CatalogModels
         var entries = (VoiceCatalogStore.Shared?.Current.Models ?? []).Concat(InstalledEntries());
         foreach (var entry in entries.Where(entry => entry.Kind == VoiceModelKind.Stt))
         {
-            if (models.Any(model => model.Info.Id == entry.Id)) continue;
-            if (Bind(entry) is { } model) models.Add(model);
+            var runnable = entry.Variants is { Count: > 0 } ? FindEntry(DefaultRunnableId(entry)) ?? entry : entry;
+            if (models.Any(model => model.Info.Id == runnable.Id)) continue;
+            if (Bind(runnable) is { } model) models.Add(model);
         }
         return models;
     }
@@ -149,7 +182,7 @@ public static class CatalogModels
     /// <summary>A download finished: a new model's entry is kept so it outlives the published catalog.</summary>
     public static void OnInstalled(string id)
     {
-        if (VoiceCatalogStore.Shared?.Current.Find(id) is { } entry) RememberInstalled(entry);
+        if (FindEntry(id) is { } entry) RememberInstalled(entry);
     }
 
     public static void ForgetInstalled(string id)

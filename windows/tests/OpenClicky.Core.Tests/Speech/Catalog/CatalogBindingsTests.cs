@@ -48,7 +48,7 @@ public sealed class CatalogBindingsTests : IDisposable
     [Fact]
     public void BuiltInIdsKeepTheirOwnObjects()
     {
-        var entry = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, "0.14.0")!.Find("parakeet-ultra")!;
+        var entry = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), "0.14.0")!.Find("parakeet-ultra")!;
 
         Assert.Same(VoiceModelCatalog.ParakeetUltra, CatalogModels.Bind(entry));
     }
