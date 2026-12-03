@@ -60,7 +60,7 @@ internal sealed partial class SettingsRowFactory
         {
             var store = VoiceCatalogStore.EnsureShared();
             // Start-up checks the sources; opening the page does it too when that check is old or never ran.
-            store.RefreshInBackgroundIfDue(TimeSpan.Zero);
+            if (VoiceCatalogStore.AutomaticRefreshAllowed) store.RefreshInBackgroundIfDue(TimeSpan.Zero);
             return store;
         }
     }
@@ -136,6 +136,12 @@ internal sealed partial class SettingsRowFactory
         status.Margin = new Thickness(0, 6, 0, 0);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         body.Children.Add(status);
+
+        var automatic = Ui.Row("Chercher les nouveaux modèles au démarrage",
+            "Une requête vers registry.npmjs.org, au plus une fois par jour, sans aucune donnée personnelle. Désactivée, seul « Actualiser » vérifie.",
+            query, Ui.Toggle(VoiceCatalogStore.AutomaticRefreshAllowed, on => OpenClickyConfiguration.Update(shell => shell.VoiceCatalogAutoRefresh = on ? null : false)));
+        automatic.Margin = new Thickness(0, 12, 0, 0);
+        body.Children.Add(automatic);
 
         var picks = kind == VoiceModelKind.Stt
             ? VoiceRecommendations.Recognition(snapshot.Models, CanRunHere)

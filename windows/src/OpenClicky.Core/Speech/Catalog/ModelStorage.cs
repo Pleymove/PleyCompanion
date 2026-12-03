@@ -19,7 +19,18 @@ public static class ModelStorage
     /// <summary>Applies shell.json's modelsDirectory (start-up, and after a move).</summary>
     public static void ApplyStoredFolder()
     {
-        OpenClickyPaths.UseModelsDirectory(StoredFolder(OpenClickyConfiguration.Settings.ModelsDirectory));
+        var stored = StoredFolder(OpenClickyConfiguration.Settings.ModelsDirectory);
+        if (stored is not null && !Directory.Exists(stored))
+        {
+            // A drive that is not plugged in: the default folder for now, shell.json untouched (back on the next start).
+            AppLog.Write("models: chosen folder not found, default folder used");
+            stored = null;
+        }
+        else if (OpenClickyConfiguration.Settings.ModelsDirectory is { Length: > 0 } && stored is null)
+        {
+            AppLog.Write("models: chosen folder unreadable, default folder used");
+        }
+        OpenClickyPaths.UseModelsDirectory(stored);
         StoredFolderApplied = true;
     }
 

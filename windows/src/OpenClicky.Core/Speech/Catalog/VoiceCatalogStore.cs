@@ -66,6 +66,23 @@ public sealed class VoiceCatalogStore
 
     private static readonly object SharedGate = new();
 
+    /// <summary>
+    /// Start-up: creates the shared store off the interface thread and checks the public sources when due, unless the
+    /// person turned the automatic check off (shell.json voiceCatalogAutoRefresh: false). Never waits, never throws.
+    /// </summary>
+    public static void StartBackgroundRefresh(TimeSpan delay)
+    {
+        if (!AutomaticRefreshAllowed) return;
+        _ = Task.Run(() =>
+        {
+            try { EnsureShared().RefreshInBackgroundIfDue(delay); }
+            catch (Exception error) { AppLog.Write($"voice catalog: start-up check not started ({error.GetType().Name})"); }
+        });
+    }
+
+    /// <summary>The automatic check (start-up and opening the page); « Actualiser » always checks.</summary>
+    public static bool AutomaticRefreshAllowed => OpenClickyConfiguration.Settings.VoiceCatalogAutoRefresh != false;
+
     /// <summary>The app's store, created on first use (start-up or the models page, whichever comes first).</summary>
     public static VoiceCatalogStore EnsureShared()
     {
