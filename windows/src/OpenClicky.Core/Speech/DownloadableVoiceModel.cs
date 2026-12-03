@@ -82,6 +82,12 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         lock (installationLock)
         {
             if (removing || downloadCancellation is not null || IsModelInstalled) return;
+            if (!Catalog.ModelStorage.TryBeginModelWork())
+            {
+                // The models folder is moving: a file written now would land in the folder being left.
+                SetState(ModelInstallState.Failed(Catalog.ModelStorage.MovingMessage));
+                return;
+            }
             var cancellation = new CancellationTokenSource();
             downloadCancellation = cancellation;
             SetState(ModelInstallState.Downloading(0));
@@ -123,6 +129,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 cancellation.Dispose();
                 SetState(outcome);
             }
+            Catalog.ModelStorage.EndModelWork();
         }
     }
 
@@ -146,6 +153,8 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         lock (installationLock)
         {
             if (removing || downloadCancellation is not null) return Task.CompletedTask;
+            // The models folder is moving: the model stays as it is (the page shows the move until it ends).
+            if (!Catalog.ModelStorage.TryBeginModelWork()) return Task.CompletedTask;
             removing = true;
             SetState(ModelInstallState.Removing);
             return Task.Run(RemoveFilesAsync);
@@ -186,6 +195,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 removing = false;
                 SetState(outcome);
             }
+            Catalog.ModelStorage.EndModelWork();
         }
     }
 
