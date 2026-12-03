@@ -172,6 +172,20 @@ public class OnboardingSessionTests
     }
 
     [Fact]
+    public void AnInterruptedReplayNeverReopensOnItsOwn()
+    {
+        var (store, _) = NewStore();
+        var replay = OnboardingSession.Start(store, isReplay: true);
+        replay.Next();
+        replay.Later();
+        var saved = store.Load();
+        Assert.Equal("paused", saved!.Status);
+        Assert.Equal("replay", saved.Origin);
+        Assert.Equal(OnboardingLaunch.None, OnboardingLaunchPolicy.Decide(false, saved, false));
+        Assert.Equal(OnboardingLaunch.None, OnboardingLaunchPolicy.Decide(true, saved, false));
+    }
+
+    [Fact]
     public void BackAndGoToStayInsideThePlan()
     {
         var (store, _) = NewStore();

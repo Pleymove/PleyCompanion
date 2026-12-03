@@ -108,6 +108,8 @@ internal static class OnboardingProbe
                 await Settle();
                 Draw(window, folder, "00-relance", [96]);
                 if (window.CurrentStep != OnboardingStep.Welcome) failures.Add("la relance ne commence pas par la bienvenue");
+                if (store.Load() is { } replayed && OnboardingLaunchPolicy.Decide(false, replayed with { Status = "paused" }, false) != OnboardingLaunch.None)
+                    failures.Add("une relance interrompue se rouvrirait toute seule");
                 replay.Dismiss();
                 await Settle();
                 if (window.IsVisible) failures.Add("« Ignorer la visite » n’a pas fermé la fenêtre");

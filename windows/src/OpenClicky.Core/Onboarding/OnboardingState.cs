@@ -6,6 +6,8 @@
 //   jour normale ne relance donc jamais l’accueil.
 // - Accueil interrompu (application fermée en cours de route, ou « Plus tard ») : il se rouvre à l’étape atteinte,
 //   au plus MaxAutomaticResumes fois, puis attend la personne (Paramètres › Général › Relancer la visite guidée).
+//   Seul l’accueil d’une installation neuve reprend ainsi : une visite relancée par la personne puis interrompue
+//   ne se rouvre jamais seule (elle la relance quand elle veut), ni au lancement suivant ni après une mise à jour.
 // - Accueil terminé ou ignoré : plus jamais d’ouverture automatique.
 // - Exécution automatisée (GitHub Actions) : jamais, sauf PLEY_TEST_WELCOME_TOUR=1 (FirstRunTourController.IsAutomatedRun).
 //
@@ -105,12 +107,15 @@ public static class OnboardingLaunchPolicy
     /// <summary>Nombre de lancements où un accueil interrompu se rouvre tout seul.</summary>
     public const int MaxAutomaticResumes = 2;
 
+    /// <summary>Valeur du champ « origin » d’une visite relancée par la personne.</summary>
+    public const string ReplayOrigin = "replay";
+
     /// <summary>Ce que fait le lancement : voir les règles en tête de fichier.</summary>
     public static OnboardingLaunch Decide(bool profileIsNew, OnboardingState? state, bool isAutomatedRun)
     {
         if (isAutomatedRun) return OnboardingLaunch.None;
         if (state is null) return profileIsNew ? OnboardingLaunch.StartFresh : OnboardingLaunch.None;
-        if (!state.IsUnfinished) return OnboardingLaunch.None;
+        if (!state.IsUnfinished || state.Origin == ReplayOrigin) return OnboardingLaunch.None;
         return state.AutomaticResumes < MaxAutomaticResumes ? OnboardingLaunch.Resume : OnboardingLaunch.None;
     }
 }
