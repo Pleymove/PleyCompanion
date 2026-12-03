@@ -1,5 +1,6 @@
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Speech.Transcribe;
 
 namespace OpenClicky.Core.Speech;
 
@@ -57,6 +58,8 @@ public enum LocalSttEngine
     Canary,
     /// <summary>Useful Sensors Moonshine: preprocessor, encoder, uncached and cached decoders, tokens.</summary>
     Moonshine,
+    /// <summary>transcribe.cpp (not sherpa-onnx): one GGUF file, run by its own helper (Speech/Transcribe, Voxtral).</summary>
+    TranscribeCpp,
 }
 
 /// <summary>The files each engine reads, in the order the helper hands them to sherpa-onnx.</summary>
@@ -85,6 +88,9 @@ public sealed record LocalSttModel(VoiceModelInfo Info, VoiceModelPackage Packag
     /// <summary>The languages it hears (ISO 639-1); null: any.</summary>
     public IReadOnlySet<string>? LanguageCodes { get; init; } = ParakeetFacts.LanguageCodes;
 
+    /// <summary>The GGUF file and needs of a transcribe.cpp model (<see cref="LocalSttEngine.TranscribeCpp"/>); null otherwise.</summary>
+    public TranscribeCppSpec? Gguf { get; init; }
+
     /// <summary>Whether it hears <paramref name="bareLanguageCode"/> (null: auto-detect, which every model accepts).</summary>
     public bool Hears(string? bareLanguageCode) =>
         string.IsNullOrEmpty(bareLanguageCode) || LanguageCodes is null || LanguageCodes.Contains(bareLanguageCode);
@@ -99,6 +105,8 @@ public sealed record LocalSttModel(VoiceModelInfo Info, VoiceModelPackage Packag
         LocalSttEngine.Whisper => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested : null,
         LocalSttEngine.Canary => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested
             : !string.IsNullOrEmpty(fallback) && Hears(fallback) ? fallback : "en",
+        // Voxtral 2507 takes a hint (it detects the language without one); Voxtral Realtime ignores it.
+        LocalSttEngine.TranscribeCpp => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested : null,
         _ => null,
     };
 }
@@ -261,7 +269,8 @@ public static class VoiceModelCatalog
 
     /// <summary>The order the model manager lists them: the Parakeet models first (V3 is the default), then by fit for French.</summary>
     public static readonly IReadOnlyList<LocalSttModel> Recognition =
-        [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase];
+        [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase,
+            .. TranscribeCppCatalog.All];
 
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
         [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];

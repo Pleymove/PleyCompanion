@@ -19,7 +19,8 @@ public sealed class VoiceModelPresentationTests
     [Fact]
     public void EveryModelHasBothScoresOnTheBar()
     {
-        var models = VoiceModelCatalog.Recognition.Select(model => model.Info)
+        // The transcribe.cpp models (Voxtral) show no 1-to-5 bars: their cards give only published figures (Mission 2).
+        var models = VoiceModelCatalog.Recognition.Where(model => model.Engine != LocalSttEngine.TranscribeCpp).Select(model => model.Info)
             .Append(VoiceModelCatalog.Moonshine)
             .Concat(VoiceModelCatalog.Synthesis.Select(model => model.Info));
         Assert.All(models, model =>
@@ -28,6 +29,11 @@ public sealed class VoiceModelPresentationTests
             Assert.InRange(model.Speed, 1, VoiceModelPresentation.ScoreSteps);
         });
         Assert.True(VoiceModelCatalog.ParakeetUltra.Info.Quality > VoiceModelCatalog.ParakeetV3.Info.Quality);
+        Assert.All(VoiceModelCatalog.Recognition.Where(model => model.Engine == LocalSttEngine.TranscribeCpp), model =>
+        {
+            Assert.Equal(0, model.Info.Quality);
+            Assert.Equal(0, model.Info.Speed);
+        });
     }
 
     [Theory]

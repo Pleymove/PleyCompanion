@@ -25,7 +25,8 @@ public class VoiceModelChoiceTests
     {
         var ids = VoiceModelCatalog.Recognition.Select(model => model.Info.Id).ToList();
         Assert.Equal(["parakeet-v3", "parakeet-ultra", "canary-180m-flash", "whisper-turbo", "whisper-small", "whisper-base",
-            "whisper-tiny", "parakeet-v2-en", "moonshine-base-en"], ids);
+            "whisper-tiny", "parakeet-v2-en", "moonshine-base-en",
+            "voxtral-mini-4b-realtime-q5", "voxtral-mini-4b-realtime-q4", "voxtral-small-24b-q4"], ids);
         // Parakeet V3 stays the default and Ultra the recommended one (Pierre's setup).
         Assert.Same(VoiceModelCatalog.ParakeetV3, VoiceModelCatalog.SelectedParakeet(null));
         Assert.Same(VoiceModelCatalog.ParakeetV3, VoiceModelCatalog.SelectedParakeet("unknown-model"));
