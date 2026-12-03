@@ -38,6 +38,7 @@ public enum SpeechVoiceChoice
     [RawValue("piper-miro")] PiperMiro,
     [RawValue("piper-upmc")] PiperUpmc,
     [RawValue("piper-lessac")] PiperLessac,
+    [RawValue("supertonic-3")] Supertonic,
 }
 
 public static class SpeechVoiceChoices

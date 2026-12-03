@@ -84,7 +84,7 @@ public static class BuiltInEngines
     };
 
     public static IReadOnlyList<InferenceEngine> All { get; } =
-        [SherpaTransducer, SherpaWhisper, SherpaCanary, SherpaMoonshine, SherpaVits, SherpaKokoro, Pocket];
+        [SherpaTransducer, SherpaWhisper, SherpaCanary, SherpaMoonshine, SherpaVits, SherpaKokoro, Pocket, SupertonicEngine.Engine];
 
     public static string? Option(VoiceCatalogModel model, string key) =>
         model.EngineOptions is { } options && options.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
