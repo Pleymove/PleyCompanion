@@ -170,6 +170,7 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
     {
         try
         {
+            if (IsCancelled) return;
             await engine.BeginAsync(model, delayTokens, this, CancellationToken.None).ConfigureAwait(false);
             while (true)
             {
@@ -179,7 +180,7 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
                 bool final;
                 lock (stateLock)
                 {
-                    if (cancelled) return;
+                    if (cancelled) break;
                     final = finalRequested;
                     if (!final && pending.Length < MinimumPieceBytes) continue;
                     piece = pending.ToArray();
@@ -196,17 +197,29 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
                 var answer = await engine.FeedAsync(this, piece, CancellationToken.None).ConfigureAwait(false);
                 Report(answer, clock.Elapsed - arrivedAt);
             }
+            // Cancelled. Cancel() may have come before Begin reserved the engine, when it had nothing to release yet:
+            // the pump gives it back here, whatever the order.
+            await GiveEngineBackAsync().ConfigureAwait(false);
         }
         catch (Exception error)
         {
-            if (IsCancelled) return;
+            // A cancelled or failed take gives the engine back (a session refused at Begin holds nothing: this does nothing).
+            if (IsCancelled)
+            {
+                await GiveEngineBackAsync().ConfigureAwait(false);
+                return;
+            }
             lock (stateLock) finished = true;
-            // A failed take gives the engine back (a session refused at Begin holds nothing, and this does nothing).
-            try { await engine.CancelAsync(this).ConfigureAwait(false); }
-            catch (Exception cleanup) { AppLog.Write($"transcription (transcribe.cpp): release failed ({cleanup.Message})"); }
+            await GiveEngineBackAsync().ConfigureAwait(false);
             AppLog.Write($"transcription (transcribe.cpp): {error.Message}");
             onError(error is TranscribeCppException ? error : new TranscribeCppException("La transcription en temps réel a échoué : " + error.Message));
         }
+    }
+
+    private async Task GiveEngineBackAsync()
+    {
+        try { await engine.CancelAsync(this).ConfigureAwait(false); }
+        catch (Exception cleanup) { AppLog.Write($"transcription (transcribe.cpp): release failed ({cleanup.Message})"); }
     }
 
     private void Report(TranscribeCppReply answer, TimeSpan latency)

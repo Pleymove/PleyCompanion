@@ -199,6 +199,57 @@ public class TranscribeCppEngineTests
     }
 
     [Fact]
+    public async Task AWholeReadInProgressRefusesATakeUntilItsAnswer()
+    {
+        var runner = new FakeRunner(Answer) { HoldRunUntilAbort = true };
+        var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
+        using var cancellation = new CancellationTokenSource();
+        var run = engine.RunAsync(Mini, [0, 0], null, cancellation.Token);
+        await runner.Process!.FeedHeld.WaitAsync(Wait);
+
+        // The read holds the engine from its load to its answer: a take that starts meanwhile is refused, not queued
+        // behind it where the read's "run" would reset its stream.
+        var take = new object();
+        var error = await Assert.ThrowsAsync<TranscribeCppException>(() => engine.BeginAsync(Mini, null, take, default));
+        Assert.Contains("Une autre transcription", error.Message);
+        Assert.DoesNotContain("begin", runner.Process.Lines.Select(Op));
+
+        cancellation.Cancel();
+        await Assert.ThrowsAsync<TranscribeCppException>(() => run);
+        await engine.BeginAsync(Mini, null, take, default);
+        Assert.True(engine.IsStreaming);
+        Assert.Equal(["load", "run", "abort", "load", "begin"], runner.Process.Lines.Select(Op));
+        await engine.UnloadAsync();
+    }
+
+    [Fact]
+    public async Task ATakeLoadsItsOwnModelWhenAnotherOneIsStillLoaded()
+    {
+        var runner = new FakeRunner(Answer);
+        var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
+        await engine.LoadAsync(Mini);
+        var take = new object();
+        await engine.BeginAsync(Small, null, take, default);
+        Assert.Equal(Small.Path, engine.LoadedModelPath);
+        Assert.Equal(["load", "load", "begin"], runner.Process!.Lines.Select(Op));
+        await engine.FinalizeAsync(take, [], default);
+        await engine.UnloadAsync();
+    }
+
+    [Fact]
+    public async Task WholeReadsFollowOneAnother()
+    {
+        var runner = new FakeRunner(Answer);
+        var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
+        var reads = await Task.WhenAll(
+            engine.RunAsync(Mini, [0, 0], "fr", default),
+            engine.RunAsync(Small, [0, 0], "fr", default));
+        Assert.All(reads, reply => Assert.Equal("phrase entière", reply.Text.Trim()));
+        Assert.Equal(["load", "run", "load", "run"], runner.Process!.Lines.Select(Op));
+        await engine.UnloadAsync();
+    }
+
+    [Fact]
     public void RequestsAndRepliesRoundTripWithTheHelpersKeys()
     {
         var line = TranscribeCppProtocol.Serialize(new TranscribeCppRequest(TranscribeCppOps.Load, ModelPath: "m.gguf", Backend: "cpu", ContextTokens: 8192));

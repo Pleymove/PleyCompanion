@@ -148,9 +148,41 @@ public class TranscribeCppStreamingSessionTests
         await session.Completion.WaitAsync(Wait);
 
         Assert.Equal(1, engine.Cancels);
+        Assert.Null(engine.Holder);
         Assert.False(take.Final.Task.IsCompleted);
         Assert.False(take.Error.Task.IsCompleted);
         Assert.Equal(0, engine.Finalizes);
+    }
+
+    [Fact]
+    public async Task ATakeCancelledBeforeItReservedTheEngineStillGivesItBack()
+    {
+        // Cancel() comes while Begin has not reserved the engine yet: it has nothing to release, then Begin reserves.
+        var engine = new FakeStream { HoldBegin = true };
+        var take = new Take();
+        var session = take.Start(engine);
+        await engine.BeginStarted.WaitAsync(Wait);
+        session.Cancel();
+        Assert.Equal(0, engine.Cancels);
+        engine.ReleaseBegin();
+
+        await session.Completion.WaitAsync(Wait);
+        Assert.Null(engine.Holder);
+        Assert.Equal(1, engine.Cancels);
+        Assert.False(take.Final.Task.IsCompleted);
+        Assert.False(take.Error.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task ATakeCancelledBeforeItsPumpRanNeverReservesTheEngine()
+    {
+        var engine = new FakeStream();
+        var take = new Take();
+        var session = new TranscribeCppStreamingSession(engine, Model, _ => { }, _ => { }, _ => { });
+        session.Cancel();
+        await session.Completion.WaitAsync(Wait);
+        Assert.Null(engine.Holder);
+        Assert.False(take.Error.Task.IsCompleted);
     }
 
     [Fact]
@@ -163,7 +195,7 @@ public class TranscribeCppStreamingSessionTests
         Assert.IsType<TranscribeCppException>(error);
         Assert.StartsWith("La transcription en temps réel a échoué", error.Message);
         await session.Completion.WaitAsync(Wait);
-        Assert.Equal(1, engine.Cancels);
+        Assert.Null(engine.Holder);
         session.RequestFinalTranscript();
         Assert.False(take.Final.Task.IsCompleted);
     }
@@ -196,7 +228,8 @@ public class TranscribeCppStreamingSessionTests
 
     /// <summary>
     /// A stream that records every byte it is fed and answers like Voxtral: after feed n, committed « mot1 … motn »
-    /// and tentative « tn ».
+    /// and tentative « tn ». Like the engine, Begin reserves it for its owner, Finalize and Cancel give it back, and a
+    /// cancel from anyone but the holder does nothing (Cancels counts the ones that did something).
     /// </summary>
     private sealed class FakeStream : ITranscribeCppStream
     {
@@ -205,13 +238,25 @@ public class TranscribeCppStreamingSessionTests
         private readonly TaskCompletionSource feedStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource feedsReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource beginStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource beginReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private object? holder;
 
+        public bool HoldBegin { get; init; }
         public bool HoldFeeds { get; init; }
         public Exception? BeginError { get; init; }
         public int Begins, Feeds, Finalizes, Cancels;
         public byte[]? FinalAudio;
 
         public Task FeedStarted => feedStarted.Task;
+        public Task BeginStarted => beginStarted.Task;
+
+        public object? Holder
+        {
+            get { lock (gate) return holder; }
+        }
+
+        public void ReleaseBegin() => beginReleased.TrySetResult();
 
         public List<byte> AllAudio
         {
@@ -230,11 +275,14 @@ public class TranscribeCppStreamingSessionTests
             }
         }
 
-        public Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken)
+        public async Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken)
         {
-            if (BeginError is { } error) return Task.FromException<TranscribeCppReply>(error);
+            beginStarted.TrySetResult();
+            if (HoldBegin) await beginReleased.Task;
+            if (BeginError is { } error) throw error;
             Interlocked.Increment(ref Begins);
-            return Task.FromResult(new TranscribeCppReply());
+            lock (gate) holder = owner;
+            return new TranscribeCppReply();
         }
 
         public async Task<TranscribeCppReply> FeedAsync(object owner, byte[] pcm16, CancellationToken cancellationToken)
@@ -262,13 +310,19 @@ public class TranscribeCppStreamingSessionTests
                 audio.AddRange(pcm16);
                 FinalAudio = pcm16;
                 Finalizes++;
+                if (ReferenceEquals(holder, owner)) holder = null;
             }
             return Task.FromResult(new TranscribeCppReply { Text = " texte final ", Committed = "texte final" });
         }
 
         public Task CancelAsync(object owner)
         {
-            Interlocked.Increment(ref Cancels);
+            lock (gate)
+            {
+                if (!ReferenceEquals(holder, owner)) return Task.CompletedTask;
+                holder = null;
+                Cancels++;
+            }
             cancelled.TrySetResult();
             return Task.CompletedTask;
         }

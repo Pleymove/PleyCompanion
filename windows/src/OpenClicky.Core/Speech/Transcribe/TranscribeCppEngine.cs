@@ -48,6 +48,10 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
     private CancellationTokenSource? idleTimer;
     /// <summary>The session whose stream is open in the helper; null when none is.</summary>
     private object? streamOwner;
+    /// <summary>The whole read in progress, from its load to its answer; null when none is.</summary>
+    private object? runOwner;
+    /// <summary>Whole reads wait for one another (a read is short); a streaming take is refused while one runs.</summary>
+    private readonly SemaphoreSlim runs = new(1, 1);
 
     public TranscribeCppEngine(IProcessRunner processes, string executablePath)
     {
@@ -89,13 +93,17 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
     }
 
     /// <summary>Loads <paramref name="model"/> (nothing to do when it is the loaded one).</summary>
-    public async Task<TranscribeCppReply> LoadAsync(TranscribeCppModelFile model, CancellationToken cancellationToken = default)
+    public Task<TranscribeCppReply> LoadAsync(TranscribeCppModelFile model, CancellationToken cancellationToken = default) =>
+        LoadForAsync(model, caller: null, cancellationToken);
+
+    /// <summary>
+    /// Loads <paramref name="model"/> for <paramref name="caller"/>: the take or read that holds the engine may load its own
+    /// model; anyone else may not replace the loaded model under it (checked in turn with the other requests).
+    /// </summary>
+    private async Task<TranscribeCppReply> LoadForAsync(TranscribeCppModelFile model, object? caller, CancellationToken cancellationToken)
     {
-        // Loading another model would end the open stream under its session.
-        lock (stateLock)
-            if (streamOwner is not null && loadedPath is not null && loadedPath != model.Path) throw Busy();
         var reply = await SendAsync(new(TranscribeCppOps.Load, ModelPath: model.Path, Backend: BackendPreference,
-            ContextTokens: model.Spec.ContextTokens), cancellationToken).ConfigureAwait(false);
+            ContextTokens: model.Spec.ContextTokens), cancellationToken, caller).ConfigureAwait(false);
         lock (stateLock)
         {
             loadedPath = model.Path;
@@ -118,15 +126,16 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
 
     public async Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken)
     {
-        // Reserved before anything is sent: a second session is refused here instead of resetting the first one's stream.
+        // Reserved before anything is sent: a second session, or a whole read in progress, is refused here instead of
+        // having one reset the other's stream in the helper.
         lock (stateLock)
         {
-            if (streamOwner is not null && !ReferenceEquals(streamOwner, owner)) throw Busy();
+            if ((streamOwner is not null && !ReferenceEquals(streamOwner, owner)) || runOwner is not null) throw Busy();
             streamOwner = owner;
         }
         try
         {
-            await LoadAsync(model, cancellationToken).ConfigureAwait(false);
+            await LoadForAsync(model, owner, cancellationToken).ConfigureAwait(false);
             return await SendAsync(new(TranscribeCppOps.Begin, DelayTokens: delayTokens), cancellationToken).ConfigureAwait(false);
         }
         catch
@@ -185,18 +194,38 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
     }
 
     private static TranscribeCppException Busy() =>
-        new("Une autre transcription en temps réel utilise déjà ce modèle ; réessayez quand elle est terminée.");
+        new("Une autre transcription utilise déjà le moteur ; réessayez quand elle est terminée.");
 
     /// <summary>Reads a whole take (offline models; the microphone test of a streaming one).</summary>
     public async Task<TranscribeCppReply> RunAsync(TranscribeCppModelFile model, byte[] pcm16, string? language, CancellationToken cancellationToken)
     {
-        // A whole read resets the helper's stream: never while a streaming take holds it.
-        lock (stateLock)
-            if (streamOwner is not null) throw Busy();
-        await LoadAsync(model, cancellationToken).ConfigureAwait(false);
-        using var registration = cancellationToken.Register(() => _ = AbortAsync());
-        return await SendAsync(new(TranscribeCppOps.Run, Pcm16Base64: Convert.ToBase64String(pcm16), Language: language),
-            CancellationToken.None).ConfigureAwait(false);
+        // A whole read resets the helper's stream: it holds the engine from its load to its answer, and is refused while a
+        // streaming take holds it (both checked under the same lock, so neither can slip in between).
+        await runs.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var read = new object();
+            lock (stateLock)
+            {
+                if (streamOwner is not null) throw Busy();
+                runOwner = read;
+            }
+            try
+            {
+                await LoadForAsync(model, read, cancellationToken).ConfigureAwait(false);
+                using var registration = cancellationToken.Register(() => _ = AbortAsync());
+                return await SendAsync(new(TranscribeCppOps.Run, Pcm16Base64: Convert.ToBase64String(pcm16), Language: language),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (stateLock) if (ReferenceEquals(runOwner, read)) runOwner = null;
+            }
+        }
+        finally
+        {
+            runs.Release();
+        }
     }
 
     /// <summary>Stops the computation in progress, if any. The helper reads this line at once and never answers it.</summary>
@@ -228,11 +257,18 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
 
     public async ValueTask DisposeAsync() => await UnloadAsync().ConfigureAwait(false);
 
-    private async Task<TranscribeCppReply> SendAsync(TranscribeCppRequest request, CancellationToken cancellationToken)
+    private async Task<TranscribeCppReply> SendAsync(TranscribeCppRequest request, CancellationToken cancellationToken, object? caller = null)
     {
         await exchange.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // Checked in turn, right before it goes out: loading another model would end the stream or the read that holds
+            // the engine. Its holder may load its own model.
+            if (request.Op == TranscribeCppOps.Load)
+                lock (stateLock)
+                    if ((streamOwner ?? runOwner) is { } holder && !ReferenceEquals(holder, caller)
+                        && loadedPath is not null && loadedPath != request.ModelPath)
+                        throw Busy();
             CancelIdleTimer();
             var running = StartIfNeeded();
             await writing.WaitAsync(cancellationToken).ConfigureAwait(false);
