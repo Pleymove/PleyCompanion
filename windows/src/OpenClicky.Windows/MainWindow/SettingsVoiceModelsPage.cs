@@ -1,7 +1,9 @@
 // The voice model manager (Reconnaissance vocale, Synthèse vocale), redrawn after Handy's model list
 // in 0.12.7: one card per model with its badges (in use, installed, recommended), what it is, its
-// languages and size, indicative accuracy (or naturalness) and speed bars, the download's progress,
-// and its actions; the model in use is outlined in violet. Removing a model asks first.
+// languages and size, its published measurements with their source (« non évalué » when none is
+// published: no invented score since the dynamic catalog), the download's progress, and its actions;
+// the model in use is outlined in violet. Removing a model asks first. The catalog's header, the full
+// catalog and the storage card are in SettingsVoiceCatalogPage.cs.
 
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +12,7 @@ using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Speech;
+using OpenClicky.Core.Speech.Catalog;
 using OpenClicky.Windows.Platform;
 using WpfUi = Wpf.Ui.Controls;
 
@@ -24,6 +27,7 @@ internal sealed partial class SettingsRowFactory
     {
         if (!item.Id.StartsWith("voiceModel.", StringComparison.Ordinal)) return null;
         if (item.Id == "voiceModel.stt.test") return Ui.Card(new VoiceDiagnosticsRow(item, query, services, transcriptionOnly: true));
+        if (VoiceCatalogRow(item, query) is { } catalogRow) return catalogRow;
         if (services.VoiceModels is not { } runtime)
             return Ui.Card(Ui.Row(item.Title, "Moteur indisponible dans ce contexte.", query, null));
         if (item.Id == "voiceModel.stt.moonshine")
@@ -67,7 +71,7 @@ internal sealed partial class SettingsRowFactory
     }
 
     private UIElement RecognizerCard(VoiceModelRuntime runtime, LocalSttModel model, ParakeetDictation recognizer,
-        SettingsItem item, string query)
+        SettingsItem item, string query, Func<bool>? confirmDownload = null, Func<UIElement?>? footer = null)
     {
         var selected = ParakeetDictation.SelectedModel == model;
         var installed = recognizer.IsModelInstalled;
@@ -79,7 +83,7 @@ internal sealed partial class SettingsRowFactory
             : null;
         var detail = installed && !canUse ? VoiceModelPresentation.LanguageMismatch(model.Info) : null;
         return DownloadCard(recognizer, item, query, recognition: true, active.Any ? active.Label : null, active.Any, activate, detail,
-            () => SetRecognition(() => _ = runtime.RemoveRecognizerAsync(model)));
+            () => SetRecognition(() => _ = runtime.RemoveRecognizerAsync(model)), footer?.Invoke(), confirmDownload);
     }
 
     private (string Label, bool Any) ActiveRecognitionRoles(string id, DictationEngineChoice? engine,
@@ -199,11 +203,17 @@ internal sealed partial class SettingsRowFactory
     }
 
     private UIElement DownloadCard(DownloadableVoiceModel model, SettingsItem item, string query, bool recognition,
-        string? activeLabel, bool active, UIElement? activate, string? detail, Action? remove = null, UIElement? footer = null)
+        string? activeLabel, bool active, UIElement? activate, string? detail, Action? remove = null, UIElement? footer = null,
+        Func<bool>? confirmDownload = null)
     {
         var installed = model.IsModelInstalled;
         string? status = installed ? activeLabel : null;
-        UIElement? primary = installed ? activate : Ui.Button("Télécharger", model.Download, WpfUi.ControlAppearance.Primary);
+        void Download()
+        {
+            if (confirmDownload?.Invoke() == false) return;
+            model.Download();
+        }
+        UIElement? primary = installed ? activate : Ui.Button("Télécharger", Download, WpfUi.ControlAppearance.Primary);
         UIElement? secondary = installed ? RemoveButton(model.Info, remove ?? (() => _ = model.RemoveAsync())) : null;
         ProgressBar? progress = null;
         string? progressText = null;
@@ -231,7 +241,7 @@ internal sealed partial class SettingsRowFactory
                 break;
             case ModelInstallState.FailedState failure:
                 detail = installed ? failure.Message : $"Échec du téléchargement. {failure.Message}";
-                if (!installed) primary = Ui.Button("Réessayer", model.Download, WpfUi.ControlAppearance.Primary);
+                if (!installed) primary = Ui.Button("Réessayer", Download, WpfUi.ControlAppearance.Primary);
                 break;
         }
 
@@ -311,13 +321,8 @@ internal sealed partial class SettingsRowFactory
             restriction.Margin = new Thickness(0, 4, 0, 0);
             body.Children.Add(restriction);
         }
-        if (model.Quality > 0 || model.Speed > 0)
-        {
-            var scores = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-            scores.Children.Add(ScoreBar(VoiceModelPresentation.QualityLabel(recognition), model.Quality));
-            scores.Children.Add(ScoreBar(VoiceModelPresentation.SpeedLabel, model.Speed));
-            body.Children.Add(scores);
-        }
+        // Measured facts with their source, from the catalog; « non évalué » when nothing is published.
+        body.Children.Add(MeasuredFacts(CatalogModels.FindEntry(model.Id, VoiceCatalogStore.EnsureShared().Current), recognition));
 
         if (progress is not null || progressText is not null)
         {
@@ -379,24 +384,5 @@ internal sealed partial class SettingsRowFactory
         fact.Children.Add(icon);
         fact.Children.Add(value);
         return fact;
-    }
-
-    /// <summary>Handy's bars: the label, then five steps, the first <paramref name="score"/> in violet.</summary>
-    private static StackPanel ScoreBar(string label, int score)
-    {
-        var steps = VoiceModelPresentation.Steps(score);
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 24, 0), VerticalAlignment = VerticalAlignment.Center };
-        var caption = Ui.Text(label, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
-        caption.MinWidth = 62;
-        caption.VerticalAlignment = VerticalAlignment.Center;
-        bar.Children.Add(caption);
-        for (var index = 0; index < VoiceModelPresentation.ScoreSteps; index++)
-        {
-            var step = new Border { Width = 16, Height = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center };
-            step.SetResourceReference(Border.BackgroundProperty, index < steps ? SettingsLook.Accent : SettingsLook.ScoreTrack);
-            bar.Children.Add(step);
-        }
-        Ui.AutomationProperties(bar, VoiceModelPresentation.ScoreDescription(label, score));
-        return bar;
     }
 }

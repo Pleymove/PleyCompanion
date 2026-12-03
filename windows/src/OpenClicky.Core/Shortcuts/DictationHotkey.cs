@@ -169,8 +169,8 @@ public static class DictationHotkeys
     /// with any other dictation key either Ctrl works (many laptops have no right Ctrl at all).</summary>
     public static IReadOnlyList<string> TalkKeycapLabels(this DictationHotkey hotkey) => hotkey switch
     {
-        DictationHotkey.RightControl => new[] { "R Ctrl", "Win" },
-        DictationHotkey.LeftControl => new[] { "L Ctrl", "Win" },
+        DictationHotkey.RightControl => new[] { "Ctrl D", "Win" },
+        DictationHotkey.LeftControl => new[] { "Ctrl G", "Win" },
         _ => new[] { "Ctrl", "Win" },
     };
 

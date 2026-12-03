@@ -150,10 +150,13 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
 /// files are there, and its configuration for a model folder, for the request's model and language.</summary>
 internal sealed record OfflineRecognizerModel(Func<ParakeetEngineRequest, LocalSttModel> Resolve, Func<string, bool>? FixedCheck = null)
 {
-    /// <summary>The downloadable models (VoiceModelCatalog.Recognition), picked by the request's model id; a request
-    /// without one (an older app talking to this helper) is Parakeet V3's transducer, as before.</summary>
+    /// <summary>The downloadable models (VoiceModelCatalog.Recognition), picked by the request's model id; a model the
+    /// downloaded catalog added comes with its engine and file names (checked by CatalogBindings); a request without an
+    /// id (an older app talking to this helper) is Parakeet V3's transducer, as before.</summary>
     public static readonly OfflineRecognizerModel Downloadable = new(request =>
-        VoiceModelCatalog.Recognition.FirstOrDefault(model => model.Info.Id == request.ModelId) ?? VoiceModelCatalog.ParakeetV3);
+        VoiceModelCatalog.Recognition.FirstOrDefault(model => model.Info.Id == request.ModelId)
+            ?? OpenClicky.Core.Speech.Catalog.CatalogBindings.FromHelperRequest(request)
+            ?? VoiceModelCatalog.ParakeetV3);
 
     /// <summary>Useful Sensors' Moonshine tiny (English, int8), the model that ships inside the app.</summary>
     public static readonly OfflineRecognizerModel Moonshine = new(_ => BundledMoonshine, MoonshineDictation.IsInstalledIn);

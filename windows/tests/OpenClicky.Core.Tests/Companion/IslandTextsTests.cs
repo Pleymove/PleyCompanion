@@ -48,16 +48,16 @@ public class IslandTextsTests
     {
         var grid = IslandTexts.ShortcutGrid(DictationHotkey.RightControl, isAlwaysListening: true);
         Assert.Equal(new[] { "parler", "écrire", "dicter", "mains libres" }, grid.Select(shortcut => shortcut.Title));
-        Assert.Equal(new[] { "R Ctrl", "Win" }, grid[0].Keys);
+        Assert.Equal(new[] { "Ctrl D", "Win" }, grid[0].Keys);
         Assert.Equal("maintenir", grid[0].Gesture);
         Assert.Equal("×2", grid[1].Gesture);
-        Assert.Equal(new[] { "R Ctrl" }, grid[2].Keys);
-        Assert.Equal(new[] { "R Ctrl", "Ctrl" }, grid[3].Keys);
+        Assert.Equal(new[] { "Ctrl D" }, grid[2].Keys);
+        Assert.Equal(new[] { "Ctrl D", "Ctrl" }, grid[3].Keys);
         Assert.True(grid[3].IsLive);
-        Assert.Equal(new[] { "Caps", "Ctrl" }, IslandTexts.ShortcutGrid(DictationHotkey.CapsLock, false)[3].Keys);
+        Assert.Equal(new[] { "Verr. Maj", "Ctrl" }, IslandTexts.ShortcutGrid(DictationHotkey.CapsLock, false)[3].Keys);
         // With another key dictating, either Ctrl talks (many laptops have no right Ctrl).
         Assert.Equal(new[] { "Ctrl", "Win" }, IslandTexts.ShortcutGrid(DictationHotkey.RightAlt, false)[0].Keys);
-        Assert.Equal(new[] { "L Ctrl", "Win" }, IslandTexts.ShortcutGrid(DictationHotkey.LeftControl, false)[0].Keys);
+        Assert.Equal(new[] { "Ctrl G", "Win" }, IslandTexts.ShortcutGrid(DictationHotkey.LeftControl, false)[0].Keys);
     }
 
     [Fact]
@@ -207,11 +207,11 @@ public class FirstRunTourCardsTests
     {
         var dictate = FirstRunTourCards.Make(FirstRunTourStep.Dictate, Inputs);
         Assert.Equal("Maintenez Ctrl droit ou Alt droit et dites quelque chose", dictate.Title);
-        Assert.Equal(new[] { "R Ctrl" }, dictate.Keys);
+        Assert.Equal(new[] { "Ctrl D" }, dictate.Keys);
         Assert.Equal(0, dictate.PracticeIndex);
         Assert.Equal("Microphone Array", dictate.MicrophoneName);
         var talk = FirstRunTourCards.Make(FirstRunTourStep.Talk, Inputs);
-        Assert.Equal(new[] { "R Ctrl", "Win" }, talk.Keys);
+        Assert.Equal(new[] { "Ctrl D", "Win" }, talk.Keys);
         Assert.Contains("Maintenez Ctrl droit + Windows", talk.Detail);
         Assert.Equal("Suivant", talk.PrimaryTitle);
         Assert.Contains("Pas de Ctrl droit ? Alt droit se trouve juste à droite de la barre d’espace.", dictate.Detail);

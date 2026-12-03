@@ -9,8 +9,10 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
 {
     public static VoiceModelRuntime? Shared { get; set; }
 
-    private readonly IReadOnlyDictionary<LocalSttModel, ParakeetDictation> recognition =
-        VoiceModelCatalog.Recognition.ToDictionary(model => model, model => new ParakeetDictation(model, processes, executablePath, mainThread));
+    // By id: a model the downloaded catalog adds gets its recognizer on first use (Catalog/CatalogModels).
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParakeetDictation> recognition = new(
+        VoiceModelCatalog.Recognition.Select(model =>
+            KeyValuePair.Create(model.Info.Id, new ParakeetDictation(model, processes, executablePath, mainThread))), StringComparer.Ordinal);
 
     private readonly IReadOnlyDictionary<SpeechVoiceChoice, LocalSpeechVoice> synthesis =
         VoiceModelCatalog.Synthesis.ToDictionary(model => model.Choice, model => model.Choice == SpeechVoiceChoice.Kokoro
@@ -18,7 +20,13 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
             : model.Choice == SpeechVoiceChoice.Pocket ? new PocketVoice(processes, executablePath, mainThread)
             : new LocalSpeechVoice(model, processes, executablePath, mainThread));
 
-    public ParakeetDictation? FindRecognizer(LocalSttModel model) => recognition.GetValueOrDefault(model);
+    public ParakeetDictation? FindRecognizer(LocalSttModel model) =>
+        recognition.GetOrAdd(model.Info.Id, _ => new ParakeetDictation(model, processes, executablePath, mainThread));
+
+    /// <summary>The recognizer of a model id, built-in or from the catalog; null when no runnable model has that id.</summary>
+    public ParakeetDictation? FindRecognizer(string id) =>
+        recognition.TryGetValue(id, out var known) ? known
+        : Catalog.CatalogModels.FindStt(id) is { } model ? FindRecognizer(model) : null;
 
     public LocalSpeechVoice? FindVoice(SpeechVoiceChoice voice) => synthesis.GetValueOrDefault(voice);
 
@@ -40,7 +48,7 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
         if (FindRecognizer(model) is not { } recognizer) return;
         await recognizer.RemoveAsync();
         if (recognizer.IsModelInstalled || ParakeetDictation.SelectedModel != model) return;
-        var fallback = VoiceModelCatalog.Recognition.FirstOrDefault(candidate => FindRecognizer(candidate)?.IsModelInstalled == true);
+        var fallback = Catalog.CatalogModels.AllStt().FirstOrDefault(candidate => FindRecognizer(candidate)?.IsModelInstalled == true);
         if (fallback is null) return;
         OpenClickyConfiguration.Update(shell => shell.ParakeetModel =
             fallback == VoiceModelCatalog.ParakeetV3 ? null : fallback.Info.Id);
@@ -63,6 +71,21 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
     }
 
     public IEnumerable<DownloadableVoiceModel> Models => recognition.Values.Cast<DownloadableVoiceModel>().Concat(synthesis.Values);
+
+    /// <summary>Frees every engine (before the models folder moves).</summary>
+    public async Task UnloadAllAsync()
+    {
+        foreach (var model in Models.ToList()) await model.UnloadAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Whether a download, an unpack or a removal is running (the models folder cannot move meanwhile).</summary>
+    public bool AnyBusy => Models.Any(model => model.State.IsBusy);
+
+    /// <summary>Reads again which models are on disk (after the models folder moved).</summary>
+    public void RefreshInstalledStates()
+    {
+        foreach (var model in Models.ToList()) model.RefreshInstalledState();
+    }
 
     public void UnloadForMemoryPressure()
     {

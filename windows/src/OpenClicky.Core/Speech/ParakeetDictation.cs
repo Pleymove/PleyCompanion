@@ -93,8 +93,11 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
             if (!IsModelInstalled) throw new ParakeetException(ParakeetException.NotInstalledMessage);
             return await TranscribeCppCatalog.TranscribeAsync(Model, pcm16, language, cancellationToken).ConfigureAwait(false);
         }
+        var builtIn = VoiceModelCatalog.IsBuiltIn(Model);
         var request = new ParakeetEngineRequest(Convert.ToBase64String(pcm16), Package.ModelFolder, Model.Info.Id,
-            Model.LanguageHint(language, ReplyLanguage.CurrentCode));
+            Model.LanguageHint(language, ReplyLanguage.CurrentCode),
+            Engine: builtIn ? null : Model.Engine.ToString(),
+            Files: builtIn ? null : Model.Files);
         var reply = await RunAsync<ParakeetEngineRequest, ParakeetEngineReply>(request,
             new ParakeetException(ParakeetException.NotInstalledMessage), cancellationToken).ConfigureAwait(false);
         return reply.Text;

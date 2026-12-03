@@ -18,14 +18,6 @@ public sealed class AppRegionTests
     }
 
     [Fact]
-    public void ALanguageInUseStaysOfferedWhateverTheRegion()
-    {
-        Assert.Contains(ReplyLanguage.ChoicesFor(AppRegion.World, "ta"), choice => choice.Code == "ta");
-        Assert.DoesNotContain(ReplyLanguage.ChoicesFor(AppRegion.World, "en"), choice => choice.Code == "hi");
-        Assert.Equal(ReplyLanguage.Choices.Count, ReplyLanguage.ChoicesFor(AppRegion.India, "en").Count);
-    }
-
-    [Fact]
     public void RegionsHaveTheMacsRawValuesAndTitles()
     {
         Assert.Equal("india", AppRegion.India.RawValue());

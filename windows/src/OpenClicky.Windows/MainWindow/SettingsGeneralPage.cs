@@ -59,7 +59,7 @@ internal sealed partial class SettingsRowFactory
             case "general.openAtLogin":
                 return LoginItemRow(item, query);
             case "general.walkthrough":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Revoir…", companion.ReplayWelcomeTour)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Relancer la visite guidée", companion.ReplayWelcomeTour)));
             case "general.settingsTour":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Lancer", actions.StartSettingsTour)));
             case "general.reduceMotion":
@@ -128,7 +128,7 @@ internal sealed partial class SettingsRowFactory
 
     private static Button AppearanceTile(DictationAppearance appearance, bool isSelected, Action choose)
     {
-        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Auto" };
+        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Automatique" };
         var light = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
         var dark = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         var picture = new Grid { Width = 68, Height = 46, ClipToBounds = true };

@@ -15,22 +15,22 @@ public sealed partial class KokoroVoice
     /// <summary>The speakers offered in Settings: the model has 54, these are the clearest per language.</summary>
     public static IReadOnlyList<Speaker> Speakers { get; } =
     [
-        new(3, "Heart", "en", "American"),
-        new(2, "Bella", "en", "American"),
-        new(6, "Nicole", "en", "American"),
-        new(9, "Sarah", "en", "American"),
-        new(16, "Michael", "en", "American"),
-        new(11, "Adam", "en", "American"),
-        new(21, "Emma", "en", "British"),
-        new(26, "George", "en", "British"),
-        new(31, "Alpha", "hi", "Hindi"),
-        new(33, "Omega", "hi", "Hindi"),
-        new(28, "Dora", "es", "Spanish"),
-        new(30, "Siwis", "fr", "French"),
-        new(35, "Sara", "it", "Italian"),
-        new(37, "Alpha", "ja", "Japanese"),
-        new(42, "Dora", "pt", "Portuguese"),
-        new(45, "Xiaobei", "zh", "Mandarin"),
+        new(3, "Heart", "en", "américain"),
+        new(2, "Bella", "en", "américain"),
+        new(6, "Nicole", "en", "américain"),
+        new(9, "Sarah", "en", "américain"),
+        new(16, "Michael", "en", "américain"),
+        new(11, "Adam", "en", "américain"),
+        new(21, "Emma", "en", "britannique"),
+        new(26, "George", "en", "britannique"),
+        new(31, "Alpha", "hi", "hindi"),
+        new(33, "Omega", "hi", "hindi"),
+        new(28, "Dora", "es", "espagnol"),
+        new(30, "Siwis", "fr", "français"),
+        new(35, "Sara", "it", "italien"),
+        new(37, "Alpha", "ja", "japonais"),
+        new(42, "Dora", "pt", "portugais"),
+        new(45, "Xiaobei", "zh", "mandarin"),
     ];
 
     /// <summary>The speaker for the reply language: the one picked if it speaks it, else the language's

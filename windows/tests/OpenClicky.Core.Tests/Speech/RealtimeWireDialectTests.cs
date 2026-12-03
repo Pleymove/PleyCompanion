@@ -90,7 +90,8 @@ public class RealtimeWireDialectTests
         Assert.False(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g" }));
         Assert.False(ShowsPicker(new OpenClickyShellSettings { OpenaiApiKey = "sk" }));
         Assert.True(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", OpenaiApiKey = "sk" }));
-        Assert.True(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", Token = "t" }));
+        // Mission 5: an old OpenClicky session token is no OpenAI voice in PleyCompanion (no hosted account).
+        Assert.False(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", Token = "t" }));
         // A Gemini key alone gets the fast voice switches instead of the way to a key.
         var geminiOnly = Catalog(new OpenClickyShellSettings { GeminiApiKey = "g" }).PageItems(DictationSettingsPage.Clicky);
         Assert.Contains(geminiOnly, item => item.Id == "clicky.fastVoice");
@@ -261,9 +262,9 @@ public class RealtimeWireDialectTests
     [Fact]
     public void ReadsAServerCloseReason()
     {
-        Assert.Equal("Gemini closed the connection (1007): Invalid model", RealtimeVoiceClient.CloseDescription("Gemini", 1007, " Invalid model "));
-        Assert.Equal("OpenAI closed the connection (1000)", RealtimeVoiceClient.CloseDescription("OpenAI", 1000, ""));
-        Assert.Contains("Gemini refused", RealtimeVoiceClient.HandshakeFailureDescription(403, "x", "Gemini"));
+        Assert.Equal("Gemini a fermé la connexion (1007): Invalid model", RealtimeVoiceClient.CloseDescription("Gemini", 1007, " Invalid model "));
+        Assert.Equal("OpenAI a fermé la connexion (1000)", RealtimeVoiceClient.CloseDescription("OpenAI", 1000, ""));
+        Assert.Contains("Gemini a refusé", RealtimeVoiceClient.HandshakeFailureDescription(403, "x", "Gemini"));
     }
 
     [Fact]
@@ -338,6 +339,6 @@ public class GeminiRealtimeSessionTests : IDisposable
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Count == 1));
         socket.CloseFromServer(1007, "Invalid model");
         var error = await Assert.ThrowsAsync<RealtimeVoiceException>(() => session);
-        Assert.Contains("Gemini closed the connection (1007): Invalid model", error.Message);
+        Assert.Contains("Gemini a fermé la connexion (1007): Invalid model", error.Message);
     }
 }

@@ -192,7 +192,7 @@ public sealed record VoicePickerState
     public bool ShowsKokoroRows { get; init; }
     /// <summary>This PC's voice row shows (speaking now, or picked).</summary>
     public bool ShowsSystemVoiceRow { get; init; }
-    /// <summary>Fewer voices are offered than exist: "More voices" points at Clés API.</summary>
+    /// <summary>Fewer voices are offered than exist: "More voices" points at Fournisseurs IA.</summary>
     public bool HasMoreVoices { get; init; }
 }
 
@@ -488,7 +488,7 @@ public sealed class DetachedSettingsServices(IProcessRunner? processes = null) :
         if (picked != "automatic" && picked != speaking)
         {
             var standIn = speaking == "account" ? "la voix gratuite" : "la voix de ce PC";
-            sentence = picked == "kokoro" ? $"{standIn} jusqu’au téléchargement de Kokoro." : $"{standIn} : {VoiceTitle(picked)} demande sa clé dans Clés API.";
+            sentence = picked == "kokoro" ? $"{standIn} jusqu’au téléchargement de Kokoro." : $"{standIn} : {VoiceTitle(picked)} demande sa clé dans Fournisseurs IA.";
         }
         else
         {
