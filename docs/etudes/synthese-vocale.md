@@ -81,9 +81,21 @@ Détails utiles :
 - Sur la phrase avec chiffres, Supertonic omet « € » et « 2e », Piper Tom lit les nombres en toutes lettres (« douze mars deux mille vingt-six »). Une normalisation du texte avant la synthèse (montants, ordinaux) profiterait à toutes les voix ; c’est une piste, pas une mesure de cette étude.
 - Supertonic parle plus lentement que les autres voix (18,3 s pour la phrase longue contre 13,6 à 15,2 s). Le réglage de vitesse de l’application s’applique.
 
-### Estelle
+### Sur Windows, Estelle comprise
 
-Le conteneur ne peut pas télécharger les poids d’Estelle (Hugging Face bloqué) ni lancer le runtime Windows. Dernière mesure connue, sur le runner Windows de la CI : premier son local 527 ms en lecture progressive, contre 820 ms avant (run [46768138523](https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523), Mission 6 du 1er décembre). La mission ajoute une sonde Windows qui mesure Estelle, Kokoro, Piper et Supertonic dans les mêmes conditions (§ 5).
+La sonde `TtsComparisonProbe` (smoke `--pley-smoke-voice-fr`) fait dire les mêmes cinq phrases aux voix installées, dans l’application elle-même (processus auxiliaire, réglages réels), sur le runner GitHub `windows-2025` (Windows 10.0.26100, 4 cœurs logiques). Run [47080204350](https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350), job `windows-client`, 3 décembre 2026. Ces valeurs sont celles du catalogue.
+
+| Voix | Chargement | Premier son (phrase courte) | RTF moyen | Pic mémoire du moteur | WER retranscrit (Parakeet Ultra) |
+|---|---|---|---|---|---|
+| Estelle (Pocket TTS) | 0,70 s | **749 ms** en lecture progressive (869 ms pour la phrase entière) | 0,339 | non retenu (voir plus bas) | 0,6 % |
+| Supertonic 3 · Aurore | 2,56 s | 1 192 ms | 0,266 | 522 Mo | 2,1 % |
+| Kokoro · Siwis | 2,11 s | 1 426 ms | 0,603 | 690 Mo | 0 % |
+| Piper · Siwis | 1,26 s | 186 ms | 0,080 | 415 Mo | 0 % |
+
+- Supertonic est vérifié de bout en bout sous Windows : téléchargement par le vrai gestionnaire (8,6 s), voix Aurore et Arno comprises par Parakeet Ultra, suppression.
+- Le runner est plus lent que le conteneur Linux (environ 1,7 fois pour Kokoro et Supertonic). L’ordre des voix ne change pas : Piper est la plus rapide, Supertonic plus rapide et moins gourmande que Kokoro, Estelle garde le premier son le plus court des voix naturelles grâce à sa lecture progressive.
+- La mémoire d’Estelle (1 081 Mo) additionne tous les processus `pocket-tts` présents pendant la mesure, y compris le serveur gardé prêt par la sonde précédente : ce n’est pas la mémoire d’une seule voix, elle n’est donc pas reportée dans le catalogue.
+- La mesure précédente d’Estelle (527 ms en lecture progressive, run [46768138523](https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523)) venait d’un autre runner : l’écart montre la variation d’une machine à l’autre.
 
 ## 4. Proposition pour le catalogue (blocs `kind: "tts"`)
 
@@ -98,7 +110,7 @@ Le conteneur ne peut pas télécharger les poids d’Estelle (Hugging Face bloqu
 | `piper-lessac` | restreint | none | aucune (anglais) | interdit |
 
 - Les noms français des voix Supertonic sont des noms d’affichage choisis par PleyCompanion ; la fiche ne nomme que F1 à F5 et M1 à M5, qui restent visibles en détail.
-- Mesures : chaque entrée reçoit `firstAudioMs`, `rtf` et `ramMb` avec le matériel et les conditions du § 3, puis celles du runner Windows quand la sonde aura tourné. `mos` reste absent (« Non évalué »).
+- Mesures : Estelle, Supertonic, Kokoro et Piper Siwis reçoivent celles du runner Windows ; Piper Tom, mesuré seulement dans le conteneur, garde celles du § 3 avec leur matériel. `mos` reste absent (« Non évalué »).
 - Échantillons : un MP3 court de la même phrase par voix (« Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ? »), généré par le vrai moteur, publié dans `windows/catalog/samples/` et lu par l’interface avant le téléchargement. Pas d’échantillon pour les voix à usage interdit.
 - Phrase personnalisée : l’interface appelle la voix installée et joue l’audio par la file de lecture existante, pour que l’arrêt et l’interruption fonctionnent comme pour une réponse.
 

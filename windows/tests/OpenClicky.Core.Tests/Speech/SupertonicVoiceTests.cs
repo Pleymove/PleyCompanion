@@ -139,7 +139,7 @@ public class SupertonicVoiceTests
     [Fact]
     public void TheEmbeddedCatalogDescribesTheTenPresetsWithSamplesAndSourcedMeasures()
     {
-        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, "0.15.0")!;
+        var snapshot = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), "0.15.0")!;
         var entry = snapshot.Find(SupertonicVoice.Id);
         Assert.NotNull(entry);
         Assert.Equal(SupertonicEngine.Id, entry!.Engine);

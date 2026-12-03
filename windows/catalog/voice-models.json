@@ -964,23 +964,33 @@
       "benchmarks": [
         {
           "metric": "firstAudioMs",
-          "value": 527,
+          "value": 749,
           "language": "fr",
           "dataset": "phrase courte de 38 caractères",
-          "hardware": "GitHub Actions windows-2025 (4 vCPU)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
           "conditions": "runtime officiel pocket-tts 3.3.0, lecture progressive (tampon 300 ms), un processus par morceau",
-          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523",
-          "date": "2026-12-01"
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
         },
         {
           "metric": "rtf",
-          "value": 0.334,
+          "value": 0.339,
           "language": "fr",
-          "dataset": "moyenne de 3 morceaux d’une réponse (38 à 283 caractères)",
-          "hardware": "GitHub Actions windows-2025 (4 vCPU)",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
           "conditions": "runtime officiel pocket-tts 3.3.0, un processus par morceau (chargement compris)",
-          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523",
-          "date": "2026-12-01"
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.6,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "runtime officiel pocket-tts 3.3.0, un processus par morceau",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
         }
       ]
     },
@@ -1205,42 +1215,42 @@
       "benchmarks": [
         {
           "metric": "firstAudioMs",
-          "value": 631,
+          "value": 1192,
           "language": "fr",
           "dataset": "phrase courte de 38 caractères",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "rtf",
-          "value": 0.154,
+          "value": 0.266,
           "language": "fr",
           "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "ramMb",
-          "value": 183,
+          "value": 522,
           "language": "fr",
-          "dataset": "mémoire résidente ajoutée par le chargement",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "roundTripWer",
-          "value": 0.0,
+          "value": 2.1,
           "language": "fr",
-          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         }
       ],
@@ -1415,42 +1425,42 @@
       "benchmarks": [
         {
           "metric": "firstAudioMs",
-          "value": 807,
+          "value": 1426,
           "language": "fr",
           "dataset": "phrase courte de 38 caractères",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "rtf",
-          "value": 0.371,
+          "value": 0.603,
           "language": "fr",
           "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "ramMb",
-          "value": 415,
+          "value": 690,
           "language": "fr",
-          "dataset": "mémoire résidente ajoutée par le chargement",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "roundTripWer",
           "value": 0.0,
           "language": "fr",
-          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         }
       ],
@@ -1614,42 +1624,42 @@
       "benchmarks": [
         {
           "metric": "firstAudioMs",
-          "value": 114,
+          "value": 186,
           "language": "fr",
           "dataset": "phrase courte de 38 caractères",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "rtf",
-          "value": 0.046,
+          "value": 0.08,
           "language": "fr",
           "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "ramMb",
-          "value": 87,
+          "value": 415,
           "language": "fr",
-          "dataset": "mémoire résidente ajoutée par le chargement",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         },
         {
           "metric": "roundTripWer",
           "value": 0.0,
           "language": "fr",
-          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
-          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
-          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
-          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
           "date": "2026-12-03"
         }
       ],
