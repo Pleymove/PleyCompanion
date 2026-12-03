@@ -30,11 +30,14 @@ public class TranscribeCppEngineTests
         var runner = new FakeRunner(Answer);
         var engine = new TranscribeCppEngine(runner, "C:\\app\\PleyCompanion.exe");
 
-        await engine.BeginAsync(Mini, null, default);
-        await engine.FeedAsync([1, 2, 3, 4], default);
-        Assert.Equal("bonjour à tous", (await engine.FinalizeAsync([], default)).Text);
-        await engine.BeginAsync(Mini, 4, default);
-        await engine.FinalizeAsync([5, 6], default);
+        var take = new object();
+        await engine.BeginAsync(Mini, null, take, default);
+        await engine.FeedAsync(take, [1, 2, 3, 4], default);
+        Assert.Equal("bonjour à tous", (await engine.FinalizeAsync(take, [], default)).Text);
+        Assert.False(engine.IsStreaming);
+        var next = new object();
+        await engine.BeginAsync(Mini, 4, next, default);
+        await engine.FinalizeAsync(next, [5, 6], default);
 
         Assert.Equal(1, runner.Starts);
         var launch = runner.Launches.Single();
@@ -86,10 +89,10 @@ public class TranscribeCppEngineTests
     {
         var runner = new FakeRunner(Answer);
         var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
-        await engine.LoadAsync(Mini);
+        var take = new object();
+        await engine.BeginAsync(Mini, null, take, default);
         runner.Process!.DieOnNextRequest = true;
-
-        var error = await Assert.ThrowsAsync<TranscribeCppException>(() => engine.FeedAsync([1, 2], default));
+        var error = await Assert.ThrowsAsync<TranscribeCppException>(() => engine.FeedAsync(take, [1, 2], default));
         Assert.Contains("s’est arrêté", error.Message);
         Assert.False(engine.IsRunning);
         Assert.Null(engine.LoadedModelPath);
@@ -104,17 +107,19 @@ public class TranscribeCppEngineTests
     {
         var runner = new FakeRunner(Answer) { HoldFeedUntilAbort = true };
         var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
-        await engine.BeginAsync(Mini, null, default);
+        var take = new object();
+        await engine.BeginAsync(Mini, null, take, default);
 
-        var feed = engine.FeedAsync([1, 2, 3], default);
+        var feed = engine.FeedAsync(take, [1, 2, 3], default);
         await runner.Process!.FeedHeld.WaitAsync(Wait);
-        await engine.CancelAsync().WaitAsync(Wait);
+        await engine.CancelAsync(take).WaitAsync(Wait);
 
         var error = await Assert.ThrowsAsync<TranscribeCppException>(() => feed);
         Assert.Contains("interrompu", error.Message);
         Assert.Equal(["load", "begin", "feed", "abort", "reset"], runner.Process.Lines.Select(Op));
         // Abort is never answered: the next request gets its own reply.
-        await engine.BeginAsync(Mini, null, default);
+        Assert.False(engine.IsStreaming);
+        await engine.BeginAsync(Mini, null, new object(), default);
         Assert.Equal(1, runner.Starts);
         await engine.UnloadAsync();
     }
@@ -124,10 +129,10 @@ public class TranscribeCppEngineTests
     {
         var runner = new FakeRunner(Answer);
         var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
-        await engine.CancelAsync();
+        await engine.CancelAsync(new object());
         Assert.Equal(0, runner.Starts);
         await engine.LoadAsync(Mini);
-        await engine.CancelAsync();
+        await engine.CancelAsync(new object());
         Assert.Equal(["load"], runner.Process!.Lines.Select(Op));
         await engine.UnloadAsync();
     }
@@ -155,6 +160,42 @@ public class TranscribeCppEngineTests
         await engine.UnloadAsync();
         Assert.False(engine.IsRunning);
         Assert.True(runner.Process!.Killed);
+    }
+
+    [Fact]
+    public async Task ASecondTakeIsRefusedWithoutTouchingTheFirstOnesStream()
+    {
+        var runner = new FakeRunner(Answer);
+        var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
+        var first = new object();
+        var second = new object();
+        await engine.BeginAsync(Mini, null, first, default);
+
+        var error = await Assert.ThrowsAsync<TranscribeCppException>(() => engine.BeginAsync(Mini, null, second, default));
+        Assert.Contains("Une autre transcription", error.Message);
+        await Assert.ThrowsAsync<TranscribeCppException>(() => engine.RunAsync(Mini, [0, 0], null, default));
+        await Assert.ThrowsAsync<TranscribeCppException>(() => engine.LoadAsync(Small));
+        await Assert.ThrowsAsync<TranscribeCppException>(() => engine.FeedAsync(second, [1], default));
+        await engine.CancelAsync(second);
+
+        // The first take never saw a reset: its stream goes on and ends normally.
+        await engine.FeedAsync(first, [1, 2], default);
+        Assert.Equal("bonjour à tous", (await engine.FinalizeAsync(first, [], default)).Text);
+        Assert.Equal(["load", "begin", "feed", "finalize"], runner.Process!.Lines.Select(Op));
+        await engine.BeginAsync(Mini, null, second, default);
+        await engine.UnloadAsync();
+        Assert.False(engine.IsStreaming);
+    }
+
+    [Fact]
+    public async Task ATakeThatCannotBeginGivesTheEngineBack()
+    {
+        var runner = new FakeRunner(request => request.Op == TranscribeCppOps.Begin ? new() { Error = "Le flux n’a pas pu démarrer." } : Answer(request));
+        var engine = new TranscribeCppEngine(runner, "PleyCompanion.exe");
+        await Assert.ThrowsAsync<TranscribeCppException>(() => engine.BeginAsync(Mini, null, new object(), default));
+        Assert.False(engine.IsStreaming);
+        Assert.Equal("phrase entière", (await engine.RunAsync(Mini, [0, 0], "fr", default)).Text.Trim());
+        await engine.UnloadAsync();
     }
 
     [Fact]

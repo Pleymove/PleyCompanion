@@ -153,7 +153,7 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
             pending.SetLength(0);
         }
         audioArrived.Release();
-        if (!IsFinished) _ = engine.CancelAsync();
+        if (!IsFinished) _ = engine.CancelAsync(this);
     }
 
     private bool IsCancelled
@@ -170,7 +170,7 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
     {
         try
         {
-            await engine.BeginAsync(model, delayTokens, CancellationToken.None).ConfigureAwait(false);
+            await engine.BeginAsync(model, delayTokens, this, CancellationToken.None).ConfigureAwait(false);
             while (true)
             {
                 await audioArrived.WaitAsync().ConfigureAwait(false);
@@ -188,12 +188,12 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
                 }
                 if (final)
                 {
-                    var reply = await engine.FinalizeAsync(piece, CancellationToken.None).ConfigureAwait(false);
+                    var reply = await engine.FinalizeAsync(this, piece, CancellationToken.None).ConfigureAwait(false);
                     Finish(reply);
                     return;
                 }
                 if (piece.Length == 0) continue;
-                var answer = await engine.FeedAsync(piece, CancellationToken.None).ConfigureAwait(false);
+                var answer = await engine.FeedAsync(this, piece, CancellationToken.None).ConfigureAwait(false);
                 Report(answer, clock.Elapsed - arrivedAt);
             }
         }
@@ -201,6 +201,9 @@ public sealed class TranscribeCppStreamingSession : IBuddyStreamingTranscription
         {
             if (IsCancelled) return;
             lock (stateLock) finished = true;
+            // A failed take gives the engine back (a session refused at Begin holds nothing, and this does nothing).
+            try { await engine.CancelAsync(this).ConfigureAwait(false); }
+            catch (Exception cleanup) { AppLog.Write($"transcription (transcribe.cpp): release failed ({cleanup.Message})"); }
             AppLog.Write($"transcription (transcribe.cpp): {error.Message}");
             onError(error is TranscribeCppException ? error : new TranscribeCppException("La transcription en temps réel a échoué : " + error.Message));
         }

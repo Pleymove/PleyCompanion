@@ -162,6 +162,8 @@ public class TranscribeCppStreamingSessionTests
         var error = await take.Error.Task.WaitAsync(Wait);
         Assert.IsType<TranscribeCppException>(error);
         Assert.StartsWith("La transcription en temps réel a échoué", error.Message);
+        await session.Completion.WaitAsync(Wait);
+        Assert.Equal(1, engine.Cancels);
         session.RequestFinalTranscript();
         Assert.False(take.Final.Task.IsCompleted);
     }
@@ -228,14 +230,14 @@ public class TranscribeCppStreamingSessionTests
             }
         }
 
-        public Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, CancellationToken cancellationToken)
+        public Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken)
         {
             if (BeginError is { } error) return Task.FromException<TranscribeCppReply>(error);
             Interlocked.Increment(ref Begins);
             return Task.FromResult(new TranscribeCppReply());
         }
 
-        public async Task<TranscribeCppReply> FeedAsync(byte[] pcm16, CancellationToken cancellationToken)
+        public async Task<TranscribeCppReply> FeedAsync(object owner, byte[] pcm16, CancellationToken cancellationToken)
         {
             feedStarted.TrySetResult();
             if (HoldFeeds)
@@ -253,7 +255,7 @@ public class TranscribeCppStreamingSessionTests
             return new TranscribeCppReply { Committed = committed, Tentative = " t" + n, Text = committed + " t" + n, ReceivedMs = n * 200 };
         }
 
-        public Task<TranscribeCppReply> FinalizeAsync(byte[] pcm16, CancellationToken cancellationToken)
+        public Task<TranscribeCppReply> FinalizeAsync(object owner, byte[] pcm16, CancellationToken cancellationToken)
         {
             lock (gate)
             {
@@ -264,7 +266,7 @@ public class TranscribeCppStreamingSessionTests
             return Task.FromResult(new TranscribeCppReply { Text = " texte final ", Committed = "texte final" });
         }
 
-        public Task CancelAsync()
+        public Task CancelAsync(object owner)
         {
             Interlocked.Increment(ref Cancels);
             cancelled.TrySetResult();

@@ -12,15 +12,18 @@ public sealed class TranscribeCppException(string message) : Exception(message);
 /// <summary>What a streaming session needs from the engine (tests give a fake).</summary>
 public interface ITranscribeCppStream
 {
-    /// <summary>Loads <paramref name="model"/> if needed and starts a stream.</summary>
-    Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, CancellationToken cancellationToken);
+    /// <summary>
+    /// Loads <paramref name="model"/> if needed and starts a stream that belongs to <paramref name="owner"/> until it is
+    /// finalized or cancelled. The engine runs one stream at a time: another owner's stream is refused, never reset.
+    /// </summary>
+    Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken);
 
-    Task<TranscribeCppReply> FeedAsync(byte[] pcm16, CancellationToken cancellationToken);
+    Task<TranscribeCppReply> FeedAsync(object owner, byte[] pcm16, CancellationToken cancellationToken);
 
-    Task<TranscribeCppReply> FinalizeAsync(byte[] pcm16, CancellationToken cancellationToken);
+    Task<TranscribeCppReply> FinalizeAsync(object owner, byte[] pcm16, CancellationToken cancellationToken);
 
-    /// <summary>Stops the computation in progress (its request then fails) and drops the stream.</summary>
-    Task CancelAsync();
+    /// <summary>Stops <paramref name="owner"/>'s computation in progress (its request then fails) and drops its stream.</summary>
+    Task CancelAsync(object owner);
 }
 
 /// <summary>A model file the engine can load: where it is, and how it must be loaded.</summary>
@@ -43,7 +46,8 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
     private TranscribeCppReply? lastLoad;
     private TranscribeCppReply? info;
     private CancellationTokenSource? idleTimer;
-    private bool streamActive;
+    /// <summary>The session whose stream is open in the helper; null when none is.</summary>
+    private object? streamOwner;
 
     public TranscribeCppEngine(IProcessRunner processes, string executablePath)
     {
@@ -87,6 +91,9 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
     /// <summary>Loads <paramref name="model"/> (nothing to do when it is the loaded one).</summary>
     public async Task<TranscribeCppReply> LoadAsync(TranscribeCppModelFile model, CancellationToken cancellationToken = default)
     {
+        // Loading another model would end the open stream under its session.
+        lock (stateLock)
+            if (streamOwner is not null && loadedPath is not null && loadedPath != model.Path) throw Busy();
         var reply = await SendAsync(new(TranscribeCppOps.Load, ModelPath: model.Path, Backend: BackendPreference,
             ContextTokens: model.Spec.ContextTokens), cancellationToken).ConfigureAwait(false);
         lock (stateLock)
@@ -109,19 +116,35 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
         });
     }
 
-    public async Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, CancellationToken cancellationToken)
+    public async Task<TranscribeCppReply> BeginAsync(TranscribeCppModelFile model, int? delayTokens, object owner, CancellationToken cancellationToken)
     {
-        await LoadAsync(model, cancellationToken).ConfigureAwait(false);
-        var reply = await SendAsync(new(TranscribeCppOps.Begin, DelayTokens: delayTokens), cancellationToken).ConfigureAwait(false);
-        lock (stateLock) streamActive = true;
-        return reply;
+        // Reserved before anything is sent: a second session is refused here instead of resetting the first one's stream.
+        lock (stateLock)
+        {
+            if (streamOwner is not null && !ReferenceEquals(streamOwner, owner)) throw Busy();
+            streamOwner = owner;
+        }
+        try
+        {
+            await LoadAsync(model, cancellationToken).ConfigureAwait(false);
+            return await SendAsync(new(TranscribeCppOps.Begin, DelayTokens: delayTokens), cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            Release(owner);
+            throw;
+        }
     }
 
-    public Task<TranscribeCppReply> FeedAsync(byte[] pcm16, CancellationToken cancellationToken) =>
-        SendAsync(new(TranscribeCppOps.Feed, Pcm16Base64: Convert.ToBase64String(pcm16)), cancellationToken);
-
-    public async Task<TranscribeCppReply> FinalizeAsync(byte[] pcm16, CancellationToken cancellationToken)
+    public Task<TranscribeCppReply> FeedAsync(object owner, byte[] pcm16, CancellationToken cancellationToken)
     {
+        RequireOwner(owner);
+        return SendAsync(new(TranscribeCppOps.Feed, Pcm16Base64: Convert.ToBase64String(pcm16)), cancellationToken);
+    }
+
+    public async Task<TranscribeCppReply> FinalizeAsync(object owner, byte[] pcm16, CancellationToken cancellationToken)
+    {
+        RequireOwner(owner);
         try
         {
             return await SendAsync(new(TranscribeCppOps.Finalize, Pcm16Base64: pcm16.Length == 0 ? null : Convert.ToBase64String(pcm16)),
@@ -129,24 +152,47 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
         }
         finally
         {
-            lock (stateLock) streamActive = false;
+            Release(owner);
         }
     }
 
-    public async Task CancelAsync()
+    public async Task CancelAsync(object owner)
     {
-        bool active;
-        lock (stateLock) active = streamActive;
-        if (!active) return;
+        lock (stateLock)
+            if (!ReferenceEquals(streamOwner, owner)) return;
         await AbortAsync().ConfigureAwait(false);
         try { await SendAsync(new(TranscribeCppOps.Reset), CancellationToken.None).ConfigureAwait(false); }
         catch (Exception error) when (error is TranscribeCppException or OperationCanceledException) { }
-        lock (stateLock) streamActive = false;
+        Release(owner);
     }
+
+    /// <summary>Whether a streaming take holds the engine (the model manager and tests read it).</summary>
+    public bool IsStreaming
+    {
+        get { lock (stateLock) return streamOwner is not null; }
+    }
+
+    private void RequireOwner(object owner)
+    {
+        lock (stateLock)
+            if (!ReferenceEquals(streamOwner, owner)) throw new TranscribeCppException("Le flux de cette prise a été interrompu.");
+    }
+
+    private void Release(object owner)
+    {
+        lock (stateLock)
+            if (ReferenceEquals(streamOwner, owner)) streamOwner = null;
+    }
+
+    private static TranscribeCppException Busy() =>
+        new("Une autre transcription en temps réel utilise déjà ce modèle ; réessayez quand elle est terminée.");
 
     /// <summary>Reads a whole take (offline models; the microphone test of a streaming one).</summary>
     public async Task<TranscribeCppReply> RunAsync(TranscribeCppModelFile model, byte[] pcm16, string? language, CancellationToken cancellationToken)
     {
+        // A whole read resets the helper's stream: never while a streaming take holds it.
+        lock (stateLock)
+            if (streamOwner is not null) throw Busy();
         await LoadAsync(model, cancellationToken).ConfigureAwait(false);
         using var registration = cancellationToken.Register(() => _ = AbortAsync());
         return await SendAsync(new(TranscribeCppOps.Run, Pcm16Base64: Convert.ToBase64String(pcm16), Language: language),
@@ -264,7 +310,7 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
             if (!ReferenceEquals(process, running)) return;
             process = null;
             loadedPath = null;
-            streamActive = false;
+            streamOwner = null;
         }
         AppLog.Write("transcribe.cpp: helper exited");
     }
@@ -319,7 +365,7 @@ public sealed class TranscribeCppEngine : ITranscribeCppStream, IAsyncDisposable
             running = process;
             process = null;
             loadedPath = null;
-            streamActive = false;
+            streamOwner = null;
             idleTimer?.Cancel();
             idleTimer = null;
         }
