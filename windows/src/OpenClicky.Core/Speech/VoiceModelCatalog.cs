@@ -7,6 +7,12 @@ public sealed record VoiceModelPackage(string StorageFolder, string ArchiveFolde
     Func<string, bool> HasRequiredFiles)
 {
     public Func<string, Action<double>, CancellationToken, Task>? InstallOverride { get; init; }
+
+    /// <summary>
+    /// When several models share one folder (the quantizations of a GGUF model), the files this one owns, relative to
+    /// ModelFolder: removing it deletes only them (and their ".partial"), and the folder once empty. Null: the whole folder.
+    /// </summary>
+    public IReadOnlyList<string>? OwnedFiles { get; init; }
     public string Folder => Path.Combine(OpenClickyPaths.ModelsDirectory, StorageFolder);
     public string ModelFolder => Path.Combine(Folder, ArchiveFolder);
     public bool IsInstalled => HasRequiredFiles(ModelFolder);
@@ -266,8 +272,13 @@ public static class VoiceModelCatalog
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
         [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];
 
+    /// <summary>The recognition model shell.json's parakeetModel names: built-in, or one the downloaded catalog added
+    /// (Catalog/CatalogModels); Parakeet V3 when none fits.</summary>
     public static LocalSttModel SelectedParakeet(string? id) =>
-        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? ParakeetV3;
+        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? Catalog.CatalogModels.FindStt(id) ?? ParakeetV3;
+
+    /// <summary>Whether the code itself knows this recognition model (the helper needs no engine or files for it).</summary>
+    public static bool IsBuiltIn(LocalSttModel model) => Recognition.Any(known => known.Info.Id == model.Info.Id);
 
     public static LocalTtsModel? FindVoice(SpeechVoiceChoice choice) =>
         Synthesis.FirstOrDefault(model => model.Choice == choice);

@@ -323,6 +323,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     public static void RegisterLocalModels(IProcessRunner processes, IMainThread? mainThread)
     {
         var helperPath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppIdentity.ExecutableName);
+        // Voice catalog: the models folder chosen in the models page (before any model is created), then the public
+        // catalog checked in the background (Speech/Catalog, windows/docs/voice-catalog.md). Three minutes after the
+        // start: its one HTTPS request (sockets, TLS, DNS) stays out of the start-up and of the first quiet minute.
+        OpenClicky.Core.Speech.Catalog.ModelStorage.ApplyStoredFolder();
+        OpenClicky.Core.Speech.Catalog.VoiceCatalogStore.StartBackgroundRefresh(TimeSpan.FromMinutes(3));
         var models = VoiceModelRuntime.Shared ??= new VoiceModelRuntime(processes, helperPath, mainThread);
         KokoroVoice.Shared ??= (KokoroVoice?)models.FindVoice(SpeechVoiceChoice.Kokoro);
         MoonshineDictation.Shared ??= new MoonshineDictation(processes, helperPath);
