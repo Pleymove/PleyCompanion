@@ -124,6 +124,9 @@ public sealed class OpenClickyShellSettings
     /// <summary>Where the voice models are stored (Speech/Catalog/ModelStorage.cs): null is %LOCALAPPDATA%\PleyCompanion\Models.</summary>
     [JsonPropertyName("modelsDirectory")] public string? ModelsDirectory { get; set; }
 
+    /// <summary>Checks the public voice model catalog at start-up (Speech/Catalog/VoiceCatalogStore.cs): null or true yes, false only by hand.</summary>
+    [JsonPropertyName("voiceCatalogAutoRefresh")] public bool? VoiceCatalogAutoRefresh { get; set; }
+
     /// <summary>How Parakeet is kept ready for dictation and questions (DictationKeepReadyChoices): null loads it when
     /// Ctrl + Win is pressed and frees it after three quiet minutes, "always" loads it at start-up and keeps it.</summary>
     [JsonPropertyName("dictationKeepReady")] public string? DictationKeepReady { get; set; }

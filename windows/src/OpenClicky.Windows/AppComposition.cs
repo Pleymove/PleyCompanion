@@ -311,6 +311,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     public static void RegisterLocalModels(IProcessRunner processes, IMainThread? mainThread)
     {
         var helperPath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppIdentity.ExecutableName);
+        // Voice catalog: the models folder chosen in the models page (before any model is created), then the public
+        // catalog checked in the background (Speech/Catalog, windows/docs/voice-catalog.md).
+        OpenClicky.Core.Speech.Catalog.ModelStorage.ApplyStoredFolder();
+        OpenClicky.Core.Speech.Catalog.VoiceCatalogStore.StartBackgroundRefresh(TimeSpan.FromSeconds(20));
         var models = VoiceModelRuntime.Shared ??= new VoiceModelRuntime(processes, helperPath, mainThread);
         KokoroVoice.Shared ??= (KokoroVoice?)models.FindVoice(SpeechVoiceChoice.Kokoro);
         MoonshineDictation.Shared ??= new MoonshineDictation(processes, helperPath);
