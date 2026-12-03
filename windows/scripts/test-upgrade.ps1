@@ -57,6 +57,11 @@ function Assert-WelcomeTourAtStart([switch] $ExpectTour) {
             if (!(Select-String -Quiet -LiteralPath $log -SimpleMatch 'welcome tour: starts on its own (new profile)')) {
                 throw 'The welcome tour did not start on its own on a brand-new profile.'
             }
+            # Mission 6: the welcome window itself opens right after (and saves the tour as started).
+            for ($iteration = 0; $iteration -lt 20; $iteration++) {
+                if (Select-String -Quiet -LiteralPath $log -SimpleMatch 'onboarding: window shown (StartFresh') { break }
+                Start-Sleep -Milliseconds 500
+            }
         }
         else {
             # Give any tour waiting for WPF startup, its 2 s delay or the permission poll time to open.
@@ -164,3 +169,30 @@ if ($freshPreferences.'pointer.color' -ne 'violet' -or $freshPreferences.'pointe
     throw "The new installation did not start with the violet Éclat: $($freshPreferences.'pointer.color')/$($freshPreferences.'pointer.style')."
 }
 'Fresh launch. French local voice defaults, the violet Éclat pointer, and the welcome tour started on its own (never after an upgrade).'
+
+# Mission 6: the fresh launch opened PleyCompanion's own welcome window (not the island's historical tour), and the tour
+# was saved as started; the app is stopped mid-tour above, so the next launch resumes it where it stopped. Nothing else.
+$freshLog = Join-Path $profileDirectory 'Logs/app.log'
+if (!(Select-String -Quiet -LiteralPath $freshLog -SimpleMatch 'onboarding: window shown (StartFresh')) {
+    throw 'The fresh launch did not open the welcome window.'
+}
+if ($freshPreferences.'pley.onboarding'.status -notin @('inProgress', 'paused') -or $freshPreferences.'pley.onboarding'.step -ne 'welcome') {
+    throw "The welcome tour was not saved as started: $($freshPreferences.'pley.onboarding' | ConvertTo-Json -Compress)."
+}
+$process = Start-Process -FilePath $executable -PassThru
+try {
+    for ($iteration = 0; $iteration -lt 60; $iteration++) {
+        if ($process.HasExited) { throw "PleyCompanion exited at startup with code $($process.ExitCode)." }
+        if (Select-String -Quiet -LiteralPath $freshLog -SimpleMatch 'onboarding: window shown (Resume') { break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (!(Select-String -Quiet -LiteralPath $freshLog -SimpleMatch 'onboarding: window shown (Resume')) {
+        throw 'An interrupted welcome tour did not resume at the next launch.'
+    }
+}
+finally {
+    if (!$process.HasExited) { Stop-Process -Id $process.Id; $process.WaitForExit() }
+}
+$resumed = (Get-Content -LiteralPath $preferences -Raw | ConvertFrom-Json).'pley.onboarding'
+if ($resumed.automaticResumes -ne 1) { throw "The resumed tour did not count its automatic reopening: $($resumed | ConvertTo-Json -Compress)." }
+'Interrupted welcome tour: resumed at the next launch, at the step where it stopped (automatic reopenings counted).'

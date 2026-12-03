@@ -375,8 +375,13 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
     public void SetClickyCursorEnabled(bool isEnabled) => Overlay.SetClickyCursorEnabled(isEnabled);
 
 
-    public void ReplayWelcomeTour() => FirstRunTour.Replay();
+    /// <summary>« Relancer la visite guidée » : l’accueil de PleyCompanion (Onboarding), sinon la visite historique de l’encoche.</summary>
+    public void ReplayWelcomeTour()
+    {
+        if (!Onboarding.OnboardingHub.TryReplay()) FirstRunTour.Replay();
+    }
 
+    /// <summary>La visite est derrière la personne : l’accueil terminé ou ignoré, ou la visite historique finie.</summary>
     public bool IsWelcomeTourDone => FirstRunTour.IsFinished;
 
     /// <summary>A sentence RecordedVoice says itself (a tour line in French, or the Windows wording of a key line):
@@ -395,6 +400,12 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
             {
                 AppLog.Write($"recorded voice: Estelle failed ({error.GetType().Name}), this PC's voice says the line");
             }
+        }
+        // Jamais une voix d’une autre langue pour une phrase française (Mission 6) : sans voix française sur ce PC,
+        // la phrase n’est pas dite (le texte reste à l’écran).
+        if (languageCode == "fr")
+        {
+            return await new Onboarding.LocalOnboardingVoices(services.SystemVoice).FrenchSystemVoiceAsync(sentence, cancellationToken).ConfigureAwait(false);
         }
         return await systemVoice.AudioAsync(sentence, cancellationToken: cancellationToken).ConfigureAwait(false);
     }
@@ -542,18 +553,24 @@ public sealed partial class CompanionManager : ObservableObject, ICompanionSetti
         if (ConnectorsAreEnabled) StartAppConnectPrompts();
         // Keep the Realtime voice session warm so talking is instant.
         if (AllPermissionsGranted) WarmUpRealtimeVoice();
-        // A brand-new profile meets the welcome tour once, a moment after the island is up (0.14).
-        if (FirstRunTourController.ShouldStartOnLaunch(OpenClickyConfiguration.StartedWithNewProfile, FirstRunTour.IsFinished,
-                isAutomatedRun: FirstRunTourController.IsAutomatedRun(Environment.GetEnvironmentVariable)))
-        {
-            _ = StartWelcomeTourSoonAsync();
-        }
+        // L’accueil de PleyCompanion (Mission 6) : il s’ouvre seul sur une installation neuve, ou reprend un accueil
+        // interrompu ; jamais sur un profil existant (une mise à jour), ni dans une exécution automatisée.
+        var onboardingLaunch = Onboarding.OnboardingLaunchPolicy.Decide(OpenClickyConfiguration.StartedWithNewProfile,
+            new Onboarding.OnboardingStore(preferences).Load(),
+            isAutomatedRun: FirstRunTourController.IsAutomatedRun(Environment.GetEnvironmentVariable));
+        if (onboardingLaunch != Onboarding.OnboardingLaunch.None) _ = StartWelcomeTourSoonAsync(onboardingLaunch);
     }
 
-    private async Task StartWelcomeTourSoonAsync()
+    private async Task StartWelcomeTourSoonAsync(Onboarding.OnboardingLaunch launch)
     {
         await Task.Delay(TimeSpan.FromSeconds(2));
-        services.MainThread.Post(FirstRunTour.StartForNewProfile);
+        services.MainThread.Post(() =>
+        {
+            // test-upgrade.ps1 lit cette ligne : l’accueil s’ouvre sur une installation neuve, jamais après une mise à jour.
+            AppLog.Write(launch == Onboarding.OnboardingLaunch.StartFresh ? "welcome tour: starts on its own (new profile)" : "welcome tour: resumes where it stopped");
+            if (Onboarding.OnboardingHub.Present is { } present) present(launch);
+            else if (launch == Onboarding.OnboardingLaunch.StartFresh) FirstRunTour.StartForNewProfile();
+        });
     }
 
     private void OnCredentialsChanged() => services.MainThread.Post(() =>
