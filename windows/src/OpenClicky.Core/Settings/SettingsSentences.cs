@@ -1,6 +1,6 @@
 // The rules and sentences the Settings rows read, kept out of the views so they can be tested:
 // the clean-up switch (DictationCleanUpRow), the Your words page's engine sentence
-// (WordsPageView.engineSentenceInSentenceCase, sentenceCased), the provider keys of Clés API
+// (WordsPageView.engineSentenceInSentenceCase, sentenceCased), the provider keys of Fournisseurs IA
 // (KeyProvider), the plan rows (PlanSubscriptionRow.detail), the account rows
 // (BackendEngineUsageRow, PlanSummary, the sidebar foot), "Answers come from"'s "Now:" line, the
 // account form's rules (EmailAccountForm.canSubmitEmail / canSubmitCode, AccountWorkSlot), and the
@@ -33,7 +33,7 @@ public static class DictationCleanUp
     /// <summary>The row's copy. There is no on-device model on Windows, so the words are always tidied online.</summary>
     public static string Detail(bool hasModel)
     {
-        var needsModelNote = hasModel ? "" : " Demande une clé d’IA (Paramètres → Clés API).";
+        var needsModelNote = hasModel ? "" : " Demande une clé d’IA (Paramètres → Fournisseurs IA).";
         return "Ajoute la ponctuation et corrige les nombres. Vos mots sont envoyés en ligne pour être mis au propre, ils apparaissent quand vous relâchez. Désactivé : les mots s’écrivent directement pendant que vous parlez." + needsModelNote;
     }
 }
@@ -147,7 +147,7 @@ public static class WordsPageSentences
     }
 }
 
-/// <summary>A provider a key can be saved for (Clés API): where it lives in shell.json and how its row reads.</summary>
+/// <summary>A provider a key can be saved for (Fournisseurs IA): where it lives in shell.json and how its row reads.</summary>
 public enum ProviderKey
 {
     OpenAI, Anthropic, OpenRouter, Gemini, Groq, Mistral, Xai, Sarvam, ElevenLabs, GoogleCloud, AmazonPolly, Spotify,
@@ -463,4 +463,23 @@ public static class WindowAppearance
 
         public void Dispose() => Interlocked.Exchange(ref disposeAction, null)?.Invoke();
     }
+}
+
+/// <summary>Voice words shown in Settings, in French (Mission 5, French only).</summary>
+public static class VoiceSentences
+{
+    private static readonly Dictionary<string, string> GeminiTraits = new(StringComparer.Ordinal)
+    {
+        ["soft"] = "douce", ["friendly"] = "amicale", ["gravelly"] = "rocailleuse", ["smooth"] = "fluide", ["firm"] = "ferme",
+        ["breezy"] = "légère", ["bright"] = "lumineuse", ["easy-going"] = "décontractée", ["informative"] = "informative",
+        ["breathy"] = "soufflée", ["clear"] = "claire", ["excitable"] = "enjouée", ["mature"] = "mûre", ["upbeat"] = "entraînante",
+        ["youthful"] = "jeune", ["forward"] = "directe", ["lively"] = "vive", ["knowledgeable"] = "experte", ["even"] = "posée",
+        ["warm"] = "chaleureuse", ["gentle"] = "délicate", ["casual"] = "naturelle",
+    };
+
+    /// <summary>A Gemini voice's trait ("firm") in French ("ferme"); an unknown one is shown as it is.</summary>
+    public static string GeminiTrait(string trait) => GeminiTraits.TryGetValue(trait, out var french) ? french : trait;
+
+    /// <summary>Every English trait the table knows (for the tests).</summary>
+    public static IReadOnlyCollection<string> KnownGeminiTraits => GeminiTraits.Keys;
 }

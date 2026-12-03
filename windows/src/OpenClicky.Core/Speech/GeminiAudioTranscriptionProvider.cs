@@ -22,7 +22,7 @@ public sealed class GeminiAudioTranscriptionProvider(Func<string?>? language = n
     public string DisplayName => "Gemini";
     public bool RequiresSpeechRecognitionPermission => false;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(OpenClickyConfiguration.Settings.GeminiApiKey);
-    public string? UnavailableExplanation => IsConfigured ? null : "Add a Gemini key under Clés API to be heard in this language.";
+    public string? UnavailableExplanation => IsConfigured ? null : "Ajoutez une clé Gemini dans Paramètres › Fournisseurs IA pour être compris dans cette langue.";
 
     public Task<IBuddyStreamingTranscriptionSession> StartStreamingSessionAsync(
         IReadOnlyList<string> keyterms,
@@ -55,7 +55,7 @@ public sealed class GeminiAudioTranscriptionProvider(Func<string?>? language = n
     public static bool IsBusy(int? status) => status is null or 429 or 500 or 503;
 
     private static TranscriptionProviderException Failure(int? status) =>
-        new(status is { } code ? $"Gemini couldn't hear that (HTTP {code})." : "Gemini took too long to hear that.");
+        new(status is { } code ? $"Gemini n’a pas pu transcrire (HTTP {code})." : "Gemini a mis trop de temps à transcrire.");
 
     /// <summary>One model's transcript, or the HTTP status it failed with (null when it timed out).</summary>
     private async Task<(string? Text, int? Status)> AskAsync(string model, string key, byte[] wav, string? languageCode, string? prompt,

@@ -1,5 +1,5 @@
 // Ports Dictation/UI/SettingsLayout.swift: where every setting lives, in one table. Six pages in the
-// sidebar (Dictation, Clicky, Island, Clés API, Privacy, General) and the pages they open (The
+// sidebar (Dictation, Clicky, Island, Fournisseurs IA, Privacy, General) and the pages they open (The
 // orb, Calendars, Your words, How it writes). The rows are built in SettingsCatalog and drawn by the
 // window's Settings*Page.cs files; this file only decides their page, their group and their order.
 //
@@ -38,7 +38,9 @@ public static class SettingsLayout
         new(DictationSettingsPage.Dictation, "Microphone", ["dictation.input", "dictation.micTest"]),
         new(DictationSettingsPage.Dictation, "More",
             ["dictation.script", "dictation.inactivityTimeout", "dictation.keepParakeetReady", "keyboard.edit", "keyboard.cancel", "dictation.pasteLast",
-             "dictation.sounds", "orb.visible", "dictation.openOrb"]) { IsAdvanced = true },
+             "dictation.sounds", "dictation.openOrb"]) { IsAdvanced = true },
+        // Mission 5: the orb's own switch heads its page, above the rows it governs.
+        new(DictationSettingsPage.Orb, "", ["orb.visible"]),
         new(DictationSettingsPage.Orb, "Look", ["orb.look", "orb.theme", "orb.size"]),
         new(DictationSettingsPage.Orb, "When it appears",
             ["orb.hidesWhenIdle", "orb.restsExpanded", "orb.opensBoxWhenPasteUnverified", "orb.isDraggable", "orb.tooltips"]),
@@ -47,7 +49,7 @@ public static class SettingsLayout
     // Clicky's groups are its sections (PagesWithSections): each one shows on its own, under its own title.
     private static readonly IReadOnlyList<Group> ClickyGroups =
     [
-        new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
+        new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.transcriptionProvider", "clicky.answerSource"])
             { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
             "clicky.answerMode", "clicky.conversationHistory"])
@@ -76,7 +78,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
         new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
         new(DictationSettingsPage.Island, "More",
-            ["appearance.style", "plugins.islandOrder", "calendar.quickAdd", "island.openCalendars", "weather.unit", "weather.location",
+            ["appearance.style", "plugins.islandOrder", "island.openCalendars", "weather.unit", "weather.location",
              "timer.focusMinutes", "timer.breakMinutes", "timer.longBreakMinutes"]) { IsAdvanced = true },
         new(DictationSettingsPage.Calendars, null, ["calendar.calendars", "calendar.calendar.*"]),
     ];
@@ -100,7 +102,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Privacy, "Recherche de fichiers", ["launcher.files.enabled", "launcher.files.excluded"]),
         new(DictationSettingsPage.Privacy, "Mes données", ["privacy.myData", "privacy.sync"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
-            ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
+            ["privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.
         new(DictationSettingsPage.Privacy, "Sidebar", ["privacy.incognito"]) { ShowsOnPage = false },
         new(DictationSettingsPage.Privacy, "Where things live", ["privacy.whereHistory", "privacy.whereSpace", "privacy.whereKeys"]) { IsAdvanced = true },

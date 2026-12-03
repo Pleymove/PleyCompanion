@@ -41,12 +41,8 @@ internal sealed partial class SettingsRowFactory
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ReadNearbyText, isOn => Settings.ReadNearbyText = isOn, nameof(DictationSettings.ReadNearbyText));
             case "privacy.pauseBeforeSendingScreen":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.PauseBeforeSendingScreen, isOn => Settings.PauseBeforeSendingScreen = isOn, nameof(DictationSettings.PauseBeforeSendingScreen));
-            case "privacy.memoryOnThisMac":
-                return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.KeepMemoryOnThisPC, isOn => Settings.KeepMemoryOnThisPC = isOn, nameof(DictationSettings.KeepMemoryOnThisPC));
             case "privacy.incognito":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.Incognito, isOn => Settings.Incognito = isOn, nameof(DictationSettings.Incognito));
-            case "privacy.clipboardHistory":
-                return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ClipboardHistoryEnabled, isOn => Settings.ClipboardHistoryEnabled = isOn, nameof(DictationSettings.ClipboardHistoryEnabled));
             case "privacy.retryFailedTakes":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.RetainFailedTakeAudio, isOn =>
                 {
@@ -173,8 +169,8 @@ internal sealed partial class SettingsRowFactory
     {
         var note = Ui.Highlighted(SettingsCatalog.PrivacySummaryText, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
         var link = Ui.HStack(3,
-            Ui.Text("La politique de confidentialité complète se trouve dans le", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
-            Ui.LinkButton("README", () => Ui.OpenExternal(AppVersion.ReadmeUrl)),
+            Ui.Text("La politique de confidentialité complète se trouve dans la", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false),
+            Ui.LinkButton("documentation", () => Ui.OpenExternal(AppVersion.ReadmeUrl)),
             Ui.Text(".", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
         link.Margin = new Thickness(0, 4, 0, 0);
         var stack = new StackPanel { Margin = new Thickness(4, 4, 4, 6) };

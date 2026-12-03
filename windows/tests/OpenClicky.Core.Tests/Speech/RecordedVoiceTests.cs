@@ -59,13 +59,14 @@ public class RecordedVoiceTests
             (AccountLimitError.DeviceLimit.Message(), RecordedVoice.Line.NoticeDeviceLimit),
             (AccountLimitErrors.ServiceTroubleMessage, RecordedVoice.Line.NoticeServiceTrouble),
             (BillingSummary.SwitchedOffMessage, RecordedVoice.Line.NoticeSwitchedOff),
-            (AskLaneFailures.EmptyAnswerSentence, RecordedVoice.Line.NoticeEmptyAnswer),
         };
         foreach (var (sentence, line) in expected) Assert.Equal(line, RecordedVoice.LineFor(sentence));
         // The missing-key sentences are in French since 0.14 (no free account to sign up for): no English
         // recording may play for them, this PC's voice says them.
         Assert.Null(RecordedVoice.LineFor(ProviderRouter.NeedsAnthropicKeySentence));
         Assert.Null(RecordedVoice.LineFor(ProviderRouter.NeedsOpenAIKeySentence));
+        // Mission 5 (French only): the empty answer is said in French, never with the English recording.
+        Assert.Null(RecordedVoice.LineFor(AskLaneFailures.EmptyAnswerSentence));
     }
 
     [Fact]

@@ -157,7 +157,7 @@ public sealed class SarvamSpeechClientWire : ISarvamSpeechWire
 /// <summary>Sarvam's errors as SarvamSpeechError words them (the sessions throw the ones they detect themselves).</summary>
 public sealed class SarvamSpeechException(string message) : Exception(message)
 {
-    public static SarvamSpeechException NoKey() => new("Sarvam a besoin de votre clé. Collez-la dans Paramètres › Clés API.");
+    public static SarvamSpeechException NoKey() => new("Sarvam a besoin de votre clé. Collez-la dans Paramètres › Fournisseurs IA.");
     public static SarvamSpeechException Refused(int status, string message) => new($"sarvam refused ({status}): {message}");
     public static SarvamSpeechException Unreachable(string reason) => new($"couldn't reach sarvam: {reason}");
 }
