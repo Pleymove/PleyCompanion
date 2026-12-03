@@ -37,7 +37,7 @@ public class VoiceModelChoiceTests
     public void TheManagerOffersMorePiperVoicesAndKeepsTheExistingOnes()
     {
         var ids = VoiceModelCatalog.Synthesis.Select(model => model.Info.Id).ToList();
-        Assert.Equal(["kokoro", "piper-siwis", .. NewPiperIds, "pocket-estelle"], ids);
+        Assert.Equal(["kokoro", "piper-siwis", .. NewPiperIds, "pocket-estelle", "supertonic-3"], ids);
         Assert.Equal(["pocket-estelle"], VoiceModelCatalog.Synthesis.Where(model => model.Info.IsRecommended).Select(model => model.Info.Id));
     }
 

@@ -273,12 +273,15 @@ public static class VoiceModelCatalog
         "--pley-pocket-helper", SpeechVoiceChoice.Pocket,
         (language, _) => language == "fr" ? new KokoroVoice.Speaker(0, "Estelle", "fr", "France") : null, _ => "fr");
 
+    /// <summary>Supertonic 3 (0.15): ten presets, French and 30 other languages (SupertonicVoice).</summary>
+    public static LocalTtsModel Supertonic => SupertonicVoice.Model;
+
     /// <summary>The order the model manager lists them: the Parakeet models first (V3 is the default), then by fit for French.</summary>
     public static readonly IReadOnlyList<LocalSttModel> Recognition =
         [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase];
 
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
-        [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];
+        [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket, Supertonic];
 
     /// <summary>The recognition model shell.json's parakeetModel names: built-in, or one the downloaded catalog added
     /// (Catalog/CatalogModels); Parakeet V3 when none fits.</summary>
