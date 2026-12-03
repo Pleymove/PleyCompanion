@@ -1,4 +1,4 @@
-// The voice model catalog (0.15): a versioned, signed JSON manifest published apart from the app, describing the
+// The voice model catalog: a versioned, signed JSON manifest published apart from the app, describing the
 // recognition (STT) and synthesis (TTS) models PleyCompanion can download. The catalog is DATA only: it names an
 // inference engine the app already contains (InferenceEngineRegistry), never a script, an executable or a new engine.
 // Contract and rules: windows/docs/voice-catalog.md. Source manifest: windows/catalog/voice-models.json.
@@ -31,42 +31,42 @@ public sealed record VoiceCatalogManifest
 /// <summary>Recognition (speech to text) or synthesis (text to speech).</summary>
 public enum VoiceModelKind
 {
-    [JsonStringEnumMemberName("stt")] Stt,
-    [JsonStringEnumMemberName("tts")] Tts,
+    Stt,
+    Tts,
 }
 
 /// <summary>Where the model manager shows a model.</summary>
 public enum VoiceModelTier
 {
     /// <summary>In the five or six recommendations for French (only with a licence that allows professional use).</summary>
-    [JsonStringEnumMemberName("recommended")] Recommended,
+    Recommended,
     /// <summary>In the full catalog (search and filters).</summary>
-    [JsonStringEnumMemberName("catalog")] Catalog,
+    Catalog,
     /// <summary>"Expérimental / Matériel puissant": never downloaded automatically, shown with its hardware warning.</summary>
-    [JsonStringEnumMemberName("experimental")] Experimental,
+    Experimental,
     /// <summary>Non-commercial or unclear licence: listed apart, never recommended.</summary>
-    [JsonStringEnumMemberName("restricted")] Restricted,
+    Restricted,
     /// <summary>Found by the watch workflow, not verified: never installable, never shown to people.</summary>
-    [JsonStringEnumMemberName("candidate")] Candidate,
+    Candidate,
 }
 
 /// <summary>How a model delivers its result while it works.</summary>
 public enum VoiceStreaming
 {
     /// <summary>The whole result at the end (offline recognisers, a voice that writes its whole WAV first).</summary>
-    [JsonStringEnumMemberName("none")] None,
+    None,
     /// <summary>Played or shown while still being produced by an offline engine (Estelle's WAV read while it is written).</summary>
-    [JsonStringEnumMemberName("progressive")] Progressive,
+    Progressive,
     /// <summary>A real streaming model (partial transcripts while one speaks; audio chunks as they are generated).</summary>
-    [JsonStringEnumMemberName("native")] Native,
+    Native,
 }
 
 /// <summary>Whether the licence lets people use the model at work.</summary>
 public enum CommercialUse
 {
-    [JsonStringEnumMemberName("allowed")] Allowed,
-    [JsonStringEnumMemberName("forbidden")] Forbidden,
-    [JsonStringEnumMemberName("unclear")] Unclear,
+    Allowed,
+    Forbidden,
+    Unclear,
 }
 
 public sealed record VoiceCatalogModel
@@ -227,6 +227,8 @@ public sealed record VoiceModelBenchmark
         public const string LatencyMs = "latencyMs";
         public const string RamMb = "ramMb";
         public const string VramMb = "vramMb";
+        /// <summary>TTS intelligibility: a voice's sentences re-transcribed by a recogniser, WER in % (lower is better). Not naturalness.</summary>
+        public const string RoundTripWer = "roundTripWer";
     }
 }
 
@@ -249,7 +251,7 @@ public static class VoiceCatalogJson
         ReadCommentHandling = JsonCommentHandling.Disallow,
         AllowTrailingCommas = false,
         MaxDepth = 16,
-        Converters = { new JsonStringEnumConverter() },
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
         WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };

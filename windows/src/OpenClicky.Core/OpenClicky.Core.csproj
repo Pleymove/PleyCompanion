@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Speech/PocketFrench.yaml" />
+    <EmbeddedResource Include="../../catalog/voice-models.json" LogicalName="PleyCompanion.VoiceCatalog.json" />
     <InternalsVisibleTo Include="OpenClicky.Core.Tests" />
   </ItemGroup>
 

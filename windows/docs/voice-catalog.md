@@ -1,6 +1,6 @@
 # Catalogue dynamique des modèles vocaux
 
-Mission 1 de la 0.15 (catalogue STT et TTS). Ce document est le **contrat** commun aux missions qui ajoutent des modèles vocaux : catalogue (Mission 1), Voxtral et transcribe.cpp (Mission 2), synthèse vocale (Mission 3), accueil (Mission 6).
+Mission « Catalogue dynamique STT et TTS » (décembre 2026). Ce document est le **contrat** commun aux missions qui ajoutent des modèles vocaux : catalogue (Mission 1), Voxtral et transcribe.cpp (Mission 2), synthèse vocale (Mission 3), accueil (Mission 6).
 
 ## Principe
 

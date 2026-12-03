@@ -105,6 +105,8 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            // « Annuler » discards what was downloaded; after a failure the partial file stays so the next try resumes.
+            if (Package.InstallOverride is null) Package.Download.DiscardPartial(Package.Folder);
             outcome = ModelInstallState.NotInstalled;
         }
         catch (Exception error)
