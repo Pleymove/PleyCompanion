@@ -59,7 +59,7 @@ internal sealed partial class SettingsRowFactory
             case "general.openAtLogin":
                 return LoginItemRow(item, query);
             case "general.walkthrough":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Revoir…", companion.ReplayWelcomeTour)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Relancer la visite guidée", companion.ReplayWelcomeTour)));
             case "general.settingsTour":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Lancer", actions.StartSettingsTour)));
             case "general.reduceMotion":

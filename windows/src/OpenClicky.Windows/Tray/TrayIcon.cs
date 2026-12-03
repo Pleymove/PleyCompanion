@@ -211,7 +211,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(Item("Ouvrir l’encoche", () => OpenIslandRequested?.Invoke()));
         menu.Items.Add(Item("Ne pas regarder l’écran", () => ScreenPauseRequested?.Invoke(!state.IsScreenPaused), isOn: state.IsScreenPaused));
         menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
-        menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
+        menu.Items.Add(Item("Relancer la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
         menu.Items.Add(Item("Diagnostic…", () => DiagnosticsRequested?.Invoke()));
         if (state.UpdatesEnabled)
         {

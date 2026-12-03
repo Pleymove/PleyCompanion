@@ -72,6 +72,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Conversations.ConversationsModule conversations;
     /// <summary>Pley Memory (0.14): local memories and the Obsidian vault, off by default.</summary>
     private readonly PleyMemory.PleyMemoryModule pleyMemory;
+    /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
+    private readonly Onboarding.OnboardingModule onboarding;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -294,6 +296,16 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             trayIcon.NotifyLauncherShortcut(launcher.HasShortcut ? "Raccourci enregistré." : $"Échec : erreur Windows {launcher.ShortcutError}. Ouvrez le lanceur pour choisir un autre raccourci.");
         };
         WireTray();
+        // L’accueil (Mission 6, Onboarding/OnboardingModule.cs) : il ouvre les autres modules sans en posséder aucun.
+        onboarding = Onboarding.OnboardingModule.Create(Companion, preferences, platform, new Onboarding.OnboardingLinks(
+            OpenLauncher: () => launcher.Toggle(),
+            OpenQuicklinks: quicklinks.ShowManager,
+            OpenSnippets: () => snippets.OpenManager(),
+            ShowMemory: pleyMemory.Show,
+            ShowObsidianSetup: pleyMemory.ShowObsidianSetup,
+            ShowSync: sync.Show,
+            SyncConfigured: () => sync.Engine.IsConfigured,
+            OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
 
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
@@ -591,6 +603,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         try { pleyMemory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
+        try { onboarding.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: onboarding not closed cleanly ({error.GetType().Name})"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;
