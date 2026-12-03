@@ -2,6 +2,7 @@
 // (offersQuickActionsToAskLane) and WriteInPlaceTests.swift (theQuestionCarriesTheExactWords), and the
 // routing case of ScreenElementGrounderTests.swift (grounding runs on every answer source but the plans).
 
+using OpenClicky.Core.Configuration;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using OpenClicky.Core.Answers;
@@ -136,14 +137,14 @@ public class AskLanePromptsTests
     public void TheSystemPromptEndsWithTheLanguageThenTheToolLinesThenTheSkills()
     {
         var prompt = AskLanePrompts.AskSystemPrompt(quickActionsOffered: true, hasWritingTarget: true, skillsBlock: "  skill block  ", languageCode: "en");
-        Assert.StartsWith(AskLanePrompts.CompanionVoiceResponseSystemPrompt + "\n\n", prompt);
+        Assert.StartsWith(AssistantName.Introduce(AskLanePrompts.CompanionVoiceResponseSystemPrompt) + "\n\n", prompt);
         var toolsAt = prompt.IndexOf(AskLanePrompts.AccountToolsInstruction, StringComparison.Ordinal);
         var writeAt = prompt.IndexOf(WriteInPlace.PromptInstruction, StringComparison.Ordinal);
         Assert.True(toolsAt > 0 && writeAt > toolsAt);
         Assert.EndsWith(WriteInPlace.PromptInstruction + "\n\nskill block", prompt);
         // With nothing to write over, the only line after the language says not to read a rewrite out.
         var bare = AskLanePrompts.AskSystemPrompt(false, false, " ", "en");
-        Assert.Equal(AskLanePrompts.WithReplyLanguage(AskLanePrompts.CompanionVoiceResponseSystemPrompt, "en") + "\n\n" + WriteInPlace.NoTargetPromptInstruction, bare);
+        Assert.Equal(AssistantName.Introduce(AskLanePrompts.WithReplyLanguage(AskLanePrompts.CompanionVoiceResponseSystemPrompt, "en") + "\n\n" + WriteInPlace.NoTargetPromptInstruction), bare);
         Assert.DoesNotContain(AskLanePrompts.AccountToolsInstruction, bare);
     }
 
@@ -174,7 +175,7 @@ public class ScreenElementGroundingTests
         {
             Assert.Null(ScreenElementGrounding.ReasonGroundingCannotRun(ProviderRoute.AnswerProvider(source)));
         }
-        Assert.Equal("Claude Code (your Claude plan) is too slow to locate an element mid-sentence",
+        Assert.Equal($"{AnswerSource.ClaudeCodePlan.DisplayName()} is too slow to locate an element mid-sentence",
                      ScreenElementGrounding.ReasonGroundingCannotRun(ProviderRoute.AnswerProvider(AnswerSource.ClaudeCodePlan)));
         Assert.NotNull(ScreenElementGrounding.ReasonGroundingCannotRun(ProviderRoute.AnswerProvider(AnswerSource.CodexPlan)));
         Assert.NotNull(ScreenElementGrounding.ReasonGroundingCannotRun(ProviderRoute.Unavailable("add a key")));

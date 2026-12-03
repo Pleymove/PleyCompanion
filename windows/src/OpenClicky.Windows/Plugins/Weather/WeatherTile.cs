@@ -28,7 +28,7 @@ internal sealed class WeatherTile : Border, IIslandContent
     public static WeatherStore Store { get; } = new(Preferences.Shared, new WindowsWeatherLocation());
 
     private const string LocationGlyph = "";
-    private static readonly SolidColorBrush DimText = DS.Brush(Colors.White, 0.7);
+    private static Brush DimText => DS.HUD.Text2Brush;
 
     private readonly Border tile;
     private WeatherTileState? shownState;
@@ -99,18 +99,18 @@ internal sealed class WeatherTile : Border, IIslandContent
             tile.Background = IslandDashUi.TileFillBrush;
             tile.Child = Placeholder(state switch
             {
-                WeatherTileState.NeedsLocationPermission { CanAsk: true } => "Click to use your location",
-                WeatherTileState.NeedsLocationPermission => "Location is off in Windows Settings",
-                WeatherTileState.NeedsPlace => "Add a place in Settings",
+                WeatherTileState.NeedsLocationPermission { CanAsk: true } => "Cliquez pour utiliser votre position",
+                WeatherTileState.NeedsLocationPermission => "La localisation est désactivée dans les Paramètres Windows",
+                WeatherTileState.NeedsPlace => "Ajoutez un lieu dans les paramètres",
                 WeatherTileState.Failed failed => failed.Message,
-                _ => "Loading weather…",
+                _ => "Chargement de la météo…",
             });
         }
         var hint = state switch
         {
-            WeatherTileState.Ready => "switches between Celsius and Fahrenheit",
-            WeatherTileState.NeedsLocationPermission => "asks to use your location",
-            WeatherTileState.Failed => "tries again",
+            WeatherTileState.Ready => "Bascule entre Celsius et Fahrenheit",
+            WeatherTileState.NeedsLocationPermission => "Demande à utiliser votre position",
+            WeatherTileState.Failed => "Réessaie",
             _ => null,
         };
         tile.ToolTip = hint;
@@ -165,12 +165,12 @@ internal sealed class WeatherTile : Border, IIslandContent
 
         if (report.HighCelsius is { } high && report.LowCelsius is { } low)
         {
-            var highLow = Text($"H:{unit.WholeDegrees(high)}° L:{unit.WholeDegrees(low)}°", 11, DimText, FontWeights.SemiBold);
+            var highLow = Text($"Max. {unit.WholeDegrees(high)}° Min. {unit.WholeDegrees(low)}°", 11, DimText, FontWeights.SemiBold);
             highLow.Margin = new Thickness(0, 2, 0, 0);
             Grid.SetRow(highLow, 4);
             grid.Children.Add(highLow);
         }
-        AutomationProperties.SetName(grid, $"{ready.CityName}, {unit.WholeDegrees(report.TemperatureCelsius)} degrees {unit.Title()}, {condition.Word}");
+        AutomationProperties.SetName(grid, $"{ready.CityName}, {unit.WholeDegrees(report.TemperatureCelsius)} degrés {unit.Title()}, {condition.Word}");
         return grid;
     }
 

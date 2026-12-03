@@ -139,7 +139,7 @@ public class OpenClickyAgentEventCollectorTests
         var collector = new OpenClickyAgentEventCollector();
         collector.ConsumeStandardOutputLine("""{"type":"error","message":"missing credentials: sign in to OpenClicky"}""");
         collector.ConsumeStandardOutputLine("""{"type":"error"}""");
-        Assert.Equal("unknown error", collector.Result.ErrorMessage);
+        Assert.Equal("erreur inconnue", collector.Result.ErrorMessage);
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public class OpenClickyAgentClientTests
 
         var silent = new ScriptedProcessRunner { Script = _ => ([], [], 3) };
         error = await Assert.ThrowsAsync<OpenClickyAgentException>(() => MakeClient(silent).RunAgentAsync("x", null, null, null));
-        Assert.Equal("openclicky exited with status 3", error.Message);
+        Assert.Equal("openclicky s’est arrêté avec le code 3", error.Message);
     }
 
     [Fact]
@@ -375,6 +375,6 @@ public class OpenClickyAgentClientTests
     public async Task AnEmptyCliCommandNamesTheSettingsFile()
     {
         var error = await Assert.ThrowsAsync<OpenClickyAgentException>(() => MakeClient(new ScriptedProcessRunner(), cliCommand: []).ListThreadsAsync());
-        Assert.StartsWith("cliCommand is empty in ", error.Message);
+        Assert.StartsWith("cliCommand est vide dans ", error.Message);
     }
 }

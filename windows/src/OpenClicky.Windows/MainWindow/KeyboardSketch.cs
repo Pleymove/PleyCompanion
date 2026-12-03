@@ -45,16 +45,16 @@ internal sealed class KeyboardSketch : FrameworkElement
             if (this.animates) CompositionTarget.Rendering += OnRendering;
         };
         Unloaded += (_, _) => CompositionTarget.Rendering -= OnRendering;
-        System.Windows.Automation.AutomationProperties.SetName(this, $"Keyboard sketch: {Caption(key)}");
+        System.Windows.Automation.AutomationProperties.SetName(this, $"Schéma du clavier : {Caption(key)}");
     }
 
     public static string Caption(DictationHotkey key) => key switch
     {
-        DictationHotkey.RightControl => "Right Ctrl is right of the space bar, after Alt, by the arrows. Some laptops have none: then pick another key.",
-        DictationHotkey.LeftControl => "Left Ctrl is the bottom-left key, left of Fn and Win.",
-        DictationHotkey.RightAlt => "Right Alt (AltGr on many keyboards) is the key just right of the space bar.",
-        DictationHotkey.RightShift => "Right Shift is the long key above the arrows, under Enter.",
-        _ => "Caps Lock sits on the left, above Shift.",
+        DictationHotkey.RightControl => "Le Ctrl droit se trouve à droite de la barre d’espace, après Alt, près des flèches. Certains portables n’en ont pas : choisissez alors une autre touche.",
+        DictationHotkey.LeftControl => "Le Ctrl gauche est la touche en bas à gauche, à gauche de Fn et de Windows.",
+        DictationHotkey.RightAlt => "L’Alt droit (AltGr sur la plupart des claviers français) est la touche juste à droite de la barre d’espace.",
+        DictationHotkey.RightShift => "La Maj droite est la longue touche au-dessus des flèches, sous Entrée.",
+        _ => "Le Verrouillage majuscules se trouve à gauche, au-dessus de Maj.",
     };
 
     /// <summary>The sketch with its caption under it, for the "Where the key is" row.</summary>
@@ -120,10 +120,10 @@ internal sealed class KeyboardSketch : FrameworkElement
 
     private static string UpperLabel(int row, int index, int count) => (row, index) switch
     {
-        (2, 0) => "Caps",
-        (3, 0) => "Shift",
-        _ when row == 3 && index == count - 1 => "Shift",
-        _ when row == 2 && index == count - 1 => "Enter",
+        (2, 0) => "Verr Maj",
+        (3, 0) => "Maj",
+        _ when row == 3 && index == count - 1 => "Maj",
+        _ when row == 2 && index == count - 1 => "Entrée",
         _ when row == 0 && index == count - 1 => "⌫",
         _ => "",
     };

@@ -17,7 +17,7 @@ public static class NotesPlugin
 {
     public static IslandComponent Component { get; } = new(
         IslandPluginRegistry.NotesId, "Notes", "", 120, IsPlugin: true,
-        SettingsDetail: "A quick notepad on the island. Click it to type; it saves on this PC as you go and never leaves it.");
+        SettingsDetail: "Un bloc-notes sur l’encoche. Cliquez pour écrire : il est enregistré sur ce PC au fil de la frappe, ne le quitte jamais, et se retrouve dans Pley Notes (Alt + Espace).");
 }
 
 /// <summary>

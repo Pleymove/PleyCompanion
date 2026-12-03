@@ -35,7 +35,7 @@ public class MediaPluginTests
     public void ThePlayerIsNamedByItsMediaSession()
     {
         Assert.Equal("spotify", MediaSnapshot.PlayerNameFor("Spotify.exe"));
-        Assert.Equal("media player", MediaSnapshot.PlayerNameFor("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
+        Assert.Equal("lecteur multimédia", MediaSnapshot.PlayerNameFor("Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"));
         Assert.Equal("edge", MediaSnapshot.PlayerNameFor("MSEdge"));
         Assert.Equal("chrome", MediaSnapshot.PlayerNameFor("Chrome"));
         Assert.Equal("foobar2000", MediaSnapshot.PlayerNameFor("foobar2000.exe"));

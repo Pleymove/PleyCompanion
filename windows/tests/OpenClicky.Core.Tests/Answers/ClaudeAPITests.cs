@@ -301,6 +301,57 @@ public class ClaudeApiRequestTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOverloadedAnthropicIsAskedOnceMoreWithTheSameQuestion()
+    {
+        recorder.Answer = (_, count) => count == 1
+            ? new HttpResponseMessage((HttpStatusCode)529) { Content = new StringContent("{\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\"}}") }
+            : Sse(AnswerEvents);
+        var result = await Api(OwnKey).AnalyzeImageStreamingAsync(OneImage, "s", null, "q", null, _ => { });
+        Assert.Equal("[POINT:none] hi there.", result.Text);
+        Assert.Equal(2, recorder.Requests.Count);
+        Assert.Equal(recorder.Requests[0].Body, recorder.Requests[1].Body);
+        Assert.Equal("sk-ant-test", recorder.Requests[1].Request.HeaderValue("x-api-key"));
+    }
+
+    [Fact]
+    public async Task ASecondFailureIsSaidAndNeverAThirdTry()
+    {
+        recorder.Answer = (_, _) => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("down\n") };
+        await Assert.ThrowsAsync<BackendHttpException>(() => Api(OwnKey).AnalyzeImageStreamingAsync(OneImage, "s", null, "q", null, _ => { }));
+        Assert.Equal(2, recorder.Requests.Count);
+    }
+
+    [Fact]
+    public async Task ALimitOrARefusedKeyIsSaidAtOnce()
+    {
+        recorder.Answer = (_, _) => new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("slow\n") };
+        await Assert.ThrowsAsync<BackendHttpException>(() => Api(OwnKey).AnalyzeImageStreamingAsync(OneImage, "s", null, "q", null, _ => { }));
+        Assert.Single(recorder.Requests);
+    }
+
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(502, true)]
+    [InlineData(503, true)]
+    [InlineData(504, true)]
+    [InlineData(529, true)]
+    [InlineData(400, false)]
+    [InlineData(401, false)]
+    [InlineData(403, false)]
+    [InlineData(429, false)]
+    public void OnlyPassingServerTroubleIsTriedAgain(int status, bool retried) =>
+        Assert.Equal(retried, ClaudeAPI.TransientRetryDelay(status, null) is not null);
+
+    [Fact]
+    public void ADroppedConnectionIsTriedAgainButNotATimeoutOrACancellation()
+    {
+        Assert.NotNull(ClaudeAPI.TransientRetryDelay(null, new HttpRequestException(HttpRequestError.ConnectionError, "reset")));
+        Assert.Null(ClaudeAPI.TransientRetryDelay(null, new TaskCanceledException("timeout", new TimeoutException())));
+        Assert.Null(ClaudeAPI.TransientRetryDelay(null, new OperationCanceledException()));
+        Assert.Null(ClaudeAPI.TransientRetryDelay(null, new InvalidOperationException()));
+    }
+
+    [Fact]
     public async Task AnErrorEventMidStreamIsAFailure()
     {
         recorder.Answer = (_, _) => Sse(

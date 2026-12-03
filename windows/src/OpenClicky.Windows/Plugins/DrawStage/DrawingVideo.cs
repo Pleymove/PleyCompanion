@@ -3,10 +3,14 @@
 //  OpenClicky (Windows; no Swift twin yet)
 //
 //  Writes a recorded drawing as an MP4 (H.264 video, AAC sound) with Media Foundation's sink
-//  writer, which ships with Windows, through NAudio's bindings. The frames are the page's captures
-//  (JPEGs, each with its time) cut to the drawing's box, at a steady 15 frames a second (a frame is
-//  repeated until the next capture); the sound is each line's audio placed at the moment its line
-//  started, mixed into one track.
+//  writer, which ships with Windows, through NAudio's bindings.
+//
+//  PleyCompanion: the video is written while it is recorded, one frame at a time at a steady rate
+//  (30 frames a second by default), each frame being the page stepped to exactly its time
+//  (DrawingRecorder): no frame is repeated or dropped however slowly the PC captures them. Frames
+//  wait in a short queue for a writer thread of their own, so the next frame is drawn while this
+//  one is encoded, and only a few are ever held in memory. The sound is each line's audio placed
+//  at the moment its line starts on the timeline, mixed into one track.
 //
 
 using System.Drawing;
@@ -14,16 +18,136 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Channels;
 using NAudio.MediaFoundation;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
+using OpenClicky.Core.Plugins.DrawStage;
 using OpenClicky.Windows.Platform;
 
 namespace OpenClicky.Windows.Plugins.DrawStage;
 
-internal static class DrawingVideo
+/// <summary>An MP4 written frame by frame: <see cref="AddAsync"/> each frame in order, then <see cref="FinishAsync"/>.</summary>
+internal sealed class DrawingVideoWriter
 {
-    public const int FramesPerSecond = 15;
+    /// <summary>A frame: a captured image, the whole of it or only its <see cref="Crop"/>; no image repeats the last frame.</summary>
+    private readonly record struct Frame(byte[]? Image, bool Whole);
+
+    private readonly Channel<Frame> frames = Channel.CreateBounded<Frame>(new BoundedChannelOptions(6)
+    {
+        SingleReader = true,
+        SingleWriter = true,
+        FullMode = BoundedChannelFullMode.Wait,
+    });
+    private readonly Task writing;
+
+    /// <param name="crop">The drawing's box in a whole capture's pixels (a frame captured whole is cut to it).</param>
+    /// <param name="length">How long the video is (its sound is cut there).</param>
+    /// <param name="resolution">The largest video, as its height (DrawingVideoQuality: 720, 1080 or 1440).</param>
+    public DrawingVideoWriter(string path, Rectangle crop, int framesPerSecond, IReadOnlyList<(double At, byte[] Audio)> voice, double length,
+        CancellationToken cancellationToken, int resolution = DrawingVideoQuality.DefaultResolution)
+    {
+        Crop = crop;
+        FramesPerSecond = framesPerSecond;
+        (Width, Height) = DrawingVideoQuality.VideoSize(crop.Width, crop.Height, resolution);
+        writing = Task.Factory.StartNew(() => Write(path, voice, length, cancellationToken), cancellationToken,
+            TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    public Rectangle Crop { get; }
+    public int FramesPerSecond { get; }
+
+    /// <summary>The video's size: the drawing's box, made smaller when the resolution asks for it.</summary>
+    public int Width { get; }
+    public int Height { get; }
+
+    /// <summary>Frames written so far.</summary>
+    public int Written { get; private set; }
+
+    /// <summary>Queues the next frame (waits while the queue is full). <paramref name="image"/> null repeats the last one;
+    /// <paramref name="whole"/>: the image is the drawing's box already (else it is cut to <see cref="Crop"/>).</summary>
+    public async ValueTask AddAsync(byte[]? image, bool whole, CancellationToken cancellationToken)
+    {
+        // A writer that stopped (an error) says so here, not after every frame is captured.
+        if (writing.IsCompleted) await writing;
+        await frames.Writer.WriteAsync(new Frame(image, whole), cancellationToken);
+        Queued++;
+    }
+
+    /// <summary>Frames queued so far.</summary>
+    public int Queued { get; private set; }
+
+    /// <summary>The last frame queued; the file is complete once this has finished.</summary>
+    public Task FinishAsync()
+    {
+        frames.Writer.TryComplete();
+        return writing;
+    }
+
+    private void Write(string path, IReadOnlyList<(double At, byte[] Audio)> voice, double length, CancellationToken cancellationToken)
+    {
+        var (width, height) = (Width, Height);
+
+        MediaFoundationApi.Startup();
+        var attributes = MediaFoundationApi.CreateAttributes(1);
+        attributes.SetUINT32(MediaFoundationAttributes.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
+        if (File.Exists(path)) File.Delete(path);
+        MediaFoundationInterop.MFCreateSinkWriterFromURL(path, null!, attributes, out var writer);
+        var readers = new List<WaveStream>();
+        try
+        {
+            var videoStream = AddVideoStream(writer, width, height, FramesPerSecond);
+            var sound = voice.Count > 0 ? MixedVoice(voice, length, readers) : null;
+            var audioStream = sound is null ? -1 : AddAudioStream(writer, sound.WaveFormat);
+            if (audioStream < 0) sound = null;
+            writer.BeginWriting();
+
+            using var canvas = new Bitmap(width, height, PixelFormat.Format32bppRgb);
+            using var graphics = Graphics.FromImage(canvas);
+            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            graphics.Clear(Color.FromArgb(0xF4, 0xEF, 0xE6));
+            var frameTicks = TicksPerSecond / FramesPerSecond;
+            long soundWritten = 0;
+            var soundBuffer = new byte[sound?.WaveFormat.AverageBytesPerSecond / 4 ?? 0];
+            var n = 0;
+            while (frames.Reader.WaitToReadAsync(cancellationToken).AsTask().GetAwaiter().GetResult())
+            {
+                while (frames.Reader.TryRead(out var frame))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (frame.Image is { } bytes)
+                    {
+                        using var image = new Bitmap(new MemoryStream(bytes));
+                        var source = frame.Whole ? new Rectangle(0, 0, image.Width, image.Height) : Rectangle.Intersect(Crop, new Rectangle(0, 0, image.Width, image.Height));
+                        graphics.DrawImage(image, new Rectangle(0, 0, width, height), source, GraphicsUnit.Pixel);
+                    }
+                    WriteFrame(writer, videoStream, canvas, n * frameTicks, frameTicks);
+                    n++;
+                    Written = n;
+                    // The sound, up to the end of this frame.
+                    while (sound is not null && soundWritten < n * frameTicks)
+                    {
+                        var read = sound.Read(soundBuffer, 0, soundBuffer.Length);
+                        if (read <= 0) { sound = null; break; }
+                        var ticks = read * TicksPerSecond / sound.WaveFormat.AverageBytesPerSecond;
+                        WriteBytes(writer, audioStream, soundBuffer, read, soundWritten, ticks);
+                        soundWritten += ticks;
+                    }
+                }
+            }
+            if (n == 0) throw new InvalidOperationException("no frames were captured");
+            writer.DoFinalize();
+        }
+        finally
+        {
+            frames.Writer.TryComplete();
+            foreach (var reader in readers) reader.Dispose();
+            Marshal.ReleaseComObject(writer);
+            Marshal.ReleaseComObject(attributes);
+        }
+    }
+
     private const int SampleRate = 44_100;
     private const long TicksPerSecond = 10_000_000;
 
@@ -35,75 +159,6 @@ internal static class DrawingVideo
     private static readonly Guid MF_MT_INTERLACE_MODE = new("e2724bb8-e676-4806-b4b2-a8d6efb44ccd");
     private static readonly Guid MF_MT_DEFAULT_STRIDE = new("644b4e48-1e02-4516-b0eb-c01ca9d49ac6");
     private const int MFVideoInterlace_Progressive = 2;
-
-    /// <summary>Writes <paramref name="path"/>: <paramref name="frames"/> cut to <paramref name="crop"/> (scaled down to fit
-    /// 1920 × 1080), <paramref name="length"/> seconds long, with <paramref name="voice"/> under it. <paramref name="written"/>
-    /// hears how much of it is written (0 to 1).</summary>
-    public static void Write(string path, IReadOnlyList<(double At, byte[] Jpeg)> frames, Rectangle crop,
-        IReadOnlyList<(double At, byte[] Audio)> voice, double length, CancellationToken cancellationToken, Action<double>? written = null)
-    {
-        if (frames.Count == 0) throw new InvalidOperationException("no frames were captured");
-        var scale = Math.Min(1, Math.Min(1920.0 / crop.Width, 1080.0 / crop.Height));
-        var width = Math.Max(2, (int)(crop.Width * scale) & ~1);
-        var height = Math.Max(2, (int)(crop.Height * scale) & ~1);
-
-        MediaFoundationApi.Startup();
-        var attributes = MediaFoundationApi.CreateAttributes(1);
-        attributes.SetUINT32(MediaFoundationAttributes.MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
-        if (File.Exists(path)) File.Delete(path);
-        MediaFoundationInterop.MFCreateSinkWriterFromURL(path, null!, attributes, out var writer);
-        var readers = new List<WaveStream>();
-        try
-        {
-            var videoStream = AddVideoStream(writer, width, height);
-            var sound = voice.Count > 0 ? MixedVoice(voice, length, readers) : null;
-            var audioStream = sound is null ? -1 : AddAudioStream(writer, sound.WaveFormat);
-            if (audioStream < 0) sound = null;
-            writer.BeginWriting();
-
-            using var canvas = new Bitmap(width, height, PixelFormat.Format32bppRgb);
-            using var graphics = Graphics.FromImage(canvas);
-            graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            var frameTicks = TicksPerSecond / FramesPerSecond;
-            var frameCount = Math.Max(1, (int)Math.Ceiling(length * FramesPerSecond));
-            var shown = -1;
-            var latest = 0;
-            long soundWritten = 0;
-            var soundBuffer = new byte[sound?.WaveFormat.AverageBytesPerSecond / 4 ?? 0];
-            for (var n = 0; n < frameCount; n++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // The last capture taken by this frame's time.
-                var time = n / (double)FramesPerSecond;
-                while (latest + 1 < frames.Count && frames[latest + 1].At <= time) latest++;
-                if (latest != shown)
-                {
-                    using var image = new Bitmap(new MemoryStream(frames[latest].Jpeg));
-                    graphics.DrawImage(image, new Rectangle(0, 0, width, height), crop, GraphicsUnit.Pixel);
-                    shown = latest;
-                }
-                WriteFrame(writer, videoStream, canvas, n * frameTicks, frameTicks);
-                written?.Invoke((n + 1) / (double)frameCount);
-                // The sound, up to the end of this frame.
-                while (sound is not null && soundWritten < (n + 1) * frameTicks)
-                {
-                    var read = sound.Read(soundBuffer, 0, soundBuffer.Length);
-                    if (read <= 0) { sound = null; break; }
-                    var ticks = read * TicksPerSecond / sound.WaveFormat.AverageBytesPerSecond;
-                    WriteBytes(writer, audioStream, soundBuffer, read, soundWritten, ticks);
-                    soundWritten += ticks;
-                }
-            }
-            writer.DoFinalize();
-        }
-        finally
-        {
-            foreach (var reader in readers) reader.Dispose();
-            Marshal.ReleaseComObject(writer);
-            Marshal.ReleaseComObject(attributes);
-        }
-    }
 
     /// <summary>The voice's lines mixed into one 16-bit stereo track at 44.1 kHz, each starting at its time,
     /// <paramref name="length"/> seconds long.</summary>
@@ -131,31 +186,31 @@ internal static class DrawingVideo
         return mixer.Take(TimeSpan.FromSeconds(length)).ToWaveProvider16();
     }
 
-    private static int AddVideoStream(IMFSinkWriter writer, int width, int height)
+    private static int AddVideoStream(IMFSinkWriter writer, int width, int height, int framesPerSecond)
     {
         var output = MediaFoundationApi.CreateMediaType();
         output.SetGUID(MediaFoundationAttributes.MF_MT_MAJOR_TYPE, MediaTypes.MFMediaType_Video);
         output.SetGUID(MediaFoundationAttributes.MF_MT_SUBTYPE, MFVideoFormat_H264);
-        output.SetUINT32(MediaFoundationAttributes.MF_MT_AVG_BITRATE, Math.Clamp(width * height * FramesPerSecond / 6, 1_500_000, 8_000_000));
-        SetPicture(output, width, height);
+        output.SetUINT32(MediaFoundationAttributes.MF_MT_AVG_BITRATE, Math.Clamp(width * height * framesPerSecond / 6, 2_000_000, 12_000_000));
+        SetPicture(output, width, height, framesPerSecond);
         writer.AddStream(output, out var stream);
         var input = MediaFoundationApi.CreateMediaType();
         input.SetGUID(MediaFoundationAttributes.MF_MT_MAJOR_TYPE, MediaTypes.MFMediaType_Video);
         input.SetGUID(MediaFoundationAttributes.MF_MT_SUBTYPE, MFVideoFormat_RGB32);
         // Rows top to bottom, as a Bitmap holds them.
         input.SetUINT32(MF_MT_DEFAULT_STRIDE, width * 4);
-        SetPicture(input, width, height);
+        SetPicture(input, width, height, framesPerSecond);
         writer.SetInputMediaType(stream, input, null!);
         Marshal.ReleaseComObject(output);
         Marshal.ReleaseComObject(input);
         return stream;
     }
 
-    private static void SetPicture(IMFMediaType type, int width, int height)
+    private static void SetPicture(IMFMediaType type, int width, int height, int framesPerSecond)
     {
         type.SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
         type.SetUINT64(MF_MT_FRAME_SIZE, ((long)width << 32) | (uint)height);
-        type.SetUINT64(MF_MT_FRAME_RATE, ((long)FramesPerSecond << 32) | 1);
+        type.SetUINT64(MF_MT_FRAME_RATE, ((long)framesPerSecond << 32) | 1);
         type.SetUINT64(MF_MT_PIXEL_ASPECT_RATIO, (1L << 32) | 1);
     }
 

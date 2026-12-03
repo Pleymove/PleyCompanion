@@ -125,7 +125,7 @@ internal sealed class TranscriptIslandView : Grid, IIslandContent
     /// <summary>"listening…" until the first words; once landed, the take's own words as pasted.</summary>
     public static string Words(IslandContext context)
     {
-        if (context.IsTakeLive) return context.LiveTranscript.Length == 0 ? "listening…" : context.LiveTranscript;
+        if (context.IsTakeLive) return context.LiveTranscript.Length == 0 ? "J’écoute…" : context.LiveTranscript;
         return context.LandedTranscript.Length == 0 ? context.LiveTranscript : context.LandedTranscript;
     }
 
@@ -162,20 +162,20 @@ internal sealed class AgentIslandView : Grid, IIslandContent
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         line = Text("", 13, DS.HUD.TextBrush, trimming: TextTrimming.CharacterEllipsis);
         stack.Children.Add(line);
-        bar.Background = DS.Brush(System.Windows.Media.Colors.White, 0.12);
+        bar.Background = IslandDashUi.TrackBrush;
         bar.Children.Add(barHighlight);
         stack.Children.Add(bar);
         status = Text("", 11, DS.HUD.Text3Brush, trimming: TextTrimming.CharacterEllipsis);
         stack.Children.Add(status);
         Children.Add(stack);
-        var followUpLabel = Text("follow up", 12, DS.HUD.TextBrush, FontWeights.SemiBold);
+        var followUpLabel = Text("relancer", 12, DS.HUD.TextBrush, FontWeights.SemiBold);
         followUpLabel.VerticalAlignment = VerticalAlignment.Center;
         followUp = Clickable(followUpLabel, () =>
         {
             var threadId = hub.AgentCardThreadId;
             model.Close();
             hub.OpenTextComposer(threadId);
-        }, "type a follow-up for this agent", DS.HUD.BandControlBrush, new CornerRadius(DS.HUD.PillHeight / 2));
+        }, "Écrire une suite pour cet agent", DS.HUD.BandControlBrush, new CornerRadius(DS.HUD.PillHeight / 2));
         followUp.Height = DS.HUD.PillHeight;
         followUp.Padding = new Thickness(12, 0, 12, 0);
         followUp.Margin = new Thickness(12, 0, 0, 0);

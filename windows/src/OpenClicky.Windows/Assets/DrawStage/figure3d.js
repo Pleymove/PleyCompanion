@@ -21,7 +21,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const figures = new Map();
 const parts = new Map();
-const clock = { last: performance.now() / 1000 };
+// The stage's clock (stage.js): the real time, or the virtual time the app steps frame by frame while it records a video
+// or a player plays an exported animation, so every frame of a 3D figure is drawn at its exact time.
+const nowSeconds = () => (typeof window.drawStageClock === 'function' ? window.drawStageClock() : performance.now() / 1000);
+const clock = { last: nowSeconds() };
 
 // Colours as real things have them (painted steel, rubber, brick), not the pen's bright inks.
 const TONES = {
@@ -1145,7 +1148,7 @@ function updatePart(part, t) {
   part.shown = g * scale > 0.05;
 }
 
-function updateFigure(figure, dt) {
+function updateFigure(figure, dt, draw = true) {
   figure.age += dt;
   const t = figure.age;
   for (const m of waitingSlots) m.opacity = 0.22 + 0.12 * Math.sin(t * 4);
@@ -1219,7 +1222,7 @@ function updateFigure(figure, dt) {
   ground.scale.setScalar(r * 8);
   contact.position.set(c.x, figure.floor - r * 0.005, c.z);
   contact.scale.setScalar(figure.footprint * 1.25);
-  figure.renderer.render(figure.scene, camera);
+  if (draw) figure.renderer.render(figure.scene, camera);
   placeLabels(figure, dt);
 }
 
@@ -1286,8 +1289,8 @@ function placeLabels(figure, dt) {
 
 // Frames are asked for only while there are figures: an empty stage asks for none.
 let framing = false;
-function frame(nowMs) {
-  const now = nowMs / 1000, dt = Math.min(0.1, Math.max(0, now - clock.last));
+function frame() {
+  const now = nowSeconds(), dt = Math.min(0.1, Math.max(0, now - clock.last));
   clock.last = now;
   for (const figure of figures.values()) updateFigure(figure, dt);
   if (!figures.size) { framing = false; return; }
@@ -1297,12 +1300,19 @@ function frame(nowMs) {
 function wakeFrames() {
   if (framing) return;
   framing = true;
-  clock.last = performance.now() / 1000;
+  clock.last = nowSeconds();
   requestAnimationFrame(frame);
 }
 
 // ------------------------------------------------------------------ what stage.js calls
 window.Figure3D = {
+  /** Moves every figure on to the stage's clock now (a virtual frame) by the time since the last one, and draws it
+   *  unless `draw` is false (a jump stepped through many frames draws only the last). */
+  renderAt(draw = true) {
+    const now = nowSeconds(), dt = Math.min(0.1, Math.max(0, now - clock.last));
+    clock.last = now;
+    for (const figure of figures.values()) updateFigure(figure, dt, draw);
+  },
   /** The figures' boxes in page pixels. */
   rects: figureRects,
   /** One released mark: rect is the figure's box in page pixels (figure marks only). */

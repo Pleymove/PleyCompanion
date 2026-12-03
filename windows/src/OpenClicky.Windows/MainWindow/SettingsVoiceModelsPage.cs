@@ -71,13 +71,13 @@ internal sealed partial class SettingsRowFactory
     {
         var selected = ParakeetDictation.SelectedModel == model;
         var installed = recognizer.IsModelInstalled;
-        var active = ActiveRecognitionRoles(model.Info.Id, selected ? DictationEngineChoice.Parakeet : null, ParakeetFacts.Hears, installed);
-        var canUse = ParakeetFacts.Hears(Settings.Language.BareCode) && ParakeetFacts.Hears(ReplyLanguage.CurrentCode);
+        var active = ActiveRecognitionRoles(model.Info.Id, selected ? DictationEngineChoice.Parakeet : null, model.Hears, installed);
+        var canUse = model.Hears(Settings.Language.BareCode) && model.Hears(ReplyLanguage.CurrentCode);
         var pinned = selected && Settings.Engine == DictationEngineChoice.Parakeet && OpenClickyConfiguration.Settings.TranscriptionProvider == "parakeet";
         var activate = installed && canUse && !pinned
             ? Ui.Button("Utiliser", () => SetRecognition(() => runtime.SelectRecognizer(model, Settings)), WpfUi.ControlAppearance.Primary)
             : null;
-        var detail = installed && !canUse ? "Les langues de l’assistant et de la dictée doivent être prises en charge." : null;
+        var detail = installed && !canUse ? VoiceModelPresentation.LanguageMismatch(model.Info) : null;
         return DownloadCard(recognizer, item, query, recognition: true, active.Any ? active.Label : null, active.Any, activate, detail,
             () => SetRecognition(() => _ = runtime.RemoveRecognizerAsync(model)));
     }
@@ -298,11 +298,19 @@ internal sealed partial class SettingsRowFactory
         var body = new StackPanel();
         body.Children.Add(header);
 
-        // Facts: languages and size, then the two bars.
+        // Facts: languages, size and licence (with its restriction, if any), then the two bars.
         var facts = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
         facts.Children.Add(Fact("\uE774", Ui.Highlighted(model.Languages, query, SettingsLook.CaptionSize, SettingsLook.TextSecondary)));
         facts.Children.Add(Fact("\uEDA2", Ui.Text(model.Size, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
+        if (VoiceModelPresentation.LicenseFact(model) is { } license)
+            facts.Children.Add(Fact("\uE8A5", Ui.Text(license, SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false)));
         body.Children.Add(facts);
+        if (VoiceModelPresentation.LicenseNote(model) is { } licenseNote)
+        {
+            var restriction = Ui.Text(licenseNote, SettingsLook.CaptionSize, SettingsLook.TextSecondary);
+            restriction.Margin = new Thickness(0, 4, 0, 0);
+            body.Children.Add(restriction);
+        }
         if (model.Quality > 0 || model.Speed > 0)
         {
             var scores = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };

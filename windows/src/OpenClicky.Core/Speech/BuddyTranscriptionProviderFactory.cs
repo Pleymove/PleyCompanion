@@ -60,7 +60,8 @@ public static class BuddyTranscriptionProviderFactory
         var preferred = ParsePreferredProvider(preferredRaw);
 
         if (preferred == PreferredProvider.Parakeet)
-            return new ParakeetTranscriptionProvider(() => ParakeetDictation.UnavailableReason(ReplyLanguage.CurrentCode));
+            return new ParakeetTranscriptionProvider(() => ParakeetDictation.UnavailableReason(ReplyLanguage.CurrentCode),
+                language: () => ReplyLanguage.CurrentCode);
 
         if (preferred == PreferredProvider.Moonshine)
             return new MoonshineTranscriptionProvider(() =>

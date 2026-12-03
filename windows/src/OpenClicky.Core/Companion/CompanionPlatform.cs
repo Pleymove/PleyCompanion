@@ -99,6 +99,9 @@ public sealed record CompanionServices
     public required Func<IStreamingPcmPlayer> CreateStreamingPlayer { get; init; }
     /// <summary>The dictation take controller around the given orb (WindowsDictationHost.CreateTakeController).</summary>
     public required Func<IDictationOrb, DictationTakeController> CreateDictationTakeController { get; init; }
+
+    /// <summary>Pley Notes: spoken note commands and long answers shown in a floating note. Null in tests and tools.</summary>
+    public OpenClicky.Core.Notes.PleyNotesService? Notes { get; init; }
     /// <summary>The system-prompt windows the pointer must stay off (consent.exe, the credential dialog…), physical pixels.</summary>
     public Func<IEnumerable<PromptWindow>>? PromptWindows { get; init; }
 }

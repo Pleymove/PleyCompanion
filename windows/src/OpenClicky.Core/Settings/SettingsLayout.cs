@@ -37,7 +37,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Dictation, "Your writing", ["dictation.openWords", "dictation.openWriting"]),
         new(DictationSettingsPage.Dictation, "Microphone", ["dictation.input", "dictation.micTest"]),
         new(DictationSettingsPage.Dictation, "More",
-            ["dictation.script", "dictation.inactivityTimeout", "keyboard.edit", "keyboard.cancel", "dictation.pasteLast",
+            ["dictation.script", "dictation.inactivityTimeout", "dictation.keepParakeetReady", "keyboard.edit", "keyboard.cancel", "dictation.pasteLast",
              "dictation.sounds", "orb.visible", "dictation.openOrb"]) { IsAdvanced = true },
         new(DictationSettingsPage.Orb, "Look", ["orb.look", "orb.theme", "orb.size"]),
         new(DictationSettingsPage.Orb, "When it appears",
@@ -48,24 +48,33 @@ public static class SettingsLayout
     private static readonly IReadOnlyList<Group> ClickyGroups =
     [
         new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
-            { Intro = "How you ask, and who answers in which voice." },
-        new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening"])
-            { Intro = "Talking back instantly, and listening without the keys." },
+            { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
+        new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
+            "clicky.answerMode", "clicky.conversationHistory"])
+            { Intro = "Des réponses instantanées, et une écoute sans touche." },
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
-            { Intro = "The pointer that flies to what Clicky means." },
-        new(DictationSettingsPage.Clicky, "Drawings",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "clicky.markerShortcut"])
-            { Intro = "Answers drawn on your screen while Clicky explains them, in 2D and 3D." },
+            { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
+        new(DictationSettingsPage.Clicky, "Dessins",
+            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
+            { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
-            { Intro = "Models you run yourself, on this PC or another one on your network." },
+            { Intro = "Les modèles que vous faites tourner vous-même, sur ce PC ou un autre de votre réseau." },
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
-            { IsAdvanced = true, Intro = "What is rarely changed." },
+            { IsAdvanced = true, Intro = "Ce qui change rarement." },
+    ];
+
+    // Pley Memory (0.14): a page of its own, so the memory and the Obsidian vault are found without searching.
+    private static readonly IReadOnlyList<Group> MemoryGroups =
+    [
+        new(DictationSettingsPage.Memory, "", ["clicky.memory", "memory.memories"]),
+        new(DictationSettingsPage.Memory, "Coffre Obsidian", ["memory.obsidian"]),
+        new(DictationSettingsPage.Memory, "Entre vos PC", ["memory.sync"]),
     ];
 
     private static readonly IReadOnlyList<Group> IslandGroups =
     [
-        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "appearance.peekDirection", "plugins.islandDefault"]),
+        new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "plugins.islandDefault"]),
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
         new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
         new(DictationSettingsPage.Island, "More",
@@ -86,7 +95,9 @@ public static class SettingsLayout
     private static readonly IReadOnlyList<Group> PrivacyGroups =
     [
         new(DictationSettingsPage.Privacy, "Permissions", ["privacy.microphone", "calendar.access"]),
-        new(DictationSettingsPage.Privacy, "Your screen", ["privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
+        new(DictationSettingsPage.Privacy, "Écran", ["screen.paused", "screen.excludedApps", "screen.hidePrivateBrowsing", "screen.maskPasswordFields", "privacy.readNearbyText", "privacy.pauseBeforeSendingScreen"]),
+        new(DictationSettingsPage.Privacy, "Recherche de fichiers", ["launcher.files.enabled", "launcher.files.excluded"]),
+        new(DictationSettingsPage.Privacy, "Mes données", ["privacy.myData", "privacy.sync"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
             ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.
@@ -106,7 +117,7 @@ public static class SettingsLayout
 
     public static IReadOnlyList<Group> Groups { get; } =
         [
-            .. DictationGroups, .. ClickyGroups,
+            .. DictationGroups, .. ClickyGroups, .. MemoryGroups,
             new(DictationSettingsPage.Recognition, "", ["voiceModel.stt.*"]),
             new(DictationSettingsPage.Synthesis, "", ["voiceModel.tts.*"]),
             .. IslandGroups, .. AccountGroups, .. PrivacyGroups, .. GeneralGroups,

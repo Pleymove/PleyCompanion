@@ -188,10 +188,10 @@ public sealed class MusicLookup(MusicLookupRoute route, HttpClient? client = nul
     {
         if (MusicLookupRoute.For(credentials, backendUrl: null) is not MusicLookupRoute.Spotify route)
         {
-            return "✗ Paste client id:client secret from developer.spotify.com.";
+            return "✗ Collez « client id:client secret » depuis developer.spotify.com.";
         }
         var tracks = await new MusicLookup(route, client).SearchAsync("test").ConfigureAwait(false);
-        return tracks.Count > 0 ? $"✓ Works. Found {tracks[0].Name}." : "✗ Spotify refused the credentials.";
+        return tracks.Count > 0 ? $"✓ Ça fonctionne. Titre trouvé : {tracks[0].Name}." : "✗ Spotify a refusé ces identifiants.";
     }
 
     /// <summary><c>spotify:search:&lt;query&gt;</c>: Spotify's own search page, for when the lookup found nothing.</summary>

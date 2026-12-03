@@ -40,18 +40,18 @@ public static class HUDPlacements
 
     public static string Title(this HUDPlacement placement) => placement switch
     {
-        HUDPlacement.Notch => "top",
-        HUDPlacement.Left => "left edge",
-        HUDPlacement.Right => "right edge",
-        _ => "hidden",
+        HUDPlacement.Notch => "En haut",
+        HUDPlacement.Left => "Bord gauche",
+        HUDPlacement.Right => "Bord droit",
+        _ => "Masquée",
     };
 
     public static string Detail(this HUDPlacement placement) => placement switch
     {
-        HUDPlacement.Notch => "hangs from the top of the screen; hover it to open.",
-        HUDPlacement.Left => "a drawer on the left edge of every screen; hover the handle to open.",
-        HUDPlacement.Right => "a drawer on the right edge of every screen; hover the handle to open.",
-        _ => "nothing on screen until you use a shortcut. the tray icon opens the panel.",
+        HUDPlacement.Notch => "Suspendue en haut de l’écran ; survolez-la pour l’ouvrir.",
+        HUDPlacement.Left => "Un tiroir sur le bord gauche de chaque écran ; survolez la poignée pour l’ouvrir.",
+        HUDPlacement.Right => "Un tiroir sur le bord droit de chaque écran ; survolez la poignée pour l’ouvrir.",
+        _ => "Rien à l’écran tant que vous n’utilisez pas de raccourci. L’icône de la zone de notification ouvre le panneau.",
     };
 
     /// <summary>True for the two drawer placements, whose island hangs from a screen edge instead of the top.</summary>

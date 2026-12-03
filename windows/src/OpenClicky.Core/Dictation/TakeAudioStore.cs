@@ -155,7 +155,7 @@ public static class RecordedAudioTranscription
         try
         {
             pcm16 = DictationWavFile.Pcm16(await File.ReadAllBytesAsync(wavPath, cancellationToken).ConfigureAwait(false))
-                ?? throw new RecordedAudioTranscriptionException(RecordedAudioTranscriptionException.ErrorKind.UnreadableRecording, "could not read the recorded audio");
+                ?? throw new RecordedAudioTranscriptionException(RecordedAudioTranscriptionException.ErrorKind.UnreadableRecording, "l’enregistrement audio est illisible");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -228,7 +228,7 @@ public sealed class RecordedAudioTranscriptionException : Exception
     public ErrorKind Kind { get; }
 
     public RecordedAudioTranscriptionException(ErrorKind kind, string? reason = null)
-        : base(kind == ErrorKind.EngineDidNotAnswer ? "the engine did not answer in time" : reason ?? "")
+        : base(kind == ErrorKind.EngineDidNotAnswer ? "le moteur de transcription n’a pas répondu à temps" : reason ?? "")
     {
         Kind = kind;
     }

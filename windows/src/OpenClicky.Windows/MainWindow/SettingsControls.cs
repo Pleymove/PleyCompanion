@@ -296,7 +296,7 @@ internal static class Ui
             Template = TransparentButtonTemplate(),
             Padding = new Thickness(0),
         };
-        AutomationProperties(button, $"{title}{(isSelected ? ", selected" : "")}", detail);
+        AutomationProperties(button, $"{title}{(isSelected ? ", sélectionné" : "")}", detail);
         button.Click += (_, _) => onSelect();
         return button;
     }

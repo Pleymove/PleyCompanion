@@ -119,7 +119,7 @@ public sealed class SarvamSpeechClientTests
         Assert.Equal(SarvamSpeechErrorKind.Busy, SarvamSpeechException.Refusal(429, []).Kind);
         var refused = SarvamSpeechException.Refusal(500, Encoding.UTF8.GetBytes("""{"error":{"message":"boom"}}"""));
         Assert.Equal((SarvamSpeechErrorKind.Refused, 500, "boom"), (refused.Kind, refused.Status, refused.Detail));
-        Assert.Equal("sarvam refused (500): boom", refused.Message);
+        Assert.Equal("Sarvam a refusé (500) : boom", refused.Message);
     }
 
     [Fact]

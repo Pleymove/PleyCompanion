@@ -12,6 +12,14 @@
  <SolidColorBrush x:Key="Pley.Accent" Color="#C5ACFF"/>
  <SolidColorBrush x:Key="Pley.Selection" Color="#39304F"/>
  <SolidColorBrush x:Key="Pley.Focus" Color="#D6C4FF"/>
+ <!-- 0.13.0, the Éclat cursor and the graphite bubbles (same values as Theme/PleyCursorPalette.cs). -->
+ <SolidColorBrush x:Key="Pley.Cursor.Light" Color="#D6C4FF"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Deep" Color="#8E6BF2"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Outline" Color="#17161E"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Glow" Color="#C5ACFF"/>
+ <SolidColorBrush x:Key="Pley.Cursor.Warn" Color="#F2B35B"/>
+ <SolidColorBrush x:Key="Pley.Bubble.Surface" Color="#211F2B"/>
+ <SolidColorBrush x:Key="Pley.Bubble.Border" Color="#454050"/>
  <FontFamily x:Key="Pley.Font">Segoe UI Variable Text, Segoe UI</FontFamily>
  <FontFamily x:Key="Pley.Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
  <sys:Double x:Key="Pley.Type.Search">20</sys:Double>
@@ -94,4 +102,25 @@
    </Track>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
+ <!-- 0.13.1, the island (same values as Theme/PleyIslandPalette.cs; added, nothing existing changed). -->
+ <SolidColorBrush x:Key="Pley.Island.Surface" Color="#17161E"/>
+ <SolidColorBrush x:Key="Pley.Island.Raised" Color="#211F2B"/>
+ <SolidColorBrush x:Key="Pley.Island.Hover" Color="#292635"/>
+ <SolidColorBrush x:Key="Pley.Island.Edge" Color="#302C3C"/>
+ <SolidColorBrush x:Key="Pley.Text.Tertiary" Color="#8F88A3"/>
+ <SolidColorBrush x:Key="Pley.Island.Progress.Track" Color="#38FFFFFF"/>
+ <LinearGradientBrush x:Key="Pley.Island.Progress.Fill" StartPoint="0,0" EndPoint="1,0">
+  <GradientStop Color="#D6C4FF" Offset="0"/>
+  <GradientStop Color="#8E6BF2" Offset="1"/>
+ </LinearGradientBrush>
+ <SolidColorBrush x:Key="Pley.Island.Glow" Color="#C5ACFF"/>
+ <SolidColorBrush x:Key="Pley.Island.Warn" Color="#F2B35B"/>
+ <SolidColorBrush x:Key="Pley.Island.Good" Color="#7FD8A6"/>
+ <CornerRadius x:Key="Pley.Island.Radius.Open">18</CornerRadius>
+ <CornerRadius x:Key="Pley.Island.Radius.Strip">12</CornerRadius>
+ <Duration x:Key="Pley.Motion.Island.Close">0:0:0.22</Duration>
+ <Duration x:Key="Pley.Motion.Island.Content">0:0:0.16</Duration>
+ <sys:Double x:Key="Pley.Motion.Island.Open.Response">0.34</sys:Double>
+ <sys:Double x:Key="Pley.Motion.Island.Open.Damping">0.86</sys:Double>
+ <sys:Double x:Key="Pley.Motion.Island.Content.Delay">0.07</sys:Double>
 </ResourceDictionary>

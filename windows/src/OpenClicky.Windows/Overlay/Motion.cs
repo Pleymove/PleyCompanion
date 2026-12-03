@@ -22,8 +22,8 @@ internal static class MotionClock
 /// <summary>A damped spring (mass 1): stiffness (2π / response)², damping 4π · dampingFraction / response.</summary>
 internal sealed class Spring
 {
-    private readonly double stiffness;
-    private readonly double damping;
+    private double stiffness;
+    private double damping;
     private double velocity;
 
     public double Value { get; private set; }
@@ -39,11 +39,29 @@ internal sealed class Spring
 
     public bool IsSettled => Math.Abs(Value - Target) < 0.01 && Math.Abs(velocity) < 0.01;
 
+    /// <summary>How fast the value moves, per second (a flight that starts while following carries it).</summary>
+    public double Velocity => velocity;
+
+    /// <summary>New (response, dampingFraction), keeping the value and its velocity.</summary>
+    public void Tune(double response, double dampingFraction)
+    {
+        stiffness = Math.Pow(2 * Math.PI / response, 2);
+        damping = 4 * Math.PI * dampingFraction / response;
+    }
+
     public void Snap(double value)
     {
         Value = value;
         Target = value;
         velocity = 0;
+    }
+
+    /// <summary>Puts the value at <paramref name="value"/>, moving at <paramref name="speed"/> per second, so following
+    /// takes over from a flight without stopping it dead.</summary>
+    public void Snap(double value, double speed)
+    {
+        Snap(value);
+        velocity = double.IsFinite(speed) ? speed : 0;
     }
 
     public double Step(double deltaSeconds)
@@ -77,6 +95,9 @@ internal sealed class Spring2D
 
     public double X => horizontal.Value;
     public double Y => vertical.Value;
+    /// <summary>The point's speed, in units per second.</summary>
+    public double VelocityX => horizontal.Velocity;
+    public double VelocityY => vertical.Velocity;
 
     public void SetTarget(double x, double y)
     {
@@ -90,11 +111,28 @@ internal sealed class Spring2D
         vertical.Snap(y);
     }
 
+    /// <summary>At (<paramref name="x"/>, <paramref name="y"/>), already moving at (<paramref name="velocityX"/>,
+    /// <paramref name="velocityY"/>) per second.</summary>
+    public void Snap(double x, double y, double velocityX, double velocityY)
+    {
+        horizontal.Snap(x, velocityX);
+        vertical.Snap(y, velocityY);
+    }
+
+    public void Tune(double response, double dampingFraction)
+    {
+        horizontal.Tune(response, dampingFraction);
+        vertical.Tune(response, dampingFraction);
+    }
+
     public void Step(double deltaSeconds)
     {
         horizontal.Step(deltaSeconds);
         vertical.Step(deltaSeconds);
     }
+
+    /// <summary>At its target and still: nothing left to draw.</summary>
+    public bool IsSettled => horizontal.IsSettled && vertical.IsSettled;
 }
 
 internal enum Easing

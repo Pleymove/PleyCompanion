@@ -33,7 +33,10 @@ public sealed class OpenClickyConfigurationTests : IDisposable
     [Fact]
     public void ANewWindowsProfileStartsInFrenchWithLocalVoice()
     {
-        OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory);
+        // Seen as new although the call writes preferences.json itself (Revue Codex, PR #66): the welcome tour
+        // must still start on this profile, and only on it.
+        Assert.True(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
+        Assert.False(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
 
         var shell = JsonObjectAt(Path.Combine(temporaryDirectory, "shell.json"));
         var preferences = new Preferences(Path.Combine(temporaryDirectory, "preferences.json"));
@@ -44,7 +47,10 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.Equal("fr-FR", dictation.LanguageCode);
         Assert.Equal(DictationEngineChoice.Parakeet, dictation.Engine);
         Assert.False(preferences.GetOptionalBool(CompanionManager.RealtimeVoiceEnabledKey));
-        Assert.Equal(DictationLanguage.Named("fr-FR"), dictation.Language);
+        Assert.Equal(DictationLanguage.Named("fr-FR"), dictation.Language);        // 0.13.0: a new profile starts with the Éclat in the Pley violet.
+        Assert.Equal("violet", preferences.GetString(OpenClicky.Core.Pointing.PointerLook.ColorPreferenceKey));
+        Assert.Equal("eclat", preferences.GetString(OpenClicky.Core.Pointing.PointerLook.StylePreferenceKey));
+        Assert.True(preferences.GetBool(OpenClicky.Core.Pointing.PointerLookDefaults.DecidedPreferenceKey));
     }
 
     [Fact]
@@ -59,7 +65,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(model)!);
         File.WriteAllText(model, "downloaded model");
 
-        OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory);
+        Assert.False(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
 
         Assert.Equal(existingShell, File.ReadAllText(shellFile));
         Assert.Equal(existingPreferences, File.ReadAllText(preferencesFile));
@@ -185,7 +191,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.False(written);
         Assert.Equal(original, File.ReadAllText(filePath));
         var reading = Assert.IsType<OpenClickyConfiguration.SettingsFileReading.Unreadable>(OpenClickyConfiguration.ReadSettingsFile(filePath));
-        Assert.Equal("\"voiceSeconds\" has the wrong kind of value", reading.Reason);
+        Assert.Equal("« voiceSeconds » n’a pas le bon type de valeur", reading.Reason);
     }
 
     [Fact]
@@ -196,7 +202,7 @@ public sealed class OpenClickyConfigurationTests : IDisposable
         Assert.False(OpenClickyConfiguration.Update(filePath, settings => settings.Token = "new"));
         Assert.Equal(original, File.ReadAllText(filePath));
         var reading = Assert.IsType<OpenClickyConfiguration.SettingsFileReading.Unreadable>(OpenClickyConfiguration.ReadSettingsFile(filePath));
-        Assert.Equal("it isn't valid json", reading.Reason);
+        Assert.Equal("ce n’est pas du JSON valide", reading.Reason);
     }
 
     [Fact]

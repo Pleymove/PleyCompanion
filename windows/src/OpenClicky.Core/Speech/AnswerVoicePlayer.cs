@@ -78,6 +78,36 @@ public sealed class AnswerVoicePlayer(IAudioPlayer audioPlayer, Func<string> cur
     }
 
     /// <summary>
+    /// The speech queue for one answer. With Estelle (Pocket) each piece plays while it is still being generated
+    /// (PocketVoice.SpokenAudioAsync); every other voice fetches whole pieces through <see cref="MakeAnswerSession"/>.
+    /// </summary>
+    public SpeechQueue MakeSpeechQueue()
+    {
+        var session = MakeAnswerSession();
+        if (CurrentVoice() == SpeechVoiceChoice.Pocket && LocalPocketVoice() is { } pocket)
+        {
+            return new SpeechQueue(pocket.SpokenAudioAsync, PlayToCompletionAsync);
+        }
+        return new SpeechQueue(session.AudioAsync, PlayToCompletionAsync);
+    }
+
+    /// <summary>Estelle, when installed; injectable for tests.</summary>
+    public Func<PocketVoice?> LocalPocketVoice { get; init; } = () => VoiceModelRuntime.Shared?.FindVoice(SpeechVoiceChoice.Pocket) as PocketVoice is { IsModelInstalled: true } pocket ? pocket : null;
+
+    /// <summary>Plays one piece, whole or still being generated, and returns when it has finished (or was stopped).</summary>
+    public async Task PlayToCompletionAsync(SpokenAudio audio, CancellationToken cancellationToken = default)
+    {
+        if (audio.Wav is { } wav)
+        {
+            await PlayToCompletionAsync(wav, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        await audioPlayer.PlayProgressiveToCompletionAsync(audio.Progressive!, cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
     /// The audio for <paramref name="text"/> as a one-piece answer, without playing it, in the voice <see cref="CurrentVoice"/>
     /// names (a pointing caption, the voice preview).
     /// </summary>

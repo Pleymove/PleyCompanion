@@ -195,7 +195,7 @@ public sealed class DictationHistoryActions : IDictationHistoryActions
     public IReadOnlyList<TakeRecord> HistoryMatches(string question) => controller()?.HistoryMatches(question) ?? [];
 
     public Task<string> AskHistoryAsync(string question) =>
-        controller()?.AskHistoryAsync(question) ?? Task.FromResult("dictation isn't running yet.");
+        controller()?.AskHistoryAsync(question) ?? Task.FromResult("La dictée n’est pas encore prête.");
 
     public void PasteLast() => controller()?.PasteLast();
 

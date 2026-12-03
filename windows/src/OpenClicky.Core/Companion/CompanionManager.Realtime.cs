@@ -53,7 +53,7 @@ public sealed partial class CompanionManager
             {
                 didGreetRealtime = true;
                 var languageName = ReplyLanguage.EnglishName(ReplyLanguage.CurrentCode);
-                RealtimeVoiceClient.RequestResponse($"Greet the user in {languageName} in one short sentence as OpenClicky.");
+                RealtimeVoiceClient.RequestResponse($"Greet the user in {languageName} in one short sentence as {AssistantName.Introduced}.");
             }
         }
         catch (Exception error)
@@ -87,8 +87,8 @@ public sealed partial class CompanionManager
             else
             {
                 AppLog.Write($"talk: openclicky said ({text.Length} chars)");
-                TeacherPlugin.WriteAnswerIfTheyCannotHear(text, lastQuestionWasTyped, client.LastScreenCapture);
                 RememberExchange(LastTranscript ?? "", text);
+                ShowWrittenAnswer(LastTranscript ?? "", text, null, client.LastScreenCapture, longAnswersToo: false);
             }
         };
         client.OnResponseStarted = () =>
@@ -112,7 +112,7 @@ public sealed partial class CompanionManager
         {
             if (!UsesRealtimeVoice || VoiceState != CompanionVoiceState.Processing) return;
             VoiceState = CompanionVoiceState.Idle;
-            Overlay.StreamCursorCaption($"Didn't catch that. Hold {TalkKeysCaption} while you talk.", holdSeconds: 5);
+            Overlay.StreamCursorCaption($"Je n’ai pas compris. Maintenez {TalkKeysCaption} pendant que vous parlez.", holdSeconds: 5);
             Overlay.ScheduleTransientHideIfNeeded();
         };
         client.OnConnectionLost = reason =>
@@ -121,7 +121,7 @@ public sealed partial class CompanionManager
             AppLog.Write($"realtime connection lost: {reason}");
             if (VoiceState == CompanionVoiceState.Idle) return;
             VoiceState = CompanionVoiceState.Idle;
-            Overlay.StreamCursorCaption($"Lost the connection to {client.ProviderName}. Press again to reconnect.", holdSeconds: 6);
+            Overlay.StreamCursorCaption($"Connexion à {client.ProviderName} perdue. Appuyez de nouveau pour vous reconnecter.", holdSeconds: 6);
             Overlay.ScheduleTransientHideIfNeeded();
         };
         client.ScreenContextProvider = CaptureCursorScreenContextAsync;
@@ -132,13 +132,17 @@ public sealed partial class CompanionManager
         client.WriteInPlaceHost = services.WriteInPlace;
         client.OnWroteInPlace = () => LastSuccessfulQuickActionAt = DateTimeOffset.Now;
         client.InstructionsProvider = () =>
-            AskLanePrompts.ComposeTalkInstructions(AskLanePrompts.WithReplyLanguage(client.BaseInstructions + PluginPromptLines()), TalkSkillsBlock());
-        client.PluginToolDefinitions = () => TeacherPlugin.IsEnabled ? TeacherPlugin.RealtimeToolDefinitions() : [];
+            AskLanePrompts.ComposeTalkInstructions(AskLanePrompts.WithReplyLanguage(client.BaseInstructions + PluginPromptLines()), TalkSkillsBlock())
+                + MemoryPromptLines(null);
+        client.PluginToolDefinitions = () => [.. TeacherPlugin.IsEnabled ? TeacherPlugin.RealtimeToolDefinitions() : [], .. MemoryToolDefinitions()];
         // With the drawing stage on, the Teacher's draw and picture tools are drawn on the stage instead of its board.
-        client.OnPluginToolCall = (toolName, arguments, capture) => Task.FromResult(DrawingStageIsOn
+        // pley_memory runs Pley Memory's spoken commands (CompanionManager.Memory).
+        client.OnPluginToolCall = (toolName, arguments, capture) => Task.FromResult(TryMemoryTool(toolName, arguments) ?? (DrawingStageIsOn
             ? DrawOnTheStageInstead(toolName, capture)
-            : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture));
+            : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture)));
         client.OnPointAt = (screenshotPoint, label, capture) => PointAt(screenshotPoint, label, capture);
+        // 0.13.2: the cursor frames what was measured and shows an unconfirmed guess as a zone.
+        client.OnPointAtFound = (found, label) => ShowFoundElement(found, label);
         client.OnClick = async (point, inNewTab) =>
         {
             var result = await services.DesktopActions.ClickAsync(point, inNewTab);
@@ -147,7 +151,7 @@ public sealed partial class CompanionManager
         };
         client.OnAgentTask = async task =>
         {
-            AgentActivityText = "starting agent…";
+            AgentActivityText = "Démarrage de l’agent…";
             var screenCaptures = await CaptureScreensQuietlyAsync(CancellationToken.None);
             try
             {
@@ -196,7 +200,7 @@ public sealed partial class CompanionManager
         AppLog.Write("realtime: stopped (esc)");
         RealtimeVoiceClient.StopSpeaking();
         VoiceState = CompanionVoiceState.Idle;
-        ShowAskCaption("stopped", 1.5);
+        ShowAskCaption("Arrêté", 1.5);
         Overlay.ScheduleTransientHideIfNeeded();
     }
 
@@ -214,7 +218,11 @@ public sealed partial class CompanionManager
     {
         try
         {
-            var capture = await services.ScreenCapture.CaptureCursorScreenAsync();
+            // Screen privacy (0.13.2): nothing is captured when it is withheld; excluded and private windows are masked.
+            var (captures, withheld) = await CaptureScreensPrivatelyAsync("realtime", cursorScreenOnly: true, CancellationToken.None);
+            // Told to the fast voice so the last turn's screenshot is dropped and the model knows why it sees nothing.
+            if (withheld is { } reason) return RealtimeScreenContext.Withheld(RealtimeNoScreenNotice(reason));
+            var capture = captures.FirstOrDefault();
             if (capture is null) return null;
             var (pointerX, pointerY) = capture.ScreenshotPoint(services.Screens.CursorPosition());
             var caption = $"Screenshot of the user's screen ({capture.ScreenshotWidthInPixels}×{capture.ScreenshotHeightInPixels} px). The pointer is at ({(int)pointerX}, {(int)pointerY}) from the top-left.";
@@ -228,41 +236,34 @@ public sealed partial class CompanionManager
     }
 
     /// <summary>
-    /// The point_at chain's steps after the OCR snap: a window's caption buttons and browser tabs,
-    /// UI Automation, then Claude. The caption buttons ride in the browser-tab step (they run first,
-    /// as on the Mac) so RealtimeVoiceClient's chain is left as it is; its log then says
-    /// "browser tab \"close button of …\"".
+    /// The point_at chain's steps around the OCR snap: a window's caption buttons and browser tabs,
+    /// UI Automation, then Claude (ScreenUnderstanding.ElementLocator runs them in order).
     /// </summary>
     private RealtimePointingServices MakePointingServices() => new()
     {
         LocateBrowserTab = (label, text, userRequest, capture) => Task.Run(() =>
-        {
-            // A window's close / minimize / maximize buttons: the front window's own frame says
-            // exactly where they are.
-            var windowControl = WindowControlLocator.Locate(label, text, userRequest, GeometryOf(capture), FrontWindowCaptionButtons, AppLog.Write);
-            if (windowControl is not null)
-            {
-                return ((ScreenPoint Point, string Title)?)(windowControl.Point, $"{WindowControlLocator.Name(windowControl.Control)} button of {windowControl.AppName}");
-            }
-            var located = BrowserTabLocator.Locate(label, text, userRequest, GeometryOf(capture), services.BrowserTabs,
-                services.WindowList.OwnProcessId, AppLog.Write);
-            return located is null ? ((ScreenPoint Point, string Title)?)null : (located.Point, located.Tab.Title);
-        }),
-        LocateAccessibleElement = async (label, text, userRequest, guess, capture, maxDistance, ambiguityMargin) =>
-        {
-            var controls = await services.FocusedElements.CaptionedControlsInForegroundWindowAsync();
-            var candidates = new List<AccessibleElementCandidate>();
-            foreach (var control in controls)
-            {
-                var (centerX, centerY) = capture.ScreenshotPoint(control.Bounds.Center);
-                if (!capture.ContainsScreenshotPoint(centerX, centerY)) continue;
-                candidates.Add(new AccessibleElementCandidate(control.Role, control.Title, control.ContainerTitles, new ScreenPoint(centerX, centerY)));
-            }
-            return AccessibleElementLocator.BestMatch(AccessibleElementLocator.CaptionHint(label, text), userRequest, guess, candidates, maxDistance, ambiguityMargin);
-        },
-        GroundWithClaude = (label, text, userRequest, capture) =>
-            ScreenElementGrounding.LocateAsync(label, text, userRequest, capture.ImageData, capture.ScreenshotWidthInPixels, capture.ScreenshotHeightInPixels),
+            LocateWindowControlOrTab(label, text, userRequest, capture) is { } found
+                ? ((ScreenPoint Point, string Title, ScreenRect? Bounds)?)(found.Point, found.Title, found.Bounds)
+                : null),
+        ReadAccessibleControls = capture => ScreenUnderstanding.ScreenElementFinder.ReadControlsAsync(services.FocusedElements, capture, CancellationToken.None),
+        GroundWithClaude = GroundWithClaudeCounted,
     };
+
+    /// <summary>A window's close / minimize / maximize buttons (the front window's own frame says exactly where they
+    /// are), else a visible browser tab. The caption buttons ride in the browser-tab step (they run first, as on the Mac);
+    /// the log then says "browser tab \"close button of …\"".</summary>
+    private ScreenUnderstanding.FixedElement? LocateWindowControlOrTab(string label, string text, string? userRequest, CompanionScreenCapture capture)
+    {
+        var windowControl = WindowControlLocator.Locate(label, text, userRequest, GeometryOf(capture), FrontWindowCaptionButtons, AppLog.Write);
+        if (windowControl is not null)
+        {
+            return new ScreenUnderstanding.FixedElement(windowControl.Point, $"{WindowControlLocator.Name(windowControl.Control)} button of {windowControl.AppName}",
+                                                        ScreenUnderstanding.ElementSource.WindowControl);
+        }
+        var located = BrowserTabLocator.Locate(label, text, userRequest, GeometryOf(capture), services.BrowserTabs,
+            services.WindowList.OwnProcessId, AppLog.Write);
+        return located is null ? null : new ScreenUnderstanding.FixedElement(located.Point, located.Tab.Title, ScreenUnderstanding.ElementSource.BrowserTab);
+    }
 
     /// <summary>The caption buttons of the app in front (never OpenClicky's own window).</summary>
     private CaptionButtonLayout? FrontWindowCaptionButtons()
@@ -317,7 +318,7 @@ public sealed partial class CompanionManager
             AppLog.Write($"realtime unavailable: {error.Message}");
             VoiceState = CompanionVoiceState.Idle;
             LastQuestionFailed = true;
-            SpeakWithSystemVoice("Realtime voice is unavailable right now.");
+            SpeakWithSystemVoice("La voix en temps réel n’est pas disponible pour le moment.");
             // Why, on screen: "check the backend" sent people looking at the network when the answer was a rejected key.
             Overlay.StreamCursorCaption(error.Message, holdSeconds: 12);
         }

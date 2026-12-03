@@ -99,7 +99,7 @@ public sealed class ProviderRouteTests
     {
         Assert.Equal("Claude", ProviderRoute.AnthropicDirect.AnsweringSource?.ShortName());
         Assert.Equal("Claude Code", ProviderRoute.AnswerProvider(AnswerSource.ClaudeCodePlan).AnsweringSource?.ShortName());
-        Assert.Equal("free credits", ProviderRoute.Backend.AnsweringSource?.ShortName());
+        Assert.Equal("crédits gratuits", ProviderRoute.Backend.AnsweringSource?.ShortName());
         Assert.Null(ProviderRoute.Unavailable("no").AnsweringSource);
         Assert.Null(ProviderRoute.OpenAIDirect.AnsweringSource);
     }

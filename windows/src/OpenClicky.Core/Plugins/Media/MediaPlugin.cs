@@ -19,8 +19,8 @@ namespace OpenClicky.Core.Plugins.Media;
 public static class MediaPlugin
 {
     public static IslandComponent Component { get; } = new(
-        IslandPluginRegistry.MediaId, "Now playing", "", 84, IsPlugin: true,
-        SettingsDetail: "Shows what Spotify, a browser or Media Player is playing, with artwork, progress and controls.");
+        IslandPluginRegistry.MediaId, "En cours de lecture", "", 84, IsPlugin: true,
+        SettingsDetail: "Affiche ce que lisent Spotify, un navigateur ou le Lecteur multimédia, avec la pochette, la progression et les commandes.");
 }
 
 /// <summary>One read of the track.</summary>
@@ -46,7 +46,7 @@ public sealed record MediaSnapshot(string AppId, string PlayerName, bool IsPlayi
     {
         var id = appId.ToLowerInvariant();
         if (id.Contains("spotify")) return "spotify";
-        if (id.Contains("zunemusic") || id.Contains("zunevideo") || id.Contains("mediaplayer")) return "media player";
+        if (id.Contains("zunemusic") || id.Contains("zunevideo") || id.Contains("mediaplayer")) return "lecteur multimédia";
         if (id.Contains("msedge")) return "edge";
         if (id.Contains("chrome")) return "chrome";
         if (id.Contains("firefox") || id.StartsWith("308046b0af4a39cb", StringComparison.Ordinal)) return "firefox";

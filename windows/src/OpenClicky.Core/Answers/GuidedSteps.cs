@@ -102,6 +102,13 @@ public static class GuidedStepRules
         }
         return NextStepRequestOpening + " what i asked was: " + guideGoal + ")";
     }
+
+    /// <summary>How it starts when the person said « répète » or « je ne trouve pas » while a step waited (GuidedStepVoiceCommand).</summary>
+    public const string RepeatStepRequestOpening = "(i can't find it or i missed it. show me that same step again.";
+
+    /// <summary>The question OpenClicky asks for the person when they want the step that waits shown again.</summary>
+    public static string RepeatStepRequest(string guideGoal) =>
+        RepeatStepRequestOpening + " this is my screen now. what i asked was: " + guideGoal + ")";
 }
 
 /// <summary>
@@ -113,7 +120,7 @@ public static class GuidedStepClickCheck
 {
     /// <summary>Farther than this from the pointed spot (points: DIPs on Windows) is off target.</summary>
     public const double OffTargetDistance = 120;
-    public const string OffTargetCaption = "that wasn't the spot i pointed at, let me look";
+    public const string OffTargetCaption = "Ce n’est pas l’endroit que je montrais, je regarde";
 
     public abstract record Verdict
     {
@@ -137,6 +144,25 @@ public static class GuidedStepClickCheck
         var distance = Math.Sqrt(Math.Pow(clicked.X - pointed.X, 2) + Math.Pow(clicked.Y - pointed.Y, 2)) / Math.Max(pixelsPerPoint, 0.01);
         if (distance <= threshold) return new Verdict.OnTarget();
         return new Verdict.OffTarget((int)Math.Round(distance / 10, MidpointRounding.AwayFromZero) * 10);
+    }
+
+    /// <summary>How far outside the pointed element's rectangle a click still counts (points: DIPs on Windows).</summary>
+    public const double BoundsMargin = 12;
+
+    /// <summary>
+    /// With the pointed element's rectangle (0.13.2, measured by UI Automation or the OCR, global physical pixels): the
+    /// click is on target when it lands inside the rectangle grown by <see cref="BoundsMargin"/> points, off target
+    /// otherwise, whatever the distance. Without a rectangle, the distance rule above.
+    /// </summary>
+    public static Verdict Check(ScreenPoint? pointedAt, ScreenRect? pointedBounds, ScreenPoint? clickedAt, double pixelsPerPoint = 1)
+    {
+        if (pointedBounds is not { IsEmpty: false } bounds || clickedAt is not { } clicked) return Check(pointedAt, clickedAt, pixelsPerPoint);
+        var margin = BoundsMargin * Math.Max(pixelsPerPoint, 0.01);
+        var grown = bounds.Inset(-margin, -margin);
+        if (clicked.X >= grown.Left && clicked.X <= grown.Right && clicked.Y >= grown.Top && clicked.Y <= grown.Bottom) return new Verdict.OnTarget();
+        var from = pointedAt ?? bounds.Center;
+        var distance = from.DistanceTo(clicked) / Math.Max(pixelsPerPoint, 0.01);
+        return new Verdict.OffTarget(Math.Max(10, (int)Math.Round(distance / 10, MidpointRounding.AwayFromZero) * 10));
     }
 
     /// <summary>For the log: "on target", "off target by 180", "unknown".</summary>

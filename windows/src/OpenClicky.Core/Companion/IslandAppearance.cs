@@ -2,12 +2,16 @@
 //  IslandAppearance.cs
 //  OpenClicky (Windows port of IslandAppearance.swift)
 //
-//  The island's style and which way it grows when hovered, in the Mac's keys. Blend is black
-//  melting into a translucent bottom; liquid glass is the whole open island translucent under a
-//  tint; black is solid like the closed island. Windows draws the island in a layered window,
-//  which cannot blur what is behind it, so the glass styles are translucent tints without the
-//  Mac's frost (Island/IslandWindow.cs). Only the open panel takes the style: the closed island,
-//  the peek, the busy strip and the cards stay solid black.
+//  The island's style, in the Mac's keys. Since 0.13.1 Graphite is the default: Pley's graphite
+//  surface (Pley.Island.Surface), shared with the launcher, Settings and the Éclat's bubbles. Black
+//  is the inherited solid black. Blend is graphite melting into a translucent bottom; glass is the
+//  whole open island translucent under a graphite tint. Windows draws the island in a layered
+//  window, which cannot blur what is behind it, so the glass styles are translucent tints without
+//  the Mac's frost (Island/IslandWindow.cs). Graphite and black colour every state of the island;
+//  only the open panel takes the see-through styles.
+//
+//  The hover's direction (sideways or down) belonged to the "click to open" peek, which 0.13.1
+//  removed: the stored choice is still read, never erased, and no longer changes anything.
 //
 
 using OpenClicky.Core.Configuration;
@@ -19,10 +23,12 @@ public enum IslandLook
     Blend,
     Glass,
     Black,
+    /// <summary>Pley's graphite, the default since 0.13.1.</summary>
+    Graphite,
 }
 
-/// <summary>Which way the hovered island grows: sideways, a wide thin strip along the top edge so the tabs and toolbars
-/// just under it stay uncovered; or down, the narrower line under the band.</summary>
+/// <summary>Which way the old "click to open" peek grew (removed in 0.13.1): still read so a stored choice survives, but
+/// the island no longer uses it.</summary>
 public enum IslandPeekDirection
 {
     Sideways,
@@ -32,7 +38,9 @@ public enum IslandPeekDirection
 public static class IslandLooks
 {
     public const string DefaultsKey = "openclicky.island.style";
-    public const IslandLook DefaultLook = IslandLook.Black;
+    public const IslandLook DefaultLook = IslandLook.Graphite;
+    /// <summary>Set once a profile still on black has moved to graphite (<see cref="MoveToGraphiteOnce"/>, 0.13.1).</summary>
+    public const string GraphiteOnceKey = "pley.island.style.graphiteOnce";
     /// <summary>Set once the style has been put back to black (<see cref="ResetToBlackOnce"/>).</summary>
     public const string BlackResetKey = "openclicky.island.style.blackReset";
     /// <summary>The old glass slider (0 all black, above 0 a melt), read once for someone who set it by hand.</summary>
@@ -42,6 +50,7 @@ public static class IslandLooks
     {
         IslandLook.Blend => "blend",
         IslandLook.Black => "black",
+        IslandLook.Graphite => "graphite",
         _ => "glass",
     };
 
@@ -50,27 +59,33 @@ public static class IslandLooks
         "blend" => IslandLook.Blend,
         "glass" => IslandLook.Glass,
         "black" => IslandLook.Black,
+        "graphite" => IslandLook.Graphite,
         _ => null,
     };
+
+    /// <summary>The picker's choices, in order.</summary>
+    public static IReadOnlyList<IslandLook> Choices { get; } = [IslandLook.Graphite, IslandLook.Glass, IslandLook.Blend, IslandLook.Black];
 
     /// <summary>The picker's names.</summary>
     public static string Title(this IslandLook look) => look switch
     {
-        IslandLook.Blend => "Blend",
-        IslandLook.Black => "Black",
-        _ => "Liquid Glass",
+        IslandLook.Blend => "Fondu",
+        IslandLook.Black => "Noir",
+        IslandLook.Graphite => "Graphite",
+        _ => "Verre",
     };
 
     /// <summary>The line under the picker for the chosen style.</summary>
     public static string Footnote(this IslandLook look) => look switch
     {
-        IslandLook.Blend => "Black at the top, fading into see-through towards the bottom.",
-        IslandLook.Black => "Solid black all over, just like the closed island.",
-        _ => "See-through all over, with a dark tint so the text stays readable.",
+        IslandLook.Blend => "Graphite en haut, de plus en plus transparent vers le bas.",
+        IslandLook.Black => "Noir uni partout, comme l’ancienne encoche.",
+        IslandLook.Graphite => "Le graphite de Pley, comme le lanceur et les paramètres.",
+        _ => "Transparent partout, teinté de graphite pour que le texte reste lisible.",
     };
 
     /// <summary>True when the open island is see-through at all.</summary>
-    public static bool HasGlass(this IslandLook look) => look != IslandLook.Black;
+    public static bool HasGlass(this IslandLook look) => look is IslandLook.Glass or IslandLook.Blend;
 
     /// <summary>The stored style; else the old glass slider's meaning (a melt when it was above 0, black at 0); else the
     /// default.</summary>
@@ -90,6 +105,19 @@ public static class IslandLooks
         preferences.Remove(LegacyGlassLevelKey);
         preferences.Set(BlackResetKey, true);
     }
+
+    /// <summary>Graphite became the default in 0.13.1: a profile still on black (stored, or the old default) moves to
+    /// graphite, once. Glass and blend are kept, and so is any style picked afterwards, black included.</summary>
+    public static void MoveToGraphiteOnce(Preferences preferences)
+    {
+        if (preferences.GetBool(GraphiteOnceKey)) return;
+        if (Current(preferences) == IslandLook.Black)
+        {
+            preferences.Remove(DefaultsKey);
+            preferences.Remove(LegacyGlassLevelKey);
+        }
+        preferences.Set(GraphiteOnceKey, true);
+    }
 }
 
 public static class IslandPeekDirections
@@ -99,7 +127,7 @@ public static class IslandPeekDirections
 
     public static string RawValue(this IslandPeekDirection direction) => direction == IslandPeekDirection.Down ? "down" : "sideways";
 
-    public static string Title(this IslandPeekDirection direction) => direction == IslandPeekDirection.Down ? "Downwards" : "Sideways";
+    public static string Title(this IslandPeekDirection direction) => direction == IslandPeekDirection.Down ? "Vers le bas" : "Sur les côtés";
 
     public static IslandPeekDirection Current(Preferences preferences) => preferences.GetString(DefaultsKey) switch
     {
@@ -115,7 +143,8 @@ public sealed class IslandAppearanceSettings(Preferences preferences)
     public static IReadOnlyList<string> Keys { get; } =
         [IslandLooks.DefaultsKey, IslandLooks.LegacyGlassLevelKey, IslandPeekDirections.DefaultsKey, IslandHoverIntent.OpensOnRestKey, IslandHoverIntent.RestDelayKey];
 
-    /// <summary>"S’ouvre quand le pointeur s’y pose" (0.12.9, on by default): resting opens it; off, hovering peeks and a click opens.</summary>
+    /// <summary>"S’ouvre quand le pointeur s’y pose" (0.12.9, on by default): resting opens it; off, hovering lights the handle
+    /// and only a click opens (0.13.1: no more "click to open" peek).</summary>
     public bool OpensOnRest
     {
         get => preferences.GetBool(IslandHoverIntent.OpensOnRestKey, defaultValue: true);
@@ -129,14 +158,14 @@ public sealed class IslandAppearanceSettings(Preferences preferences)
         set => preferences.Set(IslandHoverIntent.RestDelayKey, value);
     }
 
-    /// <summary>"Style": blend, liquid glass or black (the default).</summary>
+    /// <summary>"Style": graphite (the default since 0.13.1), glass, blend or black.</summary>
     public IslandLook Look
     {
         get => IslandLooks.Current(preferences);
         set => preferences.Set(IslandLooks.DefaultsKey, value.RawValue());
     }
 
-    /// <summary>"When you hover the island": sideways (the default) or downwards.</summary>
+    /// <summary>The old peek's direction (no longer shown in Settings since 0.13.1); kept readable.</summary>
     public IslandPeekDirection PeekDirection
     {
         get => IslandPeekDirections.Current(preferences);

@@ -59,12 +59,15 @@ public sealed partial class CompanionManager
     /// </summary>
     public void InterruptCurrentAnswer(bool includingAgentWork)
     {
+        // A press or a typed request stops a waiting step before its words arrive: « c’est fait » still finds it.
+        if (guidedStepWatcher is not null) guidedStepWaitInterruptedAt = DateTimeOffset.Now;
         StopWatchingForGuidedStep();
         host.StopSettingsTour();
         StopActiveAnswer();
         currentResponseCancellation?.Cancel();
         IsAskInFlight = false;
         SetAskIslandStatus(null);
+        guidedStepIslandStatus = null;
         if (includingAgentWork) openClickyAgentClient.Cancel();
         answerVoicePlayer.StopPlayback();
         StopSystemVoice();
@@ -88,6 +91,8 @@ public sealed partial class CompanionManager
     private void SendTranscriptToClaudeWithScreenshot(string transcript, bool isGuidedStepContinuation = false)
     {
         StopSavingTheDrawing();
+        // « C’est fait », « répète », « arrête le guide » while a step waits: handled on this PC, nothing is sent.
+        if (!isGuidedStepContinuation && TryGuidedStepCommand(transcript)) return;
         // "Save it" with a drawing up saves the drawing; nothing is asked.
         if (!isGuidedStepContinuation && TrySaveDrawing(transcript))
         {
@@ -95,7 +100,31 @@ public sealed partial class CompanionManager
             VoiceState = CompanionVoiceState.Idle;
             return;
         }
+        // « Nouvelle conversation », « réponds par écrit »…: done on this PC, nothing is sent (CompanionManager.Conversation).
+        if (!isGuidedStepContinuation && TryConversationCommand(transcript))
+        {
+            IsAskInFlight = false;
+            VoiceState = CompanionVoiceState.Idle;
+            return;
+        }
+        // « Retiens que… », « oublie que… »: done on this PC, nothing is sent (CompanionManager.Memory, Pley Memory).
+        if (!isGuidedStepContinuation && TryMemoryCommand(transcript))
+        {
+            // The voice state is TryMemoryCommand's: responding while it says the result, idle otherwise.
+            IsAskInFlight = false;
+            return;
+        }
+        // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
+        if (!isGuidedStepContinuation && TryNoteCommand(transcript))
+        {
+            IsAskInFlight = false;
+            VoiceState = CompanionVoiceState.Idle;
+            return;
+        }
+        // Asked while a guide waited for a step or fetched one: the click tool needs their explicit go-ahead (GuidedStepClickPolicy).
+        var askedDuringAGuide = isGuidedStepContinuation || guidedStepWatcher is not null || guidedStepsGivenSoFar > 0;
         InterruptCurrentAnswer(includingAgentWork: false);
+        guidedStepWaitInterruptedAt = null;
         // Anything the person asks starts afresh; only OpenClicky's own "what's next?" continues a guide.
         if (!isGuidedStepContinuation)
         {
@@ -110,26 +139,37 @@ public sealed partial class CompanionManager
         // A guide's own "what's next?" never pauses: the person already let the task go ahead, and
         // a pause after every click would only slow the steps down.
         var pauseSeconds = AskSendPause.Seconds(DictationSettings.PauseBeforeSendingScreen, isGuidedStepContinuation);
-        _ = RunAskLaneAsync(transcript, pauseSeconds, isGuidedStepContinuation, cancellation);
+        _ = RunAskLaneAsync(transcript, pauseSeconds, isGuidedStepContinuation, askedDuringAGuide, cancellation);
     }
 
-    private async Task RunAskLaneAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, CancellationTokenSource cancellation)
+    private async Task RunAskLaneAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
+                                       CancellationTokenSource cancellation)
     {
         var cancellationToken = cancellation.Token;
         VoiceState = CompanionVoiceState.Processing;
+        var failed = false;
         try
         {
-            await AnswerAsync(transcript, pauseSeconds, isGuidedStepContinuation, cancellationToken);
+            await AnswerAsync(transcript, pauseSeconds, isGuidedStepContinuation, askedDuringAGuide, cancellationToken);
             // The marked part has had its answer: the mark goes (one asked about again is marked again).
             ScreenMarker.Shared.ClearIfCurrent(markInQuestion);
         }
         catch (Exception error) when (AskLaneFailures.IsCancellation(error) || cancellationToken.IsCancellationRequested)
         {
             // The person spoke again: the response was interrupted.
+            TurnLatency.Cancel();
         }
         catch (Exception error)
         {
+            failed = true;
+            TurnLatency.Cancel();
             await SayWhyTheQuestionFailedAsync(error);
+        }
+        // A guide's "what's next?" that left no step waiting: the guide is over.
+        if (isGuidedStepContinuation && !cancellationToken.IsCancellationRequested && guidedStepWatcher is null)
+        {
+            EndGuidedStepStatus(failed ? GuidedStepEndReason.Stopped : GuidedStepEndReason.Finished);
+            guidedStepsGivenSoFar = 0;
         }
 
         // A notice in the system voice is still being said: the turn is over when it ends.
@@ -143,7 +183,8 @@ public sealed partial class CompanionManager
         if (currentResponseCancellation == cancellation) currentResponseCancellation = null;
     }
 
-    private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, CancellationToken cancellationToken)
+    private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
+                                   CancellationToken cancellationToken)
     {
         // Where the mouse was when they let go: what "this" points at.
         var mouseLocationAtRelease = services.Screens.CursorPosition();
@@ -156,7 +197,7 @@ public sealed partial class CompanionManager
             Overlay.ShowLiveCaption(AskSendPause.Caption);
             if (!await AskSendPause.WaitOutAsync(seconds, cancellationToken)) return;
             SetAskIslandStatus(null);
-            ShowAskCaption($"“{transcript}” · thinking…", 30);
+            ShowAskCaption($"« {transcript} » · je réfléchis…", 30);
         }
         // Nothing can answer yet (no key, no plan, no account): start the free guest the welcome
         // tour would have made, so the question is answered instead of refused. Before the capture,
@@ -167,17 +208,21 @@ public sealed partial class CompanionManager
         // Captured after the pause, so what is sent is what is on screen now.
         // Every screen (an account sends at most two), told apart from a backend failure.
         IReadOnlyList<CompanionScreenCapture> allScreenCaptures;
+        // Screen privacy (0.13.2): paused, or an excluded app or a private window in front, and nothing is captured.
+        ScreenUnderstanding.ScreenWithheldReason? screenWithheld;
         try
         {
-            allScreenCaptures = await services.ScreenCapture.CaptureAllScreensAsync(cancellationToken: cancellationToken);
+            (allScreenCaptures, screenWithheld) = await CaptureScreensPrivatelyAsync("ask", cursorScreenOnly: false, cancellationToken);
         }
         catch (Exception error) when (!AskLaneFailures.IsCancellation(error))
         {
             throw new AskScreenCaptureException(error);
         }
-        if (allScreenCaptures.Count == 0) throw new AskScreenCaptureException(new InvalidOperationException("no screen was captured"));
+        if (allScreenCaptures.Count == 0 && screenWithheld is null) throw new AskScreenCaptureException(new InvalidOperationException("no screen was captured"));
         var screenCaptures = ScreensForAsk(allScreenCaptures, AccountCapabilities.Current());
         cancellationToken.ThrowIfCancellationRequested();
+        // The screen understanding reads the screens (OCR, UI Automation) while Claude writes (0.13.2).
+        BeginAskScreenReading(screenCaptures, transcript);
         // A part of the screen marked before asking: a close-up of it rides along and the question says where it is.
         markInQuestion = ScreenMarker.Shared.ForQuestion(DateTimeOffset.Now);
         (byte[] Data, string Label)? markCloseUp = null;
@@ -199,7 +244,7 @@ public sealed partial class CompanionManager
             && AccountCapabilities.Current().UsesAgent && openClickyAgentClient.IsToolInstalled;
         if (agentLaneRuns)
         {
-            AgentActivityText = "deciding…";
+            AgentActivityText = "Je réfléchis…";
             DrawStageController.Shared.ClearIfShowing("a question for the agent");
             var lane = await openClickyAgentClient.ClassifyLaneAsync(transcript, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -216,14 +261,16 @@ public sealed partial class CompanionManager
         var cursorCapture = CursorCapture(screenCaptures);
         // A question a picture answers is answered by drawing on the screen while speaking (CompanionManager.DrawStage).
         // Drawn on the screen with the mark, so the drawing can point at it.
-        if (!isGuidedStepContinuation
+        // Revue Codex: a drawn answer is always spoken, so « réponds par écrit » keeps the written lane below.
+        if (!isGuidedStepContinuation && screenWithheld is null
+            && Conversations.AnswerModeChoice.Speaks(Conversations.AnswerModeChoice.Current())
             && await TryDrawingAnswerAsync(transcript, markedCapture ?? cursorCapture, conversationHistory.ToList(), cancellationToken,
                 markCloseUp, markedAreaLine))
         {
             return;
         }
         // The Teacher's own board only teaches while the drawing stage is off (the stage took this question if it wanted it).
-        if (!isGuidedStepContinuation && !DrawingStageIsOn) TeacherPlugin.StartLesson(transcript, cursorCapture);
+        if (!isGuidedStepContinuation && !DrawingStageIsOn && screenWithheld is null) TeacherPlugin.StartLesson(transcript, cursorCapture);
         var labeledImages = screenCaptures.Select(ImageLabeledWithItsPixelSize).ToList();
         // The pointer's place in its screenshot goes into the question, and a close-up of what is
         // around it rides along, so "what is this?" is about the thing pointed at and not the
@@ -247,8 +294,9 @@ public sealed partial class CompanionManager
         }
         if (isRepeatedQuestion) AppLog.Write("ask: the same question again; answering about what is under the pointer");
         // The text a "rephrase this" would replace: the highlight, or the box the cursor is in.
-        var writingTarget = await WritingTarget.CaptureFromFrontAppAsync(services.WriteInPlace, AppLog.Write);
-        var selectedText = writingTarget is null ? await ReadSelectedTextAsync() : null;
+        // Screen privacy (0.13.2): nothing of the app in front is read when the screen is withheld.
+        var (writingTarget, selectedText) = await ReadFrontAppTextAsync(screenWithheld,
+            () => WritingTarget.CaptureFromFrontAppAsync(services.WriteInPlace, AppLog.Write), ReadSelectedTextAsync, AppLog.Write);
         cancellationToken.ThrowIfCancellationRequested();
 
         var historyForApi = conversationHistory.Select(entry => (entry.UserTranscript, entry.AssistantResponse)).ToList();
@@ -257,21 +305,38 @@ public sealed partial class CompanionManager
         var offersQuickActions = AskLanePrompts.OffersQuickActionsToAskLane(agentLaneRuns, claudeRoute.AnsweringSource);
         // The Teacher's board tools only while the drawing stage is off: with it on, drawings are the stage's.
         var teacherIsOn = TeacherPlugin.IsEnabled && !DrawingStageIsOn;
+        // During a guide Clicky shows and waits: it clicks only when the person's own words ask it to.
+        var offersClick = offersQuickActions && GuidedStepClickPolicy.OffersClickTool(isGuidedStepContinuation, askedDuringAGuide,
+            GuidedStepClickPolicy.AsksToActForThem(transcript));
+        // With the stage on, a question the word lists missed can still be drawn: the model hands it to the stage
+        // (draw_on_screen) instead of writing a web page in a written answer (correctif P1 de la bêta 7).
+        var drawingCapture = markedCapture ?? cursorCapture;
+        var stageCanDraw = !isGuidedStepContinuation && screenWithheld is null && drawingCapture is not null && DrawingStageIsOn;
         IReadOnlyList<System.Text.Json.Nodes.JsonObject> askTools =
         [
             .. AskLanePrompts.AskTools(offersQuickActions, writingTarget is not null, DesktopAction.AnthropicToolDefinitions()),
             // Windows only: with no fast voice (a free account), "click the first link" is answered here.
-            .. offersQuickActions ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
+            .. offersClick ? [AskLaneClick.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
+            .. stageCanDraw ? [DrawingRequestGuard.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
+            .. WrittenAnswerToolDefinitions(),
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
-            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn));
+            pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines()
+                + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
+        if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
+        // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
+        systemPrompt += MemoryPromptLines(transcript);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
+        // Mission 2: in written mode nothing is said, the answer window shows it (AnswerModeChoice).
+        var answerMode = Conversations.AnswerModeChoice.Current();
+        var speaksAnswer = Conversations.AnswerModeChoice.Speaks(answerMode);
         var answerSpeaker = MakeAnswerSpeaker(
             onVoiceStarts: () =>
             {
+                TurnLatency.Mark(Conversations.VoiceTurnMark.FirstSound);
                 VoiceState = CompanionVoiceState.Responding;
                 Overlay.DismissCursorCaption();
                 AppLog.Write("ask: voice started");
@@ -284,6 +349,8 @@ public sealed partial class CompanionManager
         var askStartedAt = DateTimeOffset.UtcNow;
         AnsweringSourceName = claudeRoute.AnsweringSource?.ShortName();
         AppLog.Write($"ask: sending to claude ({screenCaptures.Count} screen(s))");
+        TurnLatency.SetRoute($"{AnsweringSourceName ?? "?"}, {(speaksAnswer ? "voix" : "écrit")}");
+        TurnLatency.Mark(Conversations.VoiceTurnMark.RequestSent);
 
         string fullResponseText;
         IReadOnlyList<Answers.ClaudeToolCall> toolCalls;
@@ -295,8 +362,13 @@ public sealed partial class CompanionManager
                 historyForApi,
                 AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
                 askTools,
-                accumulatedAnswer => services.MainThread.Post(() => answerSpeaker.Receive(accumulatedAnswer)),
-                cancellationToken);
+                accumulatedAnswer =>
+                {
+                    TurnLatency.Mark(Conversations.VoiceTurnMark.FirstToken);
+                    if (speaksAnswer) services.MainThread.Post(() => answerSpeaker.Receive(accumulatedAnswer));
+                },
+                cancellationToken,
+                maxTokens: Answers.WrittenAnswer.MaximumOutputTokens);
         }
         catch
         {
@@ -305,6 +377,7 @@ public sealed partial class CompanionManager
             throw;
         }
         AppLog.Write($"ask: answer {fullResponseText.Length} chars in {(DateTimeOffset.UtcNow - askStartedAt).TotalSeconds:0.0} s");
+        TurnLatency.Mark(Conversations.VoiceTurnMark.AnswerComplete);
         // Stopped (esc, the island, a new question) while the answer was coming in: nothing it asked
         // for may run. Each call is checked too, since a rewrite or an action awaits.
         if (cancellationToken.IsCancellationRequested)
@@ -314,10 +387,48 @@ public sealed partial class CompanionManager
             return;
         }
 
+        // A drawing, an animation or a 3D model is drawn on the screen by the stage, never shown as a web page's code in a
+        // written answer: the model asked for the stage (draw_on_screen), or wrote a web page the person did not ask for.
+        var calledDrawTool = toolCalls.Any(call => call.Name == DrawingRequestGuard.DrawToolName);
+        var writtenMarkdown = toolCalls.Where(call => call.Name == WrittenAnswer.ToolName)
+            .Select(call => WrittenAnswer.FromArguments(call.Arguments)?.Markdown).FirstOrDefault(markdown => markdown is not null);
+        if (DrawingRequestGuard.ShouldDrawInstead(stageCanDraw, calledDrawTool, transcript, writtenMarkdown, fullResponseText))
+        {
+            AppLog.Write($"ask: {(calledDrawTool ? "the model asked for the drawing stage" : "the answer was a web page")}; the stage draws it instead");
+            answerSpeaker.Cancel();
+            playbackCancellation.Cancel();
+            if (await TryDrawingAnswerAsync(transcript, drawingCapture, conversationHistory.ToList(), cancellationToken, markCloseUp, markedAreaLine, asked: true))
+                return;
+            cancellationToken.ThrowIfCancellationRequested();
+            // What was said before the hand-off, without a web page's code; otherwise a short sentence.
+            var said = PointTagParser.ParsePointingCoordinates(UnsureMarker.RemovingMarkers(GuidedStepMarker.RemovingMarkers(fullResponseText))).SpokenText.Trim();
+            AppLog.Write("ask: the stage could not draw it; answering in words");
+            Overlay.DismissCursorCaption();
+            LastQuestionFailed = said.Length == 0 || DrawingRequestGuard.LooksLikeWebPage(said);
+            SpeakWithSystemVoice(LastQuestionFailed ? DrawingRequestGuard.StageFailedSentence(ReplyLanguage.CurrentCode) : said);
+            if (!LastQuestionFailed) RememberExchange(transcript, said);
+            return;
+        }
+
         var toolOutcomes = new List<string>();
+        WrittenAnswer? writtenAnswer = null;
         foreach (var call in toolCalls.Take(2))
         {
             if (cancellationToken.IsCancellationRequested) break;
+            if (call.Name == DrawingRequestGuard.DrawToolName) continue;
+            // The answer to read: shown once the reply is complete, beside the short spoken summary.
+            if (call.Name == WrittenAnswer.ToolName)
+            {
+                var written = WrittenAnswer.FromArguments(call.Arguments);
+                // A web page of a drawing nobody asked to see as code is never shown as raw HTML.
+                if (written is not null && !DrawingRequestGuard.MayShowWritten(transcript, written.Markdown))
+                {
+                    AppLog.Write("ask: a written answer that was a web page was not shown");
+                    continue;
+                }
+                writtenAnswer ??= written;
+                continue;
+            }
             // The drawing is the answer's picture, not something to say: nothing is added to the spoken reply.
             if (TeacherPlugin.ToolNames.Contains(call.Name))
             {
@@ -334,6 +445,12 @@ public sealed partial class CompanionManager
             }
             if (call.Name == AskLaneClick.ToolName)
             {
+                // Not offered (a guide under way): a click asked for anyway never runs.
+                if (!offersClick)
+                {
+                    AppLog.Write("ask: click not offered during a guide, ignored");
+                    continue;
+                }
                 toolOutcomes.Add(await ClickForAskLaneAsync(call.Arguments, screenCaptures, cancellationToken));
                 continue;
             }
@@ -359,7 +476,16 @@ public sealed partial class CompanionManager
             playbackCancellation.Cancel();
             return;
         }
-        answerSpeaker.Finish(toolOutcomes);
+        if (speaksAnswer)
+        {
+            answerSpeaker.Finish(toolOutcomes);
+        }
+        else
+        {
+            // Written mode: nothing is said; the answer window shows it below.
+            answerSpeaker.Cancel();
+            playbackCancellation.Cancel();
+        }
 
         // The tag and the markers are stripped so they don't confuse future context. A reply that is
         // not sure what to point at never points, and is never a guide's step: the guide ends there
@@ -378,7 +504,7 @@ public sealed partial class CompanionManager
             ShowAskIslandStatus(UnsureMarker.IslandStatus, 10);
         }
 
-        if (spokenText.Length == 0)
+        if (spokenText.Length == 0 && writtenAnswer is null)
         {
             // Nothing to say (an empty answer, or a bare tag): "thinking…" would stay up in silence.
             AppLog.Write($"ask: empty answer ({(pointedCoordinate is null ? "no point" : "point only")})");
@@ -391,10 +517,15 @@ public sealed partial class CompanionManager
         }
         else
         {
-            RememberExchange(transcript, spokenText);
-            TeacherPlugin.WriteAnswerIfTheyCannotHear(spokenText, lastQuestionWasTyped, cursorCapture);
+            if (spokenText.Length == 0 || !speaksAnswer) Overlay.DismissCursorCaption();
+            // Written mode: the voice never started, so the pointer flies now.
+            if (!speaksAnswer && pointedCoordinate is not null) PointAtAnswerTag(fullResponseText, screenCaptures);
+            RememberExchange(transcript, Answers.WrittenAnswer.ForHistory(spokenText, writtenAnswer));
+            ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();
         }
+        // A "what's next?" answered without a step: the guide is over (an unsure reply's own status stays).
+        if (isGuidedStepContinuation && guidedStepWatcher is null) EndGuidedStepStatus(GuidedStepEndReason.Finished);
 
         // An answer spent some of the allowance: the profile store notices crossing 80%.
         if (AccountCapabilities.Current().Kind == AccountKind.Account) AccountProfileStore.Shared.Refresh();
@@ -403,6 +534,7 @@ public sealed partial class CompanionManager
         try
         {
             await answerPlayback;
+            if (speaksAnswer && !cancellationToken.IsCancellationRequested) NoteAnswerSpoken(spokenText);
         }
         catch (SpeechQueueFailure failure)
         {
@@ -418,6 +550,8 @@ public sealed partial class CompanionManager
         catch (OperationCanceledException)
         {
         }
+        if (cancellationToken.IsCancellationRequested) TurnLatency.Cancel();
+        else FinishTurnLatency();
     }
 
     /// <summary>The highlighted text in the app in front, as context for "this".</summary>
@@ -442,7 +576,7 @@ public sealed partial class CompanionManager
         {
             // A key or plan the person set up refused: say which and why, in text.
             AppLog.Write($"ask: {providerError.AnswerSource.RawValue()} refused ({providerError.Status})");
-            ShowAskCaption($"{providerError.AnswerSource.DisplayName()} couldn’t answer: {providerError.VendorMessage}", 8);
+            ShowAskCaption($"{providerError.AnswerSource.DisplayName()} n’a pas pu répondre : {providerError.VendorMessage}", 8);
         }
         else if (error is ProviderRouteUnavailableException unavailable)
         {
@@ -463,7 +597,7 @@ public sealed partial class CompanionManager
         }
         else
         {
-            SpeakWithSystemVoice(AskLaneFailures.AskFailureSentence(error));
+            SpeakWithSystemVoice(ReplyLanguage.CurrentCode == "fr" ? AskLaneFailures.FrenchAskFailureSentence(error) : AskLaneFailures.AskFailureSentence(error));
         }
     }
 
@@ -473,10 +607,8 @@ public sealed partial class CompanionManager
     {
         // One session per answer, so a late or failed free voice hands the rest of this answer to the local voice
         // and the next answer tries again (AccountVoiceGuard.cs).
-        var answerVoiceSession = answerVoicePlayer.MakeAnswerSession();
-        return new(new SpeechQueue(
-                answerVoiceSession.AudioAsync,
-                (audio, cancellationToken) => answerVoicePlayer.PlayToCompletionAsync(audio, cancellationToken)),
+        // Estelle plays each piece while it is still being generated (AnswerVoicePlayer.MakeSpeechQueue).
+        return new(answerVoicePlayer.MakeSpeechQueue(),
             onVoiceStarts: () => services.MainThread.Post(onVoiceStarts),
             onPointTag: pointTag => services.MainThread.Post(() => onPointTag(pointTag)));
     }
@@ -604,7 +736,7 @@ public sealed partial class CompanionManager
 
     /// <summary>Spoken when the agent lane fails (the synthesizer every new question stops).</summary>
     private void SpeakCreditsErrorFallback() =>
-        SpeakWithSystemVoice("something went wrong talking to the openclicky backend. check the backend and your token in the settings file.");
+        SpeakWithSystemVoice("Un problème est survenu avec l’agent. Vérifiez sa configuration dans les paramètres, puis réessayez.");
 
     // MARK: - Guided steps
 
@@ -628,6 +760,7 @@ public sealed partial class CompanionManager
         if (guidedStepsGivenSoFar >= GuidedStepRules.MaximumSteps)
         {
             AppLog.Write($"guide: stopped after {guidedStepsGivenSoFar} steps");
+            EndGuidedStepStatus(GuidedStepEndReason.StepLimit);
             return;
         }
         StopWatchingForGuidedStep();
@@ -638,11 +771,11 @@ public sealed partial class CompanionManager
             onStepDone: clickLocation => services.MainThread.Post(() =>
             {
                 if (guidedStepWatcher != watcher) return;
-                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, clickLocation, guidedStepPointedScale);
+                var clickCheck = GuidedStepClickCheck.Check(guidedStepPointedLocation, guidedStepPointedBounds, clickLocation, guidedStepPointedScale);
                 AppLog.Write($"guide: step {guidedStepsGivenSoFar} done ({GuidedStepClickCheck.Describe(clickCheck)}), asking for the next");
                 guidedStepWatcher = null;
                 if (clickCheck is GuidedStepClickCheck.Verdict.OffTarget) ShowAskCaption(GuidedStepClickCheck.OffTargetCaption, 4);
-                SendTranscriptToClaudeWithScreenshot(GuidedStepRules.NextStepRequest(guidedStepGoal, clickCheck), isGuidedStepContinuation: true);
+                AskForTheNextGuidedStep(GuidedStepRules.NextStepRequest(guidedStepGoal, clickCheck), GuidedStepStatus.Looking(guidedStepsGivenSoFar));
             }),
             onEnded: reason => services.MainThread.Post(() =>
             {
@@ -656,11 +789,78 @@ public sealed partial class CompanionManager
                     StopAskLane("esc during a guide");
                     return;
                 }
+                EndGuidedStepStatus(GuidedStepEndReason.GaveUp);
                 guidedStepWatcher = null;
                 guidedStepsGivenSoFar = 0;
             }));
         guidedStepWatcher = watcher;
         watcher.Start();
+        ShowGuidedStepStatus(GuidedStepStatus.Waiting(guidedStepsGivenSoFar), GuidedStepStatus.WaitingHoldSeconds);
+    }
+
+    /// <summary>When a press or a typed request stopped the step that was waiting; null otherwise.</summary>
+    private DateTimeOffset? guidedStepWaitInterruptedAt;
+    /// <summary>The step status the guide last put on the island, so only that one is replaced when the guide ends.</summary>
+    private string? guidedStepIslandStatus;
+
+    /// <summary>OpenClicky's own "what's next?" (or « répète »'s relance), with the step indicator while it looks.</summary>
+    private void AskForTheNextGuidedStep(string request, string islandStatus)
+    {
+        SendTranscriptToClaudeWithScreenshot(request, isGuidedStepContinuation: true);
+        ShowGuidedStepStatus(islandStatus, GuidedStepStatus.LookingHoldSeconds);
+    }
+
+    private void ShowGuidedStepStatus(string status, double holdSeconds)
+    {
+        ShowAskIslandStatus(status, holdSeconds);
+        guidedStepIslandStatus = status;
+    }
+
+    /// <summary>The guide ended: its step status gives way to how it ended, unless something else took the island since.</summary>
+    private void EndGuidedStepStatus(GuidedStepEndReason reason)
+    {
+        var shown = guidedStepIslandStatus;
+        guidedStepIslandStatus = null;
+        if (shown is null || Island.AskIslandStatus != shown) return;
+        ShowAskIslandStatus(GuidedStepStatus.Ended(reason), GuidedStepStatus.EndedHoldSeconds);
+    }
+
+    /// <summary>
+    /// « C’est fait », « répète », « arrête le guide »… said or typed while a step waits (GuidedStepVoiceCommand). Done
+    /// counts the step as done, as a click would (no position, so the check is unknown); Repeat asks for the same step
+    /// again; Stop ends the guide as Esc does. Returns false for anything else, which is a question as usual.
+    /// </summary>
+    private bool TryGuidedStepCommand(string transcript)
+    {
+        double? secondsSinceInterrupted = guidedStepWaitInterruptedAt is { } interruptedAt ? (DateTimeOffset.Now - interruptedAt).TotalSeconds : null;
+        if (!GuidedStepVoiceCommand.GuideIsWaiting(guidedStepWatcher is not null, secondsSinceInterrupted)
+            || GuidedStepVoiceCommand.Parse(transcript) is not { } command) return false;
+        var step = Math.Max(guidedStepsGivenSoFar, 1);
+        AppLog.Write($"guide: step {step}, command {command} (said or typed)");
+        switch (command)
+        {
+            case GuidedStepCommand.Done:
+                AskForTheNextGuidedStep(GuidedStepRules.NextStepRequest(guidedStepGoal), GuidedStepStatus.Looking(step));
+                break;
+            case GuidedStepCommand.Repeat:
+                // The same step is given again, under the same number.
+                guidedStepsGivenSoFar = Math.Max(guidedStepsGivenSoFar - 1, 0);
+                AskForTheNextGuidedStep(GuidedStepRules.RepeatStepRequest(guidedStepGoal), GuidedStepStatus.LookingAgain(step));
+                break;
+            default:
+                guidedStepsGivenSoFar = 0;
+                InterruptCurrentAnswer(includingAgentWork: false);
+                guidedStepWaitInterruptedAt = null;
+                Overlay.ClearDetectedElementLocation();
+                IsAskInFlight = false;
+                VoiceState = CompanionVoiceState.Idle;
+                var ended = GuidedStepStatus.Ended(GuidedStepEndReason.Stopped);
+                ShowAskCaption(ended, 2);
+                ShowAskIslandStatus(ended, GuidedStepStatus.EndedHoldSeconds);
+                Overlay.ScheduleTransientHideIfNeeded();
+                break;
+        }
+        return true;
     }
 
     // MARK: - Stopping the ask lane
@@ -742,10 +942,11 @@ public sealed partial class CompanionManager
         }
         guidedStepsGivenSoFar = 0;
         InterruptCurrentAnswer(includingAgentWork: true);
+        guidedStepWaitInterruptedAt = null;
         Overlay.ClearDetectedElementLocation();
         // A cancelled answer skips its own reset to idle.
         VoiceState = CompanionVoiceState.Idle;
-        ShowAskCaption("stopped", 1.5);
+        ShowAskCaption("Arrêté", 1.5);
         Overlay.ScheduleTransientHideIfNeeded();
         return true;
     }
@@ -766,6 +967,8 @@ public sealed partial class CompanionManager
         {
             conversationHistory.RemoveRange(0, conversationHistory.Count - AskLanePrompts.MaximumRememberedExchanges);
         }
+        // Mission 2: also into the local history, when it is on.
+        RecordConversationExchange(userTranscript, assistantResponse);
     }
 
     // MARK: - Pure rules (AskLaneFailureTests)

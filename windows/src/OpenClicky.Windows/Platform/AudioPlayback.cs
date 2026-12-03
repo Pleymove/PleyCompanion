@@ -2,6 +2,7 @@ using System.IO;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.Speech;
 
 namespace OpenClicky.Windows.Platform;
 
@@ -24,6 +25,14 @@ public sealed class AudioPlayer : IAudioPlayer
 
     public Task PlayPcm16ToCompletionAsync(byte[] pcm16, int sampleRate, CancellationToken cancellationToken = default) =>
         PlayAsync(() => new RawSourceWaveStream(new MemoryStream(pcm16), new WaveFormat(sampleRate, 16, 1)), cancellationToken);
+
+    /// <summary>Estelle's samples as they are generated (ProgressiveAudio): the device reads them as they come.</summary>
+    public async Task PlayProgressiveToCompletionAsync(ProgressiveAudio audio, CancellationToken cancellationToken = default)
+    {
+        await PlayAsync(() => new ProgressiveWaveStream(audio), cancellationToken).ConfigureAwait(false);
+        // A generation that failed mid-way ends the playback early: that is the voice failing, not the piece ending.
+        if (audio.IsComplete) await audio.Completion.ConfigureAwait(false);
+    }
 
     public void StopPlayback()
     {
@@ -75,6 +84,55 @@ public sealed class AudioPlayer : IAudioPlayer
         var looksLikeMp3 = audio.Length >= 3 && ((audio[0] == 'I' && audio[1] == 'D' && audio[2] == '3') || (audio[0] == 0xFF && (audio[1] & 0xE0) == 0xE0));
         if (looksLikeMp3) return new Mp3FileReader(stream);
         return new StreamMediaFoundationReader(stream);
+    }
+}
+
+/// <summary>
+/// A WaveStream over a piece still being generated. The device thread reads it: it waits a little for samples that are
+/// not there yet and, past that, plays a short silence rather than ending, so a slow moment is a pause, never a cut.
+/// </summary>
+internal sealed class ProgressiveWaveStream(ProgressiveAudio audio) : WaveStream
+{
+    private static readonly TimeSpan WaitForSamples = TimeSpan.FromMilliseconds(250);
+    private long position;
+
+    public override WaveFormat WaveFormat { get; } = new(audio.SampleRate, 16, 1);
+
+    /// <summary>Unknown until the engine finishes; what has arrived so far.</summary>
+    public override long Length => audio.Length;
+
+    public override long Position
+    {
+        get => position;
+        set => throw new NotSupportedException();
+    }
+
+    public override bool CanSeek => false;
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        count -= count % ProgressiveAudio.BytesPerSample;
+        if (count <= 0) return 0;
+        int read;
+        try
+        {
+            read = audio.Read(position, buffer.AsSpan(offset, count), WaitForSamples);
+        }
+        catch (InvalidOperationException)
+        {
+            // The engine failed: the playback ends here and the caller reports the failure.
+            return 0;
+        }
+        if (read < 0)
+        {
+            // Not there yet: a slice of silence keeps the device open without moving through the piece.
+            var silence = Math.Min(count, WaveFormat.AverageBytesPerSecond / 20);
+            silence -= silence % ProgressiveAudio.BytesPerSample;
+            Array.Clear(buffer, offset, silence);
+            return silence;
+        }
+        position += read;
+        return read;
     }
 }
 

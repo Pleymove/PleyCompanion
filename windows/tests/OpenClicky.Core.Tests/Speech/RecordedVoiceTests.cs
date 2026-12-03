@@ -45,8 +45,6 @@ public class RecordedVoiceTests
     {
         var expected = new (string Sentence, RecordedVoice.Line Line)[]
         {
-            (ProviderRouter.NeedsAnthropicKeySentence, RecordedVoice.Line.NoticeNeedsKeyAnswer),
-            (ProviderRouter.NeedsOpenAIKeySentence, RecordedVoice.Line.NoticeNeedsKeyOpenAI),
             (OpenClickyAuthSession.SpokenSignInExpiredSentence, RecordedVoice.Line.NoticeSignInExpired),
             (OpenClickyAuthSession.OwnKeyRefusedSentence, RecordedVoice.Line.NoticeOwnKeyRefused),
             (OpenClickyAuthSession.AskAgainSentence, RecordedVoice.Line.NoticeAskAgain),
@@ -64,6 +62,10 @@ public class RecordedVoiceTests
             (AskLaneFailures.EmptyAnswerSentence, RecordedVoice.Line.NoticeEmptyAnswer),
         };
         foreach (var (sentence, line) in expected) Assert.Equal(line, RecordedVoice.LineFor(sentence));
+        // The missing-key sentences are in French since 0.14 (no free account to sign up for): no English
+        // recording may play for them, this PC's voice says them.
+        Assert.Null(RecordedVoice.LineFor(ProviderRouter.NeedsAnthropicKeySentence));
+        Assert.Null(RecordedVoice.LineFor(ProviderRouter.NeedsOpenAIKeySentence));
     }
 
     [Fact]

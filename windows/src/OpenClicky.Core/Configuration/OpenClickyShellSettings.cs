@@ -113,6 +113,31 @@ public sealed class OpenClickyShellSettings
     /// <summary>Who speaks answers (SpeechVoiceChoice raw value); null, "auto" or "cloud" picks in order.</summary>
     [JsonPropertyName("speechVoice")] public string? SpeechVoice { get; set; }
 
+    /// <summary>How the local voice's engine is kept ready (LocalVoiceKeepReady): null or "off" starts one process per
+    /// piece, "listening" loads it when the person starts talking and frees it after a quiet spell, "always" keeps it.</summary>
+    [JsonPropertyName("localVoiceKeepReady")] public string? LocalVoiceKeepReady { get; set; }
+
+    /// <summary>Whether Estelle's answers start playing while each piece is still being generated (LocalVoiceProgressiveChoice):
+    /// null plays progressively, "off" waits for each whole piece as 0.12.5 to 0.13.0-beta.5 did.</summary>
+    [JsonPropertyName("localVoiceProgressive")] public string? LocalVoiceProgressive { get; set; }
+
+    /// <summary>How Parakeet is kept ready for dictation and questions (DictationKeepReadyChoices): null loads it when
+    /// Ctrl + Win is pressed and frees it after three quiet minutes, "always" loads it at start-up and keeps it.</summary>
+    [JsonPropertyName("dictationKeepReady")] public string? DictationKeepReady { get; set; }
+
+    /// <summary>Whether, in hands-free mode, speaking while the answer is being spoken stops it (BargeInChoice): null or
+    /// "off" keeps the microphone deaf while the answer plays, "on" listens for a voice clearly louder than the answer.</summary>
+    [JsonPropertyName("handsFreeInterrupt")] public string? HandsFreeInterrupt { get; set; }
+
+    /// <summary>Advanced voice assistant (Conversations/VoiceConversationChoices.cs): continuous listening stops after
+    /// this many quiet minutes (null is 10, "off" never), how long a silence ends a turn (null is normal), how answers
+    /// are given (null is automatic), and the local conversation history (null is off) with its retention (null is 30 days).</summary>
+    [JsonPropertyName("handsFreeIdleMinutes")] public string? HandsFreeIdleMinutes { get; set; }
+    [JsonPropertyName("handsFreeEndOfSpeech")] public string? HandsFreeEndOfSpeech { get; set; }
+    [JsonPropertyName("answerMode")] public string? AnswerMode { get; set; }
+    [JsonPropertyName("conversationHistory")] public string? ConversationHistory { get; set; }
+    [JsonPropertyName("conversationRetentionDays")] public string? ConversationRetentionDays { get; set; }
+
     /// <summary>Voice-only keys: ElevenLabs, Google Cloud TTS, Amazon Polly ("accessKeyId:secretKey[:region]").</summary>
     [JsonPropertyName("elevenLabsApiKey")] public string? ElevenLabsApiKey { get; set; }
     [JsonPropertyName("googleCloudApiKey")] public string? GoogleCloudApiKey { get; set; }

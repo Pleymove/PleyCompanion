@@ -116,7 +116,7 @@ public sealed class ClaudeAPI
                 throw new ProviderRouteUnavailableException(ProviderCapability.Claude, route.Sentence ?? ProviderRouter.NeedsAnthropicKeySentence);
             case ProviderRouteKind.AnswerProvider:
                 // AnalyzeImageStreamingAsync hands these to an IAnswerProvider before building a request.
-                throw new ProviderRouteUnavailableException(ProviderCapability.Claude, $"{route.Source!.Value.DisplayName()} answers through its own provider");
+                throw new ProviderRouteUnavailableException(ProviderCapability.Claude, $"{route.Source!.Value.DisplayName()} répond par son propre fournisseur");
             default:
                 var request = new HttpRequestMessage(HttpMethod.Post, ApiUrl) { Content = DirectProviderRequests.JsonContent(body) };
                 OpenClickyConfiguration.Authorize(request, credentials.AccountToken);
@@ -132,6 +132,39 @@ public sealed class ClaudeAPI
     private sealed record StreamingAnswerStart(HttpResponseMessage? StreamingResponse, int Status, byte[] RefusalBody)
     {
         public (int Status, byte[] Body) StatusAndBody => (Status, RefusalBody);
+    }
+
+    /// <summary>
+    /// How long to wait before sending a question again when Anthropic could not take it, before any word of the answer
+    /// came: a dropped or refused connection, or an overloaded or failing server (500, 502, 503, 504, 529). Null for
+    /// everything else, including a limit (429), a refused key and the caller's cancellation: those are said at once.
+    /// </summary>
+    public static TimeSpan? TransientRetryDelay(int? status, Exception? error)
+    {
+        // A timeout already waited long enough: it is said at once, not doubled.
+        if (error is not null) return error is HttpRequestException or IOException && AskLaneFailures.IsUnreachable(error) ? TimeSpan.FromMilliseconds(400) : null;
+        return status is 500 or 502 or 503 or 504 or 529 ? TimeSpan.FromSeconds(1) : null;
+    }
+
+    /// <summary>A question on an own Anthropic key, sent a second time once after a passing failure (TransientRetryDelay).</summary>
+    private static async Task<StreamingAnswerStart> StartDirectAnswerWithOneRetryAsync(HttpRequestMessage request, Func<HttpRequestMessage> makeRetry, CancellationToken cancellationToken)
+    {
+        TimeSpan? delay;
+        try
+        {
+            var start = await StartStreamingAnswerAsync(request, cancellationToken).ConfigureAwait(false);
+            delay = start.StreamingResponse is null ? TransientRetryDelay(start.Status, null) : null;
+            if (delay is null) return start;
+            AppLog.Write($"claude: answer refused ({start.Status}), sent again once");
+        }
+        catch (Exception error) when (TransientRetryDelay(null, error) is { } wait)
+        {
+            delay = wait;
+            AppLog.Write($"claude: connection failed ({error.GetType().Name}), sent again once");
+        }
+        await Task.Delay(delay.Value, cancellationToken).ConfigureAwait(false);
+        using var retry = makeRetry();
+        return await StartStreamingAnswerAsync(retry, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<StreamingAnswerStart> StartStreamingAnswerAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -313,7 +346,7 @@ public sealed class ClaudeAPI
                                             sent => StartStreamingAnswerAsync(sent, cancellationToken),
                                             start => Task.FromResult(start.StatusAndBody),
                                             signIn).ConfigureAwait(false)
-            : await StartStreamingAnswerAsync(request, cancellationToken).ConfigureAwait(false);
+            : await StartDirectAnswerWithOneRetryAsync(request, () => MakeApiRequest(route, Credentials(), body).Request, cancellationToken).ConfigureAwait(false);
         if (streamingAnswerStart.StreamingResponse is not { } response)
         {
             throw new BackendHttpException(BackendHttpException.ServiceKind.Answers, streamingAnswerStart.Status, streamingAnswerStart.RefusalBody);
@@ -528,7 +561,13 @@ public sealed class ClaudeAPI
                 case "content_block_stop":
                     if (!open.Remove(index, out var tool)) continue;
                     var raw = tool.Json.Length == 0 ? "{}" : tool.Json.ToString();
-                    if (JsonHelpers.TryParse(raw) is not JsonObject argumentsObject) continue;
+                    if (JsonHelpers.TryParse(raw) is not JsonObject argumentsObject)
+                    {
+                        // Cut off by max_tokens: a written answer still shows the part already written.
+                        if (tool.Name == WrittenAnswer.ToolName && WrittenAnswer.SalvageArguments(raw) is { } salvaged)
+                            calls.Add(new ClaudeToolCall(tool.Id, tool.Name, salvaged));
+                        continue;
+                    }
                     calls.Add(new ClaudeToolCall(tool.Id, tool.Name, AnswerProviderHttpSupport.ToolArguments(argumentsObject)));
                     break;
             }

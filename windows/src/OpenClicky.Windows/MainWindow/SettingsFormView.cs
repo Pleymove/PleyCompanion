@@ -175,7 +175,8 @@ internal sealed class SettingsFormView : ScrollViewer
     /// <summary>The page's column: its title, then its sections, no wider than reads well.</summary>
     public static StackPanel PageColumn(string title)
     {
-        var heading = Ui.Text(title, SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
+        // A page opened from a row passes its English key ("Your words"); what is drawn is French (SettingsSectionTitles).
+        var heading = Ui.Text(SettingsSectionTitles.Display(title), SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false);
         heading.Margin = new Thickness(0, 0, 0, 10);
         return PageColumn(heading);
     }
@@ -204,8 +205,9 @@ internal sealed class SettingsFormView : ScrollViewer
     {
         var icon = DictationWindow.PageIcon(page);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Ui.Text($"{page.Title()} › {section.Title}", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
-        text.Children.Add(Ui.Text(section.Title, SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false));
+        var sectionTitle = SettingsSectionTitles.Display(section.Title);
+        text.Children.Add(Ui.Text($"{page.Title()} › {sectionTitle}", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false));
+        text.Children.Add(Ui.Text(sectionTitle, SettingsLook.PageTitleSize, SettingsLook.TextPrimary, FontWeights.SemiBold, wrap: false));
         if (section.Intro.Length > 0) text.Children.Add(Ui.Text(section.Intro, SettingsLook.CaptionSize, SettingsLook.TextSecondary));
         var header = Ui.HStack(14, icon, text);
         header.Margin = new Thickness(0, 0, 0, 14);
@@ -220,8 +222,9 @@ internal sealed class SettingsFormView : ScrollViewer
         position.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(position, Dock.Left);
         foot.Children.Add(position);
-        if (section is { NextTitle: { } nextTitle, OpenNext: { } openNext })
+        if (section is { NextTitle: { } nextKey, OpenNext: { } openNext })
         {
+            var nextTitle = SettingsSectionTitles.Display(nextKey);
             var next = Ui.Button($"Suivant : {nextTitle}", openNext, Wpf.Ui.Controls.ControlAppearance.Secondary, toolTip: $"Passer à {nextTitle}");
             DockPanel.SetDock(next, Dock.Right);
             foot.Children.Add(next);
@@ -246,7 +249,8 @@ internal sealed class SettingsFormView : ScrollViewer
             Margin = new Thickness(0, 0, 10, 0),
         };
         chevron.SetResourceReference(TextBlock.ForegroundProperty, SettingsLook.TextSecondary);
-        var title = Ui.Text(group.Title, SettingsLook.RowTitleSize, SettingsLook.TextPrimary, wrap: false);
+        var groupTitle = SettingsSectionTitles.Display(group.Title);
+        var title = Ui.Text(groupTitle, SettingsLook.RowTitleSize, SettingsLook.TextPrimary, wrap: false);
         title.VerticalAlignment = VerticalAlignment.Center;
         var count = Ui.Text(group.Items.Count == 1 ? "1 paramètre" : $"{group.Items.Count} paramètres", SettingsLook.CaptionSize, SettingsLook.TextSecondary, wrap: false);
         count.VerticalAlignment = VerticalAlignment.Center;
@@ -269,7 +273,7 @@ internal sealed class SettingsFormView : ScrollViewer
             rows.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
             ((RotateTransform)chevron.RenderTransform).Angle = isOpen ? 90 : 0;
             count.Visibility = isOpen ? Visibility.Collapsed : Visibility.Visible;
-            Ui.AutomationProperties(button, group.Title, isOpen ? "Ouvert" : "Fermé");
+            Ui.AutomationProperties(button, groupTitle, isOpen ? "Ouvert" : "Fermé");
         }
         Show(false);
         button.Click += (_, _) => Show(rows.Visibility != Visibility.Visible);
@@ -280,6 +284,8 @@ internal sealed class SettingsFormView : ScrollViewer
     /// <summary>A section's heading, Handy-style: small, uppercase, spaced out, in the secondary colour.</summary>
     public static TextBlock SectionHeader(string title)
     {
+        // The key stays English (SettingsLayout); what is drawn and read aloud is French (SettingsSectionTitles).
+        title = SettingsSectionTitles.Display(title);
         var header = Ui.Text(title.ToUpper(System.Globalization.CultureInfo.CurrentCulture), SettingsLook.MicroSize, SettingsLook.TextSecondary,
             FontWeights.SemiBold, wrap: false);
         header.Margin = new Thickness(4, 24, 0, 8);

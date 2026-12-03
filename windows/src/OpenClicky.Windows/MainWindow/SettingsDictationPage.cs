@@ -23,11 +23,11 @@ internal sealed partial class SettingsRowFactory
     /// <summary>The key picker's label ("Right Ctrl").</summary>
     public static string DictationKeyTitle(DictationHotkey key) => key switch
     {
-        DictationHotkey.RightControl => "Right Ctrl",
-        DictationHotkey.LeftControl => "Left Ctrl",
-        DictationHotkey.RightAlt => "Right Alt (AltGr)",
-        DictationHotkey.RightShift => "Right Shift",
-        _ => "Caps Lock",
+        DictationHotkey.RightControl => "Ctrl droit",
+        DictationHotkey.LeftControl => "Ctrl gauche",
+        DictationHotkey.RightAlt => "Alt droit (AltGr)",
+        DictationHotkey.RightShift => "Maj droite",
+        _ => "Verr. Maj",
     };
 
     /// <summary>The language the "Pin one" choice comes back to (same key the Mac's Styles page used).</summary>
@@ -54,11 +54,11 @@ internal sealed partial class SettingsRowFactory
             case "dictation.language":
                 return LiveSettingsCard(() => DictationLanguageRow(item, query));
             case "dictation.script":
-                return LiveSettingsCard(() => Ui.Row(item.Title, "Same words, written two ways. The AI clean-up writes it.", query,
+                return LiveSettingsCard(() => Ui.Row(item.Title, "Les mêmes mots, écrits de deux façons. La correction par IA s’en charge.", query,
                     Ui.Picker(new[]
                     {
-                        (DictationScript.Native, "Native · नमस्ते, आप कैसे हैं?"),
-                        (DictationScript.Roman, "Roman · namaste, aap kaise hain?"),
+                        (DictationScript.Native, "Écriture d’origine · नमस्ते, आप कैसे हैं?"),
+                        (DictationScript.Roman, "Alphabet latin · namaste, aap kaise hain?"),
                     }, Settings.Script, script => Settings.Script = script, 220)));
             case "dictation.cleanUp":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, DictationCleanUp.Detail(hasModel: DictationEngineResolver.MakePolisher() is not null), query,
@@ -72,10 +72,18 @@ internal sealed partial class SettingsRowFactory
                 return Ui.Card(new VoiceDiagnosticsRow(item, query, services));
             case "dictation.inactivityTimeout":
                 return LiveSettingsCard(() => Ui.Row(item.Title, item.Detail, query,
-                    Ui.Picker(new[] { (1, "1 minute"), (3, "3 minutes"), (5, "5 minutes"), (10, "10 minutes"), (0, "Never") },
+                    Ui.Picker(new[] { (1, "1 minute"), (3, "3 minutes"), (5, "5 minutes"), (10, "10 minutes"), (0, "Jamais") },
                         Settings.InactivityTimeoutMinutes, minutes => Settings.InactivityTimeoutMinutes = minutes, 140)));
+            case "dictation.keepParakeetReady":
+                return new LiveContent(() => Ui.Card(Ui.Row(item.Title, item.Detail, query,
+                    Ui.Toggle(DictationKeepReadyChoices.Current() == DictationKeepReady.Always, isOn =>
+                    {
+                        OpenClickyConfiguration.Update(shell => shell.DictationKeepReady =
+                            DictationKeepReadyChoices.StoredValue(isOn ? DictationKeepReady.Always : DictationKeepReady.OnTake));
+                        ShellSettingsRevision.NoteChanged();
+                    }))), Changes.Shell);
             case "dictation.pasteLast":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Paste Now", services.History.PasteLast)));
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Recoller", services.History.PasteLast)));
             case "dictation.sounds":
                 return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.Sounds, isOn => Settings.Sounds = isOn, nameof(DictationSettings.Sounds));
             default:
@@ -125,7 +133,7 @@ internal sealed partial class SettingsRowFactory
                     return Ui.Card(stack);
                 }
                 // No account to sign in to (0.12.9): every fix is a key of the person's own.
-                var fix = Ui.Button("Add Key…", () => actions.ShowSettings(DictationSettingsPage.Account));
+                var fix = Ui.Button("Ajouter une clé…", () => actions.ShowSettings(DictationSettingsPage.Account));
                 var fixRow = new DockPanel { Margin = new Thickness(30, 10, 0, 0), LastChildFill = true };
                 DockPanel.SetDock(fix, Dock.Right);
                 fix.Margin = new Thickness(12, 0, 0, 0);
@@ -145,7 +153,7 @@ internal sealed partial class SettingsRowFactory
     {
         var isAuto = Settings.Language == DictationLanguage.Auto;
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
-        controls.Children.Add(Ui.Picker(new[] { (true, "Auto-detect"), (false, "Pin one") }, isAuto, chooseAuto =>
+        controls.Children.Add(Ui.Picker(new[] { (true, "Détection automatique"), (false, "Langue fixe") }, isAuto, chooseAuto =>
         {
             if (chooseAuto) Settings.LanguageCode = DictationLanguage.Auto.Code;
             else if (Settings.Language == DictationLanguage.Auto) Settings.LanguageCode = LanguageToPin().Code;
@@ -179,15 +187,15 @@ internal sealed partial class SettingsRowFactory
     {
         var microphones = services.Microphones;
         var devices = microphones.Available();
-        var automaticName = microphones.EffectiveInputName(null) ?? "none";
+        var automaticName = microphones.EffectiveInputName(null) ?? "aucun";
         var chosen = Settings.PreferredMicrophoneUID is { } chosenId ? devices.FirstOrDefault(device => device.Id == chosenId) : null;
-        var currentName = chosen?.Name ?? microphones.EffectiveInputName(null) ?? "no microphone found";
-        var options = new List<(string Id, string Title)> { ("", $"Automatic ({automaticName})") };
+        var currentName = chosen?.Name ?? microphones.EffectiveInputName(null) ?? "aucun microphone trouvé";
+        var options = new List<(string Id, string Title)> { ("", $"Automatique ({automaticName})") };
         options.AddRange(devices.Select(device => (device.Id, device.Name)));
         // A chosen microphone that isn't connected stays listed, so the picker never shows a blank.
-        if (Settings.PreferredMicrophoneUID is { } missingId && chosen is null) options.Add((missingId, "Not connected"));
+        if (Settings.PreferredMicrophoneUID is { } missingId && chosen is null) options.Add((missingId, "Non connecté"));
         var picker = Ui.Picker(options, Settings.PreferredMicrophoneUID ?? "", id => Settings.PreferredMicrophoneUID = id.Length == 0 ? null : id, 200, maxWidth: 280);
-        return Ui.Row(item.Title, $"Automatic follows Windows’ default microphone. Clicky listens through it too. Now: {currentName}.", query, picker);
+        return Ui.Row(item.Title, $"Automatique suit le microphone par défaut de Windows. L’assistant écoute aussi par lui. Actuellement : {currentName}.", query, picker);
     }
 
     private sealed class VoiceDiagnosticsRow : ContentControl

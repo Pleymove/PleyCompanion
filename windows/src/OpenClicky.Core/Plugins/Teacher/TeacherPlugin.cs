@@ -30,8 +30,8 @@ public static class TeacherPlugin
 
     /// <summary>The Teacher's row on the island: what is on the board and "clear", or what to ask.</summary>
     public static IslandComponent Component { get; } = new(
-        Id, "Teacher", "", 64,
-        SettingsDetail: "Ask \"teach me how a jet engine works\" and Clicky draws it on your screen, as a diagram or a turning 3D model, while it explains. What a drawing can't show comes up as a picture from Wikimedia Commons (only the search words are sent). The same switch is on the island's Teacher row.");
+        Id, "Dessins explicatifs", "", 64,
+        SettingsDetail: "Demandez « comment fonctionne un moteur à réaction ? » ou « dessine-moi le cycle de l’eau » : PleyCompanion dessine l’explication sur votre écran, en schéma ou en modèle 3D, pendant qu’il parle. Ce qu’un dessin ne montre pas bien s’affiche en photo de Wikimedia Commons (seuls quelques mots de recherche sont envoyés). Pour être guidé vers un bouton, demandez plutôt « où est… ».");
 
     /// <summary>The preferences the switch is read from (tests swap in their own).</summary>
     public static Func<Preferences> Preferences { get; set; } = () => Configuration.Preferences.Shared;
@@ -239,6 +239,15 @@ public static class TeacherPlugin
         }
     }
 
+    /// <summary>Whether the reply should also be written because they cannot hear it (TeacherListening): a typed question,
+    /// muted or low sound. The written answer window shows it (CompanionManager.Notes); the handwritten note below is
+    /// only for when that window is not available.</summary>
+    public static bool TheyCannotHear(bool questionWasTyped) =>
+        IsEnabled && TeacherListening.AnswersShouldBeWritten(questionWasTyped, TeacherBoard.Shared.CurrentOutput());
+
+    /// <summary>A lesson or a drawing already shows this question's answer.</summary>
+    public static bool QuestionHasLesson => TeacherBoard.Shared.QuestionHasLesson;
+
     /// <summary>When they cannot hear (TeacherListening), a reply that brought no lesson is written on the screen as a
     /// handwritten note, so a muted or noisy room still gets the answer.</summary>
     public static void WriteAnswerIfTheyCannotHear(string answer, bool questionWasTyped, CompanionScreenCapture? capture)
@@ -250,7 +259,7 @@ public static class TeacherPlugin
         board.QuestionHasLesson = true;
         var volume = output.Volume is { } level ? $"{level * 100:0}%" : "unknown";
         AppLog.Write($"teacher: writing the answer down (typed {questionWasTyped}, volume {volume}, muted {output.IsMuted})");
-        board.Show(note, "the answer", capture);
+        board.Show(note, "la réponse", capture);
     }
 
     /// <summary>Takes the lesson off the screen: the board, and a drawing on the drawing stage (DrawStageLesson).</summary>

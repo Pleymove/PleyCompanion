@@ -30,7 +30,7 @@ public sealed partial class CompanionManager
     private CancellationTokenSource? pendingKeyboardShortcutStart;
 
     /// <summary>The talk shortcut said as Windows keys, in the captions.</summary>
-    public const string TalkKeysCaption = "ctrl + win";
+    public const string TalkKeysCaption = "Ctrl + Windows";
 
     // MARK: - Following the talk lane's dictation manager
 
@@ -152,10 +152,13 @@ public sealed partial class CompanionManager
         Overlay.DismissCursorCaption();
         TeacherPlugin.ClearBoardForNewQuestion();
         lastQuestionWasTyped = true;
+        // A typed question has no recognition: its measure starts when it is known (Mission 2).
+        TurnLatency.Begin(Conversations.VoiceTurnMark.TranscriptReady);
         LastTranscript = trimmedText;
         AppLog.Write($"ask: typed request ({trimmedText.Length} chars)");
 
-        if (!UsesRealtimeVoice)
+        // Revue Codex: the fast voice always answers aloud; a typed question asked for in writing takes the ask lane.
+        if (!UsesRealtimeVoice || !Conversations.AnswerModeChoice.Speaks(Conversations.AnswerModeChoice.Current()))
         {
             SendTranscriptToClaudeWithScreenshot(trimmedText);
             return;
@@ -197,9 +200,10 @@ public sealed partial class CompanionManager
     private void AnnounceHandsFreeChange(string how)
     {
         var dictationKeyLabel = DictationSettings.DictationKey.KeycapLabel();
+        // In French since Mission 2 (2 December 2026); the commands are recognised on this PC.
         var feedback = IsAlwaysListening
-            ? $"hands-free is on. just talk, i'm listening. tap {dictationKeyLabel} + ctrl twice to stop."
-            : $"hands-free is off. hold {TalkKeysCaption} to talk.";
+            ? $"Conversation continue activée : parlez, je vous écoute. Touchez deux fois {dictationKeyLabel} + Ctrl, ou dites « arrête l’écoute », pour l’arrêter."
+            : $"Conversation continue désactivée. Maintenez {TalkKeysCaption} pour parler.";
         Overlay.ShowCaption(feedback, 6);
         AppLog.Write($"hands-free {(IsAlwaysListening ? "on" : "off")} {how}{(UsesRealtimeVoice ? "" : " (standard lane)")}");
     }
@@ -230,7 +234,7 @@ public sealed partial class CompanionManager
         if (BuddyDictationManager.IsDictationInProgress || IsTakeInProgress)
         {
             AppLog.Write("ask: ctrl+win ignored, the microphone is still busy with dictation");
-            ShowAskCaption($"you’re still dictating. tap {DictationSettings.DictationKey.KeycapLabel()} to finish, then ask again.", 4);
+            ShowAskCaption($"Une dictée est en cours. Touchez {DictationSettings.DictationKey.KeycapLabel()} pour la terminer, puis reposez votre question.", 4);
             return;
         }
         if (ReplyLanguage.CurrentCode != hearingLanguage || OpenClickyConfiguration.Settings.TranscriptionProvider != hearingPreference)
@@ -251,7 +255,7 @@ public sealed partial class CompanionManager
         Overlay.DismissCursorCaption();
         // Something by the pointer while the key is held: an engine that uploads on release shows no
         // words until then, and the waveform alone did not read as "listening".
-        ShowAskCaption("listening…", 60);
+        ShowAskCaption("J’écoute…", 60);
 
         pendingKeyboardShortcutStart?.Cancel();
         var cancellation = new CancellationTokenSource();
@@ -270,16 +274,17 @@ public sealed partial class CompanionManager
                 // Esc while it was still listening or transcribing: the words go nowhere.
                 if (askPressWasStopped) return;
                 LastTranscript = finalTranscript;
+                TurnLatency.Mark(Conversations.VoiceTurnMark.TranscriptReady);
                 askOutcome = AskOutcome.Resolved;
                 var question = finalTranscript.Trim();
                 AppLog.Write($"ask: heard {question.Length} chars");
                 if (question.Length == 0)
                 {
-                    ShowAskCaption($"didn't catch that. hold {TalkKeysCaption} and ask again.", 3);
+                    ShowAskCaption($"Je n’ai pas compris. Maintenez {TalkKeysCaption} et reposez votre question.", 3);
                     return;
                 }
                 // What was heard and that an answer is coming, until the voice starts.
-                ShowAskCaption($"“{question}” · thinking…", 30);
+                ShowAskCaption($"« {question} » · je réfléchis…", 30);
                 SendTranscriptToClaudeWithScreenshot(finalTranscript);
             },
             cancellation.Token);
@@ -291,13 +296,14 @@ public sealed partial class CompanionManager
         pendingKeyboardShortcutStart?.Cancel();
         pendingKeyboardShortcutStart = null;
         BuddyDictationManager.StopPushToTalkFromKeyboardShortcut();
+        TurnLatency.Begin(Conversations.VoiceTurnMark.SpeechEnded);
         AppLog.Write("ask: ctrl+win released");
         if (askOutcome != AskOutcome.Listening) return;
         askOutcome = AskOutcome.Transcribing;
         if (BuddyDictationManager.IsFinalizingTranscript)
         {
             // The session decides what was heard; the outcome is shown when it ends.
-            if (!askLiveWordsShownSincePress) ShowAskCaption("transcribing…", 30);
+            if (!askLiveWordsShownSincePress) ShowAskCaption("Transcription…", 30);
         }
         else
         {
@@ -312,7 +318,7 @@ public sealed partial class CompanionManager
         if (askOutcome != AskOutcome.Transcribing) return;
         askOutcome = AskOutcome.Resolved;
         AppLog.Write("ask: nothing heard");
-        ShowAskCaption($"didn't catch that. hold {TalkKeysCaption} and ask again.", 3);
+        ShowAskCaption($"Je n’ai pas compris. Maintenez {TalkKeysCaption} et reposez votre question.", 3);
     }
 
     private void ShowAskDictationError(string errorMessage)

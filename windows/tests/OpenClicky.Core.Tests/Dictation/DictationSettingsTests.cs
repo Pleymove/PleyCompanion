@@ -176,8 +176,8 @@ public sealed class DictationSettingsTests
         Assert.Equal([DictationEngineChoice.Moonshine, DictationEngineChoice.Parakeet], DictationEngineChoices.AllCases.Where(engine => engine.KeepsVoiceOnThisPC()));
         foreach (var engine in DictationEngineChoices.AllCases)
         {
-            Assert.Equal(engine.KeepsVoiceOnThisPC(), engine.AudioDestinationTag() == "Private · offline");
-            Assert.Equal(engine.KeepsVoiceOnThisPC(), engine.AudioDestinationSentence() == "Your voice stays on this PC.");
+            Assert.Equal(engine.KeepsVoiceOnThisPC(), engine.AudioDestinationTag() == "Privé · hors ligne");
+            Assert.Equal(engine.KeepsVoiceOnThisPC(), engine.AudioDestinationSentence() == "Votre voix reste sur ce PC.");
         }
     }
 
@@ -185,13 +185,13 @@ public sealed class DictationSettingsTests
     public void WindowsSpeechSaysItMayUseMicrosoftsOnlineService()
     {
         var offline = DictationEngineChoice.Offline;
-        Assert.Contains("Microsoft’s online speech service", offline.SettingsDetail());
-        Assert.Contains("online speech recognition", offline.SettingsDetail());
-        Assert.Contains("Microsoft’s online speech service", offline.AudioDestinationSentence());
-        Assert.DoesNotContain("Nothing leaves", offline.SettingsDetail());
+        Assert.Contains("service en ligne de Microsoft", offline.SettingsDetail());
+        Assert.Contains("reconnaissance vocale en ligne", offline.SettingsDetail());
+        Assert.Contains("service en ligne de Microsoft", offline.AudioDestinationSentence());
+        Assert.DoesNotContain("rien ne quitte", offline.SettingsDetail(), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("private", offline.SearchKeywords());
         Assert.DoesNotContain("offline", offline.SearchKeywords());
-        Assert.Contains("nothing leaves this PC", DictationEngineChoice.Parakeet.SettingsDetail());
+        Assert.Contains("rien ne quitte ce PC", DictationEngineChoice.Parakeet.SettingsDetail());
         Assert.True(ParakeetFacts.IsRecommendedForThisPC);
     }
 
@@ -199,12 +199,12 @@ public sealed class DictationSettingsTests
     public void TheEnginesKeepTheMacsRawValues()
     {
         Assert.Equal(["moonshine", "parakeet", "offline", "sarvam", "openclicky", "assemblyai"], DictationEngineChoices.AllCases.Select(engine => engine.Id()));
-        Assert.Equal("Moonshine, built in", DictationEngineChoice.Moonshine.SettingsTitle());
-        Assert.Equal("this pc", DictationEngineChoice.Moonshine.ListenerName());
+        Assert.Equal("Moonshine, intégré", DictationEngineChoice.Moonshine.SettingsTitle());
+        Assert.Equal("ce PC", DictationEngineChoice.Moonshine.ListenerName());
         Assert.Equal(DictationEngineChoice.OpenClicky, DictationEngineChoices.FromRawValue("openclicky"));
-        Assert.Equal("Windows speech recognition", DictationEngineChoice.Offline.SettingsTitle());
+        Assert.Equal("Reconnaissance vocale Windows", DictationEngineChoice.Offline.SettingsTitle());
         Assert.Equal("windows", DictationEngineChoice.Offline.ListenerName());
-        Assert.Equal("this pc", DictationEngineChoice.Parakeet.ListenerName());
+        Assert.Equal("ce PC", DictationEngineChoice.Parakeet.ListenerName());
         Assert.Contains("windows", DictationEngineChoice.Offline.SearchKeywords());
         Assert.Contains("cloud", DictationEngineChoice.OpenClicky.SearchKeywords());
         Assert.Contains("hindi", DictationEngineChoice.Sarvam.SearchKeywords());
@@ -259,11 +259,11 @@ public sealed class DictationSettingsTests
         Assert.Equal("Téléchargez Parakeet V3 (465 Mio) dans Reconnaissance vocale.", Reason(DictationEngineChoice.Parakeet, parakeetInstalled: false));
         Assert.Equal(DictationEngineResolver.ParakeetLanguageNotHeardReason, Reason(DictationEngineChoice.Parakeet, bareLanguage: "hi"));
         Assert.Null(Reason(DictationEngineChoice.Parakeet, bareLanguage: "de"));
-        Assert.Equal("needs your sarvam key", Reason(DictationEngineChoice.Sarvam, sarvamKey: " \n"));
+        Assert.Equal("Ajoutez votre clé Sarvam", Reason(DictationEngineChoice.Sarvam, sarvamKey: " \n"));
         Assert.Null(Reason(DictationEngineChoice.Sarvam));
-        Assert.Equal("needs an openclicky account or your openai key", Reason(DictationEngineChoice.OpenClicky, isConfigured: false));
-        Assert.Equal("needs your own key", Reason(DictationEngineChoice.AssemblyAI, kind: AccountKind.Account));
-        Assert.Equal("needs an openclicky account: assemblyai runs on openclicky's key", Reason(DictationEngineChoice.AssemblyAI, signedIn: false));
+        Assert.Equal("Ajoutez votre clé OpenAI", Reason(DictationEngineChoice.OpenClicky, isConfigured: false));
+        Assert.Equal(DictationEngineResolver.NeedsOwnKeyReason, Reason(DictationEngineChoice.AssemblyAI, kind: AccountKind.Account));
+        Assert.Equal("AssemblyAI demande un compte OpenClicky, que PleyCompanion n’utilise pas", Reason(DictationEngineChoice.AssemblyAI, signedIn: false));
         Assert.Null(Reason(DictationEngineChoice.OpenClicky, signedIn: false));
     }
 

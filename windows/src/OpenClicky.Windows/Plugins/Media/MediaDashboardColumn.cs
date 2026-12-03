@@ -43,7 +43,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
     private readonly StackPanel trackInfo = new() { Margin = new Thickness(14, 2, 0, 0) };
     private readonly StackPanel emptyInfo = new() { Margin = new Thickness(14, 8, 0, 0) };
     private readonly TextBlock title = Text("", 13, DS.HUD.TextBrush, FontWeights.Bold, trimming: TextTrimming.CharacterEllipsis);
-    private readonly TextBlock artist = Text("", 12, DS.Brush(Colors.White, 0.6), trimming: TextTrimming.CharacterEllipsis);
+    private readonly TextBlock artist = Text("", 12, DS.HUD.Text2Brush, trimming: TextTrimming.CharacterEllipsis);
     private readonly Grid bar = new() { Height = 10, Background = Brushes.Transparent, Cursor = Cursors.Hand };
     private readonly Border barTrack = new() { Height = 5, CornerRadius = new CornerRadius(2.5), Background = IslandDashUi.TrackBrush };
     private readonly Border barFill = new() { Height = 5, CornerRadius = new CornerRadius(2.5), HorizontalAlignment = HorizontalAlignment.Left };
@@ -63,7 +63,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         artworkFrame.Clip = new RectangleGeometry(new Rect(0, 0, IslandDash.ArtworkSize, IslandDash.ArtworkSize), IslandDash.ArtworkRadius, IslandDash.ArtworkRadius);
-        AutomationProperties.SetName(artworkFrame, "artwork");
+        AutomationProperties.SetName(artworkFrame, "Pochette");
         Children.Add(artworkFrame);
 
         trackInfo.Children.Add(title);
@@ -72,17 +72,17 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         trackInfo.Children.Add(Scrubber());
         var transport = new Grid { Margin = new Thickness(0, 2, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
-        buttons.Children.Add(new IslandIconButton(PreviousGlyph, 15, "previous", () => _ = Store.PreviousAsync()));
-        playPause = new IslandIconButton(PlayGlyph, 20, "play", () => _ = Store.PlayPauseAsync(), frameScale: 1.7);
+        buttons.Children.Add(new IslandIconButton(PreviousGlyph, 15, "Précédent", () => _ = Store.PreviousAsync()));
+        playPause = new IslandIconButton(PlayGlyph, 20, "Lecture", () => _ = Store.PlayPauseAsync(), frameScale: 1.7);
         buttons.Children.Add(playPause);
-        buttons.Children.Add(new IslandIconButton(NextGlyph, 15, "next", () => _ = Store.NextAsync()));
+        buttons.Children.Add(new IslandIconButton(NextGlyph, 15, "Suivant", () => _ = Store.NextAsync()));
         transport.Children.Add(buttons);
         trackInfo.Children.Add(transport);
         SetColumn(trackInfo, 1);
         Children.Add(trackInfo);
 
-        emptyInfo.Children.Add(Text("Nothing playing", 14, DS.HUD.TextBrush, FontWeights.SemiBold));
-        var hint = Text("Play something in Spotify, a browser or Media Player and it shows up here.", 12, IslandDashUi.SecondaryTextBrush,
+        emptyInfo.Children.Add(Text("Aucune lecture en cours", 14, DS.HUD.TextBrush, FontWeights.SemiBold));
+        var hint = Text("Lancez une lecture dans Spotify, un navigateur ou le Lecteur multimédia : elle apparaîtra ici.", 12, IslandDashUi.SecondaryTextBrush,
             wrapping: TextWrapping.Wrap, trimming: TextTrimming.CharacterEllipsis);
         hint.MaxHeight = 50;
         hint.Margin = new Thickness(0, 4, 0, 0);
@@ -169,7 +169,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         title.Text = snapshot.Title;
         artist.Text = snapshot.Artist.Length == 0 ? snapshot.PlayerName : snapshot.Artist;
         playPause.Glyph = snapshot.IsPlaying ? PauseGlyph : PlayGlyph;
-        playPause.SetToolTip(snapshot.IsPlaying ? "pause" : "play");
+        playPause.SetToolTip(snapshot.IsPlaying ? "Pause" : "Lecture");
         Tick();
     }
 
@@ -195,10 +195,10 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
                 // A cover WPF cannot decode: the placeholder instead.
             }
         }
-        var note = Glyph(MusicGlyph, IslandDash.ArtworkSize * 0.4, DS.Brush(Colors.White, 0.7));
+        var note = Glyph(MusicGlyph, IslandDash.ArtworkSize * 0.4, DS.HUD.Text2Brush);
         var placeholder = new Border
         {
-            Background = new LinearGradientBrush(Color.FromRgb(128, 128, 128), Color.FromRgb(51, 51, 51), 90),
+            Background = new LinearGradientBrush(PleyIslandPalette.Hover, PleyIslandPalette.Surface, 90),
             Child = note,
         };
         return (placeholder, DS.HUD.TextBrush);
@@ -275,7 +275,7 @@ internal sealed class MediaDashboardColumn : Grid, IIslandContent
         {
             elapsed.Text = elapsedText;
             remaining.Text = "-" + MediaFormatter.Clock(Math.Max(snapshot.Duration - shownPosition, 0));
-            AutomationProperties.SetName(bar, $"{elapsedText} of {MediaFormatter.Clock(snapshot.Duration)}");
+            AutomationProperties.SetName(bar, $"{elapsedText} sur {MediaFormatter.Clock(snapshot.Duration)}");
         }
     }
 }

@@ -76,7 +76,7 @@ public class AskLaneControlTests
     [Fact]
     public void ThePauseSaysEscCancels()
     {
-        Assert.Contains("esc to cancel", AskSendPause.Caption);
+        Assert.Contains("Échap pour annuler", AskSendPause.Caption);
         Assert.DoesNotContain("—", AskSendPause.Caption);
     }
 
@@ -108,7 +108,7 @@ public class AskLaneControlTests
     public void TheIslandSaysTheScreenIsAboutToBeSent()
     {
         var island = new IslandCompanionModel { VoiceState = CompanionVoiceState.Processing };
-        Assert.Equal("looking at your screen", island.CompactStatusText);
+        Assert.Equal("Je regarde votre écran", island.CompactStatusText);
         island.AskIslandStatus = AskSendPause.Caption;
         Assert.Equal(AskSendPause.Caption, island.CompactStatusText);
     }

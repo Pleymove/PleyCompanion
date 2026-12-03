@@ -157,7 +157,8 @@ jobs:
         run: |
           dotnet tool restore
           # A beta's delta starts from the latest release, betas included (what Beta apps have installed).
-          $pre = if ($env:PLEY_IS_BETA -eq 'true') { @('--pre') } else { @() }
+          # @(...) keeps an array: 'if' would unroll @('--pre') into a string, and splatting a string passes its characters.
+          $pre = @(if ($env:PLEY_IS_BETA -eq 'true') { '--pre' })
           dotnet tool run vpk -- --skip-updates download github --repoUrl "https://github.com/$env:PLEY_REPOSITORY" `
               --channel pleycompanion-win-x64 --token $env:GH_TOKEN @pre -o "$env:RUNNER_TEMP/previous-release"
           Get-ChildItem "$env:RUNNER_TEMP/previous-release" | Format-Table Name, Length -AutoSize | Out-String -Width 200
@@ -200,7 +201,7 @@ jobs:
           $directory = Resolve-Path 'Releases/win-x64'
           $files = Get-Content "$env:RUNNER_TEMP/release-assets.txt" | ForEach-Object { Join-Path $directory $_ }
           # A beta is a GitHub prerelease: the Stable channel never reads it.
-          $kind = if ($env:PLEY_IS_BETA -eq 'true') { @('--prerelease') } else { @() }
+          $kind = @(if ($env:PLEY_IS_BETA -eq 'true') { '--prerelease' })
           $title = if ($env:PLEY_IS_BETA -eq 'true') { "PleyCompanion $env:PLEY_VERSION (bêta)" } else { "PleyCompanion $env:PLEY_VERSION" }
           gh release create $env:PLEY_TAG --repo $env:PLEY_REPOSITORY --draft @kind --target $env:PLEY_SHA `
               --title $title --notes-file $env:PLEY_NOTES @files

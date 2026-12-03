@@ -147,12 +147,12 @@ public static class DictationHotkeys
     /// <summary>What the settings page and the hint pill call it.</summary>
     public static string KeycapLabel(this DictationHotkey hotkey) => hotkey switch
     {
-        DictationHotkey.RightControl => "right Ctrl",
-        DictationHotkey.LeftControl => "left Ctrl",
-        DictationHotkey.RightAlt => "right Alt",
-        DictationHotkey.RightShift => "right Shift",
-        DictationHotkey.CapsLock => "Caps Lock",
-        _ => "right Ctrl",
+        DictationHotkey.RightControl => "Ctrl droit",
+        DictationHotkey.LeftControl => "Ctrl gauche",
+        DictationHotkey.RightAlt => "Alt droit",
+        DictationHotkey.RightShift => "Maj droite",
+        DictationHotkey.CapsLock => "Verr. Maj",
+        _ => "Ctrl droit",
     };
 
     public static string DisplayName(this DictationHotkey hotkey) => hotkey switch

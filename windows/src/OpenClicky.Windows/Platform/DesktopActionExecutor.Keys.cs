@@ -106,7 +106,7 @@ public sealed partial class DesktopActionExecutor
         var length = GetWindowTextLength(window);
         var title = new System.Text.StringBuilder(Math.Max(1, length + 1));
         GetWindowText(window, title, title.Capacity);
-        return title.Length > 0 ? title.ToString() : description.ImageName ?? "the window";
+        return title.Length > 0 ? title.ToString() : description.ImageName ?? "la fenêtre";
     }
 
     /// <summary>Windows gives the foreground only to the thread that has input: join the front window's input queue for the call.</summary>

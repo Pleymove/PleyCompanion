@@ -70,7 +70,8 @@ public sealed partial class CompanionManager
 
     private async Task<IReadOnlyList<CompanionScreenCapture>> CaptureScreensQuietlyAsync(CancellationToken cancellationToken)
     {
-        try { return await services.ScreenCapture.CaptureAllScreensAsync(cancellationToken: cancellationToken); }
+        // Screen privacy (0.13.2): none when withheld, masked otherwise.
+        try { return (await CaptureScreensPrivatelyAsync("agent", cursorScreenOnly: false, cancellationToken)).Captures; }
         catch (Exception error)
         {
             AppLog.Write($"agent: no screenshot ({error.GetType().Name})");
@@ -108,7 +109,7 @@ public sealed partial class CompanionManager
             }
         }
 
-        AgentActivityText = "starting agent…";
+        AgentActivityText = "Démarrage de l’agent…";
         AppLog.Write($"agent: task ({transcript.Length} chars)");
         var startedAt = DateTimeOffset.UtcNow;
         var result = await openClickyAgentClient.RunAgentAsync(
@@ -133,12 +134,12 @@ public sealed partial class CompanionManager
         var spokenText = result.Text.Trim();
         if (spokenText.Length == 0)
         {
-            spokenText = result.Status == "completed" ? "done." : $"the agent stopped early: {result.ErrorMessage ?? result.Status}";
+            spokenText = result.Status == "completed" ? "C’est fait." : $"L’agent s’est arrêté avant la fin : {result.ErrorMessage ?? result.Status}";
         }
         if (result.Artifacts.Count > 0)
         {
             var fileCount = result.Artifacts.Count;
-            spokenText += $" i saved {fileCount} {(fileCount == 1 ? "file" : "files")}.";
+            spokenText += $" J’ai enregistré {fileCount} {(fileCount == 1 ? "fichier" : "fichiers")}.";
         }
         // Keep the ask lane aware of what the agent did.
         RememberExchange(transcript, spokenText);

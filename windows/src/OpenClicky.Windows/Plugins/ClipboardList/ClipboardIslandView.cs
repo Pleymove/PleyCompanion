@@ -25,14 +25,14 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
     public static ClipboardStore Store { get; } = new(new WindowsClipboardListSource());
 
     private const string CheckGlyph = "";
-    private static readonly SolidColorBrush RowFill = DS.Brush(Colors.White, 0.07);
-    private static readonly SolidColorBrush RowHover = DS.Brush(Colors.White, 0.12);
+    private static Brush RowFill => IslandDashUi.TileFillBrush;
+    private static Brush RowHover => IslandDashUi.HoverFillBrush;
 
-    private readonly TextBlock heading = Text("Clipboard", 12, IslandDashUi.SecondaryTextBrush, FontWeights.SemiBold);
+    private readonly TextBlock heading = Text("Presse-papiers", 12, IslandDashUi.SecondaryTextBrush, FontWeights.SemiBold);
     private readonly Border clear;
     private readonly StackPanel rows = new() { Margin = new Thickness(0, 0, 0, 8) };
     private readonly ScrollViewer scroller;
-    private readonly TextBlock emptyMessage = Text("Copy something and it shows up here.", 12, DS.Brush(Colors.White, 0.45));
+    private readonly TextBlock emptyMessage = Text("Copiez quelque chose : il apparaîtra ici.", 12, DS.HUD.Text3Brush);
     private Guid? copiedId;
     private int copiedGeneration;
 
@@ -43,7 +43,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
         var header = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(heading, Dock.Left);
         header.Children.Add(heading);
-        clear = IslandDashUi.PillButton("Clear", Store.Clear, "forget everything in this list");
+        clear = IslandDashUi.PillButton("Effacer", Store.Clear, "Oublier tout le contenu de cette liste");
         DockPanel.SetDock(clear, Dock.Right);
         header.Children.Add(clear);
         Children.Add(header);
@@ -80,7 +80,7 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
     {
         var entries = Store.History.Entries;
         var isEmpty = entries.Count == 0;
-        heading.Text = isEmpty ? "Clipboard" : "Copied lately";
+        heading.Text = isEmpty ? "Presse-papiers" : "Copiés récemment";
         clear.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
         emptyMessage.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
         scroller.Visibility = isEmpty ? Visibility.Collapsed : Visibility.Visible;
@@ -99,19 +99,19 @@ internal sealed class ClipboardIslandView : Grid, IIslandContent
     {
         var isCopied = copiedId == entry.Id;
         var line = new DockPanel { LastChildFill = true };
-        var glyph = Glyph(isCopied ? CheckGlyph : entry.Content.Glyph, 11, DS.Brush(Colors.White, 0.7));
+        var glyph = Glyph(isCopied ? CheckGlyph : entry.Content.Glyph, 11, DS.HUD.Text2Brush);
         glyph.Width = 16;
         glyph.Margin = new Thickness(0, 0, 8, 0);
         DockPanel.SetDock(glyph, Dock.Left);
         line.Children.Add(glyph);
-        line.Children.Add(Text(isCopied ? "Copied" : entry.Content.Label, 11, DS.Brush(Colors.White, isCopied ? 1 : 0.9), FontWeights.Medium,
+        line.Children.Add(Text(isCopied ? "Copié" : entry.Content.Label, 11, isCopied ? DS.HUD.TextBrush : DS.HUD.Text2Brush, FontWeights.Medium,
             trimming: TextTrimming.CharacterEllipsis));
         var row = Clickable(line, () => Copy(entry), entry.Content.Detail, RowFill, new CornerRadius(7));
         row.Padding = new Thickness(8, 5, 8, 5);
         row.MouseEnter += (_, _) => row.Background = RowHover;
         row.MouseLeave += (_, _) => row.Background = RowFill;
         AutomationProperties.SetName(row, entry.Content.Label);
-        AutomationProperties.SetHelpText(row, "copies it again");
+        AutomationProperties.SetHelpText(row, "Le copie à nouveau");
         return row;
     }
 

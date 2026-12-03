@@ -20,7 +20,7 @@ public sealed partial class CompanionManager
     public string MicrophoneName()
     {
         var name = services.Microphones.EffectiveInputName(DictationSettings.PreferredMicrophoneUID);
-        return string.IsNullOrEmpty(name) ? "your microphone" : name.ToLowerInvariant();
+        return string.IsNullOrEmpty(name) ? "votre microphone" : name;
     }
 
     /// <summary>The tour's "change microphone": the menu at the pointer.</summary>

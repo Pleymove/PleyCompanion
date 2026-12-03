@@ -49,7 +49,7 @@ public sealed class SkillLibraryException : Exception
 
     private static string DescribeError(SkillLibraryErrorKind kind, string? detail) => kind switch
     {
-        SkillLibraryErrorKind.InvalidMarkdown => "The skill file needs frontmatter with a name and a description.",
+        SkillLibraryErrorKind.InvalidMarkdown => "Le fichier de compétence doit commencer par un en-tête (frontmatter) avec un nom et une description.",
         _ => detail ?? string.Empty,
     };
 }
@@ -173,7 +173,7 @@ public sealed class SkillLibraryStore : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LastError = $"Could not save activations: {exception.Message}";
+            LastError = $"Impossible d’enregistrer les activations : {exception.Message}";
             Reload(clearingErrors: false);
         }
     }
@@ -217,7 +217,7 @@ public sealed class SkillLibraryStore : INotifyPropertyChanged, IDisposable
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 if (Directory.Exists(link)) continue; // another writer (the CLI) linked it first
-                LastError = $"Could not link {id} into active/: {exception.Message}";
+                LastError = $"Impossible de lier {id} dans active/ : {exception.Message}";
             }
         }
     }
@@ -345,7 +345,7 @@ public sealed class SkillLibraryStore : INotifyPropertyChanged, IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LastError = $"Could not remove {id}: {exception.Message}";
+            LastError = $"Impossible de supprimer {id} : {exception.Message}";
             Reload(clearingErrors: false);
         }
     }

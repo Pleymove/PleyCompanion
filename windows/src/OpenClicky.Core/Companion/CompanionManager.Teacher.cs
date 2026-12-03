@@ -41,6 +41,10 @@ public sealed partial class CompanionManager
         Plugins.DrawStage.DrawStageController.Shared.SaveRequested += what => services.MainThread.Post(() => SaveDrawing(what));
         // The drawing's close button.
         Plugins.DrawStage.DrawStageController.Shared.CloseRequested += () => services.MainThread.Post(CloseDrawing);
+        // A save's Annuler button stops it, as esc does.
+        Plugins.DrawStage.DrawStageController.Shared.SaveCancelRequested += () => services.MainThread.Post(StopSavingTheDrawing);
+        // Le bouton « Notes » d'une explication annotée.
+        Plugins.DrawStage.DrawStageController.Shared.AnnotationNoteRequested += items => services.MainThread.Post(() => SaveAnnotationAsNote(items));
         // 3D pieces a drawing asks for (f.piece), made by the maker Settings picks, the drawing model when it fails.
         var pieceWorkshop = new Plugins.DrawStage.PieceWorkshop(() => Plugins.DrawStage.PieceMakers.For(Configuration.OpenClickyConfiguration.Settings,
             Plugins.DrawStage.DrawStageLesson.WriterFor(Configuration.OpenClickyConfiguration.Settings, claudeAPI),

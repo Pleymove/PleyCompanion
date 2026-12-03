@@ -14,13 +14,18 @@ public sealed class ParakeetTranscriptionProvider : IBuddyTranscriptionProvider
 {
     private readonly Func<ParakeetDictation?> dictation;
     private readonly Func<string?> unavailableReason;
+    private readonly Func<string?> language;
 
     /// <param name="unavailableReason">The resolver's rule (downloaded, and a language Parakeet hears), so the
     /// provider and the island never disagree; by default DictationEngineResolver.ParakeetUnavailableReason
     /// for the stored dictation language.</param>
-    public ParakeetTranscriptionProvider(Func<string?>? unavailableReason = null, Func<ParakeetDictation?>? dictation = null)
+    /// <param name="language">The language heard (Whisper and Canary read it; null: auto-detect); by default the stored
+    /// dictation language. The assistant passes its reply language.</param>
+    public ParakeetTranscriptionProvider(Func<string?>? unavailableReason = null, Func<ParakeetDictation?>? dictation = null,
+        Func<string?>? language = null)
     {
         this.dictation = dictation ?? (() => ParakeetDictation.Current);
+        this.language = language ?? (() => DictationSettings.StoredLanguage().BareCode);
         this.unavailableReason = unavailableReason
             ?? (() => ParakeetDictation.UnavailableReason(DictationSettings.StoredLanguage().BareCode));
     }
@@ -39,9 +44,11 @@ public sealed class ParakeetTranscriptionProvider : IBuddyTranscriptionProvider
     {
         if (UnavailableExplanation is { } explanation) throw new TranscriptionProviderException(explanation);
         if (dictation() is not { } parakeet) throw new ParakeetException(ParakeetException.NotInstalledMessage);
-        parakeet.PrepareForTake();
+        // The warm-up and the take use the same language, so Whisper and Canary load once.
+        var heard = language();
+        parakeet.PrepareForTake(heard);
         IBuddyStreamingTranscriptionSession session = new ParakeetTranscriptionSession(
-            onTranscriptUpdate, onFinalTranscriptReady, onError, parakeet.TranscribeAsync);
+            onTranscriptUpdate, onFinalTranscriptReady, onError, (pcm16, token) => parakeet.TranscribeAsync(pcm16, heard, token));
         return Task.FromResult(session);
     }
 }

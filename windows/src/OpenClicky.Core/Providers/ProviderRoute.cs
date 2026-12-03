@@ -214,9 +214,11 @@ public sealed record ProviderCredentials
 
 public static class ProviderRouter
 {
-    /// <summary>No key and no account: the free account is the way in for most people, so it comes first.</summary>
-    public const string NeedsOpenAIKeySentence = "i can do that once you add your email for a free account, in settings, account. your own openai key works too.";
-    public const string NeedsAnthropicKeySentence = "i can answer that once you add your email for a free account, in settings, account. a key from openai, anthropic, openrouter, gemini and others works too.";
+    /// <summary>No key and no local model: the sentence says where to add a key (PleyCompanion has no account).</summary>
+    // PleyCompanion has no account: these sentences used to ask for an email for a free OpenClicky account (0.14 cleanup).
+    // In French they no longer match the English recordings of RecordedVoice.Notices, so this PC's voice says them.
+    public const string NeedsOpenAIKeySentence = "Pour faire cela, ajoutez votre clé OpenAI dans les paramètres, page Clés API.";
+    public const string NeedsAnthropicKeySentence = "Pour répondre, il me faut un fournisseur d’IA. Ajoutez une clé, Claude, OpenAI, Gemini ou OpenRouter, dans les paramètres, page Clés API, ou choisissez un modèle local.";
     public const string AssemblyAINeedsAccountSentence = "assemblyai runs on openclicky's own key, so it needs an openclicky account. pick openai or offline dictation instead.";
 
     /// <summary>

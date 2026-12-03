@@ -48,6 +48,10 @@ internal static class SmokeCommands
             return Companion.UpdateSmoke.Run(updateReport, retry: args.Contains("--retry"), apply: args.Contains("--apply"),
                 channel: OpenClicky.Core.Updates.UpdateChannels.Parse(Argument("--channel")));
         }
+        if (Argument(ScreenUnderstanding.PointingProbe.Flag) is { } pointingFolder)
+        {
+            return ScreenUnderstanding.PointingProbe.Run(pointingFolder);
+        }
         if (Argument("--pley-smoke-clipboard") is { } clipboardReport)
         {
             return ClipboardSmoke(clipboardReport);
@@ -443,6 +447,8 @@ internal static class SmokeCommands
             }
         }
 
+        await Speech.DictationLatencyProbe.RunAsync(ultra, dictation, pcm, report, cancellationToken);
+
         var pocket = runtime.FindVoice(SpeechVoiceChoice.Pocket)!;
         pocket.Download();
         await WaitForModelAsync(() => pocket.State, cancellationToken);
@@ -476,11 +482,15 @@ internal static class SmokeCommands
             }
             catch (OperationCanceledException) when (interrupted.IsCancellationRequested) { }
         }
+        await Speech.VoiceLatencyProbe.RunAsync((PocketVoice)pocket, report, Path.GetDirectoryName(Path.GetFullPath(reportPath))!, cancellationToken);
+        Speech.BargeInProbe.Run(Path.GetDirectoryName(Path.GetFullPath(reportPath))!, pcm, report);
         await pocket.RemoveAsync();
         if (pocket.IsModelInstalled || SpeechVoiceChoices.Current() != SpeechVoiceChoice.Kokoro)
             throw new InvalidOperationException("Pocket removal or local fallback failed.");
         report.WriteLine("Pocket: verified download, preview, persisted activation, assistant WAV, cancellation and removal passed; Ultra selection preserved.");
         runtime.SelectVoice(VoiceModelCatalog.Piper);
+        await Speech.VoiceModelChoiceProbe.RunAsync(runtime, settings, offline, phrase, pcm, report,
+            Path.GetDirectoryName(Path.GetFullPath(reportPath))!, cancellationToken);
 
         await runtime.RemoveRecognizerAsync(VoiceModelCatalog.ParakeetUltra);
         await piper.RemoveAsync();

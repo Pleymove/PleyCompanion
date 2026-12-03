@@ -94,6 +94,25 @@ internal sealed class DrawStageWindow : IDrawStageSurface, IDisposable
         return stream.ToArray();
     }
 
+    /// <summary>Only <paramref name="box"/> of the page (page pixels) as a JPEG, through the DevTools protocol (much less to
+    /// read back and encode than the whole monitor, for a video's frames); null when that isn't available.</summary>
+    public async Task<byte[]?> CaptureBoxAsync(DrawStageBounds box)
+    {
+        if (webView?.CoreWebView2 is not { } page || box.IsEmpty) return null;
+        var request = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            format = "jpeg",
+            quality = 92,
+            fromSurface = true,
+            captureBeyondViewport = false,
+            clip = new { x = box.X, y = box.Y, width = box.Width, height = box.Height, scale = 1 },
+        });
+        var reply = await page.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", request);
+        using var json = System.Text.Json.JsonDocument.Parse(reply);
+        return json.RootElement.TryGetProperty("data", out var data) && data.GetString() is { Length: > 0 } base64
+            ? Convert.FromBase64String(base64) : null;
+    }
+
     public void Dispose()
     {
         webView?.Close();
@@ -137,7 +156,7 @@ internal sealed class DrawStageWindow : IDrawStageSurface, IDisposable
         // No redirection surface: the composition tree is the window's only content, alpha and all. Layered (fully
         // opaque as a layer) + transparent: the mouse goes to whatever is under the drawing.
         const uint exStyle = WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE;
-        windowHandle = NativeMethods.CreateWindowEx(exStyle, className, "OpenClicky drawing", WS_POPUP, 0, 0, 1, 1, 0, 0, windowClass.hInstance, 0);
+        windowHandle = NativeMethods.CreateWindowEx(exStyle, className, "Dessin PleyCompanion", WS_POPUP, 0, 0, 1, 1, 0, 0, windowClass.hInstance, 0);
         if (windowHandle == 0) throw new InvalidOperationException("CreateWindowEx failed: " + Marshal.GetLastWin32Error());
         SetLayeredWindowAttributes(windowHandle, 0, 255, LWA_ALPHA);
         if (!FloatingWindowSupport.AllowsScreenCapture) WindowCaptureExclusion.Exclude(windowHandle);

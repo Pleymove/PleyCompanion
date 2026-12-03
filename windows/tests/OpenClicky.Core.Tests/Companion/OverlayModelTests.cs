@@ -40,6 +40,75 @@ public class OverlayModelTests
     }
 
     [Fact]
+    public void APointCarriesItsRectangleAndConfidenceUntilTheNextPlainPoint()
+    {
+        var (model, _, _) = Make();
+        var bounds = new ScreenRect(80, 190, 40, 20);
+        int targetChangesBeforeToken = 0, token = model.DetectedElementPointToken;
+        model.PropertyChanged += (_, change) =>
+        {
+            // The rectangle and confidence are in place before the token tells the overlay to fly.
+            if (change.PropertyName == nameof(OverlayModel.DetectedElementPointToken))
+                targetChangesBeforeToken = model.TargetBounds == bounds && model.TargetConfidence == PointingConfidence.High ? 1 : -1;
+        };
+        model.PointAt(new ScreenPoint(100, 200), Primary, "Envoyer", bounds, PointingConfidence.High);
+        Assert.Equal(1, targetChangesBeforeToken);
+        Assert.Equal(token + 1, model.DetectedElementPointToken);
+
+        model.PointAt(new ScreenPoint(10, 10), Primary, null);
+        Assert.Null(model.TargetBounds);
+        Assert.Null(model.TargetConfidence);
+
+        model.PointAt(new ScreenPoint(100, 200), Primary, null, bounds, PointingConfidence.Low);
+        model.ClearDetectedElementLocation();
+        Assert.Null(model.TargetBounds);
+        Assert.Null(model.TargetConfidence);
+    }
+
+    [Fact]
+    public void APointingTargetCarriesItsZoneUntilTheNextPoint()
+    {
+        var (model, _, _) = Make();
+        model.PointAt(new PointingTarget(new ScreenPoint(100, 200), Primary, "Envoyer", ZoneRadius: 60));
+        Assert.Equal(60, model.TargetZoneRadius);
+        Assert.Equal(new ScreenPoint(100, 200), model.DetectedElementScreenLocation);
+        Assert.Equal("Envoyer", model.DetectedElementBubbleText);
+
+        model.PointAt(new ScreenPoint(10, 10), Primary, null);
+        Assert.Equal(0, model.TargetZoneRadius);
+        model.PointAt(new PointingTarget(new ScreenPoint(1, 1), Primary, ZoneRadius: -3));
+        Assert.Equal(0, model.TargetZoneRadius);
+    }
+
+    [Fact]
+    public void AnAccompanyingTargetIsFollowedInSilenceOnlyUntilTheNextPoint()
+    {
+        var (model, _, _) = Make();
+        Assert.False(model.TargetAccompanies);
+        var token = model.DetectedElementPointToken;
+        model.PointAt(new PointingTarget(new ScreenPoint(40, 50), Primary, "Paramètres", Accompany: true));
+        Assert.True(model.TargetAccompanies);
+        Assert.Equal(token + 1, model.DetectedElementPointToken);
+        Assert.Equal(new ScreenPoint(40, 50), model.DetectedElementScreenLocation);
+
+        model.PointAt(new ScreenPoint(10, 10), Primary, "Ici");
+        Assert.False(model.TargetAccompanies);
+        model.PointAt(new PointingTarget(new ScreenPoint(1, 1), Primary));
+        Assert.False(model.TargetAccompanies);
+    }
+
+    [Fact]
+    public void NotFoundAndAppearanceAreForTheOverlay()
+    {
+        var (model, _, _) = Make();
+        Assert.False(model.ReduceMotion);
+        Assert.False(model.HighContrast);
+        var token = model.TargetNotFoundToken;
+        model.ShowTargetNotFound();
+        Assert.Equal(token + 1, model.TargetNotFoundToken);
+    }
+
+    [Fact]
     public void PointingWhileThinkingShowsThePointer()
     {
         var (model, _, _) = Make();

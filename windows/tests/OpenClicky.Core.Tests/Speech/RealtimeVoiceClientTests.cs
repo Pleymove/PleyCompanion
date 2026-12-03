@@ -377,6 +377,53 @@ public class RealtimeTurnTests : IDisposable
     }
 
     [Fact]
+    public async Task AWithheldScreenDropsTheLastScreenshotSoPointAtAndClickCannotUseIt()
+    {
+        var (client, socket, _) = await ConnectedClientAsync();
+        var pointed = 0;
+        var withheld = false;
+        var writingTargetsRead = 0;
+        await mainThread.InvokeAsync(() =>
+        {
+            client.ScreenContextProvider = () => Task.FromResult<RealtimeScreenContext?>(withheld
+                ? RealtimeScreenContext.Withheld("L'utilisateur n'a pas partagé son écran pour cette question.")
+                : new RealtimeScreenContext([1], "screen", Capture()));
+            client.WritingTargetProvider = () =>
+            {
+                writingTargetsRead++;
+                return Task.FromResult<WritingTarget?>(null);
+            };
+            client.OnPointAt = (_, _, _) => pointed++;
+        });
+        await mainThread.RunAsync(() => client.SendTextTurnAsync("what is this?"));
+        Assert.NotNull(client.LastScreenCapture);
+        Assert.Equal(1, writingTargetsRead);
+
+        // « Ne pas regarder l'écran » turned on, or an excluded app came to the front, before the next turn.
+        withheld = true;
+        await mainThread.RunAsync(() => client.SendTextTurnAsync("and now?"));
+        Assert.Null(client.LastScreenCapture);
+        Assert.Null(client.LastWritingTarget);
+        Assert.Equal(1, writingTargetsRead);
+        var notice = socket.SentTexts.Select(text => JsonNode.Parse(text)!)
+            .Last(node => node["type"]!.GetValue<string>() == "conversation.item.create" && node["item"]!["type"]!.GetValue<string>() == "message"
+                          && node["item"]!["content"]![0]!["text"]!.GetValue<string>().StartsWith("[Screen context"));
+        Assert.Single(notice["item"]!["content"]!.AsArray());
+        Assert.Equal("[Screen context, not spoken] L'utilisateur n'a pas partagé son écran pour cette question.", notice["item"]!["content"]![0]!["text"]!.GetValue<string>());
+
+        socket.Receive("""{"type":"response.created","response":{"id":"resp_2"}}""");
+        socket.Receive("""{"type":"response.function_call_arguments.done","response_id":"resp_2","call_id":"call_p","name":"point_at","arguments":"{\"x\":10,\"y\":20,\"label\":\"save\"}"}""");
+        socket.Receive("""{"type":"response.function_call_arguments.done","response_id":"resp_2","call_id":"call_c","name":"click","arguments":"{\"x\":10,\"y\":20,\"label\":\"save\"}"}""");
+        Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Count(text => text.Contains("function_call_output")) >= 2));
+        var outputs = socket.SentTexts.Select(text => JsonNode.Parse(text)!)
+            .Where(node => node["type"]!.GetValue<string>() == "conversation.item.create" && node["item"]!["type"]!.GetValue<string>() == "function_call_output")
+            .Select(node => node["item"]!["output"]!.GetValue<string>()).ToList();
+        Assert.Contains("no screenshot attached; describe the location in words", outputs);
+        Assert.Contains("no screenshot attached; nothing was clicked", outputs);
+        Assert.Equal(0, pointed);
+    }
+
+    [Fact]
     public async Task PointAtSnapsToTheElementsTextAndContinuesOnceTheResponseIsDone()
     {
         var saveLine = new RecognizedTextLine("Save", new DoubleRect(600, 400, 40, 12), [new RecognizedTextWord("Save", new DoubleRect(600, 400, 40, 12))]);
@@ -507,7 +554,7 @@ public class RealtimeTurnTests : IDisposable
         socket.Receive("""{"type":"response.function_call_arguments.done","call_id":"w","name":"write_in_place","arguments":"{\"text\":\"Could you send it, please?\"}"}""");
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Any(text => text.Contains("function_call_output"))));
         Assert.Equal(["select all", "insert Could you send it, please?", "copy hey can u send it"], host.Steps);
-        Assert.Contains(socket.SentTexts, text => text.Contains("it's in place") && text.Contains("never read the new text out"));
+        Assert.Contains(socket.SentTexts, text => text.Contains("C’est remplacé") && text.Contains("never read the new text out"));
     }
 
     private sealed class RecordingWriteInPlaceHost(WritingFieldSnapshot snapshot) : IWriteInPlaceHost

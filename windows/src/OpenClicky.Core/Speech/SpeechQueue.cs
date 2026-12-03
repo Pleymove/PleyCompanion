@@ -22,17 +22,33 @@ public sealed class SpeechQueueFailure(IReadOnlyList<string> unspokenText, Excep
     public Exception UnderlyingError { get; } = underlyingError;
 }
 
+/// <summary>One piece's audio: a whole WAV, or samples still being generated (<see cref="ProgressiveAudio"/>).</summary>
+public sealed class SpokenAudio
+{
+    private SpokenAudio(byte[]? wav, ProgressiveAudio? progressive)
+    {
+        Wav = wav;
+        Progressive = progressive;
+    }
+
+    public byte[]? Wav { get; }
+    public ProgressiveAudio? Progressive { get; }
+
+    public static SpokenAudio Whole(byte[] wav) => new(wav, null);
+    public static SpokenAudio Streaming(ProgressiveAudio audio) => new(null, audio);
+}
+
 public sealed class SpeechQueue
 {
     private const int PiecesFetchedAhead = 2;
 
-    private readonly Func<string, CancellationToken, Task<byte[]>> fetchAudio;
-    private readonly Func<byte[], CancellationToken, Task> playAudio;
+    private readonly Func<string, CancellationToken, Task<SpokenAudio>> fetchAudio;
+    private readonly Func<SpokenAudio, CancellationToken, Task> playAudio;
     private readonly object stateLock = new();
 
     private readonly List<string> pieceTexts = [];
     /// <summary>The fetches started so far, in piece order (a prefix of <see cref="pieceTexts"/>).</summary>
-    private readonly List<Task<byte[]>> pieceFetches = [];
+    private readonly List<Task<SpokenAudio>> pieceFetches = [];
     private readonly CancellationTokenSource fetchCancellation = new();
     /// <summary>The piece the run loop is waiting for or playing; fetches reach <see cref="PiecesFetchedAhead"/> beyond it.</summary>
     private int currentPieceIndex;
@@ -46,6 +62,17 @@ public sealed class SpeechQueue
     private TaskCompletionSource? waitingForMorePieces;
 
     public SpeechQueue(Func<string, CancellationToken, Task<byte[]>> fetchAudio, Func<byte[], CancellationToken, Task> playAudio)
+        : this(async (text, cancellationToken) => SpokenAudio.Whole(await fetchAudio(text, cancellationToken).ConfigureAwait(false)),
+               (audio, cancellationToken) => playAudio(audio.Wav!, cancellationToken))
+    {
+    }
+
+    /// <summary>
+    /// A queue whose fetch may hand back a piece that is still being generated: it is played as it comes. Its fetch
+    /// returns once the piece can start; the generation behind it follows the fetch's cancellation, so a piece fetched
+    /// ahead and never played stops generating when the answer is interrupted.
+    /// </summary>
+    public SpeechQueue(Func<string, CancellationToken, Task<SpokenAudio>> fetchAudio, Func<SpokenAudio, CancellationToken, Task> playAudio)
     {
         this.fetchAudio = fetchAudio;
         this.playAudio = playAudio;
@@ -89,7 +116,7 @@ public sealed class SpeechQueue
             while (true)
             {
                 CheckNotCancelled(cancellationToken);
-                Task<byte[]>? fetch = null;
+                Task<SpokenAudio>? fetch = null;
                 Task? wait = null;
                 lock (stateLock)
                 {

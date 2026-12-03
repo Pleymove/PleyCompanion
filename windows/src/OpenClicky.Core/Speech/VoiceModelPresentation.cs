@@ -38,6 +38,24 @@ public static class VoiceModelPresentation
         return badges;
     }
 
+    /// <summary>Under an installed recognition model that does not hear the assistant's or the dictation's language.</summary>
+    public static string LanguageMismatch(VoiceModelInfo model) =>
+        $"Ce modèle n’entend pas la langue choisie pour l’assistant ou la dictée. Langues prises en charge : {LowerFirst(model.Languages)}.";
+
+    /// <summary>"Licence CC BY 4.0", the fact beside the languages and the size; null when the catalog gives none.</summary>
+    public static string? LicenseFact(VoiceModelInfo model) =>
+        model.License is { Name.Length: > 0 } license ? $"Licence {license.Name}" : null;
+
+    /// <summary>The line under the facts when the licence restricts commercial use; null when it does not.</summary>
+    public static string? LicenseNote(VoiceModelInfo model) => model.License switch
+    {
+        { CommercialUse: ModelCommercialUse.NonCommercial, Note: { Length: > 0 } note } => $"Usage non commercial uniquement : {note}.",
+        { CommercialUse: ModelCommercialUse.NonCommercial } => "Usage non commercial uniquement.",
+        { CommercialUse: ModelCommercialUse.Unclear, Note: { Length: > 0 } note } => $"Usage commercial à vérifier : voix {note}.",
+        { CommercialUse: ModelCommercialUse.Unclear } => "Usage commercial à vérifier.",
+        _ => null,
+    };
+
     /// <summary>The question asked before a model is removed from this PC.</summary>
     public static string RemovalQuestion(VoiceModelInfo model) =>
         $"Supprimer {model.Name} de ce PC ? Il faudra le télécharger de nouveau ({LowerFirst(model.Size)}) pour l’utiliser.";

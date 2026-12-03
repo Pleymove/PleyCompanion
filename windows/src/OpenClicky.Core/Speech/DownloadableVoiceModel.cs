@@ -145,7 +145,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         await inference.WaitAsync().ConfigureAwait(false);
         try
         {
-            await helper.UnloadAsync().ConfigureAwait(false);
+            await UnloadEnginesAsync().ConfigureAwait(false);
             if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -189,10 +189,63 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         finally { inference.Release(); }
     }
 
-    // The helper exits after 180 seconds without a request. A later request restarts it on demand.
-    public Task UnloadAsync() => helper.UnloadAsync();
+    /// <summary>
+    /// The model's inference turn for work that outlives the call (a piece still generating while it plays): the turn is
+    /// held until the returned handle is disposed, so removal and the next piece wait for it.
+    /// </summary>
+    protected async Task<IDisposable> HoldInstalledModelAsync(CancellationToken cancellationToken)
+    {
+        await inference.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (IsModelInstalled) return new InferenceTurn(inference);
+        inference.Release();
+        throw new InvalidOperationException("Téléchargez " + Info.Name + " dans les paramètres de synthèse vocale.");
+    }
 
-    public void UnloadForMemoryPressure() => _ = UnloadAsync();
+    private sealed class InferenceTurn(SemaphoreSlim inference) : IDisposable
+    {
+        private int released;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref released, 1) == 0) inference.Release();
+        }
+    }
+
+    // The helper exits after 180 seconds without a request. A later request restarts it on demand.
+    public Task UnloadAsync() => UnloadEnginesAsync();
+
+    /// <summary>Ends whatever keeps the model in memory (the helper; Pocket's kept-ready server too).</summary>
+    protected virtual Task UnloadEnginesAsync() => helper.UnloadAsync();
+
+    public void UnloadForMemoryPressure()
+    {
+        UnloadedForMemoryPressure = true;
+        _ = UnloadAsync();
+    }
+
+    /// <summary>Freed because memory ran low: nothing reloads it on its own until a person uses it again.</summary>
+    public bool UnloadedForMemoryPressure { get; protected set; }
+
+    /// <summary>Whether the engine is in memory now (its helper runs).</summary>
+    public bool IsEngineLoaded => helper.IsRunning;
+
+    /// <summary>The engine's helper process, while it runs (for memory measurements).</summary>
+    public int? EngineProcessId => helper.ProcessId;
+
+    /// <summary>
+    /// Keeps a loaded engine from ending after its quiet spell, or loads it, in the background. Skipped while the model
+    /// is busy (in use, so loaded) or already loading, so it never queues ahead of a person's request.
+    /// </summary>
+    protected void KeepEngineLoaded(Func<Task> touch)
+    {
+        if (!IsModelInstalled || inference.CurrentCount == 0 || Interlocked.Exchange(ref warming, 1) != 0) return;
+        _ = Task.Run(async () =>
+        {
+            try { await touch().ConfigureAwait(false); }
+            catch (Exception error) { AppLog.Write($"{Info.Id}: keeping ready failed ({error.Message})"); }
+            finally { Interlocked.Exchange(ref warming, 0); }
+        });
+    }
 
     protected void WarmUp(Func<Task> load)
     {

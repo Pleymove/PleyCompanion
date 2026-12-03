@@ -152,7 +152,7 @@ public sealed class TakeFormatterTests
             Script = DictationScript.Roman,
         };
         var prompt = TakeFormatter.SystemPrompt(context);
-        Assert.Contains("Style (other apps)", prompt);
+        Assert.Contains("Style (autres applications)", prompt);
         Assert.Contains("\"FlowsXR\" (heard as \"flows xr\")", prompt);
         Assert.Contains("Malayalam (ml)", prompt);
         Assert.Contains("roman letters", prompt);
@@ -212,12 +212,22 @@ public sealed class TakeFormatterTests
     [Fact]
     public async Task ASlowModelIsGivenUpOnAndTheLocalResultGoesIn()
     {
-        var started = DateTimeOffset.Now;
-        var result = await TakeFormatter.FormatAsync("hello there", Context(), new NeverAnsweringPolisher(), wantsModel: true);
+        // The limit is injected so the test does not depend on how busy the runner is (it once measured 11–14 s for a
+        // 3 s limit). What it checks is unchanged: a model that never answers is given up on, not before its limit,
+        // and the local result goes in, marked degraded.
+        var limit = TimeSpan.FromMilliseconds(300);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var formatting = TakeFormatter.FormatAsync("hello there", Context(), new NeverAnsweringPolisher(), wantsModel: true, limit, CancellationToken.None);
+        // Only a hang fails here; the clock is not the subject.
+        var result = await formatting.WaitAsync(TimeSpan.FromMinutes(2));
+        watch.Stop();
         Assert.Equal("Hello there", result.Text);
         Assert.True(result.FormattingDegraded);
-        Assert.InRange((DateTimeOffset.Now - started).TotalSeconds, 2.5, 10);
+        Assert.True(watch.Elapsed >= limit - TimeSpan.FromMilliseconds(20), $"given up after {watch.Elapsed.TotalMilliseconds:0} ms, before the {limit.TotalMilliseconds:0} ms limit");
     }
+
+    [Fact]
+    public void TheModelIsGivenThreeSecondsInTheApp() => Assert.Equal(TimeSpan.FromSeconds(3), TakeFormatter.ModelTimeout);
 
     [Fact]
     public async Task OfflineTheModelIsSkippedAtOnce()

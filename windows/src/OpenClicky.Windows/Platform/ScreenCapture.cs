@@ -3,7 +3,9 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.ScreenUnderstanding;
 using static OpenClicky.Windows.Platform.NativeMethods;
 
 namespace OpenClicky.Windows.Platform;
@@ -25,12 +27,21 @@ public static class WindowCaptureExclusion
 }
 
 /// <summary>
-/// Screenshots of each monitor with GDI BitBlt (SRCCOPY | CAPTUREBLT so layered windows are in),
-/// scaled so the longer side is at most <see cref="ScreenCaptureOptions.MaxDimension"/> and encoded
-/// as JPEG/PNG. The real encoded size is what is recorded, as on the Mac.
+/// Screenshots of each monitor with Windows.Graphics.Capture when it runs without the yellow border (0.13.2), else GDI
+/// BitBlt (SRCCOPY | CAPTUREBLT so layered windows are in); « screen.captureEngine » (auto | wgc | gdi) decides. Any
+/// WGC failure falls back to GDI for that screen. Then masked, scaled so the longer side is at most
+/// <see cref="ScreenCaptureOptions.MaxDimension"/> and encoded as JPEG/PNG. The real encoded size is what is recorded,
+/// as on the Mac.
 /// </summary>
-public sealed class ScreenCapture(IScreens screens) : IScreenCapture
+/// <param name="engineSetting">The « screen.captureEngine » value; by default read from the shared preferences.</param>
+public sealed class ScreenCapture(IScreens screens, Func<string?>? engineSetting = null) : IScreenCapture
 {
+    private readonly Func<string?> engineSetting = engineSetting ?? (() => ScreenCaptureEngineChoice.Setting(Preferences.Shared));
+    private ScreenCaptureEngine? lastEngineLogged;
+
+    /// <summary>The engine of the last screen captured (for the probe).</summary>
+    internal ScreenCaptureEngine LastEngine { get; private set; }
+
     public Task<IReadOnlyList<CompanionScreenCapture>> CaptureAllScreensAsync(ScreenCaptureOptions? options = null, CancellationToken cancellationToken = default)
     {
         options ??= new ScreenCaptureOptions();
@@ -47,7 +58,7 @@ public sealed class ScreenCapture(IScreens screens) : IScreenCapture
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var screen = sorted[index];
-                var capture = Capture(screen, captureOptions, CompanionScreenCapture.LabelFor(index, sorted.Count, screen.ContainsCursor));
+                var capture = Capture(screen, captureOptions, CompanionScreenCapture.LabelFor(index, sorted.Count, screen.ContainsCursor), CaptureNative);
                 if (capture is not null) captures.Add(capture);
             }
             if (captures.Count == 0) throw new InvalidOperationException("Failed to capture any screen");
@@ -80,10 +91,40 @@ public sealed class ScreenCapture(IScreens screens) : IScreenCapture
         }
     }
 
-    private static CompanionScreenCapture? Capture(ScreenInfo screen, ScreenCaptureOptions options, string label)
+    /// <summary>The native pixels of one screen: Windows.Graphics.Capture when chosen and working, else GDI.</summary>
+    private Bitmap? CaptureNative(ScreenInfo screen)
     {
-        using var native = CaptureRegion(screen.Bounds);
+        var setting = engineSetting();
+        if (ScreenCaptureEngineChoice.MayUseWgc(setting))
+        {
+            var availability = WgcScreenCapture.Availability;
+            var engine = ScreenCaptureEngineChoice.Choose(setting, availability);
+            if (engine != lastEngineLogged)
+            {
+                lastEngineLogged = engine;
+                AppLog.Write($"capture: {(engine == ScreenCaptureEngine.Wgc ? $"windows graphics capture ({WgcScreenCapture.DeviceKind})" : "gdi")}"
+                             + (WgcScreenCapture.AvailabilityNote is { } note ? $", {note}" : ""));
+            }
+            if (engine == ScreenCaptureEngine.Wgc)
+            {
+                var bitmap = WgcScreenCapture.TryCapture(screen, availability.Borderless, out var failure);
+                if (bitmap is not null)
+                {
+                    LastEngine = ScreenCaptureEngine.Wgc;
+                    return bitmap;
+                }
+                AppLog.Write($"capture: windows graphics capture failed ({failure}), gdi for this screen");
+            }
+        }
+        LastEngine = ScreenCaptureEngine.Gdi;
+        return CaptureRegion(screen.Bounds);
+    }
+
+    private static CompanionScreenCapture? Capture(ScreenInfo screen, ScreenCaptureOptions options, string label, Func<ScreenInfo, Bitmap?> captureNative)
+    {
+        using var native = captureNative(screen);
         if (native is null) return null;
+        PaintMasks(native, screen.Bounds, options.Masks);
         var (width, height) = CompanionScreenCapture.ScaledSize(native.Width, native.Height, options.MaxDimension);
         using var scaled = width == native.Width && height == native.Height ? null : Scale(native, width, height);
         var image = scaled ?? native;
@@ -100,6 +141,21 @@ public sealed class ScreenCapture(IScreens screens) : IScreenCapture
             DeviceName: screen.DeviceName,
             ScreenshotWidthInPixels: image.Width,
             ScreenshotHeightInPixels: image.Height);
+    }
+
+    /// <summary>The screen privacy's masks (global physical pixels), painted graphite over the native capture before it
+    /// is scaled and encoded (0.13.2): what is under them never leaves this method.</summary>
+    internal static void PaintMasks(Bitmap native, PixelRect screenBounds, IReadOnlyList<PixelRect> masks)
+    {
+        if (masks.Count == 0) return;
+        using var graphics = Graphics.FromImage(native);
+        using var graphite = new SolidBrush(Color.FromArgb(255, 0x1E, 0x1D, 0x24));
+        foreach (var mask in masks)
+        {
+            var local = Rectangle.Intersect(new Rectangle(mask.Left - screenBounds.Left, mask.Top - screenBounds.Top, mask.Width, mask.Height),
+                                            new Rectangle(0, 0, native.Width, native.Height));
+            if (local.Width > 0 && local.Height > 0) graphics.FillRectangle(graphite, local);
+        }
     }
 
     /// <summary>BitBlt of a virtual-desktop rectangle into a 32-bit bitmap.</summary>

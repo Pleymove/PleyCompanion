@@ -1,7 +1,7 @@
 // Ports of NotchGeometryTests.swift and the geometry / expansion parts of HUDPlacementTests.swift, in Windows y-down
 // space. Windows has no hardware notch, so the Mac's notch-screen fixtures use the no-notch geometry here.
 // Not ported from HUDPlacementTests: theIslandOffersOpenAtLoginOnceAfterFiveUses (FirstRunTourController, Companion
-// port) and everyGoodbyeSaysHowToComeBackOrIsShort (Farewell, Answers port). The timing of the 0.4 s grace period
+// port) and everyGoodbyeSaysHowToComeBackOrIsShort (the goodbye line was removed in 0.14: quitting is immediate). The timing of the 0.4 s grace period
 // lives with the island window; the rules it applies are tested here.
 
 using OpenClicky.Core.Pointing;
@@ -163,6 +163,6 @@ public class HUDPlacementTests
         Assert.Equal(HUDPlacement.Notch, HUDPlacements.FromRawValue(null));
         Assert.Equal(HUDPlacement.Right, HUDPlacements.FromRawValue("right"));
         Assert.Equal("notch", HUDPlacement.Notch.RawValue());
-        Assert.Contains("tray", HUDPlacement.Hidden.Detail());
+        Assert.Contains("zone de notification", HUDPlacement.Hidden.Detail());
     }
 }

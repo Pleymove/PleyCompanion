@@ -14,15 +14,15 @@ public static class IslandVoiceDestination
         if (unavailableReason is null) return null;
         return engine switch
         {
-            DictationEngineChoice.Sarvam => "add sarvam key ›",
+            DictationEngineChoice.Sarvam => "Ajouter la clé Sarvam ›",
             // Downloaded but pinned to a language it doesn't hear: downloading again would not help.
             DictationEngineChoice.Parakeet => unavailableReason == DictationEngineResolver.ParakeetLanguageNotHeardReason
-                ? "pick a language parakeet hears ›"
-                : "download parakeet ›",
+                ? "Choisir une langue comprise par Parakeet ›"
+                : "Télécharger Parakeet ›",
             DictationEngineChoice.Moonshine => unavailableReason == DictationEngineResolver.MoonshineLanguageNotHeardReason
-                ? "pick english or auto-detect ›"
-                : "pick another engine ›",
-            _ => "set up backend ›",
+                ? "Choisir l’anglais ou la détection automatique ›"
+                : "Choisir un autre moteur ›",
+            _ => "Configurer la dictée ›",
         };
     }
 
@@ -36,17 +36,17 @@ public static class IslandVoiceDestination
             return SetupDestination.LanguageSettings;
         if (engine.IsOnDevice()) return SetupDestination.DictationSettings;
         // A missing key is added on Clés API; a missing sign-in on Account.
-        if (engine == DictationEngineChoice.Sarvam || unavailableReason == "needs your own key") return SetupDestination.KeySettings;
+        if (engine == DictationEngineChoice.Sarvam || unavailableReason == DictationEngineResolver.NeedsOwnKeyReason) return SetupDestination.KeySettings;
         return SetupDestination.AccountSettings;
     }
 
     /// <summary>The warning's button, named for the page it really opens.</summary>
     public static string ButtonTitle(DictationEngineChoice engine, string? unavailableReason) => Destination(engine, unavailableReason) switch
     {
-        SetupDestination.AccountSettings => "open account settings",
-        SetupDestination.KeySettings => "add a key",
-        SetupDestination.DictationSettings => "open dictation settings",
-        _ => "open language settings",
+        SetupDestination.AccountSettings => "Ouvrir les clés API",
+        SetupDestination.KeySettings => "Ajouter une clé",
+        SetupDestination.DictationSettings => "Ouvrir les réglages de dictée",
+        _ => "Ouvrir les réglages de langue",
     };
 
     public static DictationSettingsPage SetupPage(DictationEngineChoice engine, string? unavailableReason) => Destination(engine, unavailableReason) switch

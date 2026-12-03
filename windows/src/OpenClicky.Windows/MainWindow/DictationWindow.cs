@@ -432,12 +432,12 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         var page = destination.SidebarPage;
         var item = new WpfUi.NavigationViewItem
         {
-            Content = destination.Title,
+            Content = SettingsSectionTitles.Display(destination.Title),
             // Handy's sidebar: a plain line icon in the item's own colour; the violet marks the page picked.
             Icon = new WpfUi.FontIcon { Glyph = page.Glyph(), FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16 },
             Cursor = Cursors.Hand,
         };
-        Ui.AutomationProperties(item, destination.Title);
+        Ui.AutomationProperties(item, SettingsSectionTitles.Display(destination.Title));
         item.Click += (_, _) => Model.Select(destination);
         TourTarget.Attach(item, SettingsTourTargets.SidebarTargetId(destination));
         return item;
@@ -448,14 +448,14 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
     {
         var item = new WpfUi.NavigationViewItem
         {
-            Content = destination.Title,
+            Content = SettingsSectionTitles.Display(destination.Title),
             Icon = new WpfUi.SymbolIcon { Symbol = SectionSymbol(destination.PageSection), FontSize = 15 },
             Cursor = Cursors.Hand,
             Margin = new Thickness(30, 0, 0, 0),
             FontSize = 13,
             Visibility = Visibility.Collapsed,
         };
-        Ui.AutomationProperties(item, $"{destination.SidebarPage.Title()}: {destination.Title}");
+        Ui.AutomationProperties(item, $"{destination.SidebarPage.Title()}: {SettingsSectionTitles.Display(destination.Title)}");
         item.Click += (_, _) => Model.Select(destination);
         TourTarget.Attach(item, SettingsTourTargets.SidebarTargetId(destination));
         return item;
@@ -467,7 +467,7 @@ public sealed class DictationWindow : WpfUi.FluentWindow, IMainWindowActions
         "Talking" => WpfUi.SymbolRegular.Mic24,
         "Hands-free" => WpfUi.SymbolRegular.Headphones24,
         "Pointer" => WpfUi.SymbolRegular.CursorClick24,
-        "Drawings" => WpfUi.SymbolRegular.PaintBrush24,
+        "Dessins" => WpfUi.SymbolRegular.PaintBrush24,
         "Your models" => WpfUi.SymbolRegular.Server24,
         "More" => WpfUi.SymbolRegular.MoreHorizontal24,
         _ => WpfUi.SymbolRegular.Circle24,

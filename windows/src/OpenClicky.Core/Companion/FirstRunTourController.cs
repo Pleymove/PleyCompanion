@@ -79,6 +79,34 @@ public sealed class FirstRunTourController
         WaitForPermissions(FirstRunTourStep.Meet);
     }
 
+    /// <summary>
+    /// Whether the tour starts on its own at launch: only on a brand-new profile (no preferences file yet), never on an
+    /// existing one (an update, a profile restored from a backup), never once finished, and never in an automated run
+    /// (the CI's probes and captures start the app on throwaway profiles).
+    /// </summary>
+    public static bool ShouldStartOnLaunch(bool profileIsNew, bool isFinished, bool isAutomatedRun) =>
+        profileIsNew && !isFinished && !isAutomatedRun;
+
+    /// <summary>Environment variable with which a CI script lets the tour start on its own anyway, to check that
+    /// behaviour on a real installation (windows/scripts/test-upgrade.ps1).</summary>
+    public const string TestWelcomeTourVariable = "PLEY_TEST_WELCOME_TOUR";
+
+    /// <summary>
+    /// A GitHub Actions run, where the tour never starts on its own (probes and captures use blank profiles),
+    /// unless the run sets <see cref="TestWelcomeTourVariable"/> to 1. Outside GitHub Actions the variable does nothing.
+    /// </summary>
+    public static bool IsAutomatedRun(Func<string, string?> environment) =>
+        environment("GITHUB_ACTIONS") == "true" && environment(TestWelcomeTourVariable) != "1";
+
+    /// <summary>The first launch of a new profile: the whole tour, as « Revoir la visite guidée » plays it.</summary>
+    public void StartForNewProfile()
+    {
+        if (IsFinished || step is not null) return;
+        AppLog.Write("welcome tour: starts on its own (new profile)");
+        Observe();
+        WaitForPermissions(FirstRunTourStep.Meet);
+    }
+
     private void WaitForPermissions(FirstRunTourStep firstStep)
     {
         permissionWait?.Cancel();
@@ -150,11 +178,11 @@ public sealed class FirstRunTourController
         // A real first take: a sentence (one word like "no" is what silence turns into) from a microphone that heard a voice.
         if (take.Status == TakeStatus.Complete && wordCount >= 2 && loudestLevelThisTake >= VoiceLevel)
         {
-            Succeed($"✓ heard you: “{(words.Length > 60 ? words[..60] + "…" : words)}”", RecordedVoice.Line.TourDictateDone);
+            Succeed($"✓ Je vous ai entendu : « {(words.Length > 60 ? words[..60] + "…" : words)} »", RecordedVoice.Line.TourDictateDone);
         }
         else if (take.Status == TakeStatus.Complete && wordCount < 2 && loudestLevelThisTake >= VoiceLevel)
         {
-            status = $"i only got “{words}”. say a whole sentence, like the one above.";
+            status = $"Je n’ai compris que « {words} ». Dites une phrase entière, comme celle ci-dessus.";
             statusIsGood = false;
             offersMicrophoneChange = false;
             Publish();
@@ -169,7 +197,7 @@ public sealed class FirstRunTourController
     private void CouldNotHear()
     {
         if (step != FirstRunTourStep.Dictate) return;
-        status = $"i couldn’t hear you through {companion.MicrophoneName()}. choose the microphone you’re using.";
+        status = $"Je ne vous ai pas entendu avec {companion.MicrophoneName()}. Choisissez le microphone que vous utilisez.";
         statusIsGood = false;
         offersMicrophoneChange = true;
         Publish();
@@ -199,7 +227,7 @@ public sealed class FirstRunTourController
         try { await Task.Delay(TimeSpan.FromSeconds(4), cancellationToken); }
         catch (OperationCanceledException) { return; }
         if (step != FirstRunTourStep.Dictate || !isWatchingForSilence || loudestLevelThisTake >= VoiceLevel) return;
-        status = $"i can’t hear anything through {companion.MicrophoneName()}. choose the microphone you’re using.";
+        status = $"Je n’entends rien avec {companion.MicrophoneName()}. Choisissez le microphone que vous utilisez.";
         statusIsGood = false;
         offersMicrophoneChange = true;
         Publish();
@@ -211,7 +239,7 @@ public sealed class FirstRunTourController
         // An answer was spoken and finished: that is asking Clicky, working.
         if (step == FirstRunTourStep.Talk && previousVoiceState == CompanionVoiceState.Responding && voiceState == CompanionVoiceState.Idle && !companion.LastQuestionFailed)
         {
-            Succeed("✓ that’s asking clicky. it can point at things too.", RecordedVoice.Line.TourTalkDone);
+            Succeed($"✓ Voilà comment poser une question à {IslandTexts.ProductName}. Je peux aussi vous montrer des éléments à l’écran.", RecordedVoice.Line.TourTalkDone);
         }
         previousVoiceState = voiceState;
     }
@@ -224,19 +252,19 @@ public sealed class FirstRunTourController
             case OpenClickyAuthSession.EmailFlowState.SignedInState:
                 FieldText = "";
                 companion.Island.TourFieldText = "";
-                Succeed("✓ saved. there’s a code in your inbox to confirm it whenever you like.");
+                Succeed("✓ Enregistré. Un code vous attend dans votre boîte de réception pour confirmer quand vous le souhaitez.");
                 break;
             case OpenClickyAuthSession.EmailFlowState.NeedsCodeState needsCode:
                 FieldText = "";
                 companion.Island.TourFieldText = "";
-                status = $"that email has an account. type the 6-digit code i sent to {needsCode.Email}.";
+                status = $"Cette adresse a déjà un compte. Saisissez le code à 6 chiffres envoyé à {needsCode.Email}.";
                 statusIsGood = false;
                 Publish();
                 FocusField();
                 break;
             case OpenClickyAuthSession.EmailFlowState.SendingState:
             case OpenClickyAuthSession.EmailFlowState.CheckingCodeState:
-                status = "one moment…";
+                status = "Un instant…";
                 statusIsGood = false;
                 Publish();
                 break;
@@ -251,7 +279,7 @@ public sealed class FirstRunTourController
     private void TaskStarted()
     {
         if (step != FirstRunTourStep.Act) return;
-        Succeed("✓ on it. results show up in the island.", RecordedVoice.Line.TourActDone);
+        Succeed("✓ C’est parti. Les résultats s’affichent dans l’encoche.", RecordedVoice.Line.TourActDone);
     }
 
     /// <summary>The tour's last note before "all set", on a free account: questions are answered on OpenClicky's credits.</summary>
@@ -367,7 +395,7 @@ public sealed class FirstRunTourController
                 // Still after the hello? The pointer goes and points at "let’s go".
                 WatchForIdleMouse(TimeSpan.FromSeconds(4), () =>
                 {
-                    if (step == FirstRunTourStep.Meet) companion.PointAtTourPrimaryButton("tap let’s go");
+                    if (step == FirstRunTourStep.Meet) companion.PointAtTourPrimaryButton($"Cliquez sur « {FirstRunTourCards.LetsGoTitle} »");
                 });
                 // Nothing to type to get going: a PC with no key and no account starts as a guest.
                 if (!OpenClickyConfiguration.IsConfigured) _ = StartGuestAsync();
@@ -516,7 +544,7 @@ public sealed class FirstRunTourController
                 break;
             case FirstRunTourStep.OpenAtLogin:
                 var isOn = companion.SetOpenAtLogin(true);
-                status = isOn ? "✓ done. i’ll be here whenever your pc starts." : "windows didn’t allow it. you can switch it on in settings → general.";
+                status = isOn ? "✓ C’est fait. Je serai là à chaque démarrage de votre PC." : "Windows ne l’a pas autorisé. Vous pouvez l’activer dans Paramètres › Général.";
                 statusIsGood = isOn;
                 Publish();
                 if (isOn) ScheduleAdvance(TimeSpan.FromSeconds(2.4));
@@ -551,7 +579,7 @@ public sealed class FirstRunTourController
         {
             if (!EmailAccountFormRules.CanSubmitCode(typed))
             {
-                status = "the code is the 6 digits in the email.";
+                status = "Le code est composé des 6 chiffres reçus par e-mail.";
                 Publish();
                 return;
             }
@@ -561,7 +589,7 @@ public sealed class FirstRunTourController
         {
             if (!EmailAccountFormRules.CanSubmitEmail(typed))
             {
-                status = "that doesn’t look like an email yet.";
+                status = "Cette adresse e-mail ne semble pas encore complète.";
                 Publish();
                 return;
             }
@@ -579,7 +607,7 @@ public sealed class FirstRunTourController
         if (key == DictationHotkey.LeftControl)
         {
             AppLog.Write("tour: left Ctrl held alone on the dictate step; pointed at right Alt");
-            status = "left ctrl stays free for copy and paste. no right ctrl? hold right alt, just right of the space bar.";
+            status = "Ctrl gauche reste libre pour copier et coller. Pas de Ctrl droit ? Maintenez Alt droit, juste à droite de la barre d’espace.";
             statusIsGood = false;
             offersMicrophoneChange = false;
             Publish();
@@ -588,7 +616,7 @@ public sealed class FirstRunTourController
         AppLog.Write($"tour: {key.RawValue()} held alone on the dictate step; it dictates now");
         companion.DictationSettings.DictationKey = key;
         // Right Alt is already recording; any other key is told to hold it again.
-        status = key == DictationHotkey.RightAlt ? null : $"{key.KeycapLabel()} dictates now. hold it and say something.";
+        status = key == DictationHotkey.RightAlt ? null : $"{IslandTexts.KeyName(key)} sert maintenant à dicter. Maintenez cette touche et dites quelque chose.";
         statusIsGood = true;
         Publish();
     }
@@ -601,7 +629,7 @@ public sealed class FirstRunTourController
         {
             // A take still listening keeps the microphone it opened; end it so the next one uses the new one.
             if (companion.DictationSettings.PreferredMicrophoneUID != microphoneBefore) companion.CancelTakeInProgress();
-            status = $"now listening through {companion.MicrophoneName()}. try again.";
+            status = $"J’écoute maintenant avec {companion.MicrophoneName()}. Réessayez.";
             statusIsGood = false;
             offersMicrophoneChange = true;
             Publish();

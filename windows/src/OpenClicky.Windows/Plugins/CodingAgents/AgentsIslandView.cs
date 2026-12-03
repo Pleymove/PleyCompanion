@@ -83,8 +83,8 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
         var rows = AgentRow.For(Sessions.Sessions, DateTimeOffset.Now);
         if (rows.Count == 0)
         {
-            sessionsColumn.Children.Add(IslandUi.Text("nothing running", 13, DS.HUD.TextBrush));
-            var hint = IslandUi.Text("start claude or codex in a terminal and it shows up here", 11, DS.HUD.Text3Brush, wrapping: TextWrapping.Wrap);
+            sessionsColumn.Children.Add(IslandUi.Text("Aucun agent en cours", 13, DS.HUD.TextBrush));
+            var hint = IslandUi.Text("Lancez Claude ou Codex dans un terminal : la session apparaîtra ici", 11, DS.HUD.Text3Brush, wrapping: TextWrapping.Wrap);
             hint.MaxHeight = 30;
             sessionsColumn.Children.Add(hint);
             return;
@@ -104,7 +104,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
             sessionsColumn.Children.Add(line);
             if (row.IsLive)
             {
-                var bar = new Canvas { Height = 2, ClipToBounds = true, Margin = new Thickness(0, 3, 0, 0), Background = DS.Brush(Colors.White, 0.12) };
+                var bar = new Canvas { Height = 2, ClipToBounds = true, Margin = new Thickness(0, 3, 0, 0), Background = IslandDashUi.TrackBrush };
                 var highlight = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = DS.HUD.PointerBrush };
                 bar.Children.Add(highlight);
                 sessionsColumn.Children.Add(bar);
@@ -131,8 +131,8 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
 
     private static FrameworkElement? LimitsView(ClaudeUsageState state) => state switch
     {
-        ClaudeUsageState.SignInNeeded => LimitsNote("sign in to claude to see limits"),
-        ClaudeUsageState.CredentialsRefused => LimitsNote("can't read claude's sign-in to see limits"),
+        ClaudeUsageState.SignInNeeded => LimitsNote("Connectez-vous à Claude pour voir les limites"),
+        ClaudeUsageState.CredentialsRefused => LimitsNote("Impossible de lire la connexion à Claude pour voir les limites"),
         ClaudeUsageState.Figures figures => UsageRings(figures.Usage, figures.IsStale),
         _ => null,
     };
@@ -149,7 +149,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
     {
         var rings = new StackPanel { Orientation = Orientation.Horizontal, Opacity = isStale ? 0.5 : 1 };
         rings.Children.Add(UsageRing("5 h", usage.FiveHour));
-        var sevenDay = UsageRing("7 d", usage.SevenDay);
+        var sevenDay = UsageRing("7 j", usage.SevenDay);
         sevenDay.Margin = new Thickness(10, 0, 0, 0);
         rings.Children.Add(sevenDay);
         return rings;
@@ -158,9 +158,9 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
     /// <summary>One plan window: a ring with the percentage inside, the window's name and its reset under it.</summary>
     private static FrameworkElement UsageRing(string label, UsageWindow window)
     {
-        var color = window.Fraction >= 1 ? DS.HUD.PointerBrush : window.Fraction > 0.8 ? DS.Brush(DS.Colors.Warning) : DS.HUD.TextBrush;
+        var color = window.Fraction >= 1 ? DS.HUD.PointerBrush : window.Fraction > 0.8 ? DS.HUD.WarnBrush : DS.HUD.TextBrush;
         var ring = new Grid { Width = SystemIslandView.RingSize, Height = SystemIslandView.RingSize, HorizontalAlignment = HorizontalAlignment.Center };
-        ring.Children.Add(new Ellipse { Stroke = DS.Brush(Colors.White, 0.12), StrokeThickness = SystemIslandView.RingThickness });
+        ring.Children.Add(new Ellipse { Stroke = IslandDashUi.TrackBrush, StrokeThickness = SystemIslandView.RingThickness });
         if (window.Fraction > 0)
         {
             ring.Children.Add(new Path
@@ -185,7 +185,7 @@ internal sealed class AgentsIslandView : Grid, IIslandContent
         var reset = IslandUi.Text(ClaudeUsagePolicy.ResetText(window.ResetsAt, DateTimeOffset.Now), 9, DS.HUD.Text3Brush, trimming: TextTrimming.CharacterEllipsis);
         reset.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(reset);
-        AutomationProperties.SetName(stack, $"{label} window {SystemStatsFormatter.Percent(window.Fraction)} used");
+        AutomationProperties.SetName(stack, $"Fenêtre de {label} : {SystemStatsFormatter.Percent(window.Fraction)} utilisés");
         return stack;
     }
 }

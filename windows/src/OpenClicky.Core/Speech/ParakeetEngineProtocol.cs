@@ -7,9 +7,13 @@ using System.Text.Json.Serialization;
 namespace OpenClicky.Core.Speech;
 
 /// <param name="Pcm16Base64">16 kHz mono 16-bit little-endian PCM, base64. Empty: only load the model.</param>
+/// <param name="ModelId">The catalog id of the recognition model (VoiceModelCatalog.Recognition); absent: Parakeet's transducer.</param>
+/// <param name="Language">The language for Whisper or Canary (ISO 639-1); absent: Whisper detects it.</param>
 public sealed record ParakeetEngineRequest(
     [property: JsonPropertyName("pcm16Base64")] string Pcm16Base64,
-    [property: JsonPropertyName("modelFolder")] string ModelFolder);
+    [property: JsonPropertyName("modelFolder")] string ModelFolder,
+    [property: JsonPropertyName("modelId")] string? ModelId = null,
+    [property: JsonPropertyName("language")] string? Language = null);
 
 public sealed record ParakeetEngineReply([property: JsonPropertyName("text")] string Text);
 

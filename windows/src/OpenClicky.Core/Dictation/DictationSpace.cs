@@ -59,7 +59,7 @@ public sealed class DictationStyle
     /// </summary>
     public static List<DictationStyle> Seeded() =>
     [
-        new("developer", "developer", "terse, and your code stays code",
+        new("developer", "développement", "concis, et votre code reste du code",
             "Terse. Keep identifiers, file names, commands and code exactly as spoken; never expand or translate them. No pleasantries. Sentence case.",
             sentenceCase: true, removeFillers: true, polishWithModel: true,
             [
@@ -67,19 +67,19 @@ public sealed class DictationStyle
                 "Claude.exe", "Codex.exe", "GitHubDesktop.exe", "studio64.exe", "Zed.exe", "Warp.exe", "idea64.exe",
                 "devenv.exe",
             ]),
-        new("work-messaging", "work messaging", "clear, quick, and work-ready",
+        new("work-messaging", "messagerie pro", "clair, rapide et prêt pour le travail",
             "Clear and quick, as a colleague writes in a chat: short sentences, friendly, no filler, no sign-off. Keep it one message.",
             sentenceCase: true, removeFillers: true, polishWithModel: true,
             ["slack.exe", "ms-teams.exe", "Teams.exe", "Discord.exe", "Zoom.exe", "Linear.exe", "Notion.exe"]),
-        new("personal-messaging", "personal messaging", "lowercase, shorthand, zero fuss",
+        new("personal-messaging", "messagerie perso", "minuscules, abréviations, sans chichis",
             "Casual, lowercase, the way people text: shorthand kept (idk, lemme, ngl), light punctuation, warmth kept, nothing added.",
             sentenceCase: false, removeFillers: true, polishWithModel: true,
             ["WhatsApp.exe", "Telegram.exe", "Messenger.exe", "PhoneExperienceHost.exe"]),
-        new("email", "email", "composed, complete sentences",
+        new("email", "e-mail", "posé, en phrases complètes",
             "Composed, complete sentences with full punctuation and grammar; contractions are fine. Paragraphs where the thought changes. Never invent a greeting or a sign-off that was not spoken.",
             sentenceCase: true, removeFillers: true, polishWithModel: true,
             ["OUTLOOK.EXE", "olk.exe", "HxOutlook.exe", "thunderbird.exe", "Spark.exe"]),
-        new("other", "other apps", "clean sentences, your voice kept",
+        new("other", "autres applications", "phrases propres, votre style gardé",
             "Light cleanup only: punctuation, capitalisation, fillers removed, your wording kept.",
             sentenceCase: true, removeFillers: true, polishWithModel: true,
             []),

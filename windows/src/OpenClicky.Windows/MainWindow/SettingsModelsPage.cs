@@ -44,6 +44,8 @@ internal sealed partial class SettingsRowFactory
                 return Ui.Card(DrawingInstructionsRow(item, query));
             case "clicky.markerShortcut":
                 return Ui.Card(MarkerShortcutRow(item, query));
+            case OpenClicky.Core.ScreenRegion.RegionShortcut.PreferenceKey:
+                return Ui.Card(ScreenRegionShortcutRow(item, query));
             case "clicky.drawingScriptFont":
                 return new LiveContent(() => Ui.Card(ScriptFontRow(item, query)), Changes.Shell);
             case "clicky.pieceMaker":
@@ -68,18 +70,18 @@ internal sealed partial class SettingsRowFactory
         var isConnecting = selfHosted.Connecting.Contains(source);
         var detail = selfHosted.Status.TryGetValue(source, out var status) ? status
             : savedUrl is null ? item.Detail
-            : $"On at {savedUrl} · {model ?? "its first model"}";
+            : $"Activé sur {savedUrl} · {model ?? "son premier modèle"}";
 
         var urlField = new WpfUi.TextBox
         {
-            Width = 190, Text = savedUrl ?? "", PlaceholderText = source.DefaultBaseUrl() ?? "https://your-server/v1", VerticalAlignment = VerticalAlignment.Center,
+            Width = 190, Text = savedUrl ?? "", PlaceholderText = source.DefaultBaseUrl() ?? "https://votre-serveur/v1", VerticalAlignment = VerticalAlignment.Center,
         };
-        Ui.AutomationProperties(urlField, $"{source.ShortName()} address");
+        Ui.AutomationProperties(urlField, $"Adresse de {source.ShortName()}");
         WpfUi.PasswordBox? keyField = null;
         if (source == AnswerSource.CustomOpenAI)
         {
-            keyField = new WpfUi.PasswordBox { Width = 150, PlaceholderText = "key (optional)", Password = shell.CustomOpenAIKey ?? "", VerticalAlignment = VerticalAlignment.Center };
-            Ui.AutomationProperties(keyField, "Your server's key");
+            keyField = new WpfUi.PasswordBox { Width = 150, PlaceholderText = "clé (facultative)", Password = shell.CustomOpenAIKey ?? "", VerticalAlignment = VerticalAlignment.Center };
+            Ui.AutomationProperties(keyField, "Clé de votre serveur");
         }
 
         async void Connect()
@@ -87,13 +89,13 @@ internal sealed partial class SettingsRowFactory
             var typed = urlField.Text.Trim().Length > 0 ? urlField.Text.Trim() : source.DefaultBaseUrl() ?? "";
             if (ProviderCredentials.BaseUrl(typed) is not { } baseUrl)
             {
-                selfHosted.Status[source] = "That isn't an http:// or https:// address.";
+                selfHosted.Status[source] = "Ce n’est pas une adresse http:// ou https://.";
                 redraw();
                 return;
             }
             var key = keyField?.Password.Trim();
             selfHosted.Connecting.Add(source);
-            selfHosted.Status[source] = $"Connecting to {baseUrl}…";
+            selfHosted.Status[source] = $"Connexion à {baseUrl}…";
             redraw();
             try
             {
@@ -112,7 +114,7 @@ internal sealed partial class SettingsRowFactory
                     }
                 });
                 ShellSettingsRevision.NoteChanged();
-                selfHosted.Status[source] = $"Connected: {served.Count} model{(served.Count == 1 ? "" : "s")}. Pick it under “Answers come from” or “Drawings come from”.";
+                selfHosted.Status[source] = $"Connecté : {served.Count} modèle{(served.Count <= 1 ? "" : "s")}. Choisissez-le dans « Les réponses viennent de » ou « Dessins réalisés par ».";
             }
             catch (LocalModelsException failure)
             {
@@ -123,7 +125,7 @@ internal sealed partial class SettingsRowFactory
             catch (Exception failure) when (failure is not OutOfMemoryException)
             {
                 AppLog.Write($"settings: connecting {source.Id()} failed ({failure.GetType().Name}: {failure.Message})");
-                selfHosted.Status[source] = $"Couldn't turn it on: {failure.Message}";
+                selfHosted.Status[source] = $"Activation impossible : {failure.Message}";
             }
             finally
             {
@@ -132,16 +134,16 @@ internal sealed partial class SettingsRowFactory
             }
         }
 
-        var connectButton = Ui.Button(isConnecting ? "Connecting…" : savedUrl is null ? "Turn on" : "Refresh", Connect,
+        var connectButton = Ui.Button(isConnecting ? "Connexion…" : savedUrl is null ? "Activer" : "Actualiser", Connect,
             savedUrl is null ? WpfUi.ControlAppearance.Primary : WpfUi.ControlAppearance.Secondary, isEnabled: !isConnecting,
-            toolTip: "Save the address and list the models it serves");
+            toolTip: "Enregistrer l’adresse et lister les modèles proposés");
         urlField.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Connect(); };
 
         UIElement? modelPicker = null;
         var known = selfHosted.Models.TryGetValue(source, out var list) ? list : null;
         if (savedUrl is not null && known is { Count: > 0 })
         {
-            var options = known.Select(name => (name, LocalModels.LooksLikeItSeesImages(name) ? $"{name} (sees images)" : name)).ToList();
+            var options = known.Select(name => (name, LocalModels.LooksLikeItSeesImages(name) ? $"{name} (voit les images)" : name)).ToList();
             modelPicker = Ui.Picker(options, model is not null && known.Contains(model) ? model : known[0], choice =>
             {
                 OpenClickyConfiguration.Update(saved =>
@@ -151,9 +153,9 @@ internal sealed partial class SettingsRowFactory
                 });
                 ShellSettingsRevision.NoteChanged();
             }, 170);
-            Ui.AutomationProperties(modelPicker, $"{source.ShortName()} model");
+            Ui.AutomationProperties(modelPicker, $"Modèle {source.ShortName()}");
         }
-        var offButton = savedUrl is null ? null : Ui.Button("Turn off", () =>
+        var offButton = savedUrl is null ? null : Ui.Button("Désactiver", () =>
         {
             OpenClickyConfiguration.Update(saved => SetSavedUrl(saved, source, null));
             ShellSettingsRevision.NoteChanged();
@@ -190,9 +192,9 @@ internal sealed partial class SettingsRowFactory
         var shell = OpenClickyConfiguration.Settings;
         var available = ProviderCredentials.Current().AnswerSourcesInOrder;
         var picked = AnswerSources.FromRawValue(shell.DrawingSource);
-        var options = new List<(string Id, string Title)> { ("same", "Same as answers") };
+        var options = new List<(string Id, string Title)> { ("same", "Comme les réponses") };
         options.AddRange(available.Select(source => (source.Id(), source.DisplayName())));
-        if (picked is { } stale && !available.Contains(stale)) options.Add((stale.Id(), $"{stale.DisplayName()} (not set up)"));
+        if (picked is { } stale && !available.Contains(stale)) options.Add((stale.Id(), $"{stale.DisplayName()} (non configuré)"));
         var picker = Ui.Picker(options, picked?.Id() ?? "same", choice =>
         {
             OpenClickyConfiguration.Update(saved => saved.DrawingSource = choice == "same" ? null : choice);
@@ -200,9 +202,9 @@ internal sealed partial class SettingsRowFactory
         }, 200);
         var modelField = new WpfUi.TextBox
         {
-            Width = 170, Text = shell.DrawingModel ?? "", PlaceholderText = "its usual model", VerticalAlignment = VerticalAlignment.Center,
+            Width = 170, Text = shell.DrawingModel ?? "", PlaceholderText = "son modèle habituel", VerticalAlignment = VerticalAlignment.Center,
         };
-        Ui.AutomationProperties(modelField, "Drawing model");
+        Ui.AutomationProperties(modelField, "Modèle de dessin");
         void SaveModel()
         {
             var typed = modelField.Text.Trim();
@@ -220,7 +222,7 @@ internal sealed partial class SettingsRowFactory
     {
         var current = DrawStageLesson.DetailFrom(OpenClickyConfiguration.Settings.DrawingDetail);
         var picker = Ui.Picker(
-            [(DrawingDetail.Simple, "Simple"), (DrawingDetail.Detailed, "Detailed"), (DrawingDetail.VeryDetailed, "Very detailed")],
+            [(DrawingDetail.Simple, "Simple"), (DrawingDetail.Detailed, "Détaillé"), (DrawingDetail.VeryDetailed, "Très détaillé")],
             current,
             choice =>
             {
@@ -242,7 +244,7 @@ internal sealed partial class SettingsRowFactory
             Width = 190, Text = choice == "installed" ? saved! : "", PlaceholderText = "IndoPak Nastaleeq", VerticalAlignment = VerticalAlignment.Center,
             Visibility = choice == "installed" ? Visibility.Visible : Visibility.Collapsed,
         };
-        Ui.AutomationProperties(nameField, "Installed font's name");
+        Ui.AutomationProperties(nameField, "Nom de la police installée");
         void SaveName()
         {
             var typed = nameField.Text.Trim();
@@ -252,7 +254,7 @@ internal sealed partial class SettingsRowFactory
         }
         nameField.LostFocus += (_, _) => SaveName();
         nameField.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) SaveName(); };
-        var picker = Ui.Picker([("noto", "Noto Nastaliq Urdu"), ("system", "Windows' own (Segoe UI)"), ("installed", "A font on this PC")], choice, picked =>
+        var picker = Ui.Picker([("noto", "Noto Nastaliq Urdu"), ("system", "Celle de Windows (Segoe UI)"), ("installed", "Une police de ce PC")], choice, picked =>
         {
             nameField.Visibility = picked == "installed" ? Visibility.Visible : Visibility.Collapsed;
             if (picked == "installed") { nameField.Focus(); return; }
@@ -272,6 +274,17 @@ internal sealed partial class SettingsRowFactory
                 OpenClickyConfiguration.Update(saved => saved.MarkerShortcut = MarkerShortcuts.RawValue(choice));
                 ShellSettingsRevision.NoteChanged();
             },
+            200);
+        return Ui.Row(item.Title, item.Detail, query, picker);
+    }
+
+    /// <summary>The keys that open the screen region selection (0.14), or none (the launcher's « Sélectionner une zone » always works).</summary>
+    private Grid ScreenRegionShortcutRow(SettingsItem item, string query)
+    {
+        var preferences = services.Preferences;
+        var picker = Ui.Picker(OpenClicky.Core.ScreenRegion.RegionShortcut.Choices.Select(each => (each.Choice, each.Title)),
+            OpenClicky.Core.ScreenRegion.RegionShortcut.Load(preferences),
+            choice => OpenClicky.Core.ScreenRegion.RegionShortcut.Save(preferences, choice),
             200);
         return Ui.Row(item.Title, item.Detail, query, picker);
     }
@@ -306,7 +319,7 @@ internal sealed partial class SettingsRowFactory
             {
                 Width = 240, Text = shell.PieceMakerUrl ?? "", PlaceholderText = PieceMakers.DefaultUrl(kind), VerticalAlignment = VerticalAlignment.Center,
             };
-            Ui.AutomationProperties(urlField, "3D piece maker address");
+            Ui.AutomationProperties(urlField, "Adresse du générateur de pièces 3D");
             void SaveUrl()
             {
                 var typed = urlField.Text.Trim();
@@ -322,9 +335,9 @@ internal sealed partial class SettingsRowFactory
                 var modelField = new WpfUi.TextBox
                 {
                     Width = 280, Text = shell.PieceMakerModel ?? "", VerticalAlignment = VerticalAlignment.Center,
-                    PlaceholderText = kind == PieceMakerKind.LlamaMeshOllama ? PieceMakers.DefaultLlamaMeshModel : "its model name in LM Studio",
+                    PlaceholderText = kind == PieceMakerKind.LlamaMeshOllama ? PieceMakers.DefaultLlamaMeshModel : "son nom de modèle dans LM Studio",
                 };
-                Ui.AutomationProperties(modelField, "LLaMA-Mesh model");
+                Ui.AutomationProperties(modelField, "Modèle LLaMA-Mesh");
                 void SaveModel()
                 {
                     var typed = modelField.Text.Trim();
@@ -342,10 +355,10 @@ internal sealed partial class SettingsRowFactory
         var card = GraphicsCard.Value;
         var grade = PieceMakers.GradeFor(card?.MemoryGB);
         var (suggested, why) = PieceMakers.Recommend(grade);
-        var gradeName = grade switch { GraphicsGrade.High => "high", GraphicsGrade.Medium => "medium", _ => "low" };
-        var cardLine = card is { } found ? $"This PC: {found.Name}, {found.MemoryGB:0.#} GB ({gradeName})." : "This PC: no graphics card with its own memory found (low).";
-        var suggestion = suggested == kind ? "That's the one suggested for it." : $"Suggested: {PieceMakers.Choices.First(each => each.Kind == suggested).Title}.";
-        stack.Children.Add(Caption($"{cardLine} {why} {suggestion} A maker on another PC (its address above) uses that PC's card instead."));
+        var gradeName = grade switch { GraphicsGrade.High => "élevé", GraphicsGrade.Medium => "moyen", _ => "faible" };
+        var cardLine = card is { } found ? $"Ce PC : {found.Name}, {found.MemoryGB:0.#} Go (niveau {gradeName})." : "Ce PC : aucune carte graphique avec sa propre mémoire trouvée (niveau faible).";
+        var suggestion = suggested == kind ? "C’est le choix conseillé pour ce PC." : $"Conseillé : {PieceMakers.Choices.First(each => each.Kind == suggested).Title}.";
+        stack.Children.Add(Caption($"{cardLine} {why} {suggestion} Un générateur sur un autre PC (son adresse ci-dessus) utilise plutôt la carte de ce PC-là."));
         return stack;
     }
 
@@ -362,12 +375,12 @@ internal sealed partial class SettingsRowFactory
         var box = new WpfUi.TextBox
         {
             Text = OpenClickyConfiguration.Settings.DrawingInstructions ?? "",
-            PlaceholderText = "e.g. Use bright colours. Show what's inside with a cutaway. Explain for a 9-year-old.",
+            PlaceholderText = "Par exemple : utilise des couleurs vives. Montre l’intérieur en coupe. Explique pour un enfant de 9 ans.",
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 76, MaxHeight = 160,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxLength = DrawStageLesson.LongestInstructions,
             Margin = new Thickness(0, 10, 0, 0),
         };
-        Ui.AutomationProperties(box, "Your drawing instructions");
+        Ui.AutomationProperties(box, "Vos consignes de dessin");
         box.LostFocus += (_, _) =>
         {
             var typed = box.Text.Trim();

@@ -165,6 +165,9 @@ public sealed record ProcessLaunchRequest
     public string? WorkingDirectory { get; init; }
     /// <summary>Variables to set (a null value removes the variable).</summary>
     public IReadOnlyDictionary<string, string?>? Environment { get; init; }
+    /// <summary>The process ends with the app, even when the app crashes (a kill-on-close job on Windows). For long-lived
+    /// servers the app owns, such as Pocket TTS kept ready; never for programs the person opens.</summary>
+    public bool EndsWithApp { get; init; }
 }
 
 public sealed record ProcessRunResult(int ExitCode, string StandardOutput, string StandardError, bool TimedOut);

@@ -167,7 +167,7 @@ public sealed class SkillLibraryStoreTests : IDisposable
         File.Delete(store.ActivationsPath);
         Directory.CreateDirectory(store.ActivationsPath);
         store.SetActive("keep", false);
-        Assert.Contains("Could not save activations", store.LastError);
+        Assert.Contains("Impossible d’enregistrer les activations", store.LastError);
         store.Reload();
         Assert.Null(store.LastError);
     }

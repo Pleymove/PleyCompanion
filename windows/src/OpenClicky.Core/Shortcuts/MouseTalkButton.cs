@@ -39,10 +39,10 @@ public static class MouseTalkButtons
 
     public static string Title(this MouseTalkButton button) => button switch
     {
-        MouseTalkButton.Back => "Back side button",
-        MouseTalkButton.Forward => "Forward side button",
-        MouseTalkButton.Middle => "Middle button (wheel click)",
-        _ => "Off",
+        MouseTalkButton.Back => "Bouton latéral Précédent",
+        MouseTalkButton.Forward => "Bouton latéral Suivant",
+        MouseTalkButton.Middle => "Bouton central (clic de la molette)",
+        _ => "Désactivé",
     };
 
     private const int WM_MBUTTONDOWN = 0x0207, WM_MBUTTONUP = 0x0208, WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C;

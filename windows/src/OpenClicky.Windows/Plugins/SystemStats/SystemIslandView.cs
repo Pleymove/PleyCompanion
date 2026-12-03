@@ -81,7 +81,7 @@ internal sealed class SystemIslandView : Grid, IIslandContent
         caption.HorizontalAlignment = HorizontalAlignment.Center;
         caption.Margin = new Thickness(0, 4, 0, 0);
         stack.Children.Add(caption);
-        var figure = IslandUi.Text(tile.Long, 10, DS.Brush(Colors.White, 0.8), trimming: TextTrimming.CharacterEllipsis);
+        var figure = IslandUi.Text(tile.Long, 10, DS.HUD.Text2Brush, trimming: TextTrimming.CharacterEllipsis);
         figure.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(figure);
         AutomationProperties.SetName(stack, $"{tile.Caption} {tile.Long}");
@@ -91,14 +91,14 @@ internal sealed class SystemIslandView : Grid, IIslandContent
     private static FrameworkElement Ring(SystemTile tile)
     {
         var ring = new Grid { Width = RingSize, Height = RingSize, HorizontalAlignment = HorizontalAlignment.Center };
-        ring.Children.Add(new Ellipse { Stroke = DS.Brush(Colors.White, 0.12), StrokeThickness = RingThickness });
+        ring.Children.Add(new Ellipse { Stroke = IslandDashUi.TrackBrush, StrokeThickness = RingThickness });
         var fill = Math.Clamp(tile.Fraction, 0, 1);
         if (fill > 0)
         {
             ring.Children.Add(new Path
             {
                 Data = Arc(fill),
-                Stroke = tile.IsWarning ? DS.Brush(DS.Colors.Warning) : DS.HUD.TextBrush,
+                Stroke = tile.IsWarning ? DS.HUD.WarnBrush : DS.HUD.TextBrush,
                 StrokeThickness = RingThickness,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,

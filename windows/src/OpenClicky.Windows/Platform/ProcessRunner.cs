@@ -48,7 +48,7 @@ public sealed partial class ProcessRunner : IProcessRunner
     public IRunningProcess Start(ProcessLaunchRequest request, CancellationToken cancellationToken = default)
     {
         var executable = ResolveExecutable(request.Command)
-            ?? throw new ProcessRunnerException($"{request.Command} is not installed (not found on PATH)");
+            ?? throw new ProcessRunnerException($"{request.Command} n’est pas installé (introuvable dans le PATH)");
         var startInfo = BuildStartInfo(executable, request.Arguments);
         if (request.WorkingDirectory is not null) startInfo.WorkingDirectory = request.WorkingDirectory;
         if (request.Environment is not null)
@@ -62,13 +62,14 @@ public sealed partial class ProcessRunner : IProcessRunner
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         try
         {
-            if (!process.Start()) throw new ProcessRunnerException($"{request.Command} did not start");
+            if (!process.Start()) throw new ProcessRunnerException($"{request.Command} n’a pas démarré");
         }
         catch (System.ComponentModel.Win32Exception exception)
         {
             process.Dispose();
-            throw new ProcessRunnerException($"{request.Command} could not start: {exception.Message}", exception);
+            throw new ProcessRunnerException($"{request.Command} n’a pas pu démarrer : {exception.Message}", exception);
         }
+        if (request.EndsWithApp) AppProcessJob.TryAdd(process);
         return new RunningProcess(process, cancellationToken);
     }
 

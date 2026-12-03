@@ -20,7 +20,8 @@ public sealed partial class CompanionManager
 {
     private readonly object standardHandsFreeLock = new();
     private IAudioCapture? standardHandsFreeCapture;
-    private readonly UtteranceDetector standardHandsFreeDetector = new();
+    /// <summary>Made again each time hands-free starts, with the chosen end of speech (shell.json "handsFreeEndOfSpeech").</summary>
+    private UtteranceDetector standardHandsFreeDetector = new();
     /// <summary>Samples waiting to fill a 20 ms frame (the capture's buffers are not frame-aligned).</summary>
     private readonly List<float> standardHandsFreePending = [];
     private bool isStandardHandsFreeOn;
@@ -32,6 +33,13 @@ public sealed partial class CompanionManager
     private Timer? standardHandsFreeGateTimer;
     /// <summary>When Clicky last became quiet, so the tail of its own voice is not heard as a turn.</summary>
     private DateTimeOffset? standardHandsFreeQuietSince;
+    /// <summary>Read on the capture thread: whether frames go to the barge-in detector (answer playing, "handsFreeInterrupt" on).</summary>
+    private volatile bool isStandardHandsFreeBargeInListening;
+    private BargeInDetector? standardHandsFreeBargeIn;
+    /// <summary>The room's noise as last heard while listening, the bar a voice over a headset must clear.</summary>
+    private float standardHandsFreeRoomFloor = UtteranceDetector.MinimumLevel / UtteranceDetector.LevelOverNoise;
+    /// <summary>When a voice over the answer stopped it: its turn is listened to although Clicky is still winding down.</summary>
+    private DateTimeOffset? standardHandsFreeBargeInSince;
 
     /// <summary>Hands-free runs on fast voice when it is on, else here; a change of lane (a key added, fast voice
     /// switched) moves it across.</summary>
@@ -46,6 +54,7 @@ public sealed partial class CompanionManager
         if (isStandardHandsFreeOn) return;
         isStandardHandsFreeOn = true;
         standardHandsFreeQuietSince = DateTimeOffset.Now;
+        lock (standardHandsFreeLock) standardHandsFreeDetector = new UtteranceDetector(Conversations.EndOfSpeechChoice.CurrentSilenceFrames());
         _ = OpenStandardHandsFreeMicrophoneAsync();
     }
 
@@ -72,7 +81,7 @@ public sealed partial class CompanionManager
             {
                 isStandardHandsFreeOn = false;
                 SetAlwaysListening(false);
-                Overlay.StreamCursorCaption("hands-free couldn't open the microphone. check the microphone in settings, dictation.", holdSeconds: 6);
+                Overlay.StreamCursorCaption("La conversation continue n’a pas pu ouvrir le microphone. Vérifiez-le dans Paramètres › Dictée.", holdSeconds: 6);
             });
             return;
         }
@@ -98,6 +107,8 @@ public sealed partial class CompanionManager
         standardHandsFreeGateTimer?.Dispose();
         standardHandsFreeGateTimer = null;
         SetStandardHandsFreeAccepting(false);
+        SetStandardHandsFreeBargeInListening(false);
+        standardHandsFreeBargeInSince = null;
         IAudioCapture? capture;
         lock (standardHandsFreeLock)
         {
@@ -125,12 +136,58 @@ public sealed partial class CompanionManager
     private void UpdateStandardHandsFreeGate()
     {
         if (!isStandardHandsFreeOn) return;
+        // A voice that stopped the answer is heard to its end (up to 3 s for it to start, a whole turn once it has).
+        if (standardHandsFreeBargeInSince is { } bargedAt)
+        {
+            bool inTurn;
+            lock (standardHandsFreeLock) inTurn = standardHandsFreeDetector.IsInTurn;
+            if (inTurn || DateTimeOffset.Now - bargedAt < TimeSpan.FromSeconds(3)) return;
+            standardHandsFreeBargeInSince = null;
+        }
         var isBusy = VoiceState != CompanionVoiceState.Idle || currentResponseCancellation is not null || isStandardHandsFreeTranscribing
             || BuddyDictationManager.IsDictationInProgress || IsTakeInProgress
             || answerVoicePlayer.IsPlaying || noticePlayer.IsPlaying || RecordedVoice.IsPlaying;
         if (isBusy) standardHandsFreeQuietSince = null;
         else standardHandsFreeQuietSince ??= DateTimeOffset.Now;
         SetStandardHandsFreeAccepting(StandardHandsFreeAccepts(isStandardHandsFreeOn, isBusy, DateTimeOffset.Now - standardHandsFreeQuietSince));
+        SetStandardHandsFreeBargeInListening(BargeInChoice.Current() && answerVoicePlayer.IsPlaying && !isStandardHandsFreeTranscribing
+            && !BuddyDictationManager.IsDictationInProgress && !IsTakeInProgress);
+    }
+
+    /// <summary>Listen for a voice over the answer, or stop; a fresh detector each answer, its bar from the room just heard.</summary>
+    private void SetStandardHandsFreeBargeInListening(bool listening)
+    {
+        if (isStandardHandsFreeBargeInListening == listening) return;
+        lock (standardHandsFreeLock)
+        {
+            isStandardHandsFreeBargeInListening = listening;
+            standardHandsFreeBargeIn = listening ? new BargeInDetector(standardHandsFreeRoomFloor) : null;
+            if (listening) standardHandsFreePending.Clear();
+        }
+    }
+
+    /// <summary>On the UI thread: the answer stops, and the voice that stopped it becomes the next turn, first word included.</summary>
+    private void HandleStandardHandsFreeBargeIn(IReadOnlyList<float[]> heardFrames, float threshold, float echo)
+    {
+        if (!isStandardHandsFreeOn || !answerVoicePlayer.IsPlaying) return;
+        AppLog.Write(FormattableString.Invariant($"hands-free (standard): answer interrupted by voice (bar {threshold:0.000}, echo {echo:0.000})"));
+        InterruptCurrentAnswer(includingAgentWork: false);
+        // A cancelled answer skips its own reset to idle (as StopSpeaking): without it, a voice that then proves too
+        // short, or is not understood, would leave hands-free waiting for an answer that never ends.
+        VoiceState = CompanionVoiceState.Idle;
+        Overlay.ScheduleTransientHideIfNeeded();
+        standardHandsFreeBargeInSince = DateTimeOffset.Now;
+        SetStandardHandsFreeBargeInListening(false);
+        var events = new List<UtteranceDetector.Event>();
+        lock (standardHandsFreeLock)
+        {
+            isStandardHandsFreeAccepting = true;
+            standardHandsFreeDetector.Seed(standardHandsFreeRoomFloor);
+            standardHandsFreePending.Clear();
+            foreach (var frame in heardFrames)
+                if (standardHandsFreeDetector.Process(frame) is { } detected) events.Add(detected);
+        }
+        foreach (var detected in events) HandleStandardHandsFreeEvent(detected);
     }
 
     /// <summary>Listen to the microphone or ignore it; a turn half heard when ignoring starts is dropped.</summary>
@@ -139,6 +196,8 @@ public sealed partial class CompanionManager
         if (isStandardHandsFreeAccepting == accepting) return;
         lock (standardHandsFreeLock)
         {
+            // The room as heard just before Clicky took over: the bar for a voice over its answer.
+            if (!accepting && standardHandsFreeDetector.IsWarm) standardHandsFreeRoomFloor = standardHandsFreeDetector.NoiseFloor;
             isStandardHandsFreeAccepting = accepting;
             standardHandsFreeDetector.Reset();
             standardHandsFreePending.Clear();
@@ -148,6 +207,11 @@ public sealed partial class CompanionManager
     /// <summary>On the capture thread: frames go through the detector while listened to; its events go to the UI thread.</summary>
     private void OnStandardHandsFreeFrames(AudioFrame frame)
     {
+        if (isStandardHandsFreeBargeInListening)
+        {
+            OnStandardHandsFreeBargeInFrames(frame);
+            return;
+        }
         if (!isStandardHandsFreeAccepting) return;
         var events = new List<UtteranceDetector.Event>();
         lock (standardHandsFreeLock)
@@ -164,22 +228,48 @@ public sealed partial class CompanionManager
         foreach (var detected in events) services.MainThread.Post(() => HandleStandardHandsFreeEvent(detected));
     }
 
+    /// <summary>On the capture thread, while the answer plays: frames go to the barge-in detector only.</summary>
+    private void OnStandardHandsFreeBargeInFrames(AudioFrame frame)
+    {
+        IReadOnlyList<float[]>? heardFrames = null;
+        float threshold = 0, echo = 0;
+        lock (standardHandsFreeLock)
+        {
+            if (!isStandardHandsFreeBargeInListening || standardHandsFreeBargeIn is not { } bargeIn) return;
+            standardHandsFreePending.AddRange(frame.Samples);
+            while (standardHandsFreePending.Count >= BargeInDetector.FrameLength && heardFrames is null)
+            {
+                var samples = standardHandsFreePending.GetRange(0, BargeInDetector.FrameLength).ToArray();
+                standardHandsFreePending.RemoveRange(0, BargeInDetector.FrameLength);
+                if (!bargeIn.Process(samples)) continue;
+                heardFrames = bargeIn.HeardFrames;
+                threshold = bargeIn.Threshold;
+                echo = bargeIn.EchoLevel;
+                isStandardHandsFreeBargeInListening = false;
+            }
+        }
+        if (heardFrames is not null) services.MainThread.Post(() => HandleStandardHandsFreeBargeIn(heardFrames, threshold, echo));
+    }
+
     private void HandleStandardHandsFreeEvent(UtteranceDetector.Event detected)
     {
         if (!isStandardHandsFreeOn) return;
+        if (detected is UtteranceDetector.Event.Discarded or UtteranceDetector.Event.Finished) standardHandsFreeBargeInSince = null;
         switch (detected)
         {
             case UtteranceDetector.Event.Started:
                 AppLog.Write("hands-free (standard): speech started");
-                ShowAskCaption("listening…", 30);
+                NoteHandsFreeActivity();
+                ShowAskCaption("J’écoute…", 30);
                 break;
             case UtteranceDetector.Event.Discarded:
                 Overlay.DismissCursorCaption();
                 break;
             case UtteranceDetector.Event.Finished finished:
+                TurnLatency.Begin(Conversations.VoiceTurnMark.SpeechEnded);
                 isStandardHandsFreeTranscribing = true;
                 SetStandardHandsFreeAccepting(false);
-                ShowAskCaption("transcribing…", 30);
+                ShowAskCaption("Transcription…", 30);
                 _ = AskStandardHandsFreeTurnAsync(finished.Samples);
                 break;
         }
@@ -211,6 +301,15 @@ public sealed partial class CompanionManager
                 Overlay.DismissCursorCaption();
                 return;
             }
+            // The assistant's own answer heard back through the loudspeakers is never asked (Mission 2).
+            if (IsEchoOfLastAnswer(heard))
+            {
+                AppLog.Write($"hands-free (standard): {heard.Length} chars dropped, the answer's own echo");
+                TurnLatency.Cancel();
+                Overlay.DismissCursorCaption();
+                return;
+            }
+            TurnLatency.Mark(Conversations.VoiceTurnMark.TranscriptReady);
             if (HandsFreeSignOff.IsSignOff(heard))
             {
                 SetAlwaysListening(false);
@@ -219,7 +318,7 @@ public sealed partial class CompanionManager
             }
             // From here it is a Ctrl + Win question like any other.
             LastTranscript = heard;
-            ShowAskCaption($"“{heard}” · thinking…", 30);
+            ShowAskCaption($"« {heard} » · je réfléchis…", 30);
             SendTranscriptToClaudeWithScreenshot(heard);
         });
     }

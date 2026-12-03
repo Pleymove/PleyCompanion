@@ -54,21 +54,21 @@ internal sealed class TeacherIslandView : Grid, IIslandContent
         SetColumn(lines, 1);
         Children.Add(lines);
 
-        var clearLabel = Text("clear", 12, DS.HUD.TextBrush, FontWeights.SemiBold);
+        var clearLabel = Text("Effacer", 12, DS.HUD.TextBrush, FontWeights.SemiBold);
         clearLabel.VerticalAlignment = VerticalAlignment.Center;
-        clearButton = Clickable(clearLabel, () => board.Clear("the island"), "Clear the board", DS.HUD.BandControlBrush,
+        clearButton = Clickable(clearLabel, () => board.Clear("the island"), "Effacer le tableau", DS.HUD.BandControlBrush,
             new CornerRadius(DS.HUD.PillHeight / 2));
         clearButton.Height = DS.HUD.PillHeight;
         clearButton.Padding = new Thickness(12, 0, 12, 0);
         clearButton.Margin = new Thickness(8, 0, 0, 0);
-        AutomationProperties.SetName(clearButton, "Clear the board");
+        AutomationProperties.SetName(clearButton, "Effacer le tableau");
         SetColumn(clearButton, 2);
         Children.Add(clearButton);
 
         // The row's switch. The hit area is taller than the track so it is easy to press.
         switchThumb = new Ellipse { Width = 14, Height = 14, Fill = System.Windows.Media.Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         switchTrack = new Border { Width = 34, Height = 18, CornerRadius = new CornerRadius(9), Padding = new Thickness(2), Child = switchThumb };
-        var switchButton = Clickable(switchTrack, () => TeacherPlugin.SetLessonsOn(!TeacherPlugin.IsEnabled, Preferences), "Teacher lessons");
+        var switchButton = Clickable(switchTrack, () => TeacherPlugin.SetLessonsOn(!TeacherPlugin.IsEnabled, Preferences), "Dessins explicatifs");
         switchButton.Padding = new Thickness(0, 8, 0, 8);
         switchButton.Margin = new Thickness(12, 0, 0, 0);
         switchButton.VerticalAlignment = VerticalAlignment.Center;
@@ -95,29 +95,29 @@ internal sealed class TeacherIslandView : Grid, IIslandContent
         var isOn = TeacherPlugin.IsEnabled;
         switchTrack.Background = isOn ? DS.HUD.GoodBrush : DS.HUD.BandControlBrush;
         switchThumb.HorizontalAlignment = isOn ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        switchTrack.ToolTip = isOn ? "Lessons are on" : "Lessons are off";
+        switchTrack.ToolTip = isOn ? "Dessins explicatifs activés" : "Dessins explicatifs désactivés";
         AutomationProperties.SetName(switchTrack, switchTrack.ToolTip as string ?? "");
 
         if (board.Lesson is { } lesson)
         {
             // "on the board" over the lesson's title.
-            firstLine.Text = "on the board";
+            firstLine.Text = "Au tableau";
             secondLine.Text = lesson.Title;
             Swap(firstLine, secondLine);
             clearButton.Visibility = Visibility.Visible;
         }
         else if (!isOn)
         {
-            firstLine.Text = "lessons are off";
-            secondLine.Text = "switch on and ask me to teach you something";
+            firstLine.Text = "Dessins explicatifs désactivés";
+            secondLine.Text = "Activez-les et demandez-moi de vous expliquer quelque chose";
             Swap(secondLine, firstLine);
             clearButton.Visibility = Visibility.Collapsed;
         }
         else
         {
             // What to ask, over what happens then.
-            firstLine.Text = "ask me to teach you something";
-            secondLine.Text = "i'll draw it on your screen while i explain";
+            firstLine.Text = "Demandez-moi de vous expliquer quelque chose";
+            secondLine.Text = "Je le dessine sur votre écran pendant que j’explique";
             Swap(secondLine, firstLine);
             clearButton.Visibility = Visibility.Collapsed;
         }

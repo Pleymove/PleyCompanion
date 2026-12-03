@@ -4,8 +4,9 @@
 //
 //  The messages between the app and the drawing stage's page (Assets/DrawStage/stage.js), as JSON
 //  objects with a "type". The app sends beginStream, continueStream, feed, lineStarted, lineEnded,
-//  finishNow, clear, measure, recording, saving, photo and piece; the page sends ready, line, programRan,
-//  lineDue, finished, bounds, save, close, photoWanted, pieceWanted, log and error.
+//  finishNow, clear, measure, recording, saving, photo, piece, frameAt, exportRecording and playRecording; the page sends
+//  ready, line, programRan, lineDue, finished, bounds, save, close, photoWanted, pieceWanted, frameReady,
+//  recordingData, log and error.
 //
 
 using System.Text.Json;
@@ -23,9 +24,10 @@ public enum DrawStagePace
 
 /// <summary>One message from the page. <c>Id</c> and <c>Query</c> come with a photo it wants (photoWanted); <c>Bounds</c>
 /// with "bounds";
-/// <c>Size</c> and <c>Of</c> come with a 3D piece it wants made (pieceWanted: Text is what to make).</summary>
+/// <c>Size</c> and <c>Of</c> come with a 3D piece it wants made (pieceWanted: Text is what to make); <c>K</c> is a frame's number
+/// with frameReady; <c>Data</c> is the drawing's recording (JSON) with recordingData.</summary>
 public sealed record DrawStageEvent(string Type, int? K, string? Text, string? Id = null, string? Query = null, DrawStageBounds? Bounds = null,
-    double[]? Size = null, string? Of = null);
+    double[]? Size = null, string? Of = null, string? Data = null);
 
 /// <summary>What the page has drawn, as a box in page pixels (x, y, width, height) on a page of <c>PageWidth</c> ×
 /// <c>PageHeight</c> pixels; empty when nothing is drawn.</summary>
@@ -40,8 +42,10 @@ public sealed record DrawStagePhoto(byte[] ImageData, string MediaType, string C
 public static class DrawStageMessages
 {
     /// <summary>A new program on a canvas of that size; <paramref name="keepPlace"/> leaves the drawing where the person moved
-    /// the last one (a replay of it), else it goes where it is drawn.</summary>
-    public static string BeginStream(int canvasWidth, int canvasHeight, DrawStagePace pace, bool keepPlace = false, string? scriptFont = null)
+    /// the last one (a replay of it), else it goes where it is drawn.
+    /// <paramref name="frames"/> holds the page's clock at 0: it moves only with <see cref="FrameAt"/> (a video's replay).</summary>
+    public static string BeginStream(int canvasWidth, int canvasHeight, DrawStagePace pace, bool keepPlace = false, string? scriptFont = null,
+        bool frames = false)
     {
         var message = new JsonObject
         {
@@ -51,6 +55,7 @@ public static class DrawStageMessages
             ["pace"] = pace == DrawStagePace.Speech ? "speech" : "estimate",
         };
         if (keepPlace) message["keepPlace"] = true;
+        if (frames) message["frames"] = true;
         // The font Urdu and other Arabic-script words are drawn in (shell.json drawingScriptFont; unset is the bundled one).
         if (scriptFont is { Length: > 0 }) message["scriptFont"] = scriptFont;
         return message.ToJsonString();
@@ -82,7 +87,34 @@ public static class DrawStageMessages
         ["done"] = done,
     }.ToJsonString();
 
-    public static string Line(string type, int k) => new JsonObject { ["type"] = type, ["k"] = k }.ToJsonString();
+    /// <summary>lineStarted or lineEnded; <paramref name="at"/>: when, on the page's virtual clock (a video's timeline).</summary>
+    public static string Line(string type, int k, double? at = null)
+    {
+        var message = new JsonObject { ["type"] = type, ["k"] = k };
+        if (at is { } seconds && double.IsFinite(seconds)) message["at"] = Math.Round(seconds, 4);
+        return message.ToJsonString();
+    }
+
+    /// <summary>A drawing drawn again from its recording (recordingData), with no worker: <paramref name="program"/>, when
+    /// given, then runs in a new worker without drawing, so a follow-up finds its names. <paramref name="frames"/> as for
+    /// <see cref="BeginStream"/>.</summary>
+    public static string PlayRecording(JsonObject recording, string? program, bool keepPlace, bool frames)
+    {
+        var message = new JsonObject { ["type"] = "playRecording", ["data"] = recording.DeepClone() };
+        if (program is { Length: > 0 }) message["program"] = program;
+        if (keepPlace) message["keepPlace"] = true;
+        if (frames) message["frames"] = true;
+        return message.ToJsonString();
+    }
+
+    /// <summary>The page's clock set to <paramref name="seconds"/> and the drawing stepped there; with <paramref name="seq"/>
+    /// the page answers frameReady once that frame is on screen. Null seconds: back to the real clock.</summary>
+    public static string FrameAt(double? seconds, int? seq = null)
+    {
+        var message = new JsonObject { ["type"] = "frameAt", ["t"] = seconds is { } t && double.IsFinite(t) ? Math.Round(t, 4) : null };
+        if (seq is { } n) message["seq"] = n;
+        return message.ToJsonString();
+    }
 
     public static string Simple(string type) => new JsonObject { ["type"] = type }.ToJsonString();
 
@@ -137,14 +169,17 @@ public static class DrawStageMessages
             if (JsonNode.Parse(json) is not JsonObject message) return null;
             if (message["type"] is not JsonValue typeValue || !typeValue.TryGetValue<string>(out var type)) return null;
             // Line messages carry "k"; programRan carries its count of lines as "lines".
-            int? k = (message["k"] ?? message["lines"]) is JsonValue kValue && kValue.TryGetValue<int>(out var number) ? number : null;
+            // frameReady carries its frame's number as "seq".
+            int? k = (message["k"] ?? message["lines"] ?? message["seq"]) is JsonValue kValue && kValue.TryGetValue<int>(out var number) ? number : null;
             string? Str(string key) => message[key] is JsonValue value && value.TryGetValue<string>(out var s) ? s : null;
             double Num(string key) => message[key] is JsonValue value && value.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : 0;
             var bounds = type == "bounds" ? new DrawStageBounds(Num("x"), Num("y"), Num("w"), Num("h"), Num("pageWidth"), Num("pageHeight")) : null;
             double[]? size = message["size"] is JsonArray sizes && sizes.Count == 3
                 ? [.. sizes.Select(value => value is JsonValue number && number.TryGetValue<double>(out var d) && double.IsFinite(d) ? Math.Abs(d) : 1)]
                 : null;
-            return new DrawStageEvent(type, k, Str("text"), Str("id"), Str("query"), bounds, size, Str("of"));
+            // recordingData: the drawing's recording, kept as JSON text for an export.
+            var data = type == "recordingData" && message["data"] is JsonObject recording ? recording.ToJsonString() : null;
+            return new DrawStageEvent(type, k, Str("text"), Str("id"), Str("query"), bounds, size, Str("of"), data);
         }
         catch (JsonException)
         {

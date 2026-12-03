@@ -16,8 +16,12 @@ namespace OpenClicky.Core.Speech;
 
 /// <summary>Finds spoken turns in a stream of 20 ms frames (16 kHz mono). Pure, so it is unit-tested with
 /// synthetic audio (StandardHandsFreeTests).</summary>
-public sealed class UtteranceDetector
+public sealed class UtteranceDetector(int silenceFramesToEnd = UtteranceDetector.SilenceFramesToEnd)
 {
+    /// <summary>Frames of silence that end a turn: <see cref="SilenceFramesToEnd"/> unless chosen otherwise
+    /// (Conversations.EndOfSpeechChoice, Mission 2).</summary>
+    public int EndSilenceFrames { get; } = Math.Clamp(silenceFramesToEnd, 10, 150);
+
     public abstract record Event
     {
         public sealed record Started : Event;
@@ -49,6 +53,8 @@ public sealed class UtteranceDetector
     public const int WarmUpFrames = 50;
 
     public float NoiseFloor { get; private set; } = MinimumLevel / LevelOverNoise;
+    /// <summary>Whether the room has been heard long enough for <see cref="NoiseFloor"/> to mean something.</summary>
+    public bool IsWarm => recentLevels.Count >= WarmUpFrames;
     public bool IsInTurn { get; private set; }
 
     private readonly List<float> recentLevels = [];
@@ -85,6 +91,14 @@ public sealed class UtteranceDetector
         recentLevels.Clear();
         NoiseFloor = MinimumLevel / LevelOverNoise;
         EndTurn();
+    }
+
+    /// <summary>Starts over with a room already known (a voice heard over the answer is handed on at once, without the
+    /// second of warm-up).</summary>
+    public void Seed(float noiseFloor)
+    {
+        Reset();
+        for (var index = 0; index < WarmUpFrames; index++) NoteLevel(noiseFloor);
     }
 
     private void EndTurn()
@@ -133,7 +147,7 @@ public sealed class UtteranceDetector
         {
             silentRun++;
         }
-        if (silentRun < SilenceFramesToEnd && turnFrames < MaximumFrames) return null;
+        if (silentRun < EndSilenceFrames && turnFrames < MaximumFrames) return null;
         var enoughSpeech = speechFrames >= MinimumSpeechFrames;
         // A little of the quiet after the last word stays, so its ending is not clipped.
         var tail = Math.Min(turn.Count, samplesUpToLastSpeech + FrameLength * 10);

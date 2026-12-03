@@ -62,19 +62,19 @@ public sealed class SettingsSentencesTests
     [Fact]
     public void PlanRowsSayWhatIsMissing()
     {
-        Assert.Equal("Checking…", PlanSubscription.Detail(AnswerSource.CodexPlan, null, false));
-        Assert.Contains("isn’t installed on this PC", PlanSubscription.Detail(AnswerSource.ClaudeCodePlan, PlanCliStatus.NotInstalled, false), StringComparison.Ordinal);
-        Assert.Contains("“codex login”", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.InstalledSignedOut, false), StringComparison.Ordinal);
-        Assert.StartsWith("Signed in. Switch on", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.Ready, false), StringComparison.Ordinal);
+        Assert.Equal("Vérification…", PlanSubscription.Detail(AnswerSource.CodexPlan, null, false));
+        Assert.Contains("n’est pas installé sur ce PC", PlanSubscription.Detail(AnswerSource.ClaudeCodePlan, PlanCliStatus.NotInstalled, false), StringComparison.Ordinal);
+        Assert.Contains("« codex login »", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.InstalledSignedOut, false), StringComparison.Ordinal);
+        Assert.StartsWith("Connecté. Activez", PlanSubscription.Detail(AnswerSource.CodexPlan, PlanCliStatus.Ready, false), StringComparison.Ordinal);
     }
 
     [Fact]
     public void TheAllowanceRowNeverWaitsForeverWithoutASignIn()
     {
-        Assert.Equal("Sign in to see usage", AccountRows.PlanSummary(null, null, usesOwnKeys: false, hasAccountToken: false).Trailing);
-        Assert.Equal("Your keys", AccountRows.PlanSummary(null, null, usesOwnKeys: true, hasAccountToken: false).Trailing);
-        Assert.Equal("Loading…", AccountRows.PlanSummary(null, null, usesOwnKeys: false, hasAccountToken: true).Trailing);
-        Assert.Equal("Needs account", AccountRows.BackendEngineUsage(false, false).Badge);
+        Assert.Equal("Connectez-vous pour voir l’utilisation", AccountRows.PlanSummary(null, null, usesOwnKeys: false, hasAccountToken: false).Trailing);
+        Assert.Equal("Vos clés", AccountRows.PlanSummary(null, null, usesOwnKeys: true, hasAccountToken: false).Trailing);
+        Assert.Equal("Chargement…", AccountRows.PlanSummary(null, null, usesOwnKeys: false, hasAccountToken: true).Trailing);
+        Assert.Equal("Compte requis", AccountRows.BackendEngineUsage(false, false).Badge);
     }
 
     [Fact]
@@ -82,20 +82,20 @@ public sealed class SettingsSentencesTests
     {
         Assert.Equal("prasanth", AccountRows.AccountName("prasanth@ahlab.org", "Prasanth Sasikumar"));
         Assert.Equal("Prasanth S.", AccountRows.AccountName(null, "Prasanth Sasikumar"));
-        Assert.Equal("You", AccountRows.AccountName(null, ""));
+        Assert.Equal("Vous", AccountRows.AccountName(null, ""));
         Assert.Equal("P", AccountRows.AccountInitial("prasanth"));
-        Assert.Equal("Personal · no account", AccountRows.AccountStanding(false, false));
+        Assert.Equal("Personnel · sans compte", AccountRows.AccountStanding(false, false));
     }
 
     [Fact]
     public void TheEngineSentenceSaysWhereTheVoiceGoes()
     {
         var settings = new DictationSettings(Preferences.InMemory()) { Engine = DictationEngineChoice.Offline, Incognito = false };
-        Assert.Equal("your voice and your history stay on this pc.", WordsPageSentences.EngineSentence(settings, hasPolisher: false));
+        Assert.Equal("votre voix et votre historique restent sur ce pc.", WordsPageSentences.EngineSentence(settings, hasPolisher: false));
         settings.Incognito = true;
-        Assert.Equal("Your voice stays on this PC, and nothing is saved.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: false));
+        Assert.Equal("Votre voix reste sur ce PC, et rien n’est enregistré.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: false));
         settings.Engine = DictationEngineChoice.Sarvam;
-        Assert.Equal("Audio goes to Sarvam with your key. Incognito: nothing is saved.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: true));
+        Assert.Equal("L’audio est envoyé à Sarvam avec votre clé. Navigation privée : rien n’est enregistré.", WordsPageSentences.EngineSentenceInSentenceCase(settings, hasPolisher: true));
     }
 
     [Fact]
@@ -113,8 +113,18 @@ public sealed class SettingsSentencesTests
         var groups = WordsPageSentences.GroupedByDay(
             [Take(today.AddHours(-1)), Take(today.AddDays(-1)), Take(today.AddDays(-3)), Take(today.AddHours(-2))],
             today, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal(["Today", "Yesterday", "Saturday, 10 Oct"], groups.Select(group => group.Title));
+        Assert.Equal(["Aujourd’hui", "Hier", "Saturday 10 Oct"], groups.Select(group => group.Title));
         Assert.Equal(2, groups[0].Takes.Count);
+    }
+
+    [Fact]
+    public void CountsAreWrittenInFrench()
+    {
+        Assert.Equal("0 dictée", WordsPageSentences.Plural(0, "dictée"));
+        Assert.Equal("1 terme", WordsPageSentences.Plural(1, "terme"));
+        Assert.Equal("3 extraits", WordsPageSentences.Plural(3, "extrait"));
+        Assert.Equal("2 mots", WordsPageSentences.WordCount("deux mots"));
+        Assert.Equal("Impossible de terminer", WordsPageSentences.FailureLine(new TakeRecord()));
     }
 
     [Fact]
@@ -127,6 +137,6 @@ public sealed class SettingsSentencesTests
         Assert.True(DictationCleanUp.SwitchShowsOn(settings));
         DictationCleanUp.SetSwitch(settings, false);
         Assert.False(DictationCleanUp.SwitchShowsOn(settings));
-        Assert.EndsWith("(Settings → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
+        Assert.EndsWith("(Paramètres → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
     }
 }

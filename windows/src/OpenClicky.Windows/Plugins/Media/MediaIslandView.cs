@@ -49,8 +49,8 @@ internal sealed class MediaIslandView : Grid, IIslandContent
     public MediaIslandView()
     {
         // The empty state: nothing playing, and where music would come from.
-        emptyState.Children.Add(Text("nothing playing", 13, DS.HUD.TextBrush));
-        emptyState.Children.Add(Text("play something in spotify, a browser or media player", 11, DS.HUD.Text3Brush, trimming: TextTrimming.CharacterEllipsis));
+        emptyState.Children.Add(Text("Aucune lecture en cours", 13, DS.HUD.TextBrush));
+        emptyState.Children.Add(Text("Lancez une lecture dans Spotify, un navigateur ou le Lecteur multimédia", 11, DS.HUD.Text3Brush, trimming: TextTrimming.CharacterEllipsis));
         Children.Add(emptyState);
 
         trackRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -69,7 +69,7 @@ internal sealed class MediaIslandView : Grid, IIslandContent
         DockPanel.SetDock(total, Dock.Right);
         progress.Children.Add(elapsed);
         progress.Children.Add(total);
-        bar.Children.Add(new Border { Background = DS.Brush(Colors.White, 0.12), CornerRadius = new CornerRadius(1.5) });
+        bar.Children.Add(new Border { Background = IslandDashUi.TrackBrush, CornerRadius = new CornerRadius(1.5) });
         bar.Children.Add(barFill);
         // A click on the bar seeks to that point of the track; the island must not take it as a click on itself.
         bar.Background = Brushes.Transparent;
@@ -86,11 +86,11 @@ internal sealed class MediaIslandView : Grid, IIslandContent
         trackRow.Children.Add(middle);
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        controls.Children.Add(Control(Glyph(PreviousGlyph, 11, DS.HUD.TextBrush), "previous track", () => _ = Store.PreviousAsync()));
-        playPause = Control(playPauseGlyph, "play", () => _ = Store.PlayPauseAsync());
+        controls.Children.Add(Control(Glyph(PreviousGlyph, 11, DS.HUD.TextBrush), "Piste précédente", () => _ = Store.PreviousAsync()));
+        playPause = Control(playPauseGlyph, "Lecture", () => _ = Store.PlayPauseAsync());
         playPause.Margin = new Thickness(6, 0, 6, 0);
         controls.Children.Add(playPause);
-        controls.Children.Add(Control(Glyph(NextGlyph, 11, DS.HUD.TextBrush), "next track", () => _ = Store.NextAsync()));
+        controls.Children.Add(Control(Glyph(NextGlyph, 11, DS.HUD.TextBrush), "Piste suivante", () => _ = Store.NextAsync()));
         SetColumn(controls, 2);
         trackRow.Children.Add(controls);
         Children.Add(trackRow);
@@ -135,7 +135,7 @@ internal sealed class MediaIslandView : Grid, IIslandContent
         artist.Text = snapshot.Artist.Length == 0 ? snapshot.PlayerName : snapshot.Artist;
         total.Text = MediaFormatter.Clock(snapshot.Duration);
         playPauseGlyph.Text = snapshot.IsPlaying ? PauseGlyph : PlayGlyph;
-        var playPauseLabel = snapshot.IsPlaying ? "pause" : "play";
+        var playPauseLabel = snapshot.IsPlaying ? "Pause" : "Lecture";
         playPause.ToolTip = playPauseLabel;
         AutomationProperties.SetName(playPause, playPauseLabel);
         if (shownArtworkKey != snapshot.ArtworkKey + (Store.Artwork is null ? "" : ":art"))
@@ -182,7 +182,7 @@ internal sealed class MediaIslandView : Grid, IIslandContent
         if (elapsed.Text != text)
         {
             elapsed.Text = text;
-            AutomationProperties.SetName(bar, $"{text} of {MediaFormatter.Clock(snapshot.Duration)}");
+            AutomationProperties.SetName(bar, $"{text} sur {MediaFormatter.Clock(snapshot.Duration)}");
         }
         var fraction = snapshot.Duration > 0 ? Math.Clamp(position / snapshot.Duration, 0, 1) : 0;
         if (bar.ActualWidth > 0) barFill.Width = Math.Max(3, bar.ActualWidth * fraction);

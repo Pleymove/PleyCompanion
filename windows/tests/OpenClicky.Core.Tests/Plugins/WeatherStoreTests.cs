@@ -14,8 +14,8 @@ public class WeatherStoreTests
     [Fact]
     public void ClearAndPartlyCloudySkiesChangeTheirSymbolAtNight()
     {
-        Assert.Equal(new WeatherCondition(WeatherSymbol.Sun, "Sunny", WeatherSky.ClearDay), WeatherCondition.ForWeatherCode(0, isDay: true));
-        Assert.Equal(new WeatherCondition(WeatherSymbol.Moon, "Clear", WeatherSky.ClearNight), WeatherCondition.ForWeatherCode(0, isDay: false));
+        Assert.Equal(new WeatherCondition(WeatherSymbol.Sun, "Ensoleillé", WeatherSky.ClearDay), WeatherCondition.ForWeatherCode(0, isDay: true));
+        Assert.Equal(new WeatherCondition(WeatherSymbol.Moon, "Dégagé", WeatherSky.ClearNight), WeatherCondition.ForWeatherCode(0, isDay: false));
         Assert.Equal(WeatherSymbol.CloudSun, WeatherCondition.ForWeatherCode(2, isDay: true).Symbol);
         Assert.Equal(WeatherSky.PartlyCloudyDay, WeatherCondition.ForWeatherCode(2, isDay: true).Sky);
         Assert.Equal(WeatherSymbol.CloudMoon, WeatherCondition.ForWeatherCode(1, isDay: false).Symbol);
@@ -171,7 +171,7 @@ public class WeatherStoreTests
         var error = Assert.Throws<WeatherApiException>(() => WeatherApi.ParseGeocoding("""{"generationtime_ms":0.3}""", "Atlantis"));
         Assert.Equal(WeatherApiErrorKind.PlaceNotFound, error.Kind);
         Assert.Equal("Atlantis", error.PlaceName);
-        Assert.Equal("Can't find “Atlantis”", WeatherStore.FailureMessage(error));
+        Assert.Equal("Lieu introuvable : « Atlantis »", WeatherStore.FailureMessage(error));
     }
 
     // MARK: - URLs
@@ -290,7 +290,7 @@ public class WeatherStoreTests
             : Task.FromResult("""{"current":{"temperature_2m":3,"weather_code":71,"is_day":0}}"""), NeverDelay);
         store.BeginWatching();
         await Settle();
-        Assert.Equal(new WeatherTileState.Failed("Weather unavailable"), store.State);
+        Assert.Equal(new WeatherTileState.Failed("Météo indisponible"), store.State);
         fails = false;
         store.RetryNow();
         await Settle();

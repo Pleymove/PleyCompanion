@@ -47,28 +47,28 @@ public static class AnswerSources
         AnswerSource.Xai => "Grok",
         AnswerSource.Ollama => "Ollama",
         AnswerSource.LMStudio => "LM Studio",
-        AnswerSource.CustomOpenAI => "your server",
+        AnswerSource.CustomOpenAI => "votre serveur",
         AnswerSource.ClaudeCodePlan => "Claude Code",
         AnswerSource.CodexPlan => "Codex",
-        AnswerSource.OpenClickyAccount => "free credits",
+        AnswerSource.OpenClickyAccount => "crédits gratuits",
         _ => source.ToString(),
     };
 
     public static string DisplayName(this AnswerSource source) => source switch
     {
-        AnswerSource.Anthropic => "Claude (Anthropic key)",
+        AnswerSource.Anthropic => "Claude (clé Anthropic)",
         AnswerSource.OpenAI => "OpenAI",
         AnswerSource.OpenRouter => "OpenRouter",
         AnswerSource.Gemini => "Google Gemini",
         AnswerSource.Groq => "Groq",
         AnswerSource.Mistral => "Mistral",
         AnswerSource.Xai => "xAI (Grok)",
-        AnswerSource.Ollama => "Ollama (on this PC)",
-        AnswerSource.LMStudio => "LM Studio (on this PC)",
-        AnswerSource.CustomOpenAI => "Your OpenAI-compatible server",
-        AnswerSource.ClaudeCodePlan => "Claude Code (your Claude plan)",
-        AnswerSource.CodexPlan => "Codex (your ChatGPT plan)",
-        AnswerSource.OpenClickyAccount => "OpenClicky free credits",
+        AnswerSource.Ollama => "Ollama (sur ce PC)",
+        AnswerSource.LMStudio => "LM Studio (sur ce PC)",
+        AnswerSource.CustomOpenAI => "Votre serveur compatible OpenAI",
+        AnswerSource.ClaudeCodePlan => "Claude Code (votre abonnement Claude)",
+        AnswerSource.CodexPlan => "Codex (votre abonnement ChatGPT)",
+        AnswerSource.OpenClickyAccount => "Crédits gratuits d’OpenClicky",
         _ => source.ToString(),
     };
 

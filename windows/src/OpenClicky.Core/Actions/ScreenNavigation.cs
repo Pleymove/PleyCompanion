@@ -218,6 +218,10 @@ public static class ScreenNavigation
         "send", "buy", "pay", "purchase", "order", "checkout", "check out", "delete", "remove",
         "erase", "trash", "submit", "confirm", "transfer", "donate", "subscribe", "unsubscribe",
         "sign out", "log out", "uninstall", "publish", "post", "place order", "book now",
+        // The same in French (0.14): PleyCompanion's people mostly see French pages and apps.
+        "envoyer", "acheter", "payer", "paiement", "commander", "valider la commande", "passer la commande",
+        "supprimer", "effacer", "corbeille", "valider", "confirmer", "transférer", "virement", "faire un don",
+        "abonner", "désabonner", "déconnecter", "déconnexion", "désinstaller", "publier", "réserver",
     ];
 
     public static bool ClickIsRisky(string label, string text)

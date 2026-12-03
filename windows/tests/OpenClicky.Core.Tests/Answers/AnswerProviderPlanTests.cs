@@ -318,7 +318,7 @@ public class AnswerProviderPlanTests
 
         var error = await Assert.ThrowsAsync<AnswerProviderException>(() => provider.AnswerAsync(SampleRequest(), _ => { }));
         Assert.Equal(new AnswerProviderException(AnswerSource.ClaudeCodePlan, 0,
-            "Claude Code is signed out. Open a terminal, run claude, and sign in with your Claude account."), error);
+            "Claude Code est déconnecté. Ouvrez un terminal, lancez claude et connectez-vous avec votre compte Claude."), error);
     }
 
     [Fact]
@@ -329,7 +329,7 @@ public class AnswerProviderPlanTests
         {
             ["type"] = "result", ["subtype"] = "error_during_execution", ["is_error"] = true, ["errors"] = new JsonArray("overloaded"),
         }));
-        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code couldn't answer: overloaded",
+        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code n’a pas pu répondre : overloaded",
             () => ClaudeCodeAnswerProvider.AnswerText(parser.Summary, Output(1), 90));
     }
 
@@ -337,18 +337,18 @@ public class AnswerProviderPlanTests
     public void ClaudeCodeNonZeroExitWithoutEventsUsesStderrOrTheStatus()
     {
         var emptySummary = new ClaudeCodeStreamSummary();
-        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code couldn't answer: [claude-code:unrecognized_model] bad model",
+        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code n’a pas pu répondre : [claude-code:unrecognized_model] bad model",
             () => ClaudeCodeAnswerProvider.AnswerText(emptySummary, Output(1, standardError: "warming up\r\n[claude-code:unrecognized_model] bad model\r\n"), 90));
-        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code stopped with exit status 2.",
+        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code s’est arrêté avec le code de sortie 2.",
             () => ClaudeCodeAnswerProvider.AnswerText(emptySummary, Output(2), 90));
     }
 
     [Fact]
     public void ClaudeCodeTimeoutAndEmptyAnswerAreErrors()
     {
-        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code took longer than 90 seconds to answer.",
+        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code a mis plus de 90 secondes à répondre.",
             () => ClaudeCodeAnswerProvider.AnswerText(new ClaudeCodeStreamSummary(), Output(15, timedOut: true), 90));
-        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code finished without an answer.",
+        AssertProviderError(AnswerSource.ClaudeCodePlan, "Claude Code s’est terminé sans réponse.",
             () => ClaudeCodeAnswerProvider.AnswerText(new ClaudeCodeStreamSummary(), Output(0), 90));
     }
 
@@ -465,7 +465,7 @@ public class AnswerProviderPlanTests
                         + JsonLine(new JsonObject { ["type"] = "item.completed", ["item"] = new JsonObject { ["type"] = "command_execution", ["command"] = "dir" } })
                         + JsonLine(new JsonObject { ["type"] = "item.completed", ["item"] = new JsonObject { ["type"] = "agent_message", ["text"] = " red " } });
         Assert.Equal("red", CodexAnswerProvider.AnswerText(null, Output(0, jsonLines), 120));
-        AssertProviderError(AnswerSource.CodexPlan, "Codex finished without an answer.", () => CodexAnswerProvider.AnswerText("  ", Output(0), 120));
+        AssertProviderError(AnswerSource.CodexPlan, "Codex s’est terminé sans réponse.", () => CodexAnswerProvider.AnswerText("  ", Output(0), 120));
     }
 
     [Fact]
@@ -479,17 +479,17 @@ public class AnswerProviderPlanTests
 
         var error = await Assert.ThrowsAsync<AnswerProviderException>(() => provider.AnswerAsync(SampleRequest(), _ => { }));
         Assert.Equal(new AnswerProviderException(AnswerSource.CodexPlan, 0,
-            "Codex couldn't answer: The 'x' model is not supported when using Codex with a ChatGPT account."), error);
+            "Codex n’a pas pu répondre : The 'x' model is not supported when using Codex with a ChatGPT account."), error);
     }
 
     [Fact]
     public void CodexSignedOutTimeoutAndSilentExitMessages()
     {
-        AssertProviderError(AnswerSource.CodexPlan, "Codex is signed out. Open a terminal, run codex login, and sign in with ChatGPT.",
+        AssertProviderError(AnswerSource.CodexPlan, "Codex est déconnecté. Ouvrez un terminal, lancez codex login et connectez-vous avec ChatGPT.",
             () => CodexAnswerProvider.AnswerText(null, Output(1, standardError: "Error: Not logged in\n"), 120));
-        AssertProviderError(AnswerSource.CodexPlan, "Codex took longer than 120 seconds to answer.",
+        AssertProviderError(AnswerSource.CodexPlan, "Codex a mis plus de 120 secondes à répondre.",
             () => CodexAnswerProvider.AnswerText("late", Output(15, timedOut: true), 120));
-        AssertProviderError(AnswerSource.CodexPlan, "Codex stopped with exit status 127.",
+        AssertProviderError(AnswerSource.CodexPlan, "Codex s’est arrêté avec le code de sortie 127.",
             () => CodexAnswerProvider.AnswerText(null, Output(127), 120));
     }
 
