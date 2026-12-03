@@ -157,10 +157,16 @@ internal sealed class CompanionDictationTest(CompanionManager companion) : IOnbo
         companion.Orb.PropertyChanged -= OnOrbChanged;
     }
 
+    // Chaque prise a son numéro : un résultat reçu pour la prise en cours (TakeFinished arrive avant le retour à Idle)
+    // empêche de la déclarer muette ensuite.
+    private int take;
+    private int finishedTake;
+
     private void OnTakeState(DictationTakeController.TakeState state)
     {
         if (state == DictationTakeController.TakeState.Listening)
         {
+            take++;
             listening = true;
             loudest = 0;
             Listening?.Invoke();
@@ -169,24 +175,21 @@ internal sealed class CompanionDictationTest(CompanionManager companion) : IOnbo
         {
             listening = false;
             // Une prise sans mots ne devient jamais un TakeFinished : l’essai le dit quand même.
-            var heard = loudest;
-            _ = ReportSilenceLaterAsync(heard);
+            _ = ReportSilenceLaterAsync(take, loudest);
         }
     }
 
-    private int finishedCount;
-
-    private async Task ReportSilenceLaterAsync(double heard)
+    private async Task ReportSilenceLaterAsync(int endedTake, double heard)
     {
-        var before = finishedCount;
+        if (finishedTake == endedTake) return;
         await Task.Delay(TimeSpan.FromSeconds(1.5));
-        if (active && finishedCount == before) Finished?.Invoke("", heard);
+        if (active && finishedTake != endedTake && take == endedTake) Finished?.Invoke("", heard);
     }
 
-    private void OnTakeFinished(TakeRecord take)
+    private void OnTakeFinished(TakeRecord record)
     {
-        finishedCount++;
-        Finished?.Invoke(take.DisplayText, Math.Max(loudest, listening ? companion.Orb.AudioLevel : loudest));
+        finishedTake = take;
+        Finished?.Invoke(record.DisplayText, Math.Max(loudest, listening ? companion.Orb.AudioLevel : loudest));
     }
 
     private void OnOrbChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs eventArgs)

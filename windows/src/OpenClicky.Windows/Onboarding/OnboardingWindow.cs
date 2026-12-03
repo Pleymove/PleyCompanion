@@ -34,7 +34,6 @@ internal sealed class OnboardingWindow : Window
     private readonly Button dismiss;
     private readonly ToggleButton voiceSwitch;
     private readonly TextBlock voiceLabel = new();
-    private readonly HashSet<string> downloadsStartedHere = new(StringComparer.Ordinal);
     private OnboardingStep? renderedStep;
     private Action? leaveStep;
     private HardwareProfile? hardware;
@@ -444,22 +443,15 @@ internal sealed class OnboardingWindow : Window
             list.Children.Clear();
             var recommended = services.VoiceModels.Recommended();
             var proposed = hardware is null ? recommended : HardwareAdvice.Proposed(hardware, recommended);
-            foreach (var model in proposed)
-            {
-                // Un téléchargement lancé ici est la demande de la personne : le modèle installé devient celui utilisé.
-                if (model.IsInstalled && !model.IsSelected && downloadsStartedHere.Remove(model.Id)) services.VoiceModels.Select(model.Id);
-                list.Children.Add(ModelCard(model));
-            }
+            // Un modèle téléchargé ici devient celui utilisé à la fin du téléchargement (IOnboardingVoiceModels.Download),
+            // même si la personne a quitté l’étape ou fermé la visite entre-temps.
+            foreach (var model in proposed) list.Children.Add(ModelCard(model));
             var missing = proposed.Where(model => !model.IsInstalled && model.Phase is OnboardingModelPhase.NotInstalled or OnboardingModelPhase.Failed).ToArray();
             if (missing.Length > 1)
             {
                 list.Children.Add(Actions(MakeButton("Pley.Button.Primary", "Tout télécharger", () =>
                 {
-                    foreach (var model in missing)
-                    {
-                        downloadsStartedHere.Add(model.Id);
-                        services.VoiceModels.Download(model.Id);
-                    }
+                    foreach (var model in missing) services.VoiceModels.Download(model.Id);
                 })));
             }
             var folder = Styled(new TextBlock { Text = "Dossier des modèles : " + services.VoiceModels.ModelsFolder, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 4) }, "Pley.Caption");
@@ -504,16 +496,8 @@ internal sealed class OnboardingWindow : Window
         grid.Children.Add(text);
         Button? action = model.Phase switch
         {
-            OnboardingModelPhase.NotInstalled or OnboardingModelPhase.Failed => MakeButton("Pley.Button.Secondary", "Télécharger", () =>
-            {
-                downloadsStartedHere.Add(model.Id);
-                services.VoiceModels.Download(model.Id);
-            }),
-            OnboardingModelPhase.Downloading => MakeButton("Pley.Button.Ghost", "Annuler", () =>
-            {
-                downloadsStartedHere.Remove(model.Id);
-                services.VoiceModels.Cancel(model.Id);
-            }),
+            OnboardingModelPhase.NotInstalled or OnboardingModelPhase.Failed => MakeButton("Pley.Button.Secondary", "Télécharger", () => services.VoiceModels.Download(model.Id)),
+            OnboardingModelPhase.Downloading => MakeButton("Pley.Button.Ghost", "Annuler", () => services.VoiceModels.Cancel(model.Id)),
             OnboardingModelPhase.Installed when !model.IsSelected => MakeButton("Pley.Button.Secondary", "Utiliser", () => services.VoiceModels.Select(model.Id)),
             _ => null,
         };

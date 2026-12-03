@@ -50,7 +50,7 @@ internal sealed class OnboardingModule : IOnboardingServices, IDisposable
         this.links = links;
         this.dispatcher = dispatcher;
         store = new OnboardingStore(preferences);
-        voiceModels = new CatalogOnboardingVoiceModels(VoiceModelRuntime.Shared, companion.DictationSettings);
+        voiceModels = new CatalogOnboardingVoiceModels(VoiceModelRuntime.Shared, companion.DictationSettings, action => dispatcher.InvokeAsync(action));
         Providers = new RouteOnboardingProviders(() => companion.ShowSettings(DictationSettingsPage.Account));
         Narrator = new OnboardingNarrator(narrationPlayer, new LocalOnboardingVoices(platform.SystemVoice));
         DictationTest = new CompanionDictationTest(companion);

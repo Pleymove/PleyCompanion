@@ -49,8 +49,13 @@ public interface IOnboardingVoiceModels
     /// <summary>Les modèles recommandés pour le français, dictée d’abord.</summary>
     IReadOnlyList<OnboardingVoiceModel> Recommended();
 
+    /// <summary>
+    /// Télécharge le modèle à la demande de la personne, puis en fait le modèle utilisé dès qu’il est installé, même si
+    /// l’étape ou la visite a été quittée entre-temps.
+    /// </summary>
     void Download(string id);
 
+    /// <summary>Arrête le téléchargement : le modèle ne sera pas choisi.</summary>
     void Cancel(string id);
 
     /// <summary>En fait le modèle utilisé (dictée ou voix des réponses). Sans effet s’il n’est pas installé.</summary>
@@ -70,11 +75,15 @@ public sealed class CatalogOnboardingVoiceModels : IOnboardingVoiceModels, IDisp
     private readonly VoiceModelRuntime? runtime;
     private readonly DictationSettings settings;
     private readonly List<DownloadableVoiceModel> observed = [];
+    private readonly Action<Action> post;
+    private readonly HashSet<string> selectWhenInstalled = new(StringComparer.Ordinal);
 
-    public CatalogOnboardingVoiceModels(VoiceModelRuntime? runtime, DictationSettings settings)
+    /// <param name="post">Où appliquer le choix d’un modèle qui finit de s’installer (le fil de l’interface dans l’application).</param>
+    public CatalogOnboardingVoiceModels(VoiceModelRuntime? runtime, DictationSettings settings, Action<Action>? post = null)
     {
         this.runtime = runtime;
         this.settings = settings;
+        this.post = post ?? (action => action());
         foreach (var model in Models())
         {
             model.PropertyChanged += OnModelChanged;
@@ -94,7 +103,19 @@ public sealed class CatalogOnboardingVoiceModels : IOnboardingVoiceModels, IDisp
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs eventArgs)
     {
-        if (eventArgs.PropertyName == nameof(DownloadableVoiceModel.State)) Changed?.Invoke();
+        if (eventArgs.PropertyName != nameof(DownloadableVoiceModel.State)) return;
+        if (sender is DownloadableVoiceModel model)
+        {
+            var id = model.Info.Id;
+            if (model.State is ModelInstallState.InstalledState && Forget(id)) post(() => Select(id));
+            else if (model.State is ModelInstallState.FailedState) Forget(id);
+        }
+        Changed?.Invoke();
+    }
+
+    private bool Forget(string id)
+    {
+        lock (selectWhenInstalled) return selectWhenInstalled.Remove(id);
     }
 
     public IReadOnlyList<OnboardingVoiceModel> Recommended()
@@ -129,9 +150,18 @@ public sealed class CatalogOnboardingVoiceModels : IOnboardingVoiceModels, IDisp
         return new(info.Id, info.Name, role, detail, info.Size, bytes, needsAvx2, model?.IsModelInstalled == true, isSelected, phase, progress, error);
     }
 
-    public void Download(string id) => Find(id)?.Download();
+    public void Download(string id)
+    {
+        if (Find(id) is not { } model) return;
+        lock (selectWhenInstalled) selectWhenInstalled.Add(id);
+        model.Download();
+    }
 
-    public void Cancel(string id) => Find(id)?.CancelDownload();
+    public void Cancel(string id)
+    {
+        Forget(id);
+        Find(id)?.CancelDownload();
+    }
 
     public void Select(string id)
     {
