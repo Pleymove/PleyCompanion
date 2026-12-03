@@ -62,7 +62,7 @@ public static class AskLaneFailures
     {
         if (error is AskScreenCaptureException) return "Je n’ai pas pu voir votre écran. Reposez votre question.";
         if (IsUnreachable(error)) return "Je n’arrive pas à joindre le service de réponses. Vérifiez votre connexion, puis reposez votre question.";
-        if (RefusedQuestion(error) is { Status: 401 or 403 }) return "Le service de réponses a refusé la clé. Vérifiez-la dans Paramètres › Clés API.";
+        if (RefusedQuestion(error) is { Status: 401 or 403 }) return "Le service de réponses a refusé la clé. Vérifiez-la dans Paramètres › Fournisseurs IA.";
         if (RefusedQuestion(error) is { Status: 500 or 502 or 503 or 504 or 529 }) return "Le service de réponses est surchargé pour le moment. Réessayez dans quelques secondes.";
         if (error is ClaudeApiException { Code: ClaudeAPI.MidStreamErrorCode }) return "La réponse s’est interrompue en route. Reposez votre question.";
         return "Quelque chose s’est mal passé. Reposez votre question.";

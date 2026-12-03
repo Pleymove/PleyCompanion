@@ -77,7 +77,7 @@ public static class AnswerHttpTransports
                 }
                 catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
                 {
-                    throw new TimeoutException($"the answer stream went quiet for {(int)idleTimeout.TotalSeconds} s");
+                    throw new TimeoutException($"La réponse s’est arrêtée pendant {(int)idleTimeout.TotalSeconds} s.");
                 }
             }
             if (line is null) yield break;

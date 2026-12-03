@@ -423,8 +423,12 @@ public sealed class PieceWorkshop(Func<IPieceMaker> currentMaker, int atOnce = 4
         var maker = currentMaker();
         var key = FormattableString.Invariant($"{maker.Name}|{request.Make.Trim().ToLowerInvariant()}|{request.Width:0.#}|{request.Height:0.#}|{request.Depth:0.#}");
         var task = made.GetOrAdd(key, _ => RunAsync(maker, request));
-        // A piece that couldn't be made may be tried again later.
-        _ = task.ContinueWith(done => { if (!done.IsCompletedSuccessfully || done.Result is null) made.TryRemove(key, out _); }, TaskScheduler.Default);
+        // A piece that couldn't be made may be tried again later. Removed as soon as it fails (synchronously, so a
+        // second ask right after a failure tries again instead of racing the clean-up), and only this very attempt.
+        _ = task.ContinueWith(done =>
+        {
+            if (!done.IsCompletedSuccessfully || done.Result is null) made.TryRemove(new KeyValuePair<string, Task<DrawStagePiece?>>(key, done));
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return task;
     }
 

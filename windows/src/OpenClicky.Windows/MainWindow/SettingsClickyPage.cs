@@ -168,22 +168,14 @@ internal sealed partial class SettingsRowFactory
         return Ui.Row(item.Title, item.Detail, query, field);
     }
 
-    /// <summary>Who answers questions: automatic, or one source that is set up. Shows who is answering now.</summary>
-    private static Grid AnswerSourceRow(SettingsItem item, string query)
+    /// <summary>Who answers questions now, and the way to the « Fournisseurs IA » page where the main provider and its
+    /// backup are chosen and tested (0.15).</summary>
+    private Grid AnswerSourceRow(SettingsItem item, string query)
     {
         var credentials = ProviderCredentials.Current();
-        var available = credentials.AnswerSourcesInOrder;
-        var picked = AnswerSources.FromRawValue(OpenClickyConfiguration.Settings.AnswerSource);
-        var options = new List<(string Id, string Title)> { ("auto", "Automatique") };
-        options.AddRange(available.Select(source => (source.Id(), source.DisplayName())));
-        // A pick that is no longer set up stays visible, so the menu does not jump.
-        if (picked is { } stale && !available.Contains(stale)) options.Add((stale.Id(), $"{stale.DisplayName()} (non configuré)"));
-        var picker = Ui.Picker(options, picked?.Id() ?? "auto", choice =>
-        {
-            OpenClickyConfiguration.Update(shell => shell.AnswerSource = choice == "auto" ? null : choice);
-            ShellSettingsRevision.NoteChanged();
-        }, 220);
-        return Ui.Row(item.Title, $"Actuellement : {AccountRows.NowAnswering(credentials)}", query, picker);
+        var backup = credentials.FallbackAnswerSource is { } fallback ? $" Secours : {fallback.DisplayName()}." : "";
+        return Ui.Row(item.Title, $"{ProviderPage.NowSentence(credentials)}{backup}", query,
+            Ui.Button("Fournisseurs IA…", () => actions.ShowSettings(DictationSettingsPage.Account)));
     }
 
     private void ChooseWorkspaceFolder()

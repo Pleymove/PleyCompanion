@@ -54,13 +54,13 @@ public static class LocalModels
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            throw new LocalModelsException($"nothing answered at {baseUrl}. is it running?");
+            throw new LocalModelsException($"Rien ne répond à {baseUrl}. Le serveur est-il démarré ?");
         }
         using (response)
         {
-            if (!response.IsSuccessStatusCode) throw new LocalModelsException($"{baseUrl} said {(int)response.StatusCode} when asked for its models.");
+            if (!response.IsSuccessStatusCode) throw new LocalModelsException($"{baseUrl} a répondu {(int)response.StatusCode} à la demande de ses modèles.");
             var models = ParseModelList(await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
-            if (models.Count == 0) throw new LocalModelsException($"{baseUrl} has no models yet. download one first (ollama pull gemma3).");
+            if (models.Count == 0) throw new LocalModelsException($"{baseUrl} n’a encore aucun modèle. Téléchargez-en un d’abord (ollama pull gemma3).");
             return models;
         }
     }

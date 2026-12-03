@@ -102,6 +102,11 @@ public sealed class OpenClickyShellSettings
 
     /// <summary>Who answers questions: null or "auto" picks in ProviderRouter's order; else an AnswerSource raw value.</summary>
     [JsonPropertyName("answerSource")] public string? AnswerSource { get; set; }
+    /// <summary>
+    /// 0.15 (Fournisseurs IA): the backup the person chose, an AnswerSource raw value; null is none. It answers only
+    /// when the main source is not set up or fails before saying anything, and the answer says so: never a silent switch.
+    /// </summary>
+    [JsonPropertyName("answerFallbackSource")] public string? AnswerFallbackSource { get; set; }
 
     /// <summary>Who runs the fast voice lane and hands-free (RealtimeVoiceProvider): null or "auto" uses
     /// OpenAI when its key is set, else Gemini; "openai" or "gemini" picks one.</summary>

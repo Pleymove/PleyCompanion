@@ -333,6 +333,34 @@ public static class PlanCLIs
         return combinedText.Contains("logged in") ? PlanCliStatus.Ready : PlanCliStatus.InstalledSignedOut;
     }
 
+    /// <summary>
+    /// How `codex login status` says Codex is signed in: "Logged in using ChatGPT" is the plan, "... using an API key"
+    /// bills by use (0.15: never used as « votre abonnement »).
+    /// </summary>
+    public static CodexSignIn CodexSignInFromStatus(PlanCliProcessOutput output)
+    {
+        if (CodexStatus(output) != PlanCliStatus.Ready) return CodexSignIn.SignedOut;
+        var combinedText = (output.StandardOutputText + "\n" + output.StandardErrorText).ToLowerInvariant();
+        if (combinedText.Contains("chatgpt")) return CodexSignIn.ChatGpt;
+        return combinedText.Contains("api key") ? CodexSignIn.ApiKey : CodexSignIn.Other;
+    }
+
+    public static async Task<CodexSignIn> CodexSignInAsync(string executablePath, IPlanCliProcessRunner? processRunner = null,
+                                                         CancellationToken cancellationToken = default)
+    {
+        processRunner ??= new PlanCliProcessRunner();
+        try
+        {
+            var output = await processRunner.RunAsync(executablePath, ["login", "status"], null, Path.GetTempPath(),
+                                                      ProcessEnvironment(executablePath), StatusCheckTimeoutSeconds, null, cancellationToken).ConfigureAwait(false);
+            return CodexSignInFromStatus(output);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return CodexSignIn.SignedOut;
+        }
+    }
+
     public static async Task<PlanCliStatus> ClaudeCodeStatusAsync(string? executablePath, IPlanCliProcessRunner? processRunner = null,
                                                                  CancellationToken cancellationToken = default)
     {

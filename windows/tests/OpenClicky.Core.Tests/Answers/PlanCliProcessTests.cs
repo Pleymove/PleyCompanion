@@ -197,10 +197,11 @@ public class AnswerSourceCheckTests
         var none = new ProviderCredentials(null, null, null);
         var missingKey = await Assert.ThrowsAsync<AnswerProviderException>(() =>
             AnswerProviderFactory.MakeAsync(AnswerSource.Mistral, none, new Dictionary<string, string>()));
-        Assert.Equal("ajoutez sa clé dans Paramètres › Clés API.", missingKey.VendorMessage);
+        Assert.Equal("ajoutez sa clé dans Paramètres › Fournisseurs IA.", missingKey.VendorMessage);
         var noClaude = await Assert.ThrowsAsync<AnswerProviderException>(() =>
             AnswerProviderFactory.MakeAsync(AnswerSource.ClaudeCodePlan, none, new Dictionary<string, string>(), () => Task.FromResult<string?>(null)));
-        Assert.Equal("l’application Claude Code (claude) n’est pas installée sur ce PC.", noClaude.VendorMessage);
+        // Retired in 0.15 (Anthropic's terms): the factory says why instead of looking for the CLI.
+        Assert.Equal(ProviderCatalog.ClaudeCodeRetiredNote, noClaude.VendorMessage);
         var withModel = await AnswerProviderFactory.MakeAsync(AnswerSource.OpenRouter, new ProviderCredentials(null, null, null, openRouterKey: "or"),
                                                               new Dictionary<string, string> { ["openRouter"] = "x-ai/grok-4" });
         Assert.Equal("x-ai/grok-4", Assert.IsType<OpenAIChatAnswerProvider>(withModel).Model);
@@ -209,6 +210,7 @@ public class AnswerSourceCheckTests
         Assert.Equal("gemini-3.8-flash", Assert.IsType<GeminiAnswerProvider>(defaultModel).Model);
         var codex = await AnswerProviderFactory.MakeAsync(AnswerSource.CodexPlan, none, new Dictionary<string, string>(),
                                                           locateCodex: () => Task.FromResult<string?>(@"C:\npm\codex.cmd"));
-        Assert.Equal(@"C:\npm\codex.cmd", Assert.IsType<CodexAnswerProvider>(codex).ExecutablePath);
+        // Codex answers through App Server since 0.15 (codex exec only for a Codex too old to have it).
+        Assert.IsType<CodexAppServerAnswerProvider>(codex);
     }
 }
