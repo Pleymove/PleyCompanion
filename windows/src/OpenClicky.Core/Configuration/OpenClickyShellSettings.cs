@@ -158,6 +158,9 @@ public sealed class OpenClickyShellSettings
     /// <summary>The Kokoro speaker picked in Settings; null → the language's default.</summary>
     [JsonPropertyName("kokoroSpeaker")] public int? KokoroSpeaker { get; set; }
 
+    /// <summary>The Supertonic 3 preset picked in Settings (0 to 9, SupertonicVoice.Presets); null → Aurore (F1).</summary>
+    [JsonPropertyName("supertonicSpeaker")] public int? SupertonicSpeaker { get; set; }
+
     /// <summary>Gemini's prebuilt voice for answers and the fast voice ("Kore" when unset; CloudVoiceRequests.GeminiVoices).</summary>
     [JsonPropertyName("geminiVoice")] public string? GeminiVoice { get; set; }
 

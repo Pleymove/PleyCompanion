@@ -76,7 +76,9 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
     /// <summary>The text spoken, as WAV bytes; loads the model first if it isn't (about 0.8 s).</summary>
     public byte[] Generate(KokoroEngineRequest request)
     {
-        if (tts is null || loadedLanguageHint != request.LanguageHint || loadedModelFolder != request.ModelFolder)
+        // Supertonic takes the language with each request (Extra["lang"]): a new language does not reload it.
+        var languageChanged = loadedLanguageHint != request.LanguageHint && !IsSupertonic;
+        if (tts is null || languageChanged || loadedModelFolder != request.ModelFolder)
         {
             tts?.Dispose();
             tts = null;
@@ -95,7 +97,7 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
             loadedModelFolder = request.ModelFolder;
             Console.Error.WriteLine($"{model.Info.Id}: model loaded in {(DateTime.UtcNow - startedAt).TotalSeconds:0.0} s");
         }
-        var audio = tts.Generate(request.Text, 1.0f, request.SpeakerId);
+        var audio = IsSupertonic ? GenerateSupertonic(tts, request) : tts.Generate(request.Text, 1.0f, request.SpeakerId);
         try
         {
             var samples = audio.Samples;
@@ -108,11 +110,32 @@ internal sealed class OfflineTtsHelperEngine(LocalTtsModel model) : IDisposable
         }
     }
 
+    private bool IsSupertonic => model.Info.Id == SupertonicVoice.Id;
+
+    /// <summary>Supertonic 3: the preset and the language go with each request (sherpa-onnx's generation config).</summary>
+    private static OfflineTtsGeneratedAudio GenerateSupertonic(OfflineTts tts, KokoroEngineRequest request)
+    {
+        var generation = new OfflineTtsGenerationConfig { Sid = request.SpeakerId, Speed = 1.0f, SilenceScale = 0.2f };
+        generation.Extra["lang"] = SupertonicVoice.LanguageHint(request.LanguageHint);
+        return tts.GenerateWithConfig(request.Text, generation, (_, _, _, _) => 1);
+    }
+
     private OfflineTtsConfig Config(KokoroEngineRequest request)
     {
         var folder = request.ModelFolder;
         var config = new OfflineTtsConfig();
-        if (model.VitsModelFile is { } vitsModel)
+        if (IsSupertonic)
+        {
+            string At(int index) => Path.Combine(folder, SupertonicVoice.Files[index]);
+            config.Model.Supertonic.DurationPredictor = At(0);
+            config.Model.Supertonic.TextEncoder = At(1);
+            config.Model.Supertonic.VectorEstimator = At(2);
+            config.Model.Supertonic.Vocoder = At(3);
+            config.Model.Supertonic.TtsJson = At(4);
+            config.Model.Supertonic.UnicodeIndexer = At(5);
+            config.Model.Supertonic.VoiceStyle = At(6);
+        }
+        else if (model.VitsModelFile is { } vitsModel)
         {
             config.Model.Vits.Model = Path.Combine(folder, vitsModel);
             config.Model.Vits.Tokens = Path.Combine(folder, "tokens.txt");
