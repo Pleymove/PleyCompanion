@@ -83,17 +83,23 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
     private bool hasRequestedFinal;
     private bool isCancelled;
     private readonly CancellationTokenSource partialLoopCancellation = new();
+    private readonly CancellationTokenSource finalReadCancellation = new();
+    private readonly bool cancelFinalRead;
 
     /// <param name="liveWords">Whether the audio so far is read again about once a second for the live words; false for a
     /// model too heavy to re-read a take every second (Voxtral Small), which then only reads it once on release.</param>
+    /// <param name="cancelFinalRead">Whether Cancel() also stops the final read in progress (its token is cancelled): set for
+    /// transcribe.cpp, whose engine aborts the computation; the sherpa models keep their helper and simply drop the answer.</param>
     public ParakeetTranscriptionSession(
         Action<string> onTranscriptUpdate,
         Action<string> onFinalTranscriptReady,
         Action<Exception> onError,
         Func<byte[], CancellationToken, Task<string>> transcribe,
         bool liveWords = true,
-        TimeSpan? finalTranscriptFallbackDelay = null)
+        TimeSpan? finalTranscriptFallbackDelay = null,
+        bool cancelFinalRead = false)
     {
+        this.cancelFinalRead = cancelFinalRead;
         if (finalTranscriptFallbackDelay is { } delay) FinalTranscriptFallbackDelay = delay;
         this.onTranscriptUpdate = onTranscriptUpdate;
         this.onFinalTranscriptReady = onFinalTranscriptReady;
@@ -159,11 +165,13 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
         {
             try
             {
-                var text = audio.Length == 0 ? "" : await transcribe(audio, CancellationToken.None).ConfigureAwait(false);
+                var token = cancelFinalRead ? finalReadCancellation.Token : CancellationToken.None;
+                var text = audio.Length == 0 ? "" : await transcribe(audio, token).ConfigureAwait(false);
                 if (!IsCancelled) onFinalTranscriptReady(text);
             }
             catch (Exception error)
             {
+                if (IsCancelled) return;
                 AppLog.Write($"transcription (parakeet): {error.Message}");
                 if (!IsCancelled) onError(error);
             }
@@ -178,6 +186,7 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
             pcm16.SetLength(0);
         }
         partialLoopCancellation.Cancel();
+        if (cancelFinalRead) finalReadCancellation.Cancel();
     }
 
     private bool IsCancelled

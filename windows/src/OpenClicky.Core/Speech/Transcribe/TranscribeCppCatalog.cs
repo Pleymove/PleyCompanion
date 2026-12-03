@@ -83,7 +83,7 @@ public static class TranscribeCppCatalog
         var hint = model.LanguageHint(language, ReplyLanguage.CurrentCode);
         return new ParakeetTranscriptionSession(onTranscriptUpdate, onFinalTranscriptReady, onError,
             async (pcm16, cancellationToken) => (await engine.RunAsync(file, pcm16, hint, cancellationToken).ConfigureAwait(false)).Text.Trim(),
-            liveWords: false, finalTranscriptFallbackDelay: TimeSpan.FromMinutes(3));
+            liveWords: false, finalTranscriptFallbackDelay: TimeSpan.FromMinutes(3), cancelFinalRead: true);
     }
 
     /// <summary>Reads a whole take (the microphone test, the probes).</summary>
