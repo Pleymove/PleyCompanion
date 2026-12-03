@@ -123,7 +123,7 @@ public sealed record SettingsTourStep(DictationDestination Destination, string? 
         new(SettingsLayout.DestinationOf("clicky.speechVoice"), "clicky.speechVoice", "ma voix", "settings-tour-voice"),
         new(SettingsLayout.DestinationOf("keyboard.talk"), "keyboard.talk", "tous les raccourcis", "settings-tour-shortcuts"),
         new(SettingsLayout.DestinationOf("clicky.pointer"), "clicky.pointer", "quand j’apparais", "settings-tour-pointer"),
-        new(DictationDestination.Of(DictationSettingsPage.Account), "account.keys", "vos propres clés", "settings-tour-keys"),
+        new(DictationDestination.Of(DictationSettingsPage.Account), "providers.main", "vos propres clés", "settings-tour-keys"),
         new(DictationDestination.Of(DictationSettingsPage.General), "general.settingsTour", "à revoir ici", "settings-tour-done"),
     ];
 }

@@ -16,7 +16,7 @@ using OpenClicky.Core.ScreenUnderstanding;
 namespace OpenClicky.Core.Settings;
 
 /// <summary>Every setting on every page, built against the live settings so relevance follows them.</summary>
-public sealed class SettingsCatalog
+public sealed partial class SettingsCatalog
 {
     private readonly DictationSettings settings;
     private readonly Func<OpenClickyShellSettings> shellSettings;
@@ -37,7 +37,7 @@ public sealed class SettingsCatalog
     private IReadOnlyList<SettingsItem> UnplacedItems() =>
     [
         .. DictationItems(), .. KeyboardItems(), .. OrbItems(), .. ClickyItems(), .. ModelsItems(), .. VoiceItems(), .. VoiceModelItems(), .. PluginsItems(), .. IslandItems(),
-        .. AccountItems(), .. KeysItems(), .. PrivacyItems(), .. GeneralItems(), .. AboutItems(), .. NavigationItems(),
+        .. AccountItems(), .. ProvidersItems(), .. KeysItems(), .. PrivacyItems(), .. GeneralItems(), .. AboutItems(), .. NavigationItems(),
     ];
 
     /// <summary>The items that apply now.</summary>
@@ -255,7 +255,7 @@ public sealed class SettingsCatalog
         [
             Item("clicky.assistantName", "Son nom", "Le nom de votre assistant, auquel il répond, comme Dyna ou Professeur Pip.",
                 ["name", "rename", "call it", "assistant", "persona", "dyna", "nickname"]),
-            Item("clicky.answerSource", "Les réponses viennent de", "Automatique utilise d’abord vos clés, puis les abonnements activés, puis vos propres modèles.",
+            Item("clicky.answerSource", "Les réponses viennent de", "Le fournisseur principal, son secours facultatif et leurs tests se règlent dans la page Fournisseurs IA.",
                 ["provider", "model", "openai", "anthropic", "claude", "openrouter", "gemini", "groq", "mistral", "grok", "codex", "subscription", "plan", "answers"]),
             Item("clicky.model", "Modèle Claude", "Quand Claude répond : Sonnet est plus rapide, Opus réfléchit davantage.",
                 ["model", "claude", "sonnet", "opus", "smarter", "quicker"]),
@@ -587,7 +587,7 @@ public sealed class SettingsCatalog
         new()
         {
             Id = "account.keys", Section = "Your keys",
-            Title = "Vos clés", Detail = "Clés des fournisseurs d’IA (ils répondent, corrigent et parlent) et des services vocaux.",
+            Title = "Vos clés", Detail = "Clés des services vocaux (voix, transcription) et de Spotify. Les clés des fournisseurs d’IA sont dans « Vos fournisseurs », plus haut.",
             Keywords = ["api key", "byok", "own key", "provider", "add key", "openai", "openaiApiKey", "anthropic", "claude",
                         "anthropicApiKey", "openrouter", "llama", "deepseek", "gemini", "google", "ai studio", "groq",
                         "mistral", "xai", "grok", "sarvam", "saaras", "elevenlabs", "polly", "google cloud", "voice", "test"],
@@ -597,28 +597,9 @@ public sealed class SettingsCatalog
             Id = "account.keysNote", Section = "Your keys", Chrome = SettingsItemChrome.Footer,
             Title = "Où vont les clés", Detail = KeysNoteText, Keywords = ["shell.json", "byok"],
         },
-        new()
-        {
-            Id = "account.claudeCodePlan", Section = "Subscriptions",
-            Title = "Claude Code (votre abonnement Claude)", Detail = "Répondre par Claude Code, connecté à votre abonnement Claude.",
-            Keywords = ["claude code", "claude plan", "pro", "max", "subscription", "anthropic"],
-        },
-        new()
-        {
-            Id = "account.codexPlan", Section = "Subscriptions",
-            Title = "Codex (votre abonnement ChatGPT)", Detail = "Répondre par Codex, connecté avec ChatGPT.",
-            Keywords = ["codex", "chatgpt", "plus", "pro", "subscription", "openai"],
-        },
-        new()
-        {
-            Id = "account.plansNote", Section = "Subscriptions", Chrome = SettingsItemChrome.Footer,
-            Title = "Ce que permet un abonnement", Detail = PlansNoteText, Keywords = ["subscription", "plan"],
-        },
     ];
 
     public const string KeysNoteText = "Vos clés vont directement au fournisseur choisi, nulle part ailleurs. PleyCompanion n’a ni compte ni abonnement : la dictée et la voix fonctionnent aussi avec les seuls modèles locaux. Enregistrées dans %LOCALAPPDATA%\\PleyCompanion\\shell.json.";
-
-    public const string PlansNoteText = "Un abonnement que vous payez déjà ailleurs répond aux questions, montre à l’écran et fait des actions rapides comme ouvrir une application ou créer un dossier. Codex répond d’un bloc, quelques secondes après la question.";
 
     public IReadOnlyList<SettingsItem> AccountItems()
     {

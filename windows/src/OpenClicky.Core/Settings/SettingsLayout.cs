@@ -57,8 +57,6 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Dessins",
             ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
-        new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
-            { Intro = "Les modèles que vous faites tourner vous-même, sur ce PC ou un autre de votre réseau." },
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
             { IsAdvanced = true, Intro = "Ce qui change rarement." },
@@ -85,11 +83,14 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> AccountGroups =
     [
-        // 0.12.9: no account. The OpenClicky sign-in, plan, usage and backend rows are gone; the subscriptions of other
-        // providers (Claude Code, Codex) and Sarvam fold into "Fournisseurs avancés".
-        new(DictationSettingsPage.Account, "Your keys", ["account.keys", "account.keysNote"]),
-        new(DictationSettingsPage.Account, "Fournisseurs avancés",
-            ["account.claudeCodePlan", "account.codexPlan", "account.plansNote", "account.usage.sarvam"]) { IsAdvanced = true },
+        // 0.15 « Fournisseurs IA »: who answers and who stands in, the providers set up with their real test, the ChatGPT
+        // plan through Codex, the models the person runs (moved here from the assistant's page), then the voice keys.
+        // The Claude Code plan's row only shows for an old shell.json that still switches it on (masqué, 3 December 2026).
+        new(DictationSettingsPage.Account, "", ["providers.main"]),
+        new(DictationSettingsPage.Account, "Vos fournisseurs", ["providers.list", "providers.claudeCode", "providers.add", "providers.note"]),
+        new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
+        new(DictationSettingsPage.Account, "Modèles locaux", ["models.ollama", "models.lmStudio", "models.custom"]),
+        new(DictationSettingsPage.Account, "Clés des services vocaux", ["account.keys", "account.keysNote", "account.usage.sarvam"]) { IsAdvanced = true },
     ];
 
     private static readonly IReadOnlyList<Group> PrivacyGroups =

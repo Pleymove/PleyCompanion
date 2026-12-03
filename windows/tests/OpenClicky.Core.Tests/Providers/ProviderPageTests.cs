@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using OpenClicky.Core.Answers;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Providers;
+using OpenClicky.Core.Settings;
 using OpenClicky.Core.Tests.Answers;
 
 namespace OpenClicky.Core.Tests.Providers;
@@ -102,6 +103,31 @@ public sealed class ProviderPageTests
     {
         Assert.Null(ProviderPage.ClaudeCodeNotice(new OpenClickyShellSettings()));
         Assert.Equal(ProviderCatalog.ClaudeCodeRetiredNote, ProviderPage.ClaudeCodeNotice(new OpenClickyShellSettings { UseClaudeCodePlan = true }));
+    }
+
+    [Fact]
+    public void ThePageLeadsWithWhoAnswersAndHoldsEveryKindOfProvider()
+    {
+        var groups = SettingsLayout.Groups.Where(group => group.Page == Core.Settings.DictationSettingsPage.Account).ToList();
+        Assert.Equal(["providers.main"], groups[0].ItemIds);
+        Assert.Equal(["", "Vos fournisseurs", "Abonnement ChatGPT", "Modèles locaux", "Clés des services vocaux"], groups.Select(group => group.Title));
+        var laidOut = groups.SelectMany(group => group.ItemIds).ToList();
+        Assert.Contains("models.ollama", laidOut);
+        Assert.Contains("providers.codex", laidOut);
+        Assert.DoesNotContain("account.claudeCodePlan", laidOut);
+        // The assistant's page keeps its line on who answers, which leads here.
+        Assert.Equal(Core.Settings.DictationSettingsPage.Clicky, SettingsLayout.DestinationOf("clicky.answerSource").SidebarPage);
+    }
+
+    [Fact]
+    public void TheClaudeCodeRowIsOnlyForAnOldSwitchLeftOn()
+    {
+        var settings = new Core.Dictation.DictationSettings(Preferences.InMemory());
+        var off = new SettingsCatalog(settings, () => new OpenClickyShellSettings(), () => new AccountCapabilities(AccountKind.SignedOut));
+        Assert.DoesNotContain(off.RelevantItems, item => item.Id == "providers.claudeCode");
+        Assert.Contains(off.RelevantItems, item => item.Id == "providers.main");
+        var on = new SettingsCatalog(settings, () => new OpenClickyShellSettings { UseClaudeCodePlan = true }, () => new AccountCapabilities(AccountKind.SignedOut));
+        Assert.Contains(on.RelevantItems, item => item.Id == "providers.claudeCode");
     }
 
     // MARK: - The ChatGPT plan card
