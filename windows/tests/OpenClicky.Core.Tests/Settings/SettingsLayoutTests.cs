@@ -37,9 +37,9 @@ public sealed class SettingsLayoutTests
     public void ArrangingPlacesRowsInLayoutOrderAndDropsUnplacedOnes()
     {
         var arranged = SettingsLayout.Arrange([
-            Item("orb.visible"), Item("keyboard.talk"), Item("dictation.engine.parakeet"), Item("not.a.row"), Item("dictation.engine.offline"),
+            Item("dictation.sounds"), Item("keyboard.talk"), Item("dictation.engine.parakeet"), Item("not.a.row"), Item("dictation.engine.offline"),
         ]);
-        Assert.Equal(["dictation.engine.parakeet", "dictation.engine.offline", "orb.visible", "keyboard.talk"], arranged.Select(item => item.Id));
+        Assert.Equal(["dictation.engine.parakeet", "dictation.engine.offline", "dictation.sounds", "keyboard.talk"], arranged.Select(item => item.Id));
         Assert.Equal([DictationSettingsPage.Dictation, DictationSettingsPage.Dictation, DictationSettingsPage.Dictation, DictationSettingsPage.Clicky],
             arranged.Select(item => item.Page));
         Assert.Equal([false, false, true, false], arranged.Select(item => item.IsAdvanced));

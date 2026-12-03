@@ -218,7 +218,7 @@ public sealed class HandyCatalogTests : IDisposable
     private VoiceCatalogStore Store(Func<Uri, int, CancellationToken, Task<byte[]?>> fetch) =>
         new(folder, AppVersion, fetch, embeddedHandy: (HandyCatalog.ReadEmbedded(), HandyCatalog.EmbeddedVersion));
 
-    private static byte[] WithOneExtraModel()
+    internal static byte[] WithOneExtraModel()
     {
         var root = JsonNodeOf(HandyCatalog.ReadEmbedded());
         var models = root["models"]!.AsArray();
@@ -232,7 +232,7 @@ public sealed class HandyCatalogTests : IDisposable
     private static System.Text.Json.Nodes.JsonNode JsonNodeOf(byte[] json) => System.Text.Json.Nodes.JsonNode.Parse(json)!;
 
     /// <summary>A registry that serves one signed version of the package (as registry.npmjs.org does).</summary>
-    private sealed class FakeRegistry(ECDsa key, string version, byte[] catalog)
+    internal sealed class FakeRegistry(ECDsa key, string version, byte[] catalog)
     {
         public bool PublishKey { get; init; } = true;
         public bool TamperTarball { get; init; }

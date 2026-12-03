@@ -178,12 +178,12 @@ public static class IslandTexts
     /// would not fit: the panel's grid and the tour's keycaps.</summary>
     public static string ShortKeycapLabel(DictationHotkey dictationKey) => dictationKey switch
     {
-        DictationHotkey.RightControl => "R Ctrl",
-        DictationHotkey.LeftControl => "L Ctrl",
-        DictationHotkey.RightAlt => "R Alt",
-        DictationHotkey.RightShift => "R Shift",
-        DictationHotkey.CapsLock => "Caps",
-        _ => "R Ctrl",
+        DictationHotkey.RightControl => "Ctrl D",
+        DictationHotkey.LeftControl => "Ctrl G",
+        DictationHotkey.RightAlt => "Alt Gr",
+        DictationHotkey.RightShift => "Maj D",
+        DictationHotkey.CapsLock => "Verr. Maj",
+        _ => "Ctrl D",
     };
 
     /// <summary>The dictation key in a sentence.</summary>

@@ -1,6 +1,6 @@
 // Ports Dictation/AppRegion.swift: India or the rest of the world (Settings → General → Region).
-// Much of OpenClicky is built for Indian users: Sarvam, ten Indian dictation languages, seven
-// Indian Clicky languages, the native-or-roman script. Outside India those are clutter, so the
+// Much of OpenClicky is built for Indian users: Sarvam, ten Indian dictation languages and the
+// native-or-roman script. Outside India those are clutter, so the
 // region decides what the settings offer. It never changes what is set.
 //
 // Until someone picks, the region follows the PC: India when its region (RegionInfo, from the
@@ -29,10 +29,6 @@ public static class AppRegions
 
     /// <summary>Whether the settings offer what only Indian users need.</summary>
     public static bool OffersIndianOptions(this AppRegion region) => region == AppRegion.India;
-
-    /// <summary>The Clicky languages from ReplyLanguage.Choices that only India needs.</summary>
-    public static IReadOnlySet<string> IndianReplyLanguageCodes { get; } =
-        new HashSet<string>(StringComparer.Ordinal) { "hi", "ta", "te", "bn", "mr", "kn", "ml" };
 
     /// <summary>What this PC looks like it is set up for. Time zones may be IANA or Windows ids.</summary>
     public static AppRegion Detected(string? regionCode, string timeZoneIdentifier)

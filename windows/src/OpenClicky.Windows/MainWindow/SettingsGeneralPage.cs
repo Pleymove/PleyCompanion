@@ -128,7 +128,7 @@ internal sealed partial class SettingsRowFactory
 
     private static Button AppearanceTile(DictationAppearance appearance, bool isSelected, Action choose)
     {
-        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Auto" };
+        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Automatique" };
         var light = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
         var dark = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         var picture = new Grid { Width = 68, Height = 46, ClipToBounds = true };

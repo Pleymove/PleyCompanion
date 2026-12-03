@@ -1,6 +1,6 @@
 // Ports the model half of Dictation/UI/DictationWindow.swift and the page enum of
 // Dictation/UI/SettingsPages.swift: OpenClicky's one window lists six pages in its sidebar
-// (Dictation, Clicky, Island, Clés API, Privacy, General). Rows on a page open the pages under
+// (Dictation, Clicky, Island, Fournisseurs IA, Privacy, General). Rows on a page open the pages under
 // it (Your words, How it writes and The orb under Dictation; Calendars under Island), which keep
 // their parent selected in the sidebar, and the back button returns. Every way into the window
 // (Ctrl+, the tray, the island, the orb's menu) goes through DictationWindowModel.Open, which lands on
@@ -50,7 +50,7 @@ public enum DictationSettingsPage
     Clicky,
     /// <summary>The island: where it lives, its tiles and tools, its look.</summary>
     Island,
-    /// <summary>"Clés API".</summary>
+    /// <summary>"Fournisseurs IA".</summary>
     Account,
     Privacy,
     General,
@@ -105,7 +105,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Dictation => "Dictée",
         DictationSettingsPage.Clicky => "Assistant",
         DictationSettingsPage.Island => "Encoche",
-        DictationSettingsPage.Account => "Clés API",
+        DictationSettingsPage.Account => "Fournisseurs IA",
         DictationSettingsPage.Privacy => "Confidentialité",
         DictationSettingsPage.General => "Général",
         DictationSettingsPage.Orb => "L’orbe",
@@ -132,7 +132,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Recognition => "Modèles locaux de transcription pour la dictée et l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Synthesis => "Voix locales qui lisent les réponses de l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Memory => "Ce que l’assistant retient pour vous, et votre coffre Obsidian. Tout reste sur ce PC.",
-        _ => "Les agendas affichés par l’Island.",
+        _ => "Les agendas affichés par l’encoche.",
     };
 
     /// <summary>The sidebar icon: a Segoe Fluent Icons glyph (empty: the window draws the orb's capsule), white on <see cref="TintHex"/>.</summary>

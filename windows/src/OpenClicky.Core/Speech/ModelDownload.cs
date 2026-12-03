@@ -80,7 +80,7 @@ public sealed record ModelDownload(Uri Url, string Sha256, long Bytes)
                 Command = TarExecutablePath,
                 Arguments = TarArguments(archive, staging, members),
             }, cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (result.ExitCode != 0) throw ModelDownloadException.UnpackFailed($"tar exited with {result.ExitCode}");
+            if (result.ExitCode != 0) throw ModelDownloadException.UnpackFailed($"tar s’est arrêté avec le code {result.ExitCode}");
             cancellationToken.ThrowIfCancellationRequested();
             if (InspectUnpacked(staging) is { } unsafeEntry) throw ModelDownloadException.UnpackFailed(unsafeEntry);
             if (validateStaging is not null && !validateStaging(staging))

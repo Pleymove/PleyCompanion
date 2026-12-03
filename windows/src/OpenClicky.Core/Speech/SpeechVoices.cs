@@ -223,7 +223,7 @@ public sealed record SpeechVoiceServices(
         systemVoice);
 
     public static SpeechVoiceServices Required =>
-        Current ?? throw new InvalidOperationException("the voices aren't set up in this build yet.");
+        Current ?? throw new InvalidOperationException("Les voix ne sont pas encore prêtes dans cette version.");
 }
 
 // MARK: - Amazon credentials
@@ -501,12 +501,12 @@ public sealed class CloudVoiceException : Exception
         Status = status;
     }
 
-    public static CloudVoiceException NoKey(string vendor) => new(CloudVoiceFailure.NoKey, vendor, $"{vendor} needs a key under Settings → Clés API.");
+    public static CloudVoiceException NoKey(string vendor) => new(CloudVoiceFailure.NoKey, vendor, $"{vendor} demande une clé dans Paramètres › Fournisseurs IA.");
 
     public static CloudVoiceException Refused(string vendor, int status, string message) =>
-        new(CloudVoiceFailure.Refused, vendor, $"{vendor} refused ({status}): {message}", status);
+        new(CloudVoiceFailure.Refused, vendor, $"{vendor} a refusé ({status}) : {message}", status);
 
-    public static CloudVoiceException Unreadable(string vendor) => new(CloudVoiceFailure.Unreadable, vendor, $"{vendor}'s answer had no audio in it.");
+    public static CloudVoiceException Unreadable(string vendor) => new(CloudVoiceFailure.Unreadable, vendor, $"La réponse de {vendor} ne contenait aucun son.");
 }
 
 // MARK: - Speaking

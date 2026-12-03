@@ -36,9 +36,6 @@ internal sealed partial class SettingsRowFactory
                         Ui.Picker(new[] { ("short", "Court (0,35 s)"), ("normal", "Normal (0,6 s)"), ("long", "Long (1 s)") }, IslandAppearance.RestDelay,
                             choice => IslandAppearance.RestDelay = choice, 160)))
                     : new Border(), IslandAppearance.Observe);
-            case "appearance.peekDirection":
-                // 0.13.1: the "click to open" peek is gone, and its direction with it (the stored choice is kept, unused).
-                return new Border();
             case "appearance.style":
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, IslandAppearance.Look.Footnote(), query,
                     Ui.Picker(IslandLooks.Choices.Select(look => (look, look.Title())), IslandAppearance.Look,

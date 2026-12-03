@@ -67,9 +67,60 @@ public sealed class OpenClickyConfigurationTests : IDisposable
 
         Assert.False(OpenClickyConfiguration.InitializeNewWindowsProfile(temporaryDirectory));
 
-        Assert.Equal(existingShell, File.ReadAllText(shellFile));
+        // Mission 5 (0.14, French only): only `language` changes, to French; every other field, unknown ones too, stays.
+        var shell = JsonObjectAt(shellFile);
+        Assert.Equal("fr", shell["language"]?.GetValue<string>());
+        Assert.Equal("mac", shell["speechVoice"]?.GetValue<string>());
+        Assert.Equal("test-token", shell["token"]?.GetValue<string>());
+        Assert.Equal("test-key", shell["openaiApiKey"]?.GetValue<string>());
+        Assert.Equal(42, shell["futureOption"]?.GetValue<int>());
+        Assert.Equal(5, shell.Count);
+        // The dictation's own language (auto here) is not the assistant's: it keeps hearing every language.
         Assert.Equal(existingPreferences, File.ReadAllText(preferencesFile));
         Assert.Equal("downloaded model", File.ReadAllText(model));
+    }
+
+    [Theory]
+    [InlineData("""{"language":"en","openaiApiKey":"test-key"}""")]
+    [InlineData("""{"language":"hi-IN","openaiApiKey":"test-key"}""")]
+    [InlineData("""{"language":"klingon","openaiApiKey":"test-key"}""")]
+    [InlineData("""{"openaiApiKey":"test-key"}""")]
+    public void AnyOldAssistantLanguageBecomesFrenchOnce(string existingShell)
+    {
+        var shellFile = TemporarySettingsFile(existingShell);
+
+        Assert.True(OpenClickyConfiguration.MigrateToFixedLanguage(shellFile));
+        var migrated = File.ReadAllText(shellFile);
+        Assert.Equal("fr", JsonObjectAt(shellFile)["language"]?.GetValue<string>());
+        Assert.Equal("test-key", JsonObjectAt(shellFile)["openaiApiKey"]?.GetValue<string>());
+        // Already French: nothing is written again.
+        Assert.False(OpenClickyConfiguration.MigrateToFixedLanguage(shellFile));
+        Assert.Equal(migrated, File.ReadAllText(shellFile));
+    }
+
+    [Fact]
+    public void TheLanguageMigrationNeverWritesAnUnreadableOrMissingFile()
+    {
+        const string broken = """{"language":"en", "openaiApiKey": """;
+        var shellFile = TemporarySettingsFile(broken);
+        Assert.False(OpenClickyConfiguration.MigrateToFixedLanguage(shellFile));
+        Assert.Equal(broken, File.ReadAllText(shellFile));
+
+        var missing = Path.Combine(temporaryDirectory, "absent", "shell.json");
+        Assert.False(OpenClickyConfiguration.MigrateToFixedLanguage(missing));
+        Assert.False(File.Exists(missing));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("en")]
+    [InlineData("fr")]
+    [InlineData("ur")]
+    public void TheAssistantAlwaysSpeaksFrenchWhateverTheOldSetting(string? configured)
+    {
+        // No stored value, old or unknown, can bring back another language (and the options that came with it).
+        Assert.Equal("fr", ReplyLanguage.CurrentCode);
+        Assert.Equal(configured != "fr", ReplyLanguage.NeedsMigration(configured));
     }
 
     [Fact]

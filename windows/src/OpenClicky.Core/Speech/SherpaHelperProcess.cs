@@ -38,7 +38,7 @@ public static class SherpaHelperProtocol
         try
         {
             var request = JsonSerializer.Deserialize<TRequest>(requestLine, JsonOptions)
-                ?? throw new SherpaHelperException("the request was empty");
+                ?? throw new SherpaHelperException("la demande était vide");
             return JsonSerializer.Serialize(handle(request), JsonOptions);
         }
         catch (Exception error)
@@ -63,7 +63,7 @@ public static class SherpaHelperProtocol
     }
 }
 
-public sealed class SherpaHelperException(string reason) : Exception($"the helper failed: {reason}.")
+public sealed class SherpaHelperException(string reason) : Exception($"Le moteur vocal local a échoué : {reason}.")
 {
     public string Reason { get; } = reason;
 }
@@ -91,11 +91,11 @@ public sealed class SherpaHelperClient(string flag, string logName, IProcessRunn
             try
             {
                 return JsonSerializer.Deserialize<TReply>(replyLine, SherpaHelperProtocol.JsonOptions)
-                    ?? throw new SherpaHelperException("its answer was empty");
+                    ?? throw new SherpaHelperException("sa réponse était vide");
             }
             catch (JsonException)
             {
-                throw new SherpaHelperException("its answer could not be read");
+                throw new SherpaHelperException("sa réponse est illisible");
             }
         }
         finally
@@ -135,7 +135,7 @@ public sealed class SherpaHelperClient(string flag, string logName, IProcessRunn
         catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException)
         {
             Stop();
-            throw new SherpaHelperException("it stopped listening");
+            throw new SherpaHelperException("il a cessé d’écouter");
         }
         try
         {
@@ -153,7 +153,7 @@ public sealed class SherpaHelperClient(string flag, string logName, IProcessRunn
             throw;
         }
         Stop();
-        throw new SherpaHelperException("it stopped");
+        throw new SherpaHelperException("il s’est arrêté");
     }
 
     private IRunningProcess StartIfNeeded()

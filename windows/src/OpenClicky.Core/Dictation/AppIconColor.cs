@@ -25,8 +25,8 @@ public static class AppIconColors
     {
         AppIconColor.Signal => "Signal",
         AppIconColor.Ultraviolet => "Ultraviolet",
-        AppIconColor.Sunset => "Sunset",
-        AppIconColor.Paper => "Paper",
+        AppIconColor.Sunset => "Crépuscule",
+        AppIconColor.Paper => "Papier",
         _ => "Aqua",
     };
 

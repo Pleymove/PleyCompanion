@@ -26,7 +26,7 @@ public class NoAccountLayoutTests
         var advanced = Assert.Single(SettingsLayout.Groups, group => group.Page == DictationSettingsPage.Account && group.IsAdvanced);
         Assert.Equal("Fournisseurs avancés", advanced.Title);
         Assert.Equal(["account.claudeCodePlan", "account.codexPlan", "account.plansNote", "account.usage.sarvam"], advanced.ItemIds);
-        Assert.Equal("Clés API", DictationSettingsPage.Account.Title());
+        Assert.Equal("Fournisseurs IA", DictationSettingsPage.Account.Title());
     }
 
     [Fact]

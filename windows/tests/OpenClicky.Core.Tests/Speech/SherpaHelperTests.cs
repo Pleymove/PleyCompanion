@@ -25,7 +25,7 @@ public class SherpaHelperTests
         var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(2, lines.Length);
         Assert.Equal("{\"wav\":\"hi/3/en-us/C:\\\\m\"}", lines[0]);
-        Assert.Equal("Kokoro said nothing.", SherpaHelperProtocol.ErrorOf(lines[1]));
+        Assert.Equal(KokoroException.NothingGeneratedMessage, SherpaHelperProtocol.ErrorOf(lines[1]));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public class SherpaHelperTests
         Assert.Equal(["--flag"], runner.LastArguments);
         var failure = await Assert.ThrowsAsync<SherpaHelperException>(() =>
             client.SendAsync<KokoroEngineRequest, KokoroHelperReply>(new KokoroEngineRequest("boom", 3, "en-us", "m")));
-        Assert.Equal("the helper failed: it broke.", failure.Message);
+        Assert.Equal("Le moteur vocal local a échoué : it broke.", failure.Message);
         Assert.True(await client.UnloadAsync());
         Assert.False(await client.UnloadAsync());
         await client.SendAsync<KokoroEngineRequest, KokoroHelperReply>(new KokoroEngineRequest("three", 3, "en-us", "m"));
