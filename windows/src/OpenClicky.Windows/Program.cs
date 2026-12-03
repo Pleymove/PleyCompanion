@@ -26,8 +26,10 @@ public static class Program
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
         if (SherpaHelperMain.IsHelperInvocation(args)) return SherpaHelperMain.Run(args);
+        if (Speech.Transcribe.TranscribeHelperMain.IsHelperInvocation(args)) return Speech.Transcribe.TranscribeHelperMain.Run(args);
 
         if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);
+        if (args is [Speech.Transcribe.VoxtralProbe.Argument, var voxtralFolder]) return Speech.Transcribe.VoxtralProbe.Run(voxtralFolder);
         if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);

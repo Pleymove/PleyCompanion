@@ -52,4 +52,7 @@
     <PackageReference Include="WPF-UI" Version="3.0.5" />
   </ItemGroup>
 
+  <!-- The transcribe.cpp engine (Voxtral, 0.14 Mission 2): pinned official Windows x64 bundle, beside the exe in transcribe\. -->
+  <Import Project="TranscribeNative.targets" />
+
 </Project>

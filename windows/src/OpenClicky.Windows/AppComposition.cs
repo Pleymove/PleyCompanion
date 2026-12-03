@@ -315,6 +315,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         KokoroVoice.Shared ??= (KokoroVoice?)models.FindVoice(SpeechVoiceChoice.Kokoro);
         MoonshineDictation.Shared ??= new MoonshineDictation(processes, helperPath);
         ParakeetDictation.Shared ??= models.FindRecognizer(VoiceModelCatalog.ParakeetV3);
+        // Voxtral (0.14, Mission 2): the transcribe.cpp engine, run in this same executable started as a helper.
+        OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine.Shared ??= new OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine(processes, helperPath);
     }
 
     public void Start()
