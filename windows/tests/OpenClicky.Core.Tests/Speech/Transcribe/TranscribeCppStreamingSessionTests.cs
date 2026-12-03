@@ -73,7 +73,7 @@ public class TranscribeCppStreamingSessionTests
         lock (take.Updates) Assert.Equal(["mot1 t1", "mot1 mot2 t2"], take.Updates);
         var latest = session.Latest!;
         Assert.Equal("mot1 mot2", latest.Committed);
-        Assert.Equal("t2", latest.Tentative);
+        Assert.Equal(" t2", latest.Tentative);
         Assert.Equal("mot1 mot2 t2", latest.Display);
         Assert.False(take.Final.Task.IsCompleted);
 
@@ -174,11 +174,11 @@ public class TranscribeCppStreamingSessionTests
     }
 
     [Fact]
-    public void CommittedAndTentativeWordsJoinWithOneSpace()
+    public void CommittedAndTentativeWordsJoinAsTheModelWroteThem()
     {
-        Assert.Equal("Bonjour le monde", new StreamingTranscript("Bonjour", "le monde", TimeSpan.Zero, 0).Display);
-        Assert.Equal("Bonjour, le", new StreamingTranscript("Bonjour", ", le", TimeSpan.Zero, 0).Display);
-        Assert.Equal("Bonjour le", new StreamingTranscript("Bonjour ", "le", TimeSpan.Zero, 0).Display);
+        // The split can fall inside a word; the model's tokens carry their own spaces.
+        Assert.Equal("L'accident a eu", new StreamingTranscript("L'acc", "ident a eu", TimeSpan.Zero, 0).Display);
+        Assert.Equal("Bonjour le monde", new StreamingTranscript("Bonjour", " le monde", TimeSpan.Zero, 0).Display);
         Assert.Equal("le", new StreamingTranscript("", " le ", TimeSpan.Zero, 0).Display);
     }
 
@@ -250,7 +250,7 @@ public class TranscribeCppStreamingSessionTests
                 n = ++Feeds;
             }
             var committed = string.Join(' ', Enumerable.Range(1, n).Select(index => "mot" + index));
-            return new TranscribeCppReply { Committed = committed, Tentative = "t" + n, Text = committed + " t" + n, ReceivedMs = n * 200 };
+            return new TranscribeCppReply { Committed = committed, Tentative = " t" + n, Text = committed + " t" + n, ReceivedMs = n * 200 };
         }
 
         public Task<TranscribeCppReply> FinalizeAsync(byte[] pcm16, CancellationToken cancellationToken)

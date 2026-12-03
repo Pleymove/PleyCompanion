@@ -23,13 +23,11 @@ public sealed record StreamingTranscript(string Committed, string Tentative, Tim
     /// <summary>What to show: the committed words, then the tentative ones.</summary>
     public string Display => Join(Committed, Tentative);
 
-    internal static string Join(string committed, string tentative)
-    {
-        if (committed.Length == 0) return tentative.Trim();
-        if (tentative.Length == 0) return committed.Trim();
-        var separator = char.IsWhiteSpace(committed[^1]) || char.IsWhiteSpace(tentative[0]) || char.IsPunctuation(tentative[0]) ? "" : " ";
-        return (committed + separator + tentative).Trim();
-    }
+    /// <summary>
+    /// The two parts as the model wrote them: the split can fall inside a word (« L'acc » + « ident »), and the model's
+    /// own tokens carry their spaces, so nothing is added between them (CI run 47084356648).
+    /// </summary>
+    internal static string Join(string committed, string tentative) => (committed + tentative).Trim();
 }
 
 /// <summary>Latency of the takes heard so far in this run of the app (for the settings page and the log).</summary>
