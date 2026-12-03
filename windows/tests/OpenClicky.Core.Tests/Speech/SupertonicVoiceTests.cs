@@ -135,4 +135,28 @@ public class SupertonicVoiceTests
         var engines = InferenceEngineRegistry.Check(Entry(new VoiceCatalogVoice { Id = "supertonic-3-f1", Name = "Aurore", Language = "fr-FR", Speaker = 0 }), "0.14.0");
         Assert.True(engines.IsSupported, engines.Reason);
     }
+
+    [Fact]
+    public void TheEmbeddedCatalogDescribesTheTenPresetsWithSamplesAndSourcedMeasures()
+    {
+        var snapshot = VoiceCatalogStore.Parse(VoiceCatalogStore.ReadEmbedded(), VoiceCatalogSource.Embedded, "0.15.0")!;
+        var entry = snapshot.Find(SupertonicVoice.Id);
+        Assert.NotNull(entry);
+        Assert.Equal(SupertonicEngine.Id, entry!.Engine);
+        Assert.Equal(CommercialUse.Allowed, entry.License.CommercialUse);
+        Assert.Equal(SupertonicVoice.ArchiveSha256, entry.Download!.Archive!.Sha256);
+        Assert.Equal(SupertonicVoice.ArchiveBytes, entry.Download.Archive.Bytes);
+        Assert.Equal(SupertonicVoice.Model.Package.Download.Members, entry.Download.Members);
+        Assert.Equal(SupertonicVoice.Presets.Select(preset => (preset.Speaker, preset.Name, preset.Gender)),
+            entry.Voices!.Select(voice => (voice.Speaker, voice.Name, voice.Gender!)));
+        Assert.All(entry.Voices!, voice => Assert.NotNull(voice.Sample));
+        Assert.Contains(entry.Benchmarks, benchmark => benchmark.Metric == VoiceModelBenchmark.Metrics.FirstAudioMs);
+        Assert.DoesNotContain(entry.Benchmarks, benchmark => benchmark.Metric == VoiceModelBenchmark.Metrics.Mos);
+        Assert.Same(SupertonicVoice.Model, SupertonicEngine.Engine.BindTts!(entry));
+        // Estelle stays first; voices whose professional use is forbidden have no sample and are never recommended.
+        var tts = snapshot.Models.Where(model => model.Kind == VoiceModelKind.Tts && model.Tier == VoiceModelTier.Recommended).OrderBy(model => model.Rank).ToList();
+        Assert.Equal("pocket-estelle", tts[0].Id);
+        Assert.All(snapshot.Models.Where(model => model.License.CommercialUse == CommercialUse.Forbidden),
+            model => Assert.True(model.Sample is null && model.Tier != VoiceModelTier.Recommended, model.Id));
+    }
 }

@@ -884,7 +884,7 @@
         "cpu": true,
         "avx2Required": true,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -912,7 +912,290 @@
           }
         }
       ],
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 527,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "GitHub Actions windows-2025 (4 vCPU)",
+          "conditions": "runtime officiel pocket-tts 3.3.0, lecture progressive (tampon 300 ms), un processus par morceau",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523",
+          "date": "2026-12-01"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.334,
+          "language": "fr",
+          "dataset": "moyenne de 3 morceaux d’une réponse (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025 (4 vCPU)",
+          "conditions": "runtime officiel pocket-tts 3.3.0, un processus par morceau (chargement compris)",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/46768138523",
+          "date": "2026-12-01"
+        }
+      ]
+    },
+    {
+      "id": "supertonic-3",
+      "kind": "tts",
+      "name": "Supertonic 3",
+      "detail": "Supertone · ONNX int8 · 10 voix · 44,1 kHz",
+      "publisher": "Supertone",
+      "engine": "sherpa-onnx-supertonic",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 2,
+      "languages": [
+        "fr",
+        "en",
+        "de",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "pl",
+        "ro",
+        "cs",
+        "sk",
+        "sl",
+        "hr",
+        "bg",
+        "da",
+        "sv",
+        "fi",
+        "et",
+        "lv",
+        "lt",
+        "hu",
+        "el",
+        "ru",
+        "uk",
+        "tr",
+        "ar",
+        "hi",
+        "id",
+        "vi",
+        "ja",
+        "ko"
+      ],
+      "languagesLabel": "Français et 30 autres langues",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "OpenRAIL-M",
+        "commercialUse": "allowed",
+        "note": "usage professionnel permis ; restrictions d’usage de l’annexe A (usurpation d’identité, désinformation, contenu généré non signalé…)",
+        "url": "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE"
+      },
+      "homepage": "https://huggingface.co/Supertone/supertonic-3",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "Supertonic3",
+        "archiveFolder": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+          "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+          "bytes": 128774318
+        },
+        "members": [
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/text_encoder.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vector_estimator.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vocoder.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/tts.json",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/unicode_indexer.bin",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/voice.bin"
+        ],
+        "installedBytes": 145295768
+      },
+      "voices": [
+        {
+          "id": "supertonic-3-f1",
+          "name": "Aurore",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f1.mp3",
+            "sha256": "eba3c83ba328bfc4a6a9e98782f32280afcc240ef3dc1bf9224bda9bd1d13d43",
+            "bytes": 34509,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f2",
+          "name": "Brune",
+          "language": "fr-FR",
+          "speaker": 1,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f2.mp3",
+            "sha256": "faad5ae90e6b9d891fcc8eff5ac7534840b8978497e809aa83d8dfbb2586dc4b",
+            "bytes": 32349,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f3",
+          "name": "Céleste",
+          "language": "fr-FR",
+          "speaker": 2,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f3.mp3",
+            "sha256": "9c574bf58262d332691ca20cfc27c2b01b301d7d03e24d6c02edc807d9f6f395",
+            "bytes": 35517,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f4",
+          "name": "Dalia",
+          "language": "fr-FR",
+          "speaker": 3,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f4.mp3",
+            "sha256": "62990d4b9024c2152805fbb8a089d795aad42502fa80bb682d1ada23c34a72b2",
+            "bytes": 29613,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f5",
+          "name": "Elsa",
+          "language": "fr-FR",
+          "speaker": 4,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f5.mp3",
+            "sha256": "b294ff7233bbb241e47aff74f38ddf1ab8df90734f9159d494e21275c6c8d7e6",
+            "bytes": 33357,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m1",
+          "name": "Arno",
+          "language": "fr-FR",
+          "speaker": 5,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m1.mp3",
+            "sha256": "5dce11af47ab774407683a9216543e07fa6196efdb5d4b2eeae2c790dae98930",
+            "bytes": 34509,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m2",
+          "name": "Bastien",
+          "language": "fr-FR",
+          "speaker": 6,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m2.mp3",
+            "sha256": "1ec9aac68371903306e1dd75b79368df786afe6b1e4200a235f3400387a5ccd5",
+            "bytes": 33645,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m3",
+          "name": "Côme",
+          "language": "fr-FR",
+          "speaker": 7,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m3.mp3",
+            "sha256": "b959a0e09fb3636b05c884c303b518f92752c9c48ead44ee8d29055d21d90e7b",
+            "bytes": 28605,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m4",
+          "name": "Denis",
+          "language": "fr-FR",
+          "speaker": 8,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m4.mp3",
+            "sha256": "872b38c188f3cdf401409706b3c788f786b3a534a8fd07cf7144d0a44d1f466c",
+            "bytes": 32205,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m5",
+          "name": "Émile",
+          "language": "fr-FR",
+          "speaker": 9,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m5.mp3",
+            "sha256": "9290783e493e984cfd1e7ac19f3b109b38d0ff73e28599f7e6713a5a7dbf326b",
+            "bytes": 34365,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f1.mp3",
+        "sha256": "eba3c83ba328bfc4a6a9e98782f32280afcc240ef3dc1bf9224bda9bd1d13d43",
+        "bytes": 34509,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      },
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 631,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.154,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 183,
+          "language": "fr",
+          "dataset": "mémoire résidente ajoutée par le chargement",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.0,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "notice": "Voix multilingues : écoutez les échantillons avant de choisir."
     },
     {
       "id": "kokoro",
@@ -923,7 +1206,7 @@
       "engine": "sherpa-onnx-kokoro",
       "minEngineVersion": "1.13.8",
       "tier": "recommended",
-      "rank": 2,
+      "rank": 3,
       "languages": [
         "fr",
         "en",
@@ -940,7 +1223,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1043,7 +1326,13 @@
           "name": "Siwis",
           "language": "fr-FR",
           "speaker": 30,
-          "gender": "female"
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/kokoro-siwis.mp3",
+            "sha256": "fded3d69113a18fe4a22b2cb89d372e028c4b1d54b66060e9135564dfd8e3d2b",
+            "bytes": 23277,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
         },
         {
           "id": "kokoro-sara-it",
@@ -1074,7 +1363,54 @@
           "gender": "female"
         }
       ],
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 807,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.371,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 415,
+          "language": "fr",
+          "dataset": "mémoire résidente ajoutée par le chargement",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.0,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/kokoro-siwis.mp3",
+        "sha256": "fded3d69113a18fe4a22b2cb89d372e028c4b1d54b66060e9135564dfd8e3d2b",
+        "bytes": 23277,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
     },
     {
       "id": "piper-tom",
@@ -1085,7 +1421,7 @@
       "engine": "sherpa-onnx-vits",
       "minEngineVersion": "1.13.8",
       "tier": "recommended",
-      "rank": 3,
+      "rank": 4,
       "languages": [
         "fr"
       ],
@@ -1095,7 +1431,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1127,7 +1463,54 @@
           "gender": "male"
         }
       ],
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 274,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.1,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 87,
+          "language": "fr",
+          "dataset": "mémoire résidente ajoutée par le chargement",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 2.1,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-tom.mp3",
+        "sha256": "20c84534a39637dfcb2929bc03814c1a6ee7c4966c9899828fd4df90160ffc87",
+        "bytes": 25437,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
     },
     {
       "id": "piper-siwis",
@@ -1147,7 +1530,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1179,7 +1562,54 @@
           "gender": "female"
         }
       ],
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 114,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.046,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 87,
+          "language": "fr",
+          "dataset": "mémoire résidente ajoutée par le chargement",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.0,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-siwis.mp3",
+        "sha256": "a4a809b3e3d3429ce9ad12a39647d19932ef5fcde5defa3ec7a015f98780c086",
+        "bytes": 23133,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
     },
     {
       "id": "piper-gilles",
@@ -1199,7 +1629,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1231,7 +1661,13 @@
           "gender": "male"
         }
       ],
-      "benchmarks": []
+      "benchmarks": [],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-gilles.mp3",
+        "sha256": "307e2fda9594bbff506d942f5ea8703b8b3f1d537fba6e8c64b678f32d2068fe",
+        "bytes": 25725,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
     },
     {
       "id": "piper-miro",
@@ -1251,7 +1687,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1302,7 +1738,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },
@@ -1333,7 +1769,13 @@
           "speaker": 0
         }
       ],
-      "benchmarks": []
+      "benchmarks": [],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-upmc.mp3",
+        "sha256": "88ba4689a60f7de5815a818f9e9d54b14aade9da5f14f50976860890c9b6817a",
+        "bytes": 20829,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
     },
     {
       "id": "piper-lessac",
@@ -1353,7 +1795,7 @@
         "cpu": true,
         "avx2Required": false,
         "gpu": [],
-        "realtime": null,
+        "realtime": "cpu",
         "ramMb": null,
         "vramMb": null
       },

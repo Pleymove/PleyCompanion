@@ -14,6 +14,8 @@ public static class SupertonicEngine
         Label = "sherpa-onnx · Supertonic",
         Validate = Validate,
         RequiredFiles = _ => SupertonicVoice.Files,
+        // The one model this engine runs is built in (SupertonicVoice.Model): an entry binds to it by id only.
+        BindTts = model => model.Id == SupertonicVoice.Id ? SupertonicVoice.Model : null,
         IsAvailable = () => KokoroVoice.EngineIsAvailable(),
     };
 
