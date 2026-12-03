@@ -329,14 +329,16 @@ public sealed record DictationLanguage(string Code, string Name, string NativeNa
         return [.. offered, current];
     }
 
-    /// <summary>What "Pin one" starts on when nothing was pinned before.</summary>
-    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("en-US");
+    /// <summary>What "Pin one" starts on when nothing was pinned before: French outside India (0.14, French only).</summary>
+    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("fr-FR");
 
     private static List<DictationLanguage> IndianChoices =>
         Choices.Where(choice => choice != Auto && choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
 
+    /// <summary>French first (0.14, French only), then the others in their order.</summary>
     private static List<DictationLanguage> WorldChoices =>
-        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
+        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal))
+            .OrderBy(choice => choice.Code == "fr-FR" ? 0 : 1).ToList();
 }
 
 /// <summary>Every dictation preference, as one observable object backed by Preferences.</summary>

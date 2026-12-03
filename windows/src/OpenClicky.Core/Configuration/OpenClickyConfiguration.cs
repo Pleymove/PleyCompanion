@@ -315,7 +315,11 @@ public static class OpenClickyConfiguration
         var preferencesFile = Path.Combine(appDataDirectory, "preferences.json");
         if (File.Exists(shellFile) || File.Exists(preferencesFile)
             || Directory.Exists(Path.Combine(appDataDirectory, "Models"))
-            || File.Exists(Path.Combine(appDataDirectory, "dictation.sqlite"))) return false;
+            || File.Exists(Path.Combine(appDataDirectory, "dictation.sqlite")))
+        {
+            MigrateToFixedLanguage(shellFile);
+            return false;
+        }
 
         if (!Update(shellFile, shell =>
         {
@@ -331,6 +335,22 @@ public static class OpenClickyConfiguration
         // The Éclat in the Pley violet, for new profiles only (0.13.0); older profiles keep their pointer.
         Pointing.PointerLookDefaults.ApplyToNewProfile(preferences);
         return true;
+    }
+
+    /// <summary>
+    /// Mission 5 (0.14, French only): an existing profile's `language` becomes <see cref="ReplyLanguage.Fixed"/>, once.
+    /// Only that field is written (Update keeps every other field as it was); a missing file is left for
+    /// EnsureSettingsFileExists, and an unreadable one is never written. Returns whether the file was changed.
+    /// </summary>
+    internal static bool MigrateToFixedLanguage(string shellFile)
+    {
+        if (!File.Exists(shellFile)) return false;
+        if (ReadSettingsFile(shellFile) is not SettingsFileReading.Readable readable
+            || !ReplyLanguage.NeedsMigration(readable.Settings.Language)) return false;
+        var previous = readable.Settings.Language;
+        var written = Update(shellFile, shell => shell.Language = ReplyLanguage.Fixed);
+        if (written) AppLog.Write($"settings: assistant language fixed to French (was {previous ?? "unset"})");
+        return written;
     }
 
     public static void EnsureSettingsFileExists()

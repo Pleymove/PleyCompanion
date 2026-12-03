@@ -48,9 +48,6 @@ internal sealed partial class SettingsRowFactory
             case "keyboard.tapKeepsListening":
                 return LiveSettingsCard(() => Ui.Row(item.Title, item.Detail, query,
                     Ui.Toggle(Settings.TapKeepsListening, isOn => Settings.TapKeepsListening = isOn)));
-            case "keyboard.where":
-                return new LiveContent(() => Ui.Card(KeyboardSketch.WithCaption(Settings.DictationKey, animates: !Settings.ReduceAnimation)),
-                    Changes.Of(Settings, nameof(DictationSettings.DictationKey), nameof(DictationSettings.ReduceAnimation)));
             case "dictation.language":
                 return LiveSettingsCard(() => DictationLanguageRow(item, query));
             case "dictation.script":
@@ -161,7 +158,7 @@ internal sealed partial class SettingsRowFactory
         if (!isAuto)
         {
             var languages = DictationLanguage.PinnableChoices(Settings.Region, Settings.Language)
-                .Select(language => (language.Code, language.Name == language.NativeName ? language.Name : $"{language.Name} · {language.NativeName}"));
+                .Select(language => (language.Code, language.Name));
             var languagePicker = Ui.Picker(languages, Settings.LanguageCode, code =>
             {
                 Settings.LanguageCode = code;
@@ -173,7 +170,7 @@ internal sealed partial class SettingsRowFactory
         return Ui.Row(item.Title, item.Detail, query, controls);
     }
 
-    /// <summary>The last pinned language if the region still offers it, else the region's English.</summary>
+    /// <summary>The last pinned language if the region still offers it, else French (DictationLanguage.DefaultPinned).</summary>
     private DictationLanguage LanguageToPin()
     {
         var lastPinned = DictationLanguage.Named(services.Preferences.GetString(LastPinnedLanguageKey));

@@ -194,7 +194,7 @@ public sealed class SettingsCatalog
         [
             .. DictationKeyItems(),
             .. engineItems,
-            Item("dictation.language", "Langue", "Fixe la langue de tous les moteurs, ou la laisse détecter.",
+            Item("dictation.language", "Langue dictée", "La langue dans laquelle vous dictez : le français, une autre langue, ou la détection automatique. L’assistant et l’application restent en français.",
                 ["language", "english", "hindi", "tamil", "spanish", "french", "german", "pin", "auto-detect", "detect"]),
             // Only while the words are pinned to an Indian language (or, in India, could be one).
             Item("dictation.script", "Écriture des langues indiennes", "Les mêmes mots, écrits de deux façons.",
@@ -206,7 +206,7 @@ public sealed class SettingsCatalog
                 ["microphone", "mic", "device", "input", "headset", "headphones"]),
             Item("dictation.micTest", "Diagnostics vocaux", "Testez le microphone ou la transcription pendant cinq secondes.",
                 ["microphone", "mic", "level", "test", "transcription", "diagnostic"]),
-            Item("dictation.inactivityTimeout", "Terminer une dictée silencieuse après", "Une dictée lancée par appui court se termine seule après ce silence.",
+            Item("dictation.inactivityTimeout", "Terminer une dictée silencieuse après", "Une dictée qui n’entend plus rien se termine seule après ce silence.",
                 ["inactivity", "timeout", "silence", "minutes", "quiet"]),
             // 0.13.0-beta.8: off by default (shell.json "dictationKeepReady"), read on every keeper tick.
             Item("dictation.keepParakeetReady", "Garder Parakeet prêt",
@@ -302,8 +302,6 @@ public sealed class SettingsCatalog
                 ["pièces", "modèle 3d", "3d", "generator", "pieces", "model", "mesh", "hunyuan", "llama-mesh", "ollama", "lm studio", "gpu", "graphics card", "realistic"]),
             Item("clicky.drawingInstructions", "Vos consignes de dessin", "Ajoutées aux consignes de chaque dessin : un style, un niveau, ce qu’il faut montrer davantage.",
                 ["consignes", "style", "dessin", "drawing", "prompt", "instructions", "style", "custom", "realistic", "kids", "colours", "language", "3d", "2d"]),
-            Item("clicky.drawingScriptFont", "Ourdou dans les dessins", "La police des mots en ourdou. Noto Nastaliq Urdu est fournie ; une police Nastaliq installée (IndoPak Nastaleeq, Jameel Noori Nastaleeq) peut être utilisée par son nom.",
-                ["urdu", "font", "nastaliq", "nastaleeq", "arabic", "script", "indopak", "jameel", "noori", "drawing", "language"]),
             Item(OpenClicky.Core.Plugins.DrawStage.DrawingVideoRate.PreferenceKey, "Vidéos des dessins",
                 "Images par seconde des vidéos enregistrées. 60 est plus fluide, mais l’enregistrement prend deux fois plus de temps et le fichier est environ deux fois plus lourd.",
                 ["vidéo", "images par seconde", "fps", "fluide", "60", "30", "dessin", "enregistrer", "video", "frame rate", "smooth", "export"]),
@@ -341,8 +339,6 @@ public sealed class SettingsCatalog
         };
         List<SettingsItem> items =
         [
-            Item("clicky.language", "Language", "Langue", "L’assistant parle et écoute dans cette langue.",
-                ["language", "english", "hindi", "tamil", "spanish", "french", "speak", "reply", "listen"]),
             Item("clicky.transcriptionProvider", "Voice", "Reconnaissance de l’assistant",
                 "Choisissez le moteur utilisé avec Ctrl + Windows en mode vocal standard.",
                 ["voice", "speech", "transcription", "microphone", "parakeet", "local", "french", "français"]),
@@ -364,8 +360,8 @@ public sealed class SettingsCatalog
             items.Add(Item("clicky.alwaysListening", "Fast voice", "Écoute continue", HandsFreeDetail(usesRealtime),
                 ["hands-free", "hands free", "always on", "listening"]));
             // 0.13.0-beta.8: off by default (shell.json "handsFreeInterrupt"); no echo cancellation, so a headset is advised.
-            items.Add(Item("clicky.handsFreeInterrupt", "Fast voice", "Interrompre Estelle en parlant",
-                "En mains libres, parler pendant la réponse l’arrête. Casque conseillé : avec des haut-parleurs, il faut parler plus fort que la voix.",
+            items.Add(Item("clicky.handsFreeInterrupt", "Fast voice", "Interrompre la réponse en parlant",
+                "En mains libres, parler pendant que la voix répond l’arrête (voix standard, pas la voix rapide). Casque conseillé : avec des haut-parleurs, il faut parler plus fort que la voix.",
                 ["interrompre", "interruption", "barge-in", "couper", "mains libres", "hands-free", "estelle", "casque"]));
             // Mission 2 (advanced voice assistant): continuous listening stops by itself, and how long a silence ends a turn.
             items.Add(Item("clicky.handsFreeIdle", "Fast voice", "Arrêter l’écoute après",
@@ -379,7 +375,7 @@ public sealed class SettingsCatalog
         {
             // Only worth a choice when both can run here.
             var credentials = ProviderCredentials.FromSettings(shellSettings());
-            if (credentials.GeminiKey is not null && (credentials.OpenAIKey is not null || credentials.AccountToken is not null))
+            if (credentials.GeminiKey is not null && credentials.OpenAIKey is not null)
             {
                 items.Add(Item("clicky.realtimeProvider", "Fast voice", "Voix rapide avec", RealtimeProviderDetail,
                     ["realtime", "gemini", "openai", "live", "provider", "fast voice", "hands-free"]));
@@ -487,7 +483,7 @@ public sealed class SettingsCatalog
             Item("timer.focusMinutes", "Concentration", "Durée d’une séance de concentration.", ["timer", "focus", "pomodoro", "minutes"]),
             Item("timer.breakMinutes", "Pause", "La courte pause entre deux séances.", ["timer", "break", "pomodoro", "minutes"]),
             Item("timer.longBreakMinutes", "Longue pause", "Après chaque quatrième séance.", ["timer", "long break", "pomodoro", "minutes"]),
-            Item("calendar.access", "Agenda", "Permet à l’encoche de lire vos agendas. Rien n’est modifié ni envoyé.",
+            Item("calendar.access", "Accès à l’agenda", "Permet à l’encoche de lire vos agendas. Rien n’est modifié ni envoyé.",
                 ["calendar", "permission", "privacy", "access", "allow"]),
             Item("calendar.calendars", "Agendas", "Désactivez un agenda pour le retirer de l’encoche.",
                 ["calendar", "calendars", "hide", "show", "account", "outlook"]),
@@ -563,7 +559,7 @@ public sealed class SettingsCatalog
         };
         return
         [
-            Item("keyboard.edit", "Dictation", "Modifier le texte sélectionné", "Maintenez et dites la modification, comme « rends-le formel ».",
+            Item("keyboard.edit", "Dictation", "Modifier le texte sélectionné", "Maintenez et dites la modification, comme « rends-le formel ». Demande la correction par IA.",
                 ["hey clicky", "edit", "rewrite", "control", "ctrl", "selection"]),
             Item("keyboard.cancel", "Dictation", "Annuler une dictée", "Rien n’est collé.",
                 ["esc", "escape", "discard", "stop", "double-tap"]),
@@ -688,16 +684,12 @@ public sealed class SettingsCatalog
             Item(FileSearchSettings.Excluded, "Recherche de fichiers", "Dossiers exclus",
                 "Jamais montrés dans le lanceur. Un dossier ou un nom par ligne. Vide n’exclut rien.",
                 ["exclure", "exclus", "dossiers", "folders", "masquer", "appdata", "node_modules", "confidentialité"]),
-            Item("privacy.readNearbyText", "Permissions", "Lire le texte proche", "Aide à écrire correctement les noms et termes visibles à l’écran.",
+            Item("privacy.readNearbyText", "Permissions", "Lire le texte proche", "Avec la correction par IA, aide à écrire correctement les noms et termes visibles à l’écran : ces mots sont joints à la demande envoyée au fournisseur choisi.",
                 ["context", "screen", "spelling", "names", "ui automation", "accessibility"]),
-            Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause avant d’envoyer mon écran", "Un instant pour appuyer sur Échap avant que l’assistant envoie votre écran.",
+            Item("privacy.pauseBeforeSendingScreen", "Permissions", "Pause avant d’envoyer mon écran", "Quand vous parlez à l’assistant avec les touches, un instant pour appuyer sur Échap avant que votre écran soit envoyé.",
                 ["screenshot", "screen", "cancel", "esc", "send", "wait", "consent"]),
-            Item("privacy.memoryOnThisMac", "What it keeps", "Garder ma mémoire sur ce PC uniquement", "Historique, dictionnaire et styles restent ici. Les questions à l’assistant passent toujours en ligne.",
-                ["local", "memory", "cloud", "sync", "data"]),
-            Item("privacy.incognito", "What it keeps", "Navigation privée", "Les dictées sont collées, mais rien n’est enregistré dans l’historique.", ["private", "history", "don't save"]),
-            Item("privacy.clipboardHistory", "What it keeps", "Historique du presse-papiers", "Retient ce que vous copiez, pour le retrouver aussi dans l’historique.",
-                ["clipboard", "copy", "pasteboard"]),
-            Item("privacy.retryFailedTakes", "What it keeps", "Garder les dictées échouées pour réessayer", "Jusqu’à 100 dictées ou 1 Go. Désactivé, elles sont supprimées tout de suite.",
+            Item("privacy.incognito", "What it keeps", "Mode incognito", "Les dictées sont collées, mais rien n’est enregistré dans l’historique.", ["private", "history", "don't save", "incognito", "privé"]),
+            Item("privacy.retryFailedTakes", "What it keeps", "Garder les dictées échouées pour réessayer", "Avec un moteur en ligne, l’audio d’une dictée échouée est gardé pour la réessayer : jusqu’à 100 dictées ou 1 Go. Désactivé, il est supprimé tout de suite.",
                 ["retry", "audio", "recording", "failed", "network"]),
             Item("privacy.myData", "Mes données", "Mes données", "Espace disque, sauvegarde et restauration, durée de conservation et effacement de chaque catégorie. Les clés API ne sont jamais sauvegardées.",
                 ["données", "sauvegarde", "restaurer", "export", "import", "espace disque", "effacer", "conservation", "backup", "data"]),
@@ -708,7 +700,7 @@ public sealed class SettingsCatalog
                 ["sqlite", "database", "file", "folder", "takes"]),
             Item("privacy.whereSpace", "Where things live", "Styles, dictionnaire, extraits", DisplayPath(OpenClickyPaths.DictationDirectory),
                 ["json", "file", "folder", "shortcuts"]),
-            Item("privacy.whereKeys", "Where things live", "Clés et compte", DisplayPath(OpenClickyPaths.ShellSettingsFile),
+            Item("privacy.whereKeys", "Where things live", "Clés API et réglages", DisplayPath(OpenClickyPaths.ShellSettingsFile),
                 ["shell.json", "token", "file", "key"]),
             new()
             {

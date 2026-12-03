@@ -90,7 +90,8 @@ public class RealtimeWireDialectTests
         Assert.False(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g" }));
         Assert.False(ShowsPicker(new OpenClickyShellSettings { OpenaiApiKey = "sk" }));
         Assert.True(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", OpenaiApiKey = "sk" }));
-        Assert.True(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", Token = "t" }));
+        // Mission 5: an old OpenClicky session token is no OpenAI voice in PleyCompanion (no hosted account).
+        Assert.False(ShowsPicker(new OpenClickyShellSettings { GeminiApiKey = "g", Token = "t" }));
         // A Gemini key alone gets the fast voice switches instead of the way to a key.
         var geminiOnly = Catalog(new OpenClickyShellSettings { GeminiApiKey = "g" }).PageItems(DictationSettingsPage.Clicky);
         Assert.Contains(geminiOnly, item => item.Id == "clicky.fastVoice");

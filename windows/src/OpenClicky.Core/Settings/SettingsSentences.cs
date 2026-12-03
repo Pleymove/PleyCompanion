@@ -464,3 +464,22 @@ public static class WindowAppearance
         public void Dispose() => Interlocked.Exchange(ref disposeAction, null)?.Invoke();
     }
 }
+
+/// <summary>Voice words shown in Settings, in French (Mission 5, French only).</summary>
+public static class VoiceSentences
+{
+    private static readonly Dictionary<string, string> GeminiTraits = new(StringComparer.Ordinal)
+    {
+        ["soft"] = "douce", ["friendly"] = "amicale", ["gravelly"] = "rocailleuse", ["smooth"] = "fluide", ["firm"] = "ferme",
+        ["breezy"] = "légère", ["bright"] = "lumineuse", ["easy-going"] = "décontractée", ["informative"] = "informative",
+        ["breathy"] = "soufflée", ["clear"] = "claire", ["excitable"] = "enjouée", ["mature"] = "mûre", ["upbeat"] = "entraînante",
+        ["youthful"] = "jeune", ["forward"] = "directe", ["lively"] = "vive", ["knowledgeable"] = "experte", ["even"] = "posée",
+        ["warm"] = "chaleureuse", ["gentle"] = "délicate", ["casual"] = "naturelle",
+    };
+
+    /// <summary>A Gemini voice's trait ("firm") in French ("ferme"); an unknown one is shown as it is.</summary>
+    public static string GeminiTrait(string trait) => GeminiTraits.TryGetValue(trait, out var french) ? french : trait;
+
+    /// <summary>Every English trait the table knows (for the tests).</summary>
+    public static IReadOnlyCollection<string> KnownGeminiTraits => GeminiTraits.Keys;
+}

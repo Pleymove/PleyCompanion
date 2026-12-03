@@ -132,7 +132,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Recognition => "Modèles locaux de transcription pour la dictée et l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Synthesis => "Voix locales qui lisent les réponses de l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Memory => "Ce que l’assistant retient pour vous, et votre coffre Obsidian. Tout reste sur ce PC.",
-        _ => "Les agendas affichés par l’Island.",
+        _ => "Les agendas affichés par l’encoche.",
     };
 
     /// <summary>The sidebar icon: a Segoe Fluent Icons glyph (empty: the window draws the orb's capsule), white on <see cref="TintHex"/>.</summary>

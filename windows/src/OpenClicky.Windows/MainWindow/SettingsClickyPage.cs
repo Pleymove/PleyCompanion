@@ -205,17 +205,6 @@ internal sealed partial class SettingsRowFactory
         var companion = services.Companion;
         switch (item.Id)
         {
-            case "clicky.language":
-                return new LiveContent(() =>
-                {
-                    var currentCode = ReplyLanguage.CurrentCode;
-                    return Ui.Card(Ui.Row(item.Title, "La langue dans laquelle l’assistant parle et écoute. La dictée a la sienne, sur la page Dictée.", query,
-                        Ui.Picker(ReplyLanguage.ChoicesFor(Settings.Region, currentCode).Select(choice => (choice.Code, choice.Name)), currentCode, code =>
-                        {
-                            OpenClickyConfiguration.Update(shell => shell.Language = code);
-                            ShellSettingsRevision.NoteChanged();
-                        }, 150)));
-                }, Changes.Shell, Changes.Of(Settings, nameof(Core.Dictation.DictationSettings.Region)));
             case "clicky.transcriptionProvider":
                 return new LiveContent(() =>
                 {
@@ -232,9 +221,12 @@ internal sealed partial class SettingsRowFactory
                     var providers = new List<(string, string)>
                     {
                         ("auto", "Automatique"), ("parakeet", ParakeetDictation.SelectedModel.Info.Name),
-                        ("offline", "Moteurs du PC"), ("openai", "OpenAI (en ligne)"), ("assemblyai", "AssemblyAI (en ligne)"),
+                        ("offline", "Moteurs du PC"), ("openai", "OpenAI (en ligne)"),
                     };
-                    if (MoonshineFacts.IsInstalled || selected == "moonshine") providers.Insert(2, ("moonshine", "Moonshine Tiny"));
+                    // Mission 5: Moonshine hears only English and AssemblyAI needed OpenClicky's account; each stays listed only
+                    // while it is still the stored choice, so the picker never shows a blank.
+                    if (selected == "moonshine") providers.Insert(2, ("moonshine", "Moonshine Tiny (anglais)"));
+                    if (selected == "assemblyai") providers.Add(("assemblyai", "AssemblyAI (ancien service, indisponible)"));
                     var picker = Ui.Picker(providers, selected, choice =>
                     {
                         OpenClickyConfiguration.Update(shell => shell.TranscriptionProvider = choice == "auto" ? null : choice);
@@ -369,17 +361,16 @@ internal sealed partial class SettingsRowFactory
     {
         var shell = OpenClickyConfiguration.Settings;
         var current = CloudVoiceRequests.GeminiVoiceFor(shell);
-        var picker = Ui.Picker(CloudVoiceRequests.GeminiVoices.Select(voice => (voice.Name, $"{voice.Name} · {voice.Trait}")), current, name =>
+        var picker = Ui.Picker(CloudVoiceRequests.GeminiVoices.Select(voice => (voice.Name, $"{voice.Name} · {VoiceSentences.GeminiTrait(voice.Trait)}")), current, name =>
         {
             OpenClickyConfiguration.Update(saved => saved.GeminiVoice = name);
             ShellSettingsRevision.NoteChanged();
             _ = services.Services.PreviewVoiceAsync("gemini");
         }, 200, maxWidth: 240);
-        var language = ReplyLanguage.FrenchName(ReplyLanguage.CurrentCode);
-        var detail = $"Gemini parle {language} naturellement, sans accent anglais. Choisir une voix lui fait dire une phrase ; la voix rapide de Gemini l’utilise aussi.";
-        if (ReplyLanguage.CurrentCode != "en" && SpeechVoiceChoices.FromStored(shell.SpeechVoice) != SpeechVoiceChoice.Gemini)
+        var detail = "Gemini parle français naturellement, sans accent anglais. Choisir une voix lui fait dire une phrase ; la voix rapide de Gemini l’utilise aussi.";
+        if (SpeechVoiceChoices.FromStored(shell.SpeechVoice) != SpeechVoiceChoice.Gemini)
         {
-            detail += $" Choisissez « {SpeechVoiceChoice.Gemini.Title()} » ci-dessus pour des réponses en {language} avec cette voix.";
+            detail += $" Choisissez « {SpeechVoiceChoice.Gemini.Title()} » ci-dessus pour des réponses en français avec cette voix.";
         }
         return Ui.Card(Ui.Row("Voix Gemini", detail, "", Ui.HStack(8, picker, Ui.Button("Écouter", () => _ = services.Services.PreviewVoiceAsync("gemini")))));
     }

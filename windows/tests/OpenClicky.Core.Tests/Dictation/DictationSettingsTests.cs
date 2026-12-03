@@ -352,10 +352,12 @@ public sealed class DictationSettingsTests
     }
 
     [Fact]
-    public void PinningStartsOnTheRegionsEnglish()
+    public void PinningStartsOnFrenchAndOffersItFirst()
     {
+        // Mission 5 (0.14, French only): French is where a pinned dictation starts; the other languages stay offered.
         Assert.Equal("en-IN", DictationLanguage.DefaultPinned(AppRegion.India).Code);
-        Assert.Equal("en-US", DictationLanguage.DefaultPinned(AppRegion.World).Code);
+        Assert.Equal("fr-FR", DictationLanguage.DefaultPinned(AppRegion.World).Code);
+        Assert.Equal("fr-FR", DictationLanguage.PinnableChoices(AppRegion.World, DictationLanguage.Auto)[0].Code);
     }
 
     [Fact]
