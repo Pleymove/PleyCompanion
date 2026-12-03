@@ -42,7 +42,11 @@ public static class OpenClickyPaths
         }
     }
 
-    public static void ResetOverrides() => OverrideRoots(null, null);
+    public static void ResetOverrides()
+    {
+        OverrideRoots(null, null);
+        UseModelsDirectory(null);
+    }
 
     /// <summary>%LOCALAPPDATA%\PleyCompanion</summary>
     public static string AppDataDirectory => Path.Combine(LocalAppDataDirectory, AppIdentity.Name);
@@ -70,8 +74,26 @@ public static class OpenClickyPaths
     /// <summary>%LOCALAPPDATA%\PleyCompanion\Logs\app.log</summary>
     public static string LogFile => Path.Combine(LogsDirectory, "app.log");
 
-    /// <summary>%LOCALAPPDATA%\PleyCompanion\Models (Kokoro, Parakeet, …).</summary>
-    public static string ModelsDirectory => Path.Combine(AppDataDirectory, "Models");
+    /// <summary>%LOCALAPPDATA%\PleyCompanion\Models (Kokoro, Parakeet, …), unless the person moved the models
+    /// (shell.json modelsDirectory, applied by Speech/Catalog/ModelStorage).</summary>
+    public static string ModelsDirectory
+    {
+        get
+        {
+            lock (OverrideLock) return modelsDirectoryOverride ?? DefaultModelsDirectory;
+        }
+    }
+
+    /// <summary>%LOCALAPPDATA%\PleyCompanion\Models.</summary>
+    public static string DefaultModelsDirectory => Path.Combine(AppDataDirectory, "Models");
+
+    private static string? modelsDirectoryOverride;
+
+    /// <summary>Moves the models folder (ModelStorage); null goes back to the default.</summary>
+    public static void UseModelsDirectory(string? folder)
+    {
+        lock (OverrideLock) modelsDirectoryOverride = string.IsNullOrWhiteSpace(folder) ? null : folder;
+    }
 
     /// <summary>%LOCALAPPDATA%\PleyCompanion\dictation.sqlite (the take history).</summary>
     public static string DictationDatabaseFile => Path.Combine(AppDataDirectory, "dictation.sqlite");
