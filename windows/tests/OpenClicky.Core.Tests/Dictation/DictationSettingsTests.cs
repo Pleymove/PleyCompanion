@@ -263,7 +263,7 @@ public sealed class DictationSettingsTests
         Assert.Null(Reason(DictationEngineChoice.Sarvam));
         Assert.Equal("Ajoutez votre clé OpenAI", Reason(DictationEngineChoice.OpenClicky, isConfigured: false));
         Assert.Equal(DictationEngineResolver.NeedsOwnKeyReason, Reason(DictationEngineChoice.AssemblyAI, kind: AccountKind.Account));
-        Assert.Equal("AssemblyAI demande un compte OpenClicky, que PleyCompanion n’utilise pas", Reason(DictationEngineChoice.AssemblyAI, signedIn: false));
+        Assert.Equal("AssemblyAI passait par un ancien service, qui n’existe plus : choisissez Parakeet ou un autre moteur", Reason(DictationEngineChoice.AssemblyAI, signedIn: false));
         Assert.Null(Reason(DictationEngineChoice.OpenClicky, signedIn: false));
     }
 

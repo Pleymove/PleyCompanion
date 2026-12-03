@@ -33,7 +33,7 @@ public static class ParakeetEngine
 
 public sealed class ParakeetException(string message) : Exception(message)
 {
-    public const string NotInstalledMessage = "the offline speech model isn't downloaded yet.";
-    public const string ModelNotLoadedMessage = "the offline speech model didn't load.";
-    public const string UnreadableAudioMessage = "the audio couldn't be read.";
+    public const string NotInstalledMessage = "Le modèle vocal local n’est pas encore téléchargé.";
+    public const string ModelNotLoadedMessage = "Le modèle vocal local n’a pas pu se charger.";
+    public const string UnreadableAudioMessage = "L’audio n’a pas pu être lu.";
 }

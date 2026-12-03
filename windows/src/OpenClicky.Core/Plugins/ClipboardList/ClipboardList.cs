@@ -67,7 +67,7 @@ public abstract record ClipboardContent
                 {
                     var firstLine = text.Value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? text.Value;
                     var collapsed = string.Join(" ", firstLine.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-                    return collapsed.Length == 0 ? "Text" : collapsed[..Math.Min(200, collapsed.Length)];
+                    return collapsed.Length == 0 ? "Texte" : collapsed[..Math.Min(200, collapsed.Length)];
                 }
                 case Link link:
                 {

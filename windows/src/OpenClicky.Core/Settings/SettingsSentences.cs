@@ -1,6 +1,6 @@
 // The rules and sentences the Settings rows read, kept out of the views so they can be tested:
 // the clean-up switch (DictationCleanUpRow), the Your words page's engine sentence
-// (WordsPageView.engineSentenceInSentenceCase, sentenceCased), the provider keys of Clés API
+// (WordsPageView.engineSentenceInSentenceCase, sentenceCased), the provider keys of Fournisseurs IA
 // (KeyProvider), the plan rows (PlanSubscriptionRow.detail), the account rows
 // (BackendEngineUsageRow, PlanSummary, the sidebar foot), "Answers come from"'s "Now:" line, the
 // account form's rules (EmailAccountForm.canSubmitEmail / canSubmitCode, AccountWorkSlot), and the
@@ -33,7 +33,7 @@ public static class DictationCleanUp
     /// <summary>The row's copy. There is no on-device model on Windows, so the words are always tidied online.</summary>
     public static string Detail(bool hasModel)
     {
-        var needsModelNote = hasModel ? "" : " Demande une clé d’IA (Paramètres → Clés API).";
+        var needsModelNote = hasModel ? "" : " Demande une clé d’IA (Paramètres → Fournisseurs IA).";
         return "Ajoute la ponctuation et corrige les nombres. Vos mots sont envoyés en ligne pour être mis au propre, ils apparaissent quand vous relâchez. Désactivé : les mots s’écrivent directement pendant que vous parlez." + needsModelNote;
     }
 }
@@ -147,7 +147,7 @@ public static class WordsPageSentences
     }
 }
 
-/// <summary>A provider a key can be saved for (Clés API): where it lives in shell.json and how its row reads.</summary>
+/// <summary>A provider a key can be saved for (Fournisseurs IA): where it lives in shell.json and how its row reads.</summary>
 public enum ProviderKey
 {
     OpenAI, Anthropic, OpenRouter, Gemini, Groq, Mistral, Xai, Sarvam, ElevenLabs, GoogleCloud, AmazonPolly, Spotify,

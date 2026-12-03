@@ -183,7 +183,7 @@ public sealed class SettingsSearchTests
     [Fact]
     public void TheShortcutsShowTheWindowsKeys()
     {
-        Assert.Equal(["R Ctrl", "Win"], SettingsCatalog.KeysFor("keyboard.talk", DictationHotkey.RightControl).Keys);
+        Assert.Equal(["Ctrl D", "Win"], SettingsCatalog.KeysFor("keyboard.talk", DictationHotkey.RightControl).Keys);
         Assert.Equal(["Ctrl", "Win"], SettingsCatalog.KeysFor("keyboard.talk", DictationHotkey.RightAlt).Keys);
         Assert.Equal(["Alt droit", "Ctrl"], SettingsCatalog.KeysFor("keyboard.edit", DictationHotkey.RightAlt).Keys);
         Assert.Equal("ou Ctrl droit deux fois", SettingsCatalog.KeysFor("keyboard.cancel", DictationHotkey.RightControl).Gesture);

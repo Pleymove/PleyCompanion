@@ -262,9 +262,9 @@ public class RealtimeWireDialectTests
     [Fact]
     public void ReadsAServerCloseReason()
     {
-        Assert.Equal("Gemini closed the connection (1007): Invalid model", RealtimeVoiceClient.CloseDescription("Gemini", 1007, " Invalid model "));
-        Assert.Equal("OpenAI closed the connection (1000)", RealtimeVoiceClient.CloseDescription("OpenAI", 1000, ""));
-        Assert.Contains("Gemini refused", RealtimeVoiceClient.HandshakeFailureDescription(403, "x", "Gemini"));
+        Assert.Equal("Gemini a fermé la connexion (1007): Invalid model", RealtimeVoiceClient.CloseDescription("Gemini", 1007, " Invalid model "));
+        Assert.Equal("OpenAI a fermé la connexion (1000)", RealtimeVoiceClient.CloseDescription("OpenAI", 1000, ""));
+        Assert.Contains("Gemini a refusé", RealtimeVoiceClient.HandshakeFailureDescription(403, "x", "Gemini"));
     }
 
     [Fact]
@@ -339,6 +339,6 @@ public class GeminiRealtimeSessionTests : IDisposable
         Assert.True(await Eventually.TrueAsync(() => socket.SentTexts.Count == 1));
         socket.CloseFromServer(1007, "Invalid model");
         var error = await Assert.ThrowsAsync<RealtimeVoiceException>(() => session);
-        Assert.Contains("Gemini closed the connection (1007): Invalid model", error.Message);
+        Assert.Contains("Gemini a fermé la connexion (1007): Invalid model", error.Message);
     }
 }

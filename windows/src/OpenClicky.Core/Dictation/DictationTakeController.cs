@@ -1343,7 +1343,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             Orb.BoxReason = "Cliquez dans l’application voulue, puis collez";
             return;
         }
-        Orb.BoxReason = host.Paste(text) == TextInsertionOutcome.Typed ? "pasted" : "copied, press Ctrl+V";
+        Orb.BoxReason = host.Paste(text) == TextInsertionOutcome.Typed ? "Collé" : "Copié : appuyez sur Ctrl + V";
         if (LastTake is { PasteOutcome: TakePasteOutcome.LeftInOrb } last && !Settings.Incognito)
         {
             var pasted = last with { PasteOutcome = TakePasteOutcome.Posted };

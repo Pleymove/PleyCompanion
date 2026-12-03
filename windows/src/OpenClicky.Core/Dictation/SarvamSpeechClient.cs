@@ -30,8 +30,8 @@ public sealed class SarvamSpeechException : Exception
 
     private static string Describe(SarvamSpeechErrorKind kind, int status, string detail) => kind switch
     {
-        SarvamSpeechErrorKind.NoKey => "Sarvam a besoin de votre clé. Collez-la dans Paramètres › Clés API.",
-        SarvamSpeechErrorKind.KeyRefused => "Sarvam n’a pas accepté la clé. Vérifiez-la dans Paramètres › Clés API.",
+        SarvamSpeechErrorKind.NoKey => "Sarvam a besoin de votre clé. Collez-la dans Paramètres › Fournisseurs IA.",
+        SarvamSpeechErrorKind.KeyRefused => "Sarvam n’a pas accepté la clé. Vérifiez-la dans Paramètres › Fournisseurs IA.",
         SarvamSpeechErrorKind.OutOfCredits => "Sarvam indique que cette clé n’a plus de crédits (dashboard.sarvam.ai).",
         SarvamSpeechErrorKind.Busy => "Sarvam est occupé. Réessayez dans un instant.",
         SarvamSpeechErrorKind.Refused => $"Sarvam a refusé ({status}) : {detail}",

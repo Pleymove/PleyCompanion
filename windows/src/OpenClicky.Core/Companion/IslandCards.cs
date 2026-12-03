@@ -213,7 +213,7 @@ public static class FirstRunTourCards
     /// <summary>The meet card's primary button, which the pointer also names when it points at it.</summary>
     public const string LetsGoTitle = "C’est parti";
     public const string NextTitle = "Suivant";
-    /// <summary>Talk and act without any AI provider: the button opens Settings → Clés API (FirstRunTourController.PrimaryAction).</summary>
+    /// <summary>Talk and act without any AI provider: the button opens Settings → Fournisseurs IA (FirstRunTourController.PrimaryAction).</summary>
     public const string SetUpTitle = "Configurer";
     private const string NeedsProviderSentence = "Pour l’activer, choisissez un fournisseur d’IA ou ajoutez une clé dans les paramètres.";
 

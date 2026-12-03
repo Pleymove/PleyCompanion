@@ -137,6 +137,6 @@ public sealed class SettingsSentencesTests
         Assert.True(DictationCleanUp.SwitchShowsOn(settings));
         DictationCleanUp.SetSwitch(settings, false);
         Assert.False(DictationCleanUp.SwitchShowsOn(settings));
-        Assert.EndsWith("(Paramètres → Clés API).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
+        Assert.EndsWith("(Paramètres → Fournisseurs IA).", DictationCleanUp.Detail(hasModel: false), StringComparison.Ordinal);
     }
 }

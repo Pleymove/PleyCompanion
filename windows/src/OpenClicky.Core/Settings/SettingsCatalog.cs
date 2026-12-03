@@ -576,7 +576,7 @@ public sealed class SettingsCatalog
         ];
     }
 
-    // MARK: - Clés API, Account (SettingsAccountPage.swift)
+    // MARK: - Fournisseurs IA, Account (SettingsAccountPage.swift)
 
     public IReadOnlyList<SettingsItem> KeysItems() =>
     [
@@ -700,7 +700,7 @@ public sealed class SettingsCatalog
                 ["sqlite", "database", "file", "folder", "takes"]),
             Item("privacy.whereSpace", "Where things live", "Styles, dictionnaire, extraits", DisplayPath(OpenClickyPaths.DictationDirectory),
                 ["json", "file", "folder", "shortcuts"]),
-            Item("privacy.whereKeys", "Where things live", "Clés API et réglages", DisplayPath(OpenClickyPaths.ShellSettingsFile),
+            Item("privacy.whereKeys", "Where things live", "Clés et réglages", DisplayPath(OpenClickyPaths.ShellSettingsFile),
                 ["shell.json", "token", "file", "key"]),
             new()
             {
