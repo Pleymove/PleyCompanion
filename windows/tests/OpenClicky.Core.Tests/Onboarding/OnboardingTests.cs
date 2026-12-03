@@ -3,9 +3,11 @@
 // et conseils matériels sans chiffre inventé.
 
 using System.Text.RegularExpressions;
+using OpenClicky.Core.Answers;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Onboarding;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
 
 namespace OpenClicky.Core.Tests.Onboarding;
@@ -369,5 +371,100 @@ public class HardwareAdviceTests
         var installed = new[] { Model("parakeet-ultra", 487_000_000, false, installed: true), Model("pocket-estelle", 250_000_000, true, installed: true) };
         Assert.Contains(HardwareAdvice.Advise(full, installed), line => line.Text.Contains("rien à télécharger"));
         Assert.DoesNotContain(HardwareAdvice.Advise(full, installed), line => line.Level == AdviceLevel.Blocking);
+    }
+}
+
+public class OnboardingProvidersTests
+{
+    private static readonly DateTimeOffset Noon = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+
+    private static (RouteOnboardingProviders Providers, ProviderCheckStore Store, List<AnswerSource> Ran, string Folder) Make(
+        ProviderCredentials credentials, bool works)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"pley-onboarding-providers-{Guid.NewGuid():N}");
+        var store = new ProviderCheckStore(Path.Combine(folder, "provider-checks.json"));
+        var ran = new List<AnswerSource>();
+        var providers = new RouteOnboardingProviders(() => { }, () => "claude-sonnet-4-6", () => new OpenClickyShellSettings(), () => credentials, store,
+            (source, model, fingerprint, _, _, _, _) =>
+            {
+                ran.Add(source);
+                return Task.FromResult(new ProviderCheck
+                {
+                    SourceId = source.Id(), Model = model, Fingerprint = fingerprint, CheckedAt = Noon, Works = works,
+                    Message = works ? "Réponse en 1,0 s." : "Clé refusée.",
+                });
+            });
+        return (providers, store, ran, folder);
+    }
+
+    private static void Clean(string folder)
+    {
+        try { Directory.Delete(folder, recursive: true); } catch (DirectoryNotFoundException) { }
+    }
+
+    [Fact]
+    public async Task WithoutAProviderNothingIsTestedNorClaimed()
+    {
+        var (providers, _, ran, folder) = Make(new ProviderCredentials(null, null, null), works: true);
+        try
+        {
+            Assert.False(providers.Current().IsConfigured);
+            Assert.False(providers.CanTest);
+            var check = await providers.TestAsync(CancellationToken.None);
+            Assert.Equal(OnboardingProviderCheckResult.NotTested, check.Result);
+            Assert.Empty(ran);
+        }
+        finally { Clean(folder); }
+    }
+
+    [Fact]
+    public async Task AKeyAloneIsNotTestedAndOnlyARealTestSaysItWorks()
+    {
+        var (providers, store, ran, folder) = Make(new ProviderCredentials(null, "sk-ant-test", null), works: true);
+        try
+        {
+            var before = providers.Current();
+            Assert.True(before.IsConfigured);
+            Assert.Equal(AnswerSource.Anthropic.BillingLabel(), before.KindLabel);
+            Assert.Equal(ProviderPage.NotTestedSentence, before.Status);
+            Assert.True(providers.CanTest);
+
+            var check = await providers.TestAsync(CancellationToken.None);
+            Assert.Equal(OnboardingProviderCheckResult.Working, check.Result);
+            Assert.Equal([AnswerSource.Anthropic], ran);
+            Assert.StartsWith("Vérifié", check.Message);
+            Assert.StartsWith("Vérifié", providers.Current().Status);
+            Assert.NotNull(store.Current(AnswerSource.Anthropic, ProviderConnectionTest.Fingerprint(AnswerSource.Anthropic, new ProviderCredentials(null, "sk-ant-test", null)), "claude-sonnet-4-6"));
+        }
+        finally { Clean(folder); }
+    }
+
+    [Fact]
+    public async Task AFailedTestSaysSoAndAnotherKeyIsNotTestedAgain()
+    {
+        var (providers, store, _, folder) = Make(new ProviderCredentials(null, "sk-ant-old", null), works: false);
+        try
+        {
+            var check = await providers.TestAsync(CancellationToken.None);
+            Assert.Equal(OnboardingProviderCheckResult.Failed, check.Result);
+            Assert.StartsWith("Échec du test", check.Message);
+
+            var other = new RouteOnboardingProviders(() => { }, () => "claude-sonnet-4-6", () => new OpenClickyShellSettings(),
+                () => new ProviderCredentials(null, "sk-ant-new", null), store, (_, _, _, _, _, _, _) => throw new InvalidOperationException());
+            Assert.Equal(ProviderPage.NotTestedSentence, other.Current().Status);
+        }
+        finally { Clean(folder); }
+    }
+
+    [Fact]
+    public void TheRetiredClaudeCodePlanIsNeverShown()
+    {
+        var (providers, _, _, folder) = Make(new ProviderCredentials(null, null, null, claudeCodePlanOn: true, preferredAnswerSource: AnswerSource.ClaudeCodePlan), works: true);
+        try
+        {
+            Assert.False(providers.Current().IsConfigured);
+            Assert.False(providers.CanTest);
+        }
+        finally { Clean(folder); }
     }
 }

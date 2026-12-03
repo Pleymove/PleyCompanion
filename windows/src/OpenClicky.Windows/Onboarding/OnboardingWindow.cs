@@ -366,11 +366,14 @@ internal sealed class OnboardingWindow : Window
         var card = Card();
         var content = new StackPanel();
         content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.Name : "Aucun fournisseur choisi" }, "Pley.Heading.Title"));
-        content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.KindLabel + " · non testé" : "L’assistant ne peut pas répondre tant qu’aucun fournisseur n’est choisi. La dictée locale fonctionne sans.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Body.Secondary"));
+        content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.KindLabel : "L’assistant ne peut pas répondre tant qu’aucun fournisseur n’est choisi. La dictée locale fonctionne sans.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Body.Secondary"));
+        // L’état du dernier test valable (même clé, même modèle) : « Non testé » tant qu’aucun test n’a réussi.
+        if (current.IsConfigured && current.Status.Length > 0)
+            content.Children.Add(Styled(new TextBlock { Text = current.Status, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Caption"));
         card.Child = content;
         body.Children.Add(card);
         var test = MakeButton("Pley.Button.Secondary", "Tester la connexion", () => { });
-        test.IsEnabled = current.IsConfigured;
+        test.IsEnabled = current.IsConfigured && services.Providers.CanTest;
         test.Click += async (_, _) =>
         {
             test.IsEnabled = false;
@@ -389,7 +392,7 @@ internal sealed class OnboardingWindow : Window
                 AppLog.Write($"onboarding: provider test failed ({error.GetType().Name})");
                 status.Text = "Le test n’a pas pu se faire. Vérifiez le fournisseur dans les paramètres.";
             }
-            finally { test.IsEnabled = true; }
+            finally { test.IsEnabled = services.Providers.CanTest; }
         };
         body.Children.Add(Actions(
             MakeButton("Pley.Button.Primary", current.IsConfigured ? "Changer de fournisseur…" : "Choisir un fournisseur…", services.Providers.OpenProviderSettings),
