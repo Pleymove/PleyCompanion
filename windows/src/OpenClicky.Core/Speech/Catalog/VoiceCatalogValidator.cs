@@ -59,6 +59,8 @@ public static partial class VoiceCatalogValidator
             var reason = Check(model);
             if (reason is null && !ids.Add(model.Id)) reason = "identifiant en double";
             if (reason is null && model.Download is { StorageFolder: var folder } && !folders.Add(folder)) reason = "dossier de stockage en double";
+            if (reason is null && model.Origin is not (VoiceCatalogModel.Origins.BuiltIn or VoiceCatalogModel.Origins.Handy or VoiceCatalogModel.Origins.SherpaOnnx))
+                reason = "origine inconnue";
             if (reason is null) accepted.Add(Normalize(model));
             else refused.Add(new CatalogIssue(model.Id ?? "", reason));
         }
@@ -86,8 +88,18 @@ public static partial class VoiceCatalogValidator
         if (model.License.Url is { } licenseUrl && !IsHttps(licenseUrl)) return "adresse de licence invalide";
         if (model.Homepage is { } homepage && !IsHttps(homepage)) return "adresse de la fiche invalide";
         if (model.Hardware is null) return "matériel absent";
-        if (model.Download is not { } download) return "téléchargement absent";
-        if (CheckDownload(download) is { } downloadIssue) return downloadIssue;
+        if (model.Download is { } download)
+        {
+            if (CheckDownload(download) is { } downloadIssue) return downloadIssue;
+        }
+        else if (string.IsNullOrWhiteSpace(model.Blocked)) return "téléchargement absent";
+        if (model.Blocked is { Length: > 200 }) return "motif de blocage trop long";
+        foreach (var variant in model.Variants ?? [])
+        {
+            if (variant is null || !BuiltInEngines.SafeName(variant.Name) || variant.File is null || CheckFile(variant.File, requirePath: true) is not null)
+                return "variante invalide";
+        }
+        if (model.Variants is { Count: > 16 }) return "trop de variantes";
         if (model.EngineOptions is { } options && options.Any(pair => !BuiltInEngines.SafeName(pair.Key) || pair.Value is null || pair.Value.Length > 128
                 || pair.Value.Contains("://", StringComparison.Ordinal) || pair.Value.Contains('\\') || pair.Value.Contains('/') || pair.Value.Contains("..", StringComparison.Ordinal)))
             return "option de moteur invalide";

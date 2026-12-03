@@ -56,7 +56,7 @@
         "commercialUse": "allowed",
         "url": "https://creativecommons.org/licenses/by/4.0/"
       },
-      "homepage": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+      "homepage": "https://huggingface.co/moondream/parakeet-ultra",
       "download": {
         "format": "tar.bz2",
         "storageFolder": "ParakeetUltra",
@@ -67,7 +67,18 @@
           "bytes": 487134290
         }
       },
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 4.32,
+          "language": "fr",
+          "dataset": "FLEURS fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "normalisation de l’Open ASR Leaderboard (Parakeet V3 mesuré 4,81 dans les mêmes conditions) ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/moondream/parakeet-ultra",
+          "date": "2026-09"
+        }
+      ]
     },
     {
       "id": "parakeet-v3",
@@ -133,7 +144,26 @@
           "bytes": 487211443
         }
       },
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 5.15,
+          "language": "fr",
+          "dataset": "FLEURS fr",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "décodage glouton, sans modèle de langue, ponctuation et casse retirées ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+        },
+        {
+          "metric": "wer",
+          "value": 4.97,
+          "language": "fr",
+          "dataset": "MLS fr",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "mêmes conditions ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+        }
+      ]
     },
     {
       "id": "canary-180m-flash",
@@ -182,7 +212,26 @@
           "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/tokens.txt"
         ]
       },
-      "benchmarks": []
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 4.75,
+          "language": "fr",
+          "dataset": "MLS fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/canary-180m-flash"
+        },
+        {
+          "metric": "wer",
+          "value": 8.19,
+          "language": "fr",
+          "dataset": "Common Voice 16.1 fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/canary-180m-flash"
+        }
+      ]
     },
     {
       "id": "whisper-turbo",

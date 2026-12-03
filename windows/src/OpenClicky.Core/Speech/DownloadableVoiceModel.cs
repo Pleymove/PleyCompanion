@@ -159,7 +159,18 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         try
         {
             await UnloadEnginesAsync().ConfigureAwait(false);
-            if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
+            if (Package.OwnedFiles is { } owned)
+            {
+                foreach (var file in owned)
+                {
+                    var path = Path.Combine(Package.ModelFolder, file);
+                    if (File.Exists(path)) File.Delete(path);
+                    if (File.Exists(path + ".partial")) File.Delete(path + ".partial");
+                }
+                if (Directory.Exists(Package.Folder) && !Directory.EnumerateFileSystemEntries(Package.Folder, "*", SearchOption.AllDirectories).Any(File.Exists))
+                    Directory.Delete(Package.Folder, recursive: true);
+            }
+            else if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
             Catalog.CatalogModels.ForgetInstalled(Info.Id);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

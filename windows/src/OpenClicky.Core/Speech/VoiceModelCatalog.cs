@@ -7,6 +7,12 @@ public sealed record VoiceModelPackage(string StorageFolder, string ArchiveFolde
     Func<string, bool> HasRequiredFiles)
 {
     public Func<string, Action<double>, CancellationToken, Task>? InstallOverride { get; init; }
+
+    /// <summary>
+    /// When several models share one folder (the quantizations of a GGUF model), the files this one owns, relative to
+    /// ModelFolder: removing it deletes only them (and their ".partial"), and the folder once empty. Null: the whole folder.
+    /// </summary>
+    public IReadOnlyList<string>? OwnedFiles { get; init; }
     public string Folder => Path.Combine(OpenClickyPaths.ModelsDirectory, StorageFolder);
     public string ModelFolder => Path.Combine(Folder, ArchiveFolder);
     public bool IsInstalled => HasRequiredFiles(ModelFolder);

@@ -4,24 +4,51 @@ Mission « Catalogue dynamique STT et TTS » (décembre 2026). Ce document est l
 
 ## Principe
 
-- Le catalogue est un **manifeste JSON versionné**, publié à part de l’application et **signé** (ECDSA P-256, SHA-256). L’application embarque la clé publique.
-- L’application embarque aussi une copie du catalogue (ressource de `OpenClicky.Core`), utilisée au premier démarrage et hors ligne.
-- Au démarrage, une vérification **asynchrone** télécharge le catalogue distant et sa signature, sans retarder l’ouverture. Un catalogue valide est gardé en cache (`%LOCALAPPDATA%\PleyCompanion\catalog\voice-models.json` et `.sig`).
-- Un catalogue n’est accepté que si : la signature est valide pour une clé embarquée ; `schemaVersion` est lu par l’application ; `catalogVersion` est **strictement plus grand** que celui en cache ou embarqué (pas de retour en arrière) ; chaque entrée passe la validation (ci-dessous). Sinon, le dernier catalogue valide reste en place.
-- Le catalogue est **une donnée** : il nomme un moteur que l’application contient déjà (registre de moteurs). Il n’apporte jamais de script, d’exécutable, de bibliothèque native ni de moteur.
-- Un modèle installé reste utilisable et visible (section « Installés ») même s’il disparaît du catalogue distant.
+Le catalogue est **autonome** : aucune clé à créer, aucune liste à tenir à jour, aucune action de Pierre quand un nouveau modèle sort (décision de Pierre, 3 décembre 2026).
+
+- **Modèles intégrés** : `windows/catalog/voice-models.json`, embarqué dans l’application (Parakeet, Whisper, Canary, Moonshine, Piper, Kokoro, Pocket TTS…). Il change seulement avec une version de l’application, par une PR relue.
+- **Source publique automatique** : le catalogue que [Handy](https://github.com/cjpais/Handy) publie pour transcribe.cpp, paquet npm public [`@handy-computer/models`](https://www.npmjs.com/package/@handy-computer/models) (licence MIT, fichier `catalog.json`, schéma 2). Chaque modèle y est épinglé à un commit Hugging Face (`handy-computer/*-gguf`), avec la taille et le SHA-256 de chaque fichier, les mesures FLEURS (taux d’erreur par langue) et la vitesse mesurée sur un AMD Ryzen 7 PRO 4750U.
+- Une copie de `@handy-computer/models` 0.3.0 est embarquée (`windows/catalog/handy-models.json`) : premier démarrage et hors ligne.
+- Au démarrage (et à l’ouverture de la page), une vérification **asynchrone**, au plus toutes les 20 heures, lit `https://registry.npmjs.org/@handy-computer/models/latest`. Une version plus récente est téléchargée et vérifiée **comme le fait npm** : signature ECDSA P-256 du registre npm sur `<nom>@<version>:<intégrité>` (clé publique du registre embarquée, liste officielle `https://registry.npmjs.org/-/npm/v1/keys` acceptée après une rotation), puis empreinte SHA-512 de l’archive `.tgz`, lecture du seul fichier `package/catalog.json` (taille bornée). Le dernier catalogue valide est gardé en cache (`%LOCALAPPDATA%\PleyCompanion\catalog\handy-models.json` et `.version`). Jamais de retour à une version plus ancienne.
+- Le catalogue est **une donnée** : il nomme un moteur que l’application contient déjà (registre de moteurs). Il n’apporte jamais de script, d’exécutable, de bibliothèque native ni de moteur. Rien n’est téléchargé sans un clic de l’utilisateur ; un modèle expérimental ou de plus de 10 Go demande une confirmation.
+- Les modèles d’une source qui ne sont pas encore exécutables (moteur pas intégré, famille non prise en charge, version trop ancienne, trop lourds pour ce PC, source non vérifiable) sont **affichés avec leur statut réel**, sans bouton de téléchargement.
+- Un modèle installé reste utilisable et visible même s’il disparaît du catalogue (`catalog\installed-models.json`).
+
+### Ce que devient une entrée de Handy
+
+| Handy | PleyCompanion |
+|---|---|
+| `id` (`Voxtral-Mini-4B-Realtime-2602`) | `voxtral-mini-4b-realtime-2602-gguf` (jamais en collision avec un id intégré) |
+| `files` par quantification | `variants` ; fichiers de plus de 40 Gio écartés |
+| `quant` de référence | version proposée par défaut, sauf Q4_K_M au-delà de 10 Go et Q5_K_M au-delà de 2,5 Go |
+| version installable | `<id>--<quantification>` (`…-gguf--q5-k-m`), écrit dans `parakeetModel`, un dossier `transcribe-<id de la version>` par version |
+| `results.accuracy.fr.error` | `wer` FLEURS fr (test), mesuré par Handy à la quantification de référence |
+| `results.performance.cpu` / `accelerated` | `rtf` = 1 / facteur, matériel « AMD Ryzen 7 PRO 4750U, CPU » ou « …, GPU Vulkan » |
+| `license` SPDX | licence et usage professionnel (`allowed` pour MIT, Apache-2.0, CC-BY-4.0…, sinon à vérifier ou interdit) |
+| référentiel hors `handy-computer/` ou révision non épinglée | affiché « Source du modèle non vérifiable », jamais téléchargeable |
+| `role` autre que `asr` (VAD, identification de langue…) | ignoré |
+
+### Recommandations pour le français
+
+Calculées, jamais saisies à la main (`VoiceRecommendations`) : d’abord les recommandations intégrées (Parakeet Ultra en tête, jamais remplacé sans résultats probants), puis, parmi les modèles de Handy exécutables sur ce PC, autorisés en usage professionnel et à moins de 20 % d’erreur en français, la méthode publiée par Handy : « Meilleur équilibre » (erreur et attente après 30 s de dictée sur GPU), « Le plus rapide sur CPU », « Le plus précis ». Six au plus.
 
 ## Fichiers
 
 | Chemin | Rôle |
 |---|---|
-| `windows/catalog/voice-models.json` | Manifeste source, relu en PR. Embarqué dans l’application. |
-| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogManifest.cs` | Types du manifeste (schéma 1). |
-| `windows/src/OpenClicky.Core/Speech/Catalog/InferenceEngineRegistry.cs` | Registre des moteurs, contrôle de compatibilité, versions. |
+| `windows/catalog/voice-models.json` | Modèles intégrés, relus en PR. Embarqués dans l’application. |
+| `windows/catalog/handy-models.json` | Copie de `catalog.json` de `@handy-computer/models` 0.3.0 (MIT, © Handy), pour le hors-ligne. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogManifest.cs` | Forme normalisée d’une entrée (schéma 1). |
+| `windows/src/OpenClicky.Core/Speech/Catalog/NpmPackage.cs` | Vérification du registre npm (signature, SHA-512) et lecture bornée du `.tgz`. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/HandyCatalog.cs` | Conversion du catalogue de Handy en entrées. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogStore.cs` | Modèles intégrés + Handy, cache, actualisation en arrière-plan. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceRecommendations.cs` | Recommandations françaises. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogPresentation.cs` | Statut réel sur ce PC, textes des mesures, mémoire, recherche, filtres. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/InferenceEngineRegistry.cs` | Registre des moteurs, compatibilité, versions. |
 | `windows/src/OpenClicky.Core/Speech/Catalog/BuiltInEngines.cs` | Moteurs sherpa-onnx et Pocket TTS. |
 | `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogValidator.cs` | Règles de sécurité de chaque entrée. |
-| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogSignature.cs` | Vérification de la signature et clés publiques. |
-| `windows/src/OpenClicky.Core/Speech/Catalog/VoiceCatalogStore.cs` | Catalogue embarqué, cache, actualisation distante. |
+| `windows/src/OpenClicky.Core/Speech/Catalog/ResumableDownload.cs`, `ModelStorage.cs` | Téléchargement reprenable, dossier des modèles déplaçable. |
+| `windows/src/OpenClicky.Windows/MainWindow/SettingsVoiceCatalogPage.cs` | En-tête, catalogue complet, dossier des modèles. |
 
 ## Schéma 1
 
@@ -116,12 +143,8 @@ Aucun score inventé. Chaque valeur vient d’une mesure sourcée (`benchmarks`)
 
 Un nouveau moteur s’ajoute **dans le code** (une PR relue), jamais par le catalogue : une classe qui déclare un `InferenceEngine` et l’enregistre par `InferenceEngineRegistry.Register`.
 
-## Publication et signature
+## Nouveaux modèles et maintenance
 
-1. Une modification du catalogue passe par une PR sur `windows/catalog/voice-models.json`. Le workflow de validation vérifie le schéma, les règles et, pour chaque fichier nouveau ou modifié, la taille et le SHA-256 réels.
-2. Après fusion sur `main`, le workflow de publication signe le fichier avec la clé privée (secret GitHub `PLEY_CATALOG_SIGNING_KEY`, jamais dans le dépôt) et le pousse sur la branche `voice-catalog` : `https://raw.githubusercontent.com/Pleymove/PleyCompanion/voice-catalog/voice-models.json` et `.sig`.
-3. L’application lit cette adresse ; tant qu’elle n’existe pas, elle garde le catalogue embarqué.
-
-## Veille
-
-Le workflow de veille interroge chaque semaine les sources autorisées (Hugging Face, versions de sherpa-onnx, transcribe.cpp) et liste les nouveaux modèles candidats dans son résumé. Il ne rend jamais un modèle installable : un candidat devient une entrée du catalogue seulement par une PR relue, validée et fusionnée.
+- **Reconnaissance** : un nouveau modèle publié par Handy apparaît tout seul dans la page, avec son statut. Il devient téléchargeable dès que le moteur de sa famille est intégré à l’application (une PR de code, pas de catalogue).
+- **Modèles intégrés** (`voice-models.json`) : modifiés seulement par une PR, avec la taille et le SHA-256 réels de chaque fichier.
+- Aucune clé, aucun secret, aucun workflow de publication, aucune branche de catalogue. Pas de workflow de veille : la source publique est elle-même mise à jour par Handy.

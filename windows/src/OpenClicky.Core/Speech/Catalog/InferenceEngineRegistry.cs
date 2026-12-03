@@ -34,8 +34,17 @@ public sealed record InferenceEngine(string Id, VoiceModelKind Kind, string Vers
     /// <summary>The same for a synthesis entry (Mission 3 sets it for the engines that can run new voices).</summary>
     public Func<VoiceCatalogModel, LocalTtsModel?>? BindTts { get; init; }
 
+    /// <summary>The model families it loads (engineOptions["family"], a GGUF's general.architecture); null: any.</summary>
+    public IReadOnlySet<string>? Families { get; init; }
+
     /// <summary>The GPU back-ends this build can use ("cuda", "vulkan"); empty: CPU only.</summary>
     public IReadOnlyList<string> GpuBackends { get; init; } = [];
+
+    /// <summary>
+    /// The engine's own reading of this PC for a model (« Trop juste pour les 16,0 Go du GPU… »), shown on the model's
+    /// card instead of the generic estimate. Called off the interface thread; null: the generic estimate stays.
+    /// </summary>
+    public Func<VoiceCatalogModel, CancellationToken, Task<string?>>? HardwareSummary { get; init; }
 }
 
 /// <summary>Why a catalog entry cannot be offered on this PC.</summary>
@@ -104,11 +113,15 @@ public static class InferenceEngineRegistry
     public static EngineSupportResult Check(VoiceCatalogModel model, string appVersion)
     {
         if (Find(model.Engine) is not { } engine || engine.Kind != model.Kind)
-            return new(EngineSupport.UnknownEngine, "Nécessite une version plus récente de PleyCompanion.");
+            return new(EngineSupport.UnknownEngine, model.Engine == TranscribeCpp
+                ? "Nécessite le moteur transcribe.cpp, pas encore intégré à cette version."
+                : "Nécessite une version plus récente de PleyCompanion.");
         if (!VersionText.IsAtLeast(engine.Version, model.MinEngineVersion) || !VersionText.IsAtLeast(appVersion, model.MinAppVersion))
             return new(EngineSupport.EngineTooOld, "Nécessite une version plus récente de PleyCompanion.");
         if (model.Download is { } download && !engine.Formats.Contains(download.Format))
             return new(EngineSupport.Rejected, "Format de téléchargement non pris en charge.");
+        if (engine.Families is { } families && !families.Contains(BuiltInEngines.Option(model, "family") ?? ""))
+            return new(EngineSupport.Rejected, "Famille de modèle pas encore prise en charge par le moteur intégré.");
         if (engine.Validate(model) is { } reason) return new(EngineSupport.Rejected, reason);
         if (!engine.IsAvailable()) return new(EngineSupport.Unavailable, "Le moteur de ce modèle ne peut pas démarrer sur ce PC.");
         return new(EngineSupport.Supported, null);

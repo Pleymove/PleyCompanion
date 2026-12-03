@@ -1,7 +1,8 @@
-// The voice model catalog: a versioned, signed JSON manifest published apart from the app, describing the
-// recognition (STT) and synthesis (TTS) models PleyCompanion can download. The catalog is DATA only: it names an
-// inference engine the app already contains (InferenceEngineRegistry), never a script, an executable or a new engine.
-// Contract and rules: windows/docs/voice-catalog.md. Source manifest: windows/catalog/voice-models.json.
+// The voice model catalog: every recognition (STT) and synthesis (TTS) model PleyCompanion can show, in one form.
+// Entries come from the models built into the app (windows/catalog/voice-models.json, embedded) and from public
+// catalogs read at start-up (Handy's @handy-computer/models, sherpa-onnx's releases), converted to this form.
+// An entry is DATA only: it names an inference engine the app already contains (InferenceEngineRegistry), never a
+// script, an executable or a new engine. Contract and rules: windows/docs/voice-catalog.md.
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -119,6 +120,33 @@ public sealed record VoiceCatalogModel
 
     /// <summary>A short warning shown on the card (experimental models, heavy hardware).</summary>
     [JsonPropertyName("notice")] public string? Notice { get; init; }
+
+    /// <summary>Other files of the same model (quantizations Q4_K_M, Q5_K_M, Q8_0…); Download.Files holds the default one.</summary>
+    [JsonPropertyName("variants")] public IReadOnlyList<VoiceModelVariant>? Variants { get; init; }
+
+    /// <summary>Where the entry comes from: "builtin" (this app), "handy" (@handy-computer/models), "sherpa-onnx" (its releases).</summary>
+    [JsonPropertyName("origin")] public string Origin { get; init; } = Origins.BuiltIn;
+
+    /// <summary>Chosen by the source's editors (Handy's curated list): shown first in the full catalog.</summary>
+    [JsonPropertyName("curated")] public bool Curated { get; init; }
+
+    /// <summary>Why it cannot be downloaded even with a known engine (no published checksum…); null when nothing stops it.</summary>
+    [JsonPropertyName("blocked")] public string? Blocked { get; init; }
+
+    public static class Origins
+    {
+        public const string BuiltIn = "builtin";
+        public const string Handy = "handy";
+        public const string SherpaOnnx = "sherpa-onnx";
+    }
+}
+
+/// <summary>One downloadable file of a model, by quantization.</summary>
+public sealed record VoiceModelVariant
+{
+    /// <summary>"Q5_K_M", "Q8_0", "F16"…</summary>
+    [JsonPropertyName("name")] public string Name { get; init; } = "";
+    [JsonPropertyName("file")] public VoiceModelFile File { get; init; } = new();
 }
 
 public sealed record VoiceModelHardware
@@ -230,17 +258,6 @@ public sealed record VoiceModelBenchmark
         /// <summary>TTS intelligibility: a voice's sentences re-transcribed by a recogniser, WER in % (lower is better). Not naturalness.</summary>
         public const string RoundTripWer = "roundTripWer";
     }
-}
-
-/// <summary>The detached signature beside the manifest (voice-models.json.sig).</summary>
-public sealed record VoiceCatalogSignatureFile
-{
-    /// <summary>Which embedded public key verifies it (key rotation).</summary>
-    [JsonPropertyName("keyId")] public string KeyId { get; init; } = "";
-    /// <summary>Always "ecdsa-p256-sha256" in schema 1.</summary>
-    [JsonPropertyName("algorithm")] public string Algorithm { get; init; } = "";
-    /// <summary>Base64 IEEE P1363 (r||s, 64 bytes) signature of the manifest file's exact bytes.</summary>
-    [JsonPropertyName("signature")] public string Signature { get; init; } = "";
 }
 
 public static class VoiceCatalogJson

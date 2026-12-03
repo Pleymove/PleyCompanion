@@ -1,6 +1,8 @@
-// The catalog the model manager shows: the copy compiled into the app, replaced by a newer signed catalog from the
-// cache or the network. Reading never blocks start-up: the embedded or cached catalog is ready at once, and the
-// network check runs in the background (at most once a day on its own, or when a person presses « Actualiser »).
+// The catalog the model manager shows, assembled with no one to maintain it: the models built into the app
+// (windows/catalog/voice-models.json, compiled in), then the public catalogs read on their own at start-up (Handy's
+// @handy-computer/models from the npm registry, checked by the registry's signature and SHA-512). A copy of each source
+// is compiled in and the last good download is cached, so the catalog works offline. Reading never blocks start-up:
+// the network check runs in the background, at most once every 20 hours unless a person presses « Actualiser ».
 
 using System.Text.Json;
 using OpenClicky.Core.Configuration;
@@ -11,35 +13,35 @@ namespace OpenClicky.Core.Speech.Catalog;
 
 public enum VoiceCatalogSource
 {
-    /// <summary>The catalog compiled into this version of the app.</summary>
+    /// <summary>The copy compiled into this version of the app.</summary>
     Embedded,
-    /// <summary>A newer signed catalog downloaded earlier, from %LOCALAPPDATA%\PleyCompanion\catalog.</summary>
+    /// <summary>A newer copy downloaded earlier, from %LOCALAPPDATA%\PleyCompanion\catalog.</summary>
     Cache,
     /// <summary>Downloaded and verified just now.</summary>
     Remote,
 }
 
-/// <summary>One catalog as the app reads it: the accepted entries, the refused ones (with why), where it came from.</summary>
-public sealed record VoiceCatalogSnapshot(VoiceCatalogManifest Manifest, IReadOnlyList<VoiceCatalogModel> Models,
-    IReadOnlyList<CatalogIssue> Refused, VoiceCatalogSource Source)
+/// <summary>One source's state, for the line under « Actualiser ».</summary>
+public sealed record VoiceCatalogSourceInfo(string Name, string Version, VoiceCatalogSource Source, int Models);
+
+/// <summary>The merged catalog: the accepted entries (built-in first), the refused ones (with why), and its sources.</summary>
+public sealed record VoiceCatalogSnapshot(IReadOnlyList<VoiceCatalogModel> Models, IReadOnlyList<CatalogIssue> Refused,
+    IReadOnlyList<VoiceCatalogSourceInfo> Sources)
 {
-    public long Version => Manifest.CatalogVersion;
     public VoiceCatalogModel? Find(string? id) => id is null ? null : Models.FirstOrDefault(model => model.Id == id);
 }
 
-/// <summary>What the last refresh did, for the « Dernière actualisation » line.</summary>
+/// <summary>What the last refresh did.</summary>
 public enum VoiceCatalogRefreshOutcome
 {
-    /// <summary>A newer catalog was accepted.</summary>
+    /// <summary>At least one source brought a newer catalog.</summary>
     Updated,
-    /// <summary>The remote catalog is not newer than the one in use.</summary>
+    /// <summary>Every source answered with what the app already has.</summary>
     UpToDate,
-    /// <summary>No network, a server error, or no catalog published yet.</summary>
+    /// <summary>No network, or a server error: the cached or compiled-in copies stay.</summary>
     Unreachable,
-    /// <summary>The download did not pass the signature, schema or version checks: the current catalog is kept.</summary>
+    /// <summary>A download did not pass the signature, checksum, schema or version checks: the current copy stays.</summary>
     Rejected,
-    /// <summary>This build trusts no catalog key yet: only the embedded catalog is used.</summary>
-    NoTrustedKey,
 }
 
 public sealed record VoiceCatalogRefreshState
@@ -52,50 +54,81 @@ public sealed record VoiceCatalogRefreshState
 
 public sealed class VoiceCatalogStore
 {
-    /// <summary>Where the signing workflow publishes the catalog (windows/docs/voice-catalog.md, « Publication »).</summary>
-    public static readonly Uri DefaultManifestUrl = new("https://raw.githubusercontent.com/Pleymove/PleyCompanion/voice-catalog/voice-models.json");
-
     public const string EmbeddedResourceName = "PleyCompanion.VoiceCatalog.json";
 
     /// <summary>How often the app checks on its own; « Actualiser » checks at once.</summary>
     public static readonly TimeSpan AutomaticInterval = TimeSpan.FromHours(20);
 
+    /// <summary>The largest file read from a source (Handy's catalog.json is about 200 kB).</summary>
+    public const int MaxSourceBytes = 8 * 1024 * 1024;
+
     public static VoiceCatalogStore? Shared { get; set; }
+
+    private static readonly object SharedGate = new();
+
+    /// <summary>
+    /// Start-up: creates the shared store off the interface thread and checks the public sources when due, unless the
+    /// person turned the automatic check off (shell.json voiceCatalogAutoRefresh: false). Never waits, never throws.
+    /// </summary>
+    public static void StartBackgroundRefresh(TimeSpan delay)
+    {
+        if (!AutomaticRefreshAllowed) return;
+        _ = Task.Run(() =>
+        {
+            try { EnsureShared().RefreshInBackgroundIfDue(delay); }
+            catch (Exception error) { AppLog.Write($"voice catalog: start-up check not started ({error.GetType().Name})"); }
+        });
+    }
+
+    /// <summary>The automatic check (start-up and opening the page); « Actualiser » always checks.</summary>
+    public static bool AutomaticRefreshAllowed => OpenClickyConfiguration.Settings.VoiceCatalogAutoRefresh != false;
+
+    /// <summary>The app's store, created on first use (start-up or the models page, whichever comes first).</summary>
+    public static VoiceCatalogStore EnsureShared()
+    {
+        lock (SharedGate) return Shared ??= new VoiceCatalogStore();
+    }
 
     private readonly object gate = new();
     private readonly string cacheDirectory;
-    private readonly Uri manifestUrl;
     private readonly string appVersion;
     private readonly Func<Uri, int, CancellationToken, Task<byte[]?>> fetch;
     private readonly Func<DateTimeOffset> now;
     private readonly SemaphoreSlim refreshing = new(1, 1);
+    private readonly IReadOnlyList<VoiceCatalogModel> builtIn;
+    private readonly IReadOnlyList<CatalogIssue> builtInRefused;
+    private HandySource handy;
     private VoiceCatalogSnapshot current;
     private VoiceCatalogRefreshState refreshState;
 
+    private sealed record HandySource(string Version, VoiceCatalogSource Source, IReadOnlyList<VoiceCatalogModel> Entries);
+
     /// <param name="cacheDirectory">null: %LOCALAPPDATA%\PleyCompanion\catalog.</param>
     /// <param name="fetch">Downloads a URL with a byte limit; null on any failure (tests pass a fake).</param>
-    /// <param name="embedded">The embedded manifest bytes (tests); null: the app's resource.</param>
-    public VoiceCatalogStore(string? cacheDirectory = null, Uri? manifestUrl = null, string? appVersion = null,
-        Func<Uri, int, CancellationToken, Task<byte[]?>>? fetch = null, byte[]? embedded = null, Func<DateTimeOffset>? now = null)
+    /// <param name="embeddedBuiltIn">The built-in models manifest (tests); null: the app's resource.</param>
+    /// <param name="embeddedHandy">Handy's catalog.json and its version (tests); null: the app's resource.</param>
+    public VoiceCatalogStore(string? cacheDirectory = null, string? appVersion = null, Func<Uri, int, CancellationToken, Task<byte[]?>>? fetch = null,
+        byte[]? embeddedBuiltIn = null, (byte[] Json, string Version)? embeddedHandy = null, Func<DateTimeOffset>? now = null)
     {
         this.cacheDirectory = cacheDirectory ?? Path.Combine(OpenClickyPaths.AppDataDirectory, "catalog");
-        this.manifestUrl = manifestUrl ?? DefaultManifestUrl;
         this.appVersion = appVersion ?? AppVersionText;
         this.fetch = fetch ?? FetchAsync;
         this.now = now ?? (() => DateTimeOffset.UtcNow);
-        var embeddedBytes = embedded ?? ReadEmbedded();
-        current = Parse(embeddedBytes, VoiceCatalogSource.Embedded, this.appVersion)
-            ?? throw new InvalidOperationException("Le catalogue embarqué des modèles vocaux est illisible.");
-        Embedded = current;
+
+        var builtInSnapshot = ParseBuiltIn(embeddedBuiltIn ?? ReadEmbedded(), this.appVersion)
+            ?? throw new InvalidOperationException("Le catalogue des modèles intégrés est illisible.");
+        builtIn = builtInSnapshot.Models;
+        builtInRefused = builtInSnapshot.Refused;
+
+        var (handyJson, handyVersion) = embeddedHandy ?? (HandyCatalog.ReadEmbedded(), HandyCatalog.EmbeddedVersion);
+        handy = ToHandySource(handyJson, handyVersion, VoiceCatalogSource.Embedded) ?? new HandySource(handyVersion, VoiceCatalogSource.Embedded, []);
+        if (ReadHandyCache() is { } cached && VersionText.IsAtLeast(cached.Version, handy.Version)) handy = cached;
         refreshState = ReadState();
-        if (ReadCache() is { } cached && cached.Version > current.Version) current = cached;
+        current = Build();
     }
 
-    /// <summary>The app's version ("0.14.0"), from Directory.Build.props through the entry assembly.</summary>
+    /// <summary>The app's version ("0.14.0").</summary>
     public static string AppVersionText => AppVersion.ShortVersion;
-
-    /// <summary>The catalog compiled into this app (always valid).</summary>
-    public VoiceCatalogSnapshot Embedded { get; }
 
     public VoiceCatalogSnapshot Current
     {
@@ -107,7 +140,7 @@ public sealed class VoiceCatalogStore
         get { lock (gate) return refreshState; }
     }
 
-    /// <summary>Raised (on a background thread) when a newer catalog replaces the current one, or after each check.</summary>
+    /// <summary>Raised (on a background thread) after each check.</summary>
     public event EventHandler? Changed;
 
     public bool IsRefreshing => refreshing.CurrentCount == 0;
@@ -115,8 +148,7 @@ public sealed class VoiceCatalogStore
     /// <summary>Starts a background check when the last one is older than <see cref="AutomaticInterval"/>; never waits.</summary>
     public void RefreshInBackgroundIfDue(TimeSpan delay)
     {
-        var last = RefreshState.LastChecked;
-        if (last is { } checkedAt && now() - checkedAt < AutomaticInterval) return;
+        if (RefreshState.LastChecked is { } checkedAt && now() - checkedAt < AutomaticInterval) return;
         _ = Task.Run(async () =>
         {
             try
@@ -128,15 +160,15 @@ public sealed class VoiceCatalogStore
         });
     }
 
-    /// <summary>Checks the published catalog now. Never throws for network or content problems.</summary>
+    /// <summary>Checks the public catalogs now. Never throws for network or content problems.</summary>
     public async Task<VoiceCatalogRefreshOutcome> RefreshAsync(CancellationToken cancellationToken = default)
     {
         await refreshing.WaitAsync(cancellationToken).ConfigureAwait(false);
         VoiceCatalogRefreshOutcome outcome;
-        string? detail = null;
+        string? detail;
         try
         {
-            (outcome, detail) = await CheckRemoteAsync(cancellationToken).ConfigureAwait(false);
+            (outcome, detail) = await RefreshHandyAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -152,66 +184,64 @@ public sealed class VoiceCatalogStore
                 LastOutcome = outcome,
                 LastDetail = detail,
             };
+            current = Build();
         }
         WriteState();
-        AppLog.Write($"voice catalog: refresh {outcome}{(detail is null ? "" : $" ({detail})")}, version {Current.Version}");
+        AppLog.Write($"voice catalog: refresh {outcome}{(detail is null ? "" : $" ({detail})")}, Handy {handy.Version}");
         Changed?.Invoke(this, EventArgs.Empty);
         return outcome;
     }
 
-    private async Task<(VoiceCatalogRefreshOutcome, string?)> CheckRemoteAsync(CancellationToken cancellationToken)
+    // MARK: Handy's catalog (npm)
+
+    private async Task<(VoiceCatalogRefreshOutcome, string?)> RefreshHandyAsync(CancellationToken cancellationToken)
     {
-        if (!VoiceCatalogSignature.HasTrustedKey) return (VoiceCatalogRefreshOutcome.NoTrustedKey, null);
-        var manifestBytes = await fetch(manifestUrl, VoiceCatalogValidator.MaxManifestBytes, cancellationToken).ConfigureAwait(false);
-        if (manifestBytes is null) return (VoiceCatalogRefreshOutcome.Unreachable, null);
-        var signatureBytes = await fetch(SignatureUrl(manifestUrl), 4096, cancellationToken).ConfigureAwait(false);
-        if (signatureBytes is null) return (VoiceCatalogRefreshOutcome.Unreachable, "signature absente");
-        if (!VoiceCatalogSignature.Verify(manifestBytes, signatureBytes)) return (VoiceCatalogRefreshOutcome.Rejected, "signature invalide");
-        if (Parse(manifestBytes, VoiceCatalogSource.Remote, appVersion) is not { } remote) return (VoiceCatalogRefreshOutcome.Rejected, "catalogue illisible ou incompatible");
-        lock (gate)
+        var documentBytes = await fetch(NpmPackage.LatestUrl(HandyCatalog.PackageName), 256 * 1024, cancellationToken).ConfigureAwait(false);
+        if (documentBytes is null || NpmPackage.ParseVersion(documentBytes) is not { } document) return (VoiceCatalogRefreshOutcome.Unreachable, null);
+
+        // Nothing to do for a version already known (no signature to check, no key list to read).
+        HandySource known;
+        lock (gate) known = handy;
+        if (VersionText.Parse(document.Version) is not null && VersionText.IsAtLeast(known.Version, document.Version))
+            return (VoiceCatalogRefreshOutcome.UpToDate, null);
+
+        string? problem = NpmPackage.Check(document, HandyCatalog.PackageName, NpmPackage.KnownKeys);
+        if (problem is not null && document.Dist.Signatures.Any(signature => !NpmPackage.KnownKeys.ContainsKey(signature.KeyId)))
         {
-            if (remote.Version <= current.Version) return (VoiceCatalogRefreshOutcome.UpToDate, null);
+            // A key the app does not know yet: the registry rotated its keys. Its current list (HTTPS) is accepted.
+            var keys = new Dictionary<string, string>(NpmPackage.KnownKeys, StringComparer.Ordinal);
+            foreach (var (id, key) in NpmPackage.ParseKeys(await fetch(NpmPackage.KeysUrl, 64 * 1024, cancellationToken).ConfigureAwait(false), now()))
+                keys[id] = key;
+            problem = NpmPackage.Check(document, HandyCatalog.PackageName, keys);
         }
-        WriteCache(manifestBytes, signatureBytes);
-        lock (gate)
-        {
-            if (remote.Version <= current.Version) return (VoiceCatalogRefreshOutcome.UpToDate, null);
-            current = remote;
-        }
-        return (VoiceCatalogRefreshOutcome.Updated, $"version {remote.Version}");
+        if (problem is not null) return (VoiceCatalogRefreshOutcome.Rejected, problem);
+
+        var tarball = await fetch(new Uri(document.Dist.Tarball), MaxSourceBytes, cancellationToken).ConfigureAwait(false);
+        if (tarball is null) return (VoiceCatalogRefreshOutcome.Unreachable, "archive du catalogue Handy");
+        if (!NpmPackage.MatchesIntegrity(tarball, document.Dist.Integrity)) return (VoiceCatalogRefreshOutcome.Rejected, "empreinte SHA-512 incorrecte");
+        if (NpmPackage.ReadFile(tarball, HandyCatalog.CatalogPath, MaxSourceBytes) is not { } json
+            || ToHandySource(json, document.Version, VoiceCatalogSource.Remote) is not { } fresh)
+            return (VoiceCatalogRefreshOutcome.Rejected, "catalogue Handy illisible ou d’un schéma inconnu");
+
+        WriteHandyCache(json, document.Version);
+        lock (gate) handy = fresh;
+        return (VoiceCatalogRefreshOutcome.Updated, $"Handy {document.Version}");
     }
 
-    public static Uri SignatureUrl(Uri manifest) => new(manifest.AbsoluteUri + ".sig");
+    private static HandySource? ToHandySource(byte[] json, string version, VoiceCatalogSource source) =>
+        HandyCatalog.Parse(json) is { } data ? new HandySource(version, source, HandyCatalog.ToEntries(data, version)) : null;
 
-    /// <summary>Reads, checks the header and validates every entry; null when the manifest itself is unusable.</summary>
-    public static VoiceCatalogSnapshot? Parse(byte[] bytes, VoiceCatalogSource source, string appVersion)
-    {
-        if (bytes.Length == 0 || bytes.Length > VoiceCatalogValidator.MaxManifestBytes) return null;
-        VoiceCatalogManifest? manifest;
-        try { manifest = JsonSerializer.Deserialize<VoiceCatalogManifest>(bytes, VoiceCatalogJson.Options); }
-        catch (Exception error) when (error is JsonException or NotSupportedException or ArgumentException) { return null; }
-        if (manifest is null || VoiceCatalogValidator.CheckHeader(manifest, appVersion) is not null) return null;
-        var validation = VoiceCatalogValidator.Validate(manifest.Models);
-        return new VoiceCatalogSnapshot(manifest, validation.Accepted, validation.Refused, source);
-    }
+    private string HandyCacheFile => Path.Combine(cacheDirectory, "handy-models.json");
+    private string HandyCacheVersionFile => Path.Combine(cacheDirectory, "handy-models.version");
 
-    // MARK: Cache (the last valid signed catalog)
-
-    private string CacheManifest => Path.Combine(cacheDirectory, "voice-models.json");
-    private string CacheSignature => CacheManifest + ".sig";
-    private string StateFile => Path.Combine(cacheDirectory, "refresh.json");
-
-    private VoiceCatalogSnapshot? ReadCache()
+    private HandySource? ReadHandyCache()
     {
         try
         {
-            if (!File.Exists(CacheManifest) || !File.Exists(CacheSignature)) return null;
-            var info = new FileInfo(CacheManifest);
-            if (info.Length > VoiceCatalogValidator.MaxManifestBytes) return null;
-            var manifest = File.ReadAllBytes(CacheManifest);
-            var signature = File.ReadAllBytes(CacheSignature);
-            // Checked again on every start: a cache edited on disk is ignored, not trusted.
-            return VoiceCatalogSignature.Verify(manifest, signature) ? Parse(manifest, VoiceCatalogSource.Cache, appVersion) : null;
+            if (!File.Exists(HandyCacheFile) || !File.Exists(HandyCacheVersionFile) || new FileInfo(HandyCacheFile).Length > MaxSourceBytes) return null;
+            var version = File.ReadAllText(HandyCacheVersionFile).Trim();
+            // The cache holds data only; every entry is validated again below, and downloads are still checked by SHA-256.
+            return VersionText.Parse(version) is null ? null : ToHandySource(File.ReadAllBytes(HandyCacheFile), version, VoiceCatalogSource.Cache);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -219,19 +249,47 @@ public sealed class VoiceCatalogStore
         }
     }
 
-    private void WriteCache(byte[] manifest, byte[] signature)
+    private void WriteHandyCache(byte[] json, string version)
     {
         try
         {
             Directory.CreateDirectory(cacheDirectory);
-            WriteAtomically(CacheSignature, signature);
-            WriteAtomically(CacheManifest, manifest);
+            WriteAtomically(HandyCacheFile, json);
+            WriteAtomically(HandyCacheVersionFile, System.Text.Encoding.UTF8.GetBytes(version));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            AppLog.Write($"voice catalog: cache not written ({error.GetType().Name})");
+            AppLog.Write($"voice catalog: Handy cache not written ({error.GetType().Name})");
         }
     }
+
+    // MARK: Merging
+
+    private VoiceCatalogSnapshot Build()
+    {
+        var validation = VoiceCatalogValidator.Validate(handy.Entries.Where(entry => builtIn.All(model => model.Id != entry.Id)));
+        return new VoiceCatalogSnapshot([.. builtIn, .. validation.Accepted], [.. builtInRefused, .. validation.Refused],
+        [
+            new VoiceCatalogSourceInfo("PleyCompanion", appVersion, VoiceCatalogSource.Embedded, builtIn.Count),
+            new VoiceCatalogSourceInfo("Handy", handy.Version, handy.Source, validation.Accepted.Count),
+        ]);
+    }
+
+    /// <summary>The built-in manifest: header checked, every entry validated.</summary>
+    public static VoiceCatalogSnapshot? ParseBuiltIn(byte[] bytes, string appVersion)
+    {
+        if (bytes.Length == 0 || bytes.Length > VoiceCatalogValidator.MaxManifestBytes) return null;
+        VoiceCatalogManifest? manifest;
+        try { manifest = JsonSerializer.Deserialize<VoiceCatalogManifest>(bytes, VoiceCatalogJson.Options); }
+        catch (Exception error) when (error is JsonException or NotSupportedException or ArgumentException) { return null; }
+        if (manifest is null || VoiceCatalogValidator.CheckHeader(manifest, appVersion) is not null) return null;
+        var validation = VoiceCatalogValidator.Validate(manifest.Models);
+        return new VoiceCatalogSnapshot(validation.Accepted, validation.Refused, []);
+    }
+
+    // MARK: Refresh state
+
+    private string StateFile => Path.Combine(cacheDirectory, "refresh.json");
 
     private VoiceCatalogRefreshState ReadState()
     {
@@ -283,11 +341,11 @@ public sealed class VoiceCatalogStore
         return copy.ToArray();
     }
 
-    /// <summary>GET with a size limit and a 20-second budget; null on any failure.</summary>
+    /// <summary>GET with a size limit and a 30-second budget; null on any failure.</summary>
     private static async Task<byte[]?> FetchAsync(Uri url, int maxBytes, CancellationToken cancellationToken)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
             using var response = await HttpClients.Shared.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
