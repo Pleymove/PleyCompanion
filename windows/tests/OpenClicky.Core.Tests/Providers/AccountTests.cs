@@ -185,7 +185,7 @@ public sealed class AccountCapabilitiesTests
     [Fact]
     public void OnlyAnAccountIsToldTheAgentNeedsItsOwnKey()
     {
-        Assert.Equal("agent tasks need your own key for now.", new AccountCapabilities(AccountKind.Account).AgentUnavailableHint);
+        Assert.Equal("Les tâches d’agent demandent votre propre clé.", new AccountCapabilities(AccountKind.Account).AgentUnavailableHint);
         Assert.Null(new AccountCapabilities(AccountKind.OwnKeys).AgentUnavailableHint);
         Assert.Null(new AccountCapabilities(AccountKind.SignedOut).AgentUnavailableHint);
     }

@@ -15,7 +15,7 @@ public sealed class OpenAIAudioTranscriptionProvider : IBuddyTranscriptionProvid
 {
     // ProviderRouter decides where each upload goes: with the person's own OpenAI key, straight to
     // OpenAI's /audio/transcriptions; otherwise through the backend on the account's token.
-    public string DisplayName => "OpenClicky";
+    public string DisplayName => "OpenAI";
     public bool RequiresSpeechRecognitionPermission => false;
 
     /// <summary>The language to transcribe in (a bare code such as "hi"); null lets the model detect
@@ -41,7 +41,7 @@ public sealed class OpenAIAudioTranscriptionProvider : IBuddyTranscriptionProvid
         CancellationToken cancellationToken = default)
     {
         if (!IsConfigured)
-            throw new TranscriptionProviderException(UnavailableExplanation ?? "OpenClicky transcription is not configured.");
+            throw new TranscriptionProviderException(UnavailableExplanation ?? "La transcription OpenAI n’est pas configurée : ajoutez votre clé OpenAI.");
         IBuddyStreamingTranscriptionSession session = new OpenAIAudioTranscriptionSession(
             keyterms, language(), onTranscriptUpdate, onFinalTranscriptReady, onError);
         return Task.FromResult(session);
@@ -238,7 +238,7 @@ internal sealed class OpenAIAudioTranscriptionSession(
             default:
             {
                 if (!Uri.TryCreate(TranscriptionUrl, UriKind.Absolute, out var transcriptionUri))
-                    throw new TranscriptionProviderException("OpenClicky backend URL is invalid.");
+                    throw new TranscriptionProviderException("L’adresse du serveur de transcription est invalide.");
                 var request = new HttpRequestMessage(HttpMethod.Post, transcriptionUri)
                 {
                     Content = DirectProviderRequests.JsonContent(OpenAIAudioTranscriptionProvider.BackendRequestBody(wavAudioData, language, prompt)),
@@ -255,10 +255,10 @@ internal sealed class OpenAIAudioTranscriptionSession(
             if (statusCode is < 200 or > 299)
             {
                 var responseText = Encoding.UTF8.GetString(responseData);
-                throw new TranscriptionProviderException($"OpenClicky transcription failed (HTTP {statusCode}): {responseText}");
+                throw new TranscriptionProviderException($"La transcription OpenAI a échoué (HTTP {statusCode}) : {responseText}");
             }
             return OpenAIAudioTranscriptionProvider.ParseTranscript(responseData)
-                ?? throw new TranscriptionProviderException("OpenClicky transcription returned an empty transcript.");
+                ?? throw new TranscriptionProviderException("La transcription OpenAI n’a renvoyé aucun texte.");
         }
     }
 

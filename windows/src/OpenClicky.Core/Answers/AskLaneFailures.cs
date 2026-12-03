@@ -24,10 +24,9 @@ public sealed class AskScreenCaptureException(Exception underlyingError)
 
 public static class AskLaneFailures
 {
-    /// <summary>Said when an answer came back empty: in French for French replies (0.14), otherwise the English
-    /// sentence, which has its own recording (RecordedVoice).</summary>
-    public static string EmptyAnswerSentence =>
-        ReplyLanguage.CurrentCode == "fr" ? FrenchEmptyAnswerSentence : "i didn't get an answer. please ask again.";
+    /// <summary>Said when an answer came back empty, in French (0.14, French only): this PC's voice says it, no
+    /// English recording plays.</summary>
+    public static string EmptyAnswerSentence => FrenchEmptyAnswerSentence;
 
     public const string FrenchEmptyAnswerSentence = "Je n’ai pas reçu de réponse. Reposez votre question.";
 

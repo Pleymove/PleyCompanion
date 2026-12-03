@@ -48,8 +48,8 @@ public static class KokoroEngine
 
 public sealed class KokoroException(string message) : Exception(message)
 {
-    public const string NotInstalledMessage = "Kokoro isn't downloaded yet.";
-    public const string LanguageNotSpokenMessage = "Kokoro doesn't speak this language.";
-    public const string ModelNotLoadedMessage = "Kokoro's model didn't load.";
-    public const string NothingGeneratedMessage = "Kokoro said nothing.";
+    public const string NotInstalledMessage = "Kokoro n’est pas encore téléchargé.";
+    public const string LanguageNotSpokenMessage = "Kokoro ne parle pas cette langue.";
+    public const string ModelNotLoadedMessage = "Le modèle de Kokoro n’a pas pu se charger.";
+    public const string NothingGeneratedMessage = "Kokoro n’a rien produit.";
 }

@@ -399,7 +399,7 @@ public sealed class AnswerKeyTakePolisher(AnswerSource source, ProviderCredentia
 /// </summary>
 public static class PolishFailureNotice
 {
-    public const string OwnKeyRefusedSentence = "Votre clé API a été refusée, vos mots ont donc été mis au propre localement. Vérifiez la clé dans Paramètres › Clés API.";
+    public const string OwnKeyRefusedSentence = "Votre clé API a été refusée, vos mots ont donc été mis au propre localement. Vérifiez la clé dans Paramètres › Fournisseurs IA.";
 
     public static string? Sentence(Exception error) => error switch
     {
