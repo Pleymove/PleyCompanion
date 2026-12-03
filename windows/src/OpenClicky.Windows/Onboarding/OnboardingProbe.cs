@@ -15,6 +15,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Onboarding;
+using OpenClicky.Core.Providers;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Shortcuts;
@@ -206,7 +207,7 @@ internal static class OnboardingProbe
 
     private sealed class ProbeProviders : IOnboardingProviders
     {
-        public OnboardingProviderSummary Current() => new("Anthropic", OnboardingProviderKind.PayPerUse, true);
+        public OnboardingProviderSummary Current() => new("Anthropic", "API facturée à l’usage", true, ProviderPage.NotTestedSentence);
         public bool CanTest => false;
         public Task<OnboardingProviderCheck> TestAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new OnboardingProviderCheck(OnboardingProviderCheckResult.NotTested, "Test non réalisé (sonde)."));
