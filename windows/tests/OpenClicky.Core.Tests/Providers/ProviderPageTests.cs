@@ -138,10 +138,11 @@ public sealed class ProviderPageTests
     {
         var groups = SettingsLayout.Groups.Where(group => group.Page == Core.Settings.DictationSettingsPage.Account).ToList();
         Assert.Equal(["providers.main"], groups[0].ItemIds);
-        Assert.Equal(["", "Vos fournisseurs", "Abonnement ChatGPT", "Modèles locaux", "Clés des services vocaux"], groups.Select(group => group.Title));
+        Assert.Equal(["", "Assistant gratuit sur ce PC", "Vos fournisseurs", "Abonnement ChatGPT", "Modèles locaux", "Clés des services vocaux"], groups.Select(group => group.Title));
         var laidOut = groups.SelectMany(group => group.ItemIds).ToList();
         Assert.Contains("models.ollama", laidOut);
         Assert.Contains("providers.codex", laidOut);
+        Assert.Contains("providers.local", laidOut);
         Assert.DoesNotContain("account.claudeCodePlan", laidOut);
         // The assistant's page keeps its line on who answers, which leads here.
         Assert.Equal(Core.Settings.DictationSettingsPage.Clicky, SettingsLayout.DestinationOf("clicky.answerSource").SidebarPage);

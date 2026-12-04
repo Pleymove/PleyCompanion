@@ -127,6 +127,8 @@ public sealed record ProviderCredentials
     public AnswerSource? PreferredAnswerSource { get; init; }
     /// <summary>The backup the person picked (null: none). Never used unless they chose it.</summary>
     public AnswerSource? FallbackAnswerSource { get; init; }
+    /// <summary>Pley Local's engine and model are installed (LocalLlm.PleyLocalReadiness): no key, no address.</summary>
+    public bool PleyLocalReady { get; init; }
 
     /// <summary>Blank values count as missing; every value is trimmed.</summary>
     public ProviderCredentials(string? openAIKey, string? anthropicKey, string? accountToken,
@@ -182,7 +184,10 @@ public sealed record ProviderCredentials
             preferredAnswerSource: AnswerSources.FromRawValue(settings.AnswerSource),
             ollamaUrl: settings.OllamaUrl, lmStudioUrl: settings.LMStudioUrl,
             customOpenAIUrl: settings.CustomOpenAIUrl, customOpenAIKey: settings.CustomOpenAIKey,
-            fallbackAnswerSource: AnswerSources.FromRawValue(settings.AnswerFallbackSource));
+            fallbackAnswerSource: AnswerSources.FromRawValue(settings.AnswerFallbackSource))
+        {
+            PleyLocalReady = LocalLlm.PleyLocalReadiness.IsReady,
+        };
 
     /// <summary>The keys and token in shell.json now.</summary>
     public static ProviderCredentials Current() => FromSettings(OpenClickyConfiguration.Settings);
@@ -210,6 +215,7 @@ public sealed record ProviderCredentials
         AnswerSource.ClaudeCodePlan => ClaudeCodePlanOn,
         AnswerSource.CodexPlan => CodexPlanOn,
         AnswerSource.OpenClickyAccount => AccountToken is not null,
+        AnswerSource.PleyLocal => PleyLocalReady,
         _ when source.IsSelfHosted() => SelfHostedUrl(source) is not null,
         _ => Key(source) is not null,
     };
@@ -217,7 +223,7 @@ public sealed record ProviderCredentials
     private static readonly AnswerSource[] AutomaticOrder =
     [
         AnswerSource.Anthropic, AnswerSource.OpenRouter, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Xai,
-        AnswerSource.Mistral, AnswerSource.Groq, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.CodexPlan, AnswerSource.OpenClickyAccount,
+        AnswerSource.Mistral, AnswerSource.Groq, AnswerSource.PleyLocal, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.CodexPlan, AnswerSource.OpenClickyAccount,
     ];
 
     /// <summary>

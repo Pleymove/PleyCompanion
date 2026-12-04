@@ -366,7 +366,7 @@ internal sealed class OnboardingWindow : Window
         var card = Card();
         var content = new StackPanel();
         content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.Name : "Aucun fournisseur choisi" }, "Pley.Heading.Title"));
-        content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.KindLabel : "L’assistant ne peut pas répondre tant qu’aucun fournisseur n’est choisi. La dictée locale fonctionne sans.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Body.Secondary"));
+        content.Children.Add(Styled(new TextBlock { Text = current.IsConfigured ? current.KindLabel : "L’assistant ne peut pas répondre tant qu’aucun fournisseur n’est choisi. Installez l’assistant gratuit, qui fonctionne sur ce PC sans compte ni clé, ou choisissez un fournisseur en ligne. La dictée locale fonctionne sans.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Body.Secondary"));
         // L’état du dernier test valable (même clé, même modèle) : « Non testé » tant qu’aucun test n’a réussi.
         if (current.IsConfigured && current.Status.Length > 0)
             content.Children.Add(Styled(new TextBlock { Text = current.Status, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) }, "Pley.Caption"));
@@ -394,9 +394,14 @@ internal sealed class OnboardingWindow : Window
             }
             finally { test.IsEnabled = services.Providers.CanTest; }
         };
-        body.Children.Add(Actions(
-            MakeButton("Pley.Button.Primary", current.IsConfigured ? "Changer de fournisseur…" : "Choisir un fournisseur…", services.Providers.OpenProviderSettings),
-            test));
+        // Pley Local : sans fournisseur, l’assistant gratuit sur ce PC (moteur, modèle et voix locales, après accord) se
+        // pose depuis sa carte dans Fournisseurs IA, qui conseille la configuration selon le matériel.
+        body.Children.Add(current.IsConfigured
+            ? Actions(MakeButton("Pley.Button.Primary", "Changer de fournisseur…", services.Providers.OpenProviderSettings), test)
+            : Actions(
+                MakeButton("Pley.Button.Primary", "Installer mon assistant gratuit", services.Providers.OpenProviderSettings),
+                MakeButton("Pley.Button.Secondary", "Choisir un fournisseur…", services.Providers.OpenProviderSettings),
+                test));
         status.Margin = new Thickness(0, 0, 0, 8);
         body.Children.Add(status);
     }
