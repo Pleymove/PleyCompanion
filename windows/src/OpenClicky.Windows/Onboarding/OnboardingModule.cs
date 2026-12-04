@@ -179,16 +179,13 @@ internal sealed class OnboardingModule : IOnboardingServices, IDisposable
     public PleyNotesService Notes => links.Notes;
 
     public OnboardingCapabilities Capabilities() => new(
-        HasVoiceModel: HasDictationModel(),
+        // La dictée choisie est prête et comprend le français (Voxtral, Parakeet ou un autre modèle local).
+        HasVoiceModel: voiceModels.CurrentDictation().CanPractice,
         HasProvider: Providers.Current().IsConfigured,
         HasObsidianVault: HasObsidianVault,
         HasSync: SyncConfigured,
         HasNotes: links.Notes.Store.Notes.Any(note => note.Id != PleyNotesStore.ScratchpadId));
 
-    /// <summary>Un modèle de dictée local est installé (Voxtral, Parakeet ou un autre du catalogue).</summary>
-    private bool HasDictationModel() =>
-        voiceModels.Recommended().Any(model => model.Role == OnboardingModelRole.Dictation && model.IsInstalled)
-        || VoiceModelRuntime.Shared?.Models.OfType<ParakeetDictation>().Any(model => model.IsModelInstalled) == true;
     public void OpenQuicklinks() => links.OpenQuicklinks();
     public void OpenSnippets() => links.OpenSnippets();
     public void ShowPointer() => companion.IntroducePointerForTour();
