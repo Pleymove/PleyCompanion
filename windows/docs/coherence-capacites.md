@@ -56,7 +56,8 @@ Launcher (Alt + Espace), dictée brute, Pley Notes et notes flottantes (stockage
 | Paramètres › Général | cartes « Personnaliser votre expérience » | carte modèle vocal | carte Obsidian | **corrigé dans cette PR** |
 | Paramètres › Assistant › Parler | avis « Un fournisseur IA est nécessaire » + bouton, en tête de section | inchangé | inchangé | **corrigé dans cette PR** |
 | Paramètres › Assistant › Dessins | même avis, en tête de section | inchangé | inchangé | **corrigé dans cette PR** |
-| Question à l’assistant (Ctrl + Win, Double Ctrl, « i » de l’encoche, zone marquée, suite d’un guidage) | s’arrête **avant** toute capture d’écran et affiche la phrase « il me faut un fournisseur d’IA » ; auparavant l’écran était capturé puis la question échouait | — | — | **corrigé dans cette PR** (`CapabilityRequirements.AskBlockedSentence`) |
+| Question à l’assistant (Ctrl + Win, Double Ctrl, zone marquée, suite d’un guidage) | s’arrête **avant** toute capture d’écran et affiche la phrase « il me faut un fournisseur d’IA » ; auparavant l’écran était capturé puis la question échouait | — | — | **corrigé dans cette PR** (`CapabilityRequirements.AskBlockedSentence`) |
+| Encoche, bouton « i » | explique la dictée et le launcher, puis comment ajouter l’IA, au lieu de promettre l’assistant (`CapabilityRequirements.ExplainMessage`) | — | — | **corrigé dans cette PR** |
 | Menu de la zone de notification, ligne de raccourcis | « Alt + Espace pour le launcher · … pour dicter » au lieu de « Maintenez Ctrl + Win pour parler » | « Double Ctrl pour écrire à l’assistant » si l’IA répond | — | **corrigé dans cette PR** |
 | Menu de la zone de notification, « Réessayer le raccourci du lanceur » | affiché seulement quand Alt + Espace n’a pas pu être enregistré | | | **corrigé dans cette PR** |
 | Encoche, bande | étincelle « Personnaliser votre expérience » quand une suggestion attend | | | **ajouté dans cette PR** |
