@@ -430,6 +430,29 @@ jobs:
           path: ${{ runner.temp }}/onboarding-probe/**
           if-no-files-found: warn
 
+      - name: Check the Espace personnel, the notes in the Obsidian vault and the Obsidian tour
+        id: personal-space-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          # Mission F: a temporary profile and vault (no real profile, no network, no Obsidian install). Preview without
+          # writing, backed-up and verified migration, Obsidian and PleyCompanion edits both ways, no duplicate, deletion
+          # to the bin, unreachable vault never recreated, leaving the vault; the page and the tour's nine pages drawn.
+          $folder = Join-Path $env:RUNNER_TEMP 'personal-space-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-personal-space', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The personal space probe timed out.' }
+          '### Espace personnel' >> $env:GITHUB_STEP_SUMMARY
+          "- exit $($process.ExitCode), $(@(Get-ChildItem -Path $folder -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/personal-space-report.json" -ErrorAction Continue
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/failures.txt", "$folder/error.txt" -ErrorAction Continue; throw "The personal space probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.personal-space-probe.outcome == 'success' || steps.personal-space-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-personal-space
+          path: ${{ runner.temp }}/personal-space-probe/**
+          if-no-files-found: warn
+
       - name: Check the launcher's action menu with real keys and clicks
         id: launcher-actions-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}

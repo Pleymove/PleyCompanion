@@ -291,6 +291,8 @@ internal sealed partial class SettingsRowFactory
                             OpenClickyConfiguration.Update(shell => shell.ConversationHistory = isOn ? "on" : null);
                             ShellSettingsRevision.NoteChanged();
                         })))), Changes.Shell);
+            case "personal.space":
+                return PersonalSpace.PersonalSpacePanel.Create(PersonalSpace.PersonalSpaceHub.Services);
             case "clicky.memory":
                 return PleyMemoryRow(item, query);
             case "memory.memories":
