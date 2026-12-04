@@ -15,12 +15,14 @@ public sealed class LocalAskTurnTests
     [Fact]
     public void ThePromptIsTheOneTheBenchMeasuredWordForWord()
     {
-        var bench = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "etudes", "pley-local", "banc", "banc.py"));
+        // Le dépôt peut être extrait avec des fins de ligne Windows (CRLF) : elles ne font pas partie du prompt.
+        var bench = File.ReadAllText(Path.Combine(RepositoryRoot(), "docs", "etudes", "pley-local", "banc", "banc.py")).Replace("\r\n", "\n", StringComparison.Ordinal);
         var start = bench.IndexOf("COMPACT_PROMPT = (", StringComparison.Ordinal);
         var end = bench.IndexOf("\n)\n", start, StringComparison.Ordinal);
         var pieces = System.Text.RegularExpressions.Regex.Matches(bench[start..end], "\"((?:[^\"\\\\]|\\\\.)*)\"")
             .Select(match => match.Groups[1].Value.Replace("\\n", "\n", StringComparison.Ordinal));
-        Assert.Equal(string.Concat(pieces), LocalAskTurn.SystemPrompt);
+        Assert.True(start >= 0 && end > start, "COMPACT_PROMPT introuvable dans banc.py");
+        Assert.Equal(LocalAskTurn.SystemPrompt, string.Concat(pieces));
     }
 
     [Fact]
