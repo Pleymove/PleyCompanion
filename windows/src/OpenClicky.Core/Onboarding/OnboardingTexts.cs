@@ -1,6 +1,9 @@
 // Les textes de l’accueil, tous en français et au vouvoiement : titre, introduction, points clés et la phrase dite par
 // la voix (Estelle ou une voix française du PC). La phrase dite reste courte : le détail est à l’écran.
 // Les raccourcis suivent la touche de dictée choisie par la personne.
+//
+// Les étapes 3 (voix), 5 (IA) et 6 (mémoire) ont ici un texte par défaut ; la page de leur mission peut le remplacer
+// (IOnboardingStepPage.Texts, OpenClicky.Windows/Onboarding/OnboardingStepPage.cs).
 
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Shortcuts;
@@ -10,6 +13,7 @@ namespace OpenClicky.Core.Onboarding;
 /// <summary>Un raccourci présenté dans l’accueil : les touches, et ce qu’elles font.</summary>
 public sealed record OnboardingShortcut(string Keys, string Action);
 
+/// <summary>Une étape telle qu’elle s’affiche : un sur-titre (« Étape 2 · Launcher »), un titre, un texte, des points et ce que dit la voix.</summary>
 public sealed record OnboardingPage(
     string Title,
     string Lead,
@@ -20,15 +24,41 @@ public sealed record OnboardingPage(
 public static class OnboardingTexts
 {
     public const string WindowTitle = "Bienvenue dans PleyCompanion";
-    public const string ContinueLabel = "Continuer";
-    public const string FinishLabel = "Terminer";
-    public const string BackLabel = "Retour";
-    public const string SkipStepLabel = "Passer cette étape";
+    public const string Tagline = "Moins de clics, moins de saisie, plus de temps pour ce qui compte.";
+    public const string StartLabel = "Commencer";
+    public const string NextLabel = "Suivant";
+    public const string BackLabel = "Précédent";
+    public const string SkipStepLabel = "Passer";
+    public const string ReviewLabel = "Revoir la présentation";
+    public const string FinishLabel = "Terminer la présentation";
+    public const string CloseTourLabel = "Terminer la visite";
     public const string LaterLabel = "Plus tard";
     public const string DismissLabel = "Ignorer la visite";
     public const string VoiceOnLabel = "Lire à voix haute";
-    public const string ResumedNote = "Vous reprenez la visite là où vous l’aviez laissée.";
-    public const string ReplayNote = "Visite relancée : vos réglages actuels sont conservés, rien n’est réinitialisé.";
+    public const string ResumedNote = "Vous reprenez la présentation là où vous l’aviez laissée.";
+    public const string ReplayNote = "Présentation relancée : vos réglages actuels sont conservés, rien n’est réinitialisé.";
+
+    // Étape 2 : le défi du launcher.
+    public const string LauncherChallengeTitle = "Votre défi";
+    public static IReadOnlyList<string> LauncherChallenge { get; } =
+    [
+        "Appuyez sur Alt + Espace.",
+        "Tapez « Découvrir Pley ».",
+        "Sélectionnez le résultat avec Entrée.",
+    ];
+    public const string LauncherChallengeHint = "Cette commande de démonstration n’ouvre rien : elle vérifie seulement que vous avez trouvé le launcher.";
+    public const string LauncherSucceeded = "Bravo ! Vous avez trouvé le launcher.";
+    public const string LauncherAlreadyDone = "Défi réussi. Alt + Espace vous attend partout dans Windows.";
+
+    // Étape 4 : la première note.
+    public const string DemoNoteTitle = "Ma première note";
+    public const string DemoNoteContent = "Ceci est votre première note. Vous pouvez y conserver vos idées, vos rappels et toutes les informations importantes de votre quotidien.";
+    public const string NotesSucceeded = "Votre première note est prête !";
+
+    /// <summary>Le sur-titre d’une étape : « Étape 2 sur 7 · Launcher », ou le nom seul dans une visite d’une étape.</summary>
+    public static string Eyebrow(int index, int count, OnboardingStep step) =>
+        count <= 1 ? OnboardingSteps.ShortName(step).ToUpperInvariant()
+            : $"ÉTAPE {index + 1} SUR {count} · {OnboardingSteps.ShortName(step).ToUpperInvariant()}";
 
     /// <summary>Ce que l’accueil dit et montre à l’étape <paramref name="step"/>.</summary>
     public static OnboardingPage For(OnboardingStep step, DictationHotkey dictationKey)
@@ -39,126 +69,79 @@ public static class OnboardingTexts
         {
             OnboardingStep.Welcome => new(
                 "Bienvenue dans PleyCompanion",
-                "Votre assistant de bureau gratuit, sans compte : dictée, assistant vocal, curseur qui vous guide et launcher. Choisissez ce que vous voulez découvrir, le reste peut attendre.",
+                Tagline + " PleyCompanion est un assistant de productivité pour Windows : il trouve, écrit, note et vous guide, à votre rythme.",
                 [
-                    "Quelques minutes suffisent. Chaque étape peut être passée.",
-                    "Vous pouvez arrêter à tout moment et reprendre plus tard.",
-                    "Relancez cette visite quand vous voulez dans Paramètres › Général.",
+                    "Tout fonctionne sans fournisseur IA ni Obsidian : le launcher, la dictée locale, les notes, les liens rapides, les extraits et le presse-papiers.",
+                    "Chaque fonction se personnalise, et rien n’est activé dans votre dos.",
+                    "La présentation dure quelques minutes. Les étapes facultatives peuvent être passées, et vous pouvez la fermer à tout moment : elle reprendra au même endroit.",
                 ],
                 [],
-                "Bienvenue dans PleyCompanion. Choisissez ce que vous voulez découvrir, puis continuez."),
-            OnboardingStep.Provider => new(
-                "Qui répond à vos questions ?",
-                "PleyCompanion n’impose aucun fournisseur. Utilisez un abonnement que vous avez déjà, une clé d’API facturée à l’usage, ou un modèle local sur votre PC.",
-                [
-                    "Modèles locaux : Ollama, LM Studio ou votre propre serveur, sans rien envoyer en dehors de chez vous.",
-                    "Clés d’API : Anthropic, OpenAI, OpenRouter, Gemini, Mistral, Groq, xAI.",
-                    "Aucun basculement silencieux vers un service payant.",
-                ],
-                [],
-                "Choisissez qui répond à vos questions : un abonnement, une clé d’API, ou un modèle local. Puis testez la connexion."),
-            OnboardingStep.Hardware => new(
-                "Votre PC",
-                "La dictée et la voix fonctionnent sur votre PC. Voici ce que PleyCompanion a détecté, et ce qu’il en conclut.",
-                [],
-                [],
-                "Voici ce que j’ai détecté sur votre PC, et les modèles vocaux que je vous conseille."),
-            OnboardingStep.VoiceModels => new(
-                "Modèles vocaux recommandés",
-                "Parakeet Ultra pour la dictée et Pocket TTS Estelle pour la voix : les deux fonctionnent hors ligne une fois téléchargés. Rien n’est téléchargé sans votre accord.",
-                [
-                    "Vous pourrez en essayer d’autres dans Paramètres › Modèles vocaux.",
-                    "Vos modèles déjà installés sont gardés et ne sont pas téléchargés une deuxième fois.",
-                ],
-                [],
-                "Je vous propose Parakeet Ultra pour la dictée et Estelle pour ma voix. Rien n’est téléchargé sans votre accord."),
-            OnboardingStep.Microphone => new(
-                "Essayez la dictée",
-                $"Cliquez dans la zone ci-dessous, maintenez {dictate}, dites une phrase, puis relâchez. Vos mots s’écrivent là où se trouve le curseur, dans n’importe quelle application.",
-                [
-                    "Pas de Ctrl droit sur votre clavier ? Alt droit fonctionne aussi pendant cet essai.",
-                    "Rien ne s’affiche ? Vérifiez le microphone choisi.",
-                ],
-                [new(dictate, "maintenir pour dicter")],
-                $"Maintenez {dictate}, dites une phrase, puis relâchez."),
-            OnboardingStep.Assistant => new(
-                "L’assistant vocal",
-                $"Maintenez {talk} et parlez : PleyCompanion voit votre écran quand vous lui posez une question, répond à voix haute et peut vous montrer où cliquer.",
-                [
-                    "Demandez par exemple : « Comment j’exporte ce document en PDF ? »",
-                    "Il peut aussi dessiner pour expliquer une notion.",
-                    "Vos conversations restent sur votre PC ; seule la question part vers le fournisseur choisi.",
-                ],
-                [new(talk, "maintenir pour parler à l’assistant")],
-                $"Pour me parler, maintenez {talk}, et posez votre question."),
-            OnboardingStep.Cursor => new(
-                "Le curseur et les annotations",
-                "Le curseur animé suit votre souris. Quand vous demandez où se trouve quelque chose, il vole jusqu’au bon endroit et l’entoure. Pour expliquer un tableau ou une page, il annote l’écran au rythme de la voix.",
-                [
-                    "Secouez la souris pour faire revenir le curseur s’il se cache.",
-                    "Son apparence se règle dans Paramètres › Curseur.",
-                ],
-                [new("Ctrl + Alt + M", "entourer une zone de l’écran pour poser une question dessus")],
-                "Quand vous me demandez où cliquer, je vous le montre à l’écran."),
+                "Bienvenue dans PleyCompanion. Moins de clics, moins de saisie, plus de temps pour ce qui compte."),
             OnboardingStep.Launcher => new(
-                "Le launcher, les liens rapides et les extraits",
-                "Alt + Espace ouvre le launcher : applications, fichiers, calculatrice, presse-papiers, notes, commandes système. Ctrl + K y ouvre les actions de l’élément choisi.",
+                "Trouvez tout instantanément",
+                "Alt + Espace ouvre le launcher, partout dans Windows. Tapez quelques lettres : il trouve ce que vous cherchez avant que vous ayez fini d’écrire.",
                 [
-                    "Liens rapides : un mot-clé ouvre une adresse, avec la recherche que vous tapez.",
-                    "Extraits : un mot-clé tapé n’importe où se remplace par votre texte.",
+                    "Applications et fichiers, en quelques lettres.",
+                    "Calculatrice : tapez « 12 % de 80 » et le résultat s’affiche.",
+                    "Liens rapides : un mot-clé ouvre une adresse avec votre recherche.",
+                    "Extraits : un mot-clé se remplace par votre texte, où que vous écriviez.",
+                    "Presse-papiers et notes, retrouvés en un instant.",
                 ],
                 [new("Alt + Espace", "ouvrir le launcher"), new("Ctrl + K", "actions de l’élément choisi")],
-                "Alt Espace ouvre le launcher. Liens rapides et extraits vous font gagner du temps."),
-            OnboardingStep.RaycastImport => new(
-                "Venir de Raycast",
-                "Reprenez vos extraits et vos liens rapides. Dans Raycast, utilisez les commandes « Export Snippets » et « Export Quicklinks » : elles créent des fichiers JSON que PleyCompanion importe.",
+                "Alt Espace ouvre le launcher. Relevez le défi : trouvez la commande Découvrir Pley."),
+            OnboardingStep.Voice => new(
+                "Parlez au lieu de taper",
+                $"Maintenez {dictate}, parlez, relâchez : vos mots s’écrivent là où se trouve votre curseur, dans n’importe quelle application. La reconnaissance se fait sur votre PC, sans rien envoyer.",
                 [
-                    "L’export complet de Raycast (.rayconfig) est chiffré et ne peut pas être lu.",
-                    "Les variables de Raycast sont converties quand PleyCompanion les connaît.",
+                    "Voxtral Mini 4B Realtime est le modèle recommandé : il écrit pendant que vous parlez.",
+                    "Le même modèle vous permettra de parler à l’assistant IA.",
+                    "Facultatif : vous pouvez continuer sans modèle vocal.",
                 ],
-                [],
-                "Si vous venez de Raycast, importez vos extraits et vos liens rapides ici."),
+                [new(dictate, "maintenir pour dicter")],
+                $"Maintenez {dictate}, parlez, puis relâchez. Vos mots s’écrivent là où vous êtes."),
+            OnboardingStep.Notes => new(
+                "Gardez vos idées à portée de main",
+                "Pley Notes garde vos idées dans de petites notes flottantes, au-dessus de vos fenêtres ou rangées dans le launcher. Créez votre première note : c’est une vraie note, que vous pourrez garder ou supprimer.",
+                [
+                    "Déplacez-la par sa barre de titre, redimensionnez-la par ses bords.",
+                    "Gardez-la au premier plan, ou laissez-la passer derrière vos fenêtres.",
+                    "Couleurs, fond opaque, semi-transparent ou transparent, police et mise en forme : à votre goût.",
+                    "Retrouvez-la dans Alt + Espace en tapant son titre ou un mot du texte.",
+                    "Vos notes fonctionnent déjà sans Obsidian. Plus tard, vous pourrez les ranger dans un coffre Obsidian.",
+                ],
+                [new("Alt + Espace", "puis « note » pour créer ou retrouver une note")],
+                "Créez votre première note, puis donnez-lui le style qui vous plaît."),
+            OnboardingStep.Ai => new(
+                "Une IA qui vous accompagne",
+                $"Avec un fournisseur IA, PleyCompanion répond à vos questions, comprend votre écran, vous montre où cliquer et vous aide à rédiger. Maintenez {talk} pour lui parler.",
+                [
+                    "Questions et réponses, à l’oral ou à l’écrit.",
+                    "Compréhension de l’écran, curseur et annotations, accompagnement pas à pas.",
+                    "Dessins et explications animées, reformulation et aide à la rédaction.",
+                    "Un fournisseur est nécessaire : abonnement ChatGPT, clé d’API Anthropic, OpenRouter, OpenAI, Gemini, Mistral, Groq, xAI, ou un serveur compatible.",
+                ],
+                [new(talk, "maintenir pour parler à l’assistant")],
+                "Connectez un fournisseur IA pour poser vos questions, à l’oral ou à l’écrit."),
             OnboardingStep.Memory => new(
-                "Pley Memory",
-                "PleyCompanion peut se souvenir de ce que vous lui demandez de retenir, pour mieux vous répondre. Les souvenirs restent sur votre PC, et vous pouvez les voir, les modifier ou les effacer.",
+                "Donnez une mémoire à votre assistant",
+                "Obsidian est un second cerveau numérique : vos notes, vos connaissances et vos tâches dans de simples fichiers Markdown, sur votre PC. PleyCompanion peut s’en servir pour mieux vous répondre.",
                 [
-                    "Désactivée par défaut : rien n’est gardé sans votre accord.",
-                    "Dites « souviens-toi que… » pour ajouter un souvenir.",
+                    "Vos fichiers restent à vous, lisibles même sans PleyCompanion.",
+                    "Seuls les extraits utiles sont transmis au fournisseur IA, et seulement si vous l’autorisez.",
+                    "Facultatif : notes et tâches fonctionnent aussi sans Obsidian.",
                 ],
                 [],
-                "Pley Memory garde vos souvenirs sur ce PC, seulement si vous l’activez."),
-            OnboardingStep.Obsidian => new(
-                "Obsidian, si vous l’utilisez",
-                "Pley Memory peut écrire ses souvenirs dans un coffre Obsidian, et lire vos notes pour répondre. Obsidian est facultatif : un coffre n’est qu’un dossier de notes Markdown.",
-                [
-                    "L’assistant trouve vos coffres existants ou en crée un.",
-                    "Les notes marquées #prive ne sont jamais lues.",
-                ],
-                [],
-                "Si vous utilisez Obsidian, je peux y écrire ma mémoire."),
-            OnboardingStep.Sync => new(
-                "Pley Sync",
-                "Synchronisez vos notes, extraits, liens rapides, mots de dictée et routines entre vos PC, par un dossier que vous synchronisez déjà (OneDrive, Dropbox, un NAS…). Sans compte ni serveur, les données sont chiffrées avec votre phrase secrète.",
-                [
-                    "Facultatif : rien n’est synchronisé tant que vous ne l’avez pas configuré.",
-                ],
-                [],
-                "Pley Sync garde vos données à jour entre vos PC, chiffrées."),
+                "Si vous le voulez, Obsidian peut devenir la mémoire de votre assistant."),
             _ => new(
-                "Confidentialité et raccourcis",
-                "Vos données restent sur ce PC. Une capture d’écran ou une question ne part que vers le fournisseur IA que vous avez choisi, au moment où vous posez la question.",
+                "Vous êtes prêt",
+                "PleyCompanion est prêt à vous faire gagner du temps. Voici ce qui fonctionne déjà, et ce que vous pourrez configurer quand vous le voudrez.",
+                [],
                 [
-                    "Aucun compte, aucune télémétrie.",
-                    "Les champs de mot de passe et les fenêtres protégées ne sont jamais capturés.",
-                    "Vos données sont dans le dossier PleyCompanion de votre profil Windows, et la page Mes données les montre toutes.",
-                ],
-                [
+                    new("Alt + Espace", "launcher"),
                     new(dictate, "maintenir pour dicter"),
                     new(talk, "maintenir pour parler à l’assistant"),
-                    new("Alt + Espace", "launcher"),
-                    new("Alt + Maj + S", "sélectionner une zone de l’écran"),
                 ],
-                "Vos données restent sur votre PC. Voici les raccourcis à retenir. Bonne découverte !"),
+                "C’est terminé. Voici ce qui est prêt, et ce que vous pourrez configurer plus tard. Bonne découverte !"),
         };
     }
 }

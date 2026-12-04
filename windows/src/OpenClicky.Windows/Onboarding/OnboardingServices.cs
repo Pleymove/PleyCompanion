@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Notes;
 using OpenClicky.Core.Onboarding;
 using OpenClicky.Core.Settings;
 using OpenClicky.Core.Shortcuts;
@@ -45,6 +46,13 @@ internal interface IOnboardingServices
     void ChangeMicrophone(Action chosen);
 
     void OpenLauncher();
+
+    /// <summary>Pley Notes : créer, ouvrir, styler et supprimer de vraies notes (étape 4).</summary>
+    PleyNotesService Notes { get; }
+
+    /// <summary>Ce qui est réellement prêt maintenant, pour le récapitulatif.</summary>
+    OnboardingCapabilities Capabilities();
+
     void OpenQuicklinks();
     void OpenSnippets();
     void ShowPointer();
