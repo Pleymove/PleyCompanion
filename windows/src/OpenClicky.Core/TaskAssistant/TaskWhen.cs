@@ -312,7 +312,7 @@ public static partial class TaskWhen
             1 => "demain",
             2 => "après-demain",
             -1 => "hier",
-            > 2 and < 7 => date.ToString("dddd d MMMM", French),
+            (> 2 and < 7) or (< -1 and > -7) => date.ToString("dddd d MMMM", French),
             _ when date.Year == today.Year => "le " + date.ToString("d MMMM", French),
             _ => "le " + date.ToString("d MMMM yyyy", French),
         };
