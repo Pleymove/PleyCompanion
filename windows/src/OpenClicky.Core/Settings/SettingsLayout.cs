@@ -50,7 +50,7 @@ public static class SettingsLayout
     // Clicky's groups are its sections (PagesWithSections): each one shows on its own, under its own title.
     private static readonly IReadOnlyList<Group> ClickyGroups =
     [
-        new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.transcriptionProvider", "clicky.answerSource"])
+        new(DictationSettingsPage.Clicky, "Talking", [Setup.SetupSettingsItems.NeedsAiTalkingId, "keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.transcriptionProvider", "clicky.answerSource"])
             { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
             "clicky.answerMode", "clicky.conversationHistory"])
@@ -58,7 +58,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
         new(DictationSettingsPage.Clicky, "Dessins",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
+            [Setup.SetupSettingsItems.NeedsAiDrawingsId, "plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
@@ -118,11 +118,13 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> GeneralGroups =
     [
+        // Mission G : les cartes « Personnaliser votre expérience », seulement quand il y a quelque chose à proposer.
+        new(DictationSettingsPage.General, Setup.SetupSettingsItems.Group, [Setup.SetupSettingsItems.SuggestionsId]),
         new(DictationSettingsPage.General, "", ["general.openAtLogin", "general.trayIcon", "general.reduceMotion", "general.appIcon"]),
         new(DictationSettingsPage.General, "Mises à jour", ["updates.panel", "about.autoUpdate", "updates.beta"]),
         // Appearance is the title bar's button; search still finds it here.
         new(DictationSettingsPage.General, "Window", ["general.appearance"]) { ShowsOnPage = false },
-        new(DictationSettingsPage.General, "Tours", ["general.walkthrough", "general.settingsTour"]),
+        new(DictationSettingsPage.General, "Tours", ["general.walkthrough", "general.settingsTour", Setup.SetupSettingsItems.ShowAgainId]),
         new(DictationSettingsPage.General, "Help", ["about.app", "about.source", "about.reportBug"]),
     ];
 
