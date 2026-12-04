@@ -217,6 +217,7 @@ def is_french(text):
 
 
 POINT = re.compile(r"\[POINT:\s*(-?\d+)\s*,\s*(-?\d+)")
+POINT_TEXT = re.compile(r"\[POINT:[^\]|]*\|([^\]]*)\]")
 
 COMPACT_PROMPT = (
     "Tu es Pley, l'assistant vocal de PleyCompanion sur ce PC Windows. Réponds toujours en français, en une ou deux phrases courtes "
@@ -425,7 +426,12 @@ def quality(args):
                 if "cible" in c:
                     box = next(e["box"] for e in elements if e["id"] == c["cible"])
                     ok, pt = point_hit(r.get("text", ""), box)
-                    record("vision", c["id"], mode, r, ok and "error" not in r, {"point": pt, "box": box})
+                    # PleyCompanion recale le pointeur sur le texte visible donné après « | » (OCR) : un texte exact rattrape
+                    # des coordonnées approximatives. On note les deux.
+                    target = next(e["name"] for e in elements if e["id"] == c["cible"])
+                    tm = POINT_TEXT.search(r.get("text", ""))
+                    text_ok = bool(tm) and len(fold(tm.group(1).strip())) >= 3 and (fold(tm.group(1).strip()) in fold(target) or fold(target) in fold(tm.group(1).strip()))
+                    record("vision", c["id"], mode, r, ok and "error" not in r, {"point": pt, "box": box, "textOk": text_ok, "okWithSnap": (ok or text_ok) and "error" not in r})
                 else:
                     record("vision", c["id"], mode, r, "error" not in r and check_expected(r.get("text", ""), c))
     out["peakMemory"] = srv.peak_memory()
@@ -437,13 +443,15 @@ def quality(args):
         s["ok"] += row["ok"]
         s["n"] += 1
         s["seconds"] += row.get("seconds") or 0
+        if "okWithSnap" in row:
+            s["okWithSnap"] = s.get("okWithSnap", 0) + row["okWithSnap"]
     for s in summary.values():
         s["meanSeconds"] = round(s.pop("seconds") / max(s["n"], 1), 1)
     out["summary"] = summary
     emit("QUALITY", out)
     json.dump(out, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for k, s in summary.items():
-        print(f"RÉSUMÉ {args.model} {k}: {s['ok']}/{s['n']} en {s['meanSeconds']} s par cas")
+        print(f"RÉSUMÉ {args.model} {k}: {s['ok']}/{s['n']}" + (f" (avec recalage sur le texte : {s['okWithSnap']}/{s['n']})" if "okWithSnap" in s else "") + f" en {s['meanSeconds']} s par cas")
     print(f"mémoire de pointe : {out['peakMemory'] and round(out['peakMemory']/2**30, 2)} Gio ; chargement {srv.load_seconds} s")
 
 
