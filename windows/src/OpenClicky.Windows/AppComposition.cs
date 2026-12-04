@@ -74,6 +74,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly PleyMemory.PleyMemoryModule pleyMemory;
     /// <summary>Pley Tasks (0.14): the tasks of an Obsidian base, read and written in the vault's Markdown files; off by default.</summary>
     private readonly OpenClicky.Core.PleyTasks.PleyTaskService pleyTasks;
+    /// <summary>Pley Tasks (0.14, lot 4): the task assistant, the launcher rows « taches » and the local reminders.</summary>
+    private readonly TaskReminders.TaskRemindersModule taskReminders;
     /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
     private readonly Onboarding.OnboardingModule onboarding;
     private readonly DispatcherTimer memoryWatch;
@@ -286,6 +288,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
         providers.Register(new OpenClicky.Core.SystemCommands.AudioOutputsLauncherProvider(systemControl, AppLog.Write));
         providers.Register(new OpenClicky.Core.Windowing.WindowsLauncherProvider(new WindowManager(), log: AppLog.Write));
+        // Pley Tasks (0.14, lot 4): assistant, launcher rows and reminders; registered before the extensions so that the
+        // « tasks » provider is adopted by the built-in extension pley.taches. The engine and the manager are read from PleyTasksHub.
+        taskReminders = TaskReminders.TaskRemindersModule.Create(dispatcher);
+        providers.Register(taskReminders.LauncherProvider);
         // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
         // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
@@ -616,6 +622,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         try { pleyMemory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
+        try { taskReminders.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: task reminders not stopped cleanly ({error.GetType().Name})"); }
         try
         {
             OpenClicky.Core.PleyTasks.PleyTasksHub.Service = null;
