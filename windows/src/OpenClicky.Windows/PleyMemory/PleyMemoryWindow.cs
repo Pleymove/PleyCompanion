@@ -708,6 +708,14 @@ internal sealed class PleyMemoryWindow : Window
     /// <summary>The Obsidian setup assistant, over this window (its button, Paramètres › Mémoire, Alt + Espace).</summary>
     public void ShowObsidianSetup()
     {
+        // Espace personnel (mission F) : la visite Obsidian remplace l’assistant, sauf quand l’accueil est déjà ouvert
+        // sur une autre visite (il ne peut en montrer qu’une à la fois).
+        if (PersonalSpace.PersonalSpaceHub.Services is { } personalSpace
+            && !Application.Current.Windows.OfType<Onboarding.OnboardingWindow>().Any())
+        {
+            personalSpace.ShowObsidianTour();
+            return;
+        }
         if (obsidianSetup is { IsVisible: true } open)
         {
             open.Activate();

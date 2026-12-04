@@ -39,7 +39,18 @@ internal sealed class PleyMemoryModule : IPleyMemoryWindow, IDisposable
 
     public void Show() => dispatcher.InvokeAsync(() => ShowWindow());
 
-    public void ShowObsidianSetup() => dispatcher.InvokeAsync(() => ShowWindow()?.ShowObsidianSetup());
+    public void ShowObsidianSetup() => dispatcher.InvokeAsync(() =>
+    {
+        // Espace personnel (mission F) : la visite Obsidian, sans ouvrir la fenêtre de la mémoire derrière elle, sauf quand
+        // l’accueil est déjà ouvert sur une autre visite.
+        if (PersonalSpace.PersonalSpaceHub.Services is { } personalSpace
+            && !System.Windows.Application.Current.Windows.OfType<Onboarding.OnboardingWindow>().Any())
+        {
+            personalSpace.ShowObsidianTour();
+            return;
+        }
+        ShowWindow()?.ShowObsidianSetup();
+    });
 
     private PleyMemoryWindow? ShowWindow()
     {

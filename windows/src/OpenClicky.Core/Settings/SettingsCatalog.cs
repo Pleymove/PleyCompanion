@@ -427,6 +427,10 @@ public sealed partial class SettingsCatalog
         items.Add(Item("clicky.conversationHistory", "Conversations", "Historique des conversations",
             "Garde vos échanges sur ce PC uniquement, pour les rechercher, les reprendre ou les garder dans Pley Notes. Désactivé par défaut.",
             ["historique", "conversations", "reprendre", "rechercher", "nouvelle conversation", "pley notes", "conservation", "history"]));
+        // Espace personnel (mission F) : Obsidian, notes, tâches, mémoire, connaissances, échanges conservés, stockage.
+        items.Add(Item("personal.space", "Conversations", "Espace personnel",
+            "Où sont vos notes, vos tâches, votre mémoire et vos échanges conservés, et ce que l’assistant a le droit d’y lire. Sans Obsidian, tout reste dans PleyCompanion sur ce PC.",
+            ["espace personnel", "obsidian", "coffre", "vault", "notes", "tâches", "taches", "mémoire", "memoire", "connaissances", "échanges", "migration", "stockage"]));
         // Pley Memory (0.14): what the assistant remembers, and the Obsidian vault (off by default).
         items.Add(Item("clicky.memory", "Conversations", "Pley Memory",
             "Ce que l’assistant retient pour vous (« retiens que… »), gardé sur ce PC et joint à vos questions quand c’est utile. Peut lire et écrire un coffre Obsidian. Désactivée par défaut.",

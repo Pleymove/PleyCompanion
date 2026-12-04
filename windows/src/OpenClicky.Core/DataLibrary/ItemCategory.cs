@@ -231,6 +231,8 @@ public abstract class ItemCategory<T> : IDataCategory, ISyncableCategory where T
 
     public virtual bool CanSync => true;
 
+    public virtual string? SyncedElsewhere => null;
+
     public virtual IReadOnlyList<string>? SyncRecoveryMarks => [];
 
     public SyncSnapshot TakeSyncSnapshot(bool includeSecretLooking, CancellationToken cancellationToken)
