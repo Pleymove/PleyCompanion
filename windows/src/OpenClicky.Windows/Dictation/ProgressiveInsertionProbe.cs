@@ -52,6 +52,8 @@ internal static class ProgressiveInsertionProbe
         public required DictationOrbState Orb { get; init; }
         public required TakeStore Store { get; init; }
         public string? WpfTarget { get; set; }
+        /// <summary>The takes in history before this scenario's take: its own record is the one not among them.</summary>
+        public HashSet<Guid> EarlierTakes { get; set; } = [];
 
         public Task OnMain(Action action) => Dispatcher.InvokeAsync(action).Task;
         public Task<T> OnMain<T>(Func<T> read) => Dispatcher.InvokeAsync(read).Task;
@@ -258,13 +260,15 @@ internal static class ProgressiveInsertionProbe
             return;
         }
         var target = await OpenWpfTargetAsync(context, "e", "", focusPassword: true);
-        var before = await StartTakeAsync(context, shortClip: true);
+        var before = await StartTakeAsync(context);
         await context.Audio.ClipEnded;
-        await Task.Delay(1_000);
+        await Task.Delay(3_000);
         var take = await ReleaseAndWaitAsync(context);
         var result = await CloseWpfTargetAsync(target);
-        context.Report.WriteLine($"      password box {result.Password.Length} character(s), outcome {take.Record?.PasteOutcome}");
-        context.Check(result.Password.Length == 0 && result.Text.Length == 0, "insertion E: nothing typed into the password box");
+        context.Report.WriteLine($"      password box {result.Password.Length} character(s), take « {OneLine(take.Record?.FormattedText ?? "")} », outcome {take.Record?.PasteOutcome}");
+        context.Check(take.Record is { FormattedText.Length: > 0 }, "insertion E: the take was heard (its words are in history)");
+        context.Check(take.Record?.PasteOutcome == TakePasteOutcome.LeftInOrb, $"insertion E: the words stay in the bubble ({take.Record?.PasteOutcome})");
+        context.Check(result.Password.Length == 0 && result.Text.Length == 0, "insertion E: nothing typed or pasted into the password box");
         CheckClipboard(context, before, "E");
     }
 
@@ -315,10 +319,11 @@ internal static class ProgressiveInsertionProbe
     private sealed record TakeOutcome(TakeRecord? Record, string? Bubble, double LatencyMs);
 
     /// <summary>Puts the sentinel on the clipboard, presses the dictation key and waits for the microphone.</summary>
-    private static async Task<uint> StartTakeAsync(Context context, bool shortClip = false)
+    private static async Task<uint> StartTakeAsync(Context context)
     {
         context.Platform.Clipboard.SetText(ClipboardSentinel);
-        context.Audio.Clip = shortClip ? context.Speech[..Math.Min(context.Speech.Length, BytesPer100Ms * 30)] : context.Speech;
+        context.EarlierTakes = context.Store.Recent().Select(take => take.Id).ToHashSet();
+        context.Audio.Clip = context.Speech;
         context.Audio.MillisecondsPer100Ms = 300;
         await context.OnMain(() => context.Controller.Handle(CompanionShortcutEvent.DictationPressed));
         await WaitUntilAsync(() => context.OnMain(() => context.Controller.State == DictationTakeController.TakeState.Listening).Result, TimeSpan.FromSeconds(20));
@@ -333,7 +338,7 @@ internal static class ProgressiveInsertionProbe
         var latency = released.Elapsed.TotalMilliseconds;
         // Typing the rest and the paste check finish just after Idle.
         await Task.Delay(1_500);
-        var record = context.Store.Recent(limit: 1).FirstOrDefault();
+        var record = context.Store.Recent().FirstOrDefault(take => !context.EarlierTakes.Contains(take.Id));
         var bubble = await context.OnMain(() => context.Orb.IsBoxOpen ? context.Orb.BoxText : null);
         return new TakeOutcome(record, bubble, latency);
     }
