@@ -31,6 +31,19 @@ public sealed class LocalLlmAdvisorTests
     }
 
     [Fact]
+    public void TheStrongestLevelNeedsTwentyFourGigabytesOnTheProcessor()
+    {
+        // Mesures réelles du banc : 8 jetons/s, assez pour le seuil, mais trop lent sur l’écran pour un PC de 16 Go.
+        var fastStrong = Model("strong", 6.6, LocalLlmTier.Strong, Measured(french: 10, tools: 10, tokensPerSecond: 8, memoryGb: 9.1));
+        IReadOnlyList<LocalLlmModel> catalog = [Light, Balanced, fastStrong];
+
+        Assert.Equal("balanced", LocalLlmAdvisor.Recommend(Pc(ramGb: 16, logical: 8), catalog).Model?.Id);
+        Assert.Equal("strong", LocalLlmAdvisor.Recommend(Pc(ramGb: 32, logical: 8), catalog).Model?.Id);
+        // Avec une carte graphique assez grande, la règle de la mémoire vive ne s’applique pas.
+        Assert.Equal("strong", LocalLlmAdvisor.Recommend(Pc(ramGb: 16, gpus: [new GpuInfo("NVIDIA GeForce RTX 4070", 12 * Gb, "10DE")]), catalog).Model?.Id);
+    }
+
+    [Fact]
     public void EightGigabytesOfMemoryGetTheLightModel()
     {
         var advice = LocalLlmAdvisor.Recommend(Pc(ramGb: 8, logical: 8), Catalog);

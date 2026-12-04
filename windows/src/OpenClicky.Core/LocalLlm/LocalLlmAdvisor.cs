@@ -4,7 +4,9 @@
 // - carte graphique dédiée (NVIDIA, AMD, Intel Arc) avec assez de mémoire vidéo : paquet Vulkan, modèle le plus juste
 //   qui tient dans la mémoire vidéo ;
 // - sinon le processeur : le modèle le plus juste qui tient dans la mémoire vive en laissant 4 Go à Windows et aux
-//   applications, et qui reste assez rapide pour une conversation sur ce nombre de cœurs.
+//   applications, et qui reste assez rapide pour une conversation sur ce nombre de cœurs. Le niveau « le plus juste »
+//   n’est proposé sur le processeur qu’à partir de 24 Go : le banc l’a mesuré à environ 8 jetons/s et 50 s par question
+//   sur l’écran, trop lent pour un PC de bureau courant.
 
 namespace OpenClicky.Core.LocalLlm;
 
@@ -49,6 +51,9 @@ public static class LocalLlmAdvisor
     /// <summary>Sur le processeur, la génération doit rester à ce débit au moins pour une réponse parlée confortable.</summary>
     public const double MinimumComfortableTokensPerSecond = 6;
 
+    /// <summary>Sur le processeur seul, le niveau « le plus juste » demande au moins cette mémoire vive.</summary>
+    public const long StrongOnProcessorMinimumRamBytes = 24L * 1024 * 1024 * 1024;
+
     /// <summary>Le nombre de cœurs du banc (runner windows-2025) auquel les débits mesurés se rapportent.</summary>
     public const int BenchThreads = 4;
 
@@ -87,7 +92,8 @@ public static class LocalLlmAdvisor
         if (!useGpu)
         {
             var ramRoom = pc.RamBytes > 0 ? pc.RamBytes - RamReserveBytes : 0;
-            var fitting = models.Where(model => model.RunningBytes <= ramRoom && SpeedOnThisPc(model, threads) >= MinimumComfortableTokensPerSecond);
+            var fitting = models.Where(model => model.RunningBytes <= ramRoom && SpeedOnThisPc(model, threads) >= MinimumComfortableTokensPerSecond
+                && (model.Tier != LocalLlmTier.Strong || pc.RamBytes >= StrongOnProcessorMinimumRamBytes));
             choice = Strongest(fitting)
                 // Rien d’assez rapide : le plus léger qui tient, avec un avertissement.
                 ?? models.Where(model => model.RunningBytes <= ramRoom).OrderBy(model => model.RunningBytes).FirstOrDefault();
