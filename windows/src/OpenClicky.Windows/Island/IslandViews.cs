@@ -956,6 +956,9 @@ internal sealed class FullPanelView : Grid, IIslandContent
         controls.Children.Add(voicePillHost);
         // One round button per tool that is on (shelf, clipboard, notes, timer).
         controls.Children.Add(IslandComponentViews.ToolButtons(model));
+        // Mission G : « Personnaliser votre expérience », seulement quand une suggestion attend (Paramètres › Général).
+        if (Setup.SetupIslandButton.Make(() => { model.Dismiss(); hub.OpenSettingsCommand.Execute(IslandSettingsDestination.General); }) is { } setup)
+            controls.Children.Add(setup);
         // Settings and quit are round buttons that light up under the pointer, like the tools (IslandIconButtonStyle).
         var gear = new IslandIconButton(Icons.Settings, 12, IslandTexts.SettingsToolTip, () =>
         {

@@ -19,6 +19,7 @@ using OpenClicky.Core.Pointing;
 using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Settings;
+using OpenClicky.Core.Setup;
 using OpenClicky.Core.Speech;
 using OpenClicky.Core.Updates;
 using OpenClicky.Windows.AppWindow;
@@ -78,6 +79,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly TaskReminders.TaskRemindersModule taskReminders;
     /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
     private readonly Onboarding.OnboardingModule onboarding;
+    /// <summary>Mission G : les cartes « Personnaliser votre expérience » (paramètres et encoche) et les visites contextuelles.</summary>
+    private readonly Setup.SetupComposition setup;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -322,6 +325,11 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             ShowSync: sync.Show,
             SyncConfigured: () => sync.Engine.IsConfigured,
             OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
+        // Mission G : les suggestions lisent les capacités hors du fil de l’interface, une fois au démarrage.
+        setup = Setup.SetupComposition.Create(preferences, Companion, new Setup.SetupLinks(
+            ShowObsidianSetup: pleyMemory.ShowObsidianSetup, ShowMemory: pleyMemory.Show, ShowSync: sync.Show,
+            SyncConfigured: () => sync.Engine.IsConfigured));
+        _ = setup.Center.Refresh();
 
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
@@ -400,6 +408,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         UpdateVersion = updater.Status is { Stage: UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToInstall, Release: { } release }
             ? release.Version : null,
         IsScreenPaused = preferences.GetBool(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, false),
+        // Mission G : le menu ne propose que ce qui marche maintenant.
+        ShortcutHint = SetupSuggestionCenter.Shared is { } setupCenter
+            ? CapabilityRequirements.ShortcutHint(setupCenter.LastCapabilities, dictationSettings.DictationKey.KeycapLabel()) : null,
+        LauncherShortcutFailed = !launcher.HasShortcut,
     };
 
     /// <summary>Settings › Général, where the updates panel is; a check starts when asked and none is running.</summary>
@@ -644,6 +656,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: tasks not stopped cleanly ({error.GetType().Name})"); }
         try { onboarding.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: onboarding not closed cleanly ({error.GetType().Name})"); }
+        try { setup.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: setup suggestions not closed cleanly ({error.GetType().Name})"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

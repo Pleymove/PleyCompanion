@@ -72,7 +72,9 @@ public sealed class CompanionUi : IDisposable
         Island.ExplainRequested += () =>
         {
             Overlay.CancelTransientHide();
-            Overlay.ShowCaption(IslandTexts.ExplainMessage(Island.DictationKey), 8);
+            // Mission G : sans fournisseur IA, l’explication ne promet pas l’assistant.
+            Overlay.ShowCaption(OpenClicky.Core.Setup.CapabilityRequirements.ExplainMessage(
+                OpenClicky.Core.Setup.SetupSuggestionCenter.Shared?.LastCapabilities ?? OpenClicky.Core.Setup.SetupCapabilities.All, Island.DictationKey), 8);
             Overlay.ScheduleTransientHideIfNeeded();
         };
     }
