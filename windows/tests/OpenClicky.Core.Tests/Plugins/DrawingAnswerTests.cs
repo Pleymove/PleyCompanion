@@ -278,12 +278,17 @@ public partial class DrawingAnswerTests
         void Note(string line) => log.Enqueue($"{clock.ElapsedMilliseconds} ms {line}");
         try
         {
-            var result = await DrawingAnswer.RunAsync(stage, Capture, Timed(writeReply, Note), speech, action =>
+            // Run outside xUnit's synchronization context. That context has as many threads as the runner has cores, and
+            // other test classes running in parallel can hold them all with synchronous waits: a continuation as small as
+            // the one after the fake reply's Task.Yield then waited 10 to 15 s for a free one (windows-client failures of
+            // 3 and 4 December 2026, the whole delay sitting inside the fake reply). The app runs this on its own threads;
+            // no assertion and no time limit changes.
+            var result = await Task.Run(() => DrawingAnswer.RunAsync(stage, Capture, Timed(writeReply, Note), speech, action =>
             {
                 var started = clock.ElapsedMilliseconds;
                 action();
                 if (clock.ElapsedMilliseconds - started > 1000) Note($"main-thread action took {clock.ElapsedMilliseconds - started} ms");
-            }, () => Note("first audio"), Note, timeout.Token, holdLine, holdLineAfter, followUp, readyLimit);
+            }, () => Note("first audio"), Note, timeout.Token, holdLine, holdLineAfter, followUp, readyLimit));
             return (result, page, played);
         }
         catch (OperationCanceledException) when (timeout.IsCancellationRequested)
