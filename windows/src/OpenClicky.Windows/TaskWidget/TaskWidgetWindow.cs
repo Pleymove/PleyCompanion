@@ -205,6 +205,7 @@ internal sealed class TaskWidgetWindow : Window
         var surface = highContrast ? SystemColors.WindowColor : PleyIslandPalette.Surface;
         var alpha = highContrast ? 1.0 : transparent ? (pointerInside ? 0.35 : 1 / 255.0) : mode == TaskWidgetMode.Floating ? opacity : 0.96;
         chrome.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(alpha * 255), surface.R, surface.G, surface.B));
+        if (transparent && !highContrast) ApplyVeil();
         chrome.BorderBrush = transparent && !highContrast ? Brushes.Transparent : DS.HUD.EdgeBrush;
         pill.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round((highContrast ? 1 : Math.Max(opacity, 0.85)) * 255), surface.R, surface.G, surface.B));
         pill.BorderBrush = DS.HUD.EdgeBrush;
@@ -220,11 +221,16 @@ internal sealed class TaskWidgetWindow : Window
         if (pointerInside == inside) return;
         pointerInside = inside;
         ApplyHeaderVisibility();
-        if (transparent)
-        {
-            var surface = PleyIslandPalette.Surface;
-            chrome.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round((inside ? 0.35 : 1 / 255.0) * 255), surface.R, surface.G, surface.B));
-        }
+        if (transparent && !SystemParameters.HighContrast) ApplyVeil();
+    }
+
+    /// <summary>The transparent list under the pointer: a veil of the backdrop's own tone (white over a light page,
+    /// graphite over a dark one) so the tasks and buttons read well while they are used; at rest a 1/255 film only.</summary>
+    private void ApplyVeil()
+    {
+        var tone = paint.IsLight ? Colors.White : PleyIslandPalette.Surface;
+        var alpha = pointerInside || Board.IsTyping ? (paint.IsLight ? 0.6 : 0.5) : 1 / 255.0;
+        chrome.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(alpha * 255), tone.R, tone.G, tone.B));
     }
 
     /// <summary>Dark text over a light backdrop (transparent look, automatic colour), light text otherwise.</summary>
@@ -235,6 +241,7 @@ internal sealed class TaskWidgetWindow : Window
         Board.SetPaint(newPaint);
         ApplyPaint();
         ApplyHalo();
+        if (transparent && !SystemParameters.HighContrast) ApplyVeil();
     }
 
     public TaskPaint Paint => paint;
