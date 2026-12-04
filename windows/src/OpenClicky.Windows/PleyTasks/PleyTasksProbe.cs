@@ -83,6 +83,15 @@ internal static class PleyTasksProbe
                 await Settle();
                 Check(window.DetailsOpen, "Les détails s’ouvrent sur la tâche choisie");
                 Capture(window, folder, "details");
+                // Clicking the same task again keeps what was typed in its details (nothing lost, nothing written).
+                window.Details.TitleBox.Text = "Préparer la réunion d’équipe (ordre du jour)";
+                await window.SelectAsync(meeting.Id, openDetails: true);
+                await Settle();
+                Check(window.Details.TitleBox.Text == "Préparer la réunion d’équipe (ordre du jour)" && window.Details.IsDirty
+                    && service.Snapshot.Find(meeting.Id)?.Title == "Préparer la réunion d’équipe",
+                    "Recliquer sur la tâche ouverte garde la saisie en cours");
+                window.Details.TitleBox.Text = "Préparer la réunion d’équipe";
+                window.Details.Show(service.Snapshot.Find(meeting.Id)!, service.Snapshot);
 
                 window.SetView(PleyTaskViews.All);
                 await window.CloseDetailsAsync();
@@ -149,6 +158,12 @@ internal static class PleyTasksProbe
                 report["conflictStatus"] = window.StatusText;
                 Check(!saved && service.Snapshot.Find(bill.Id)?.Title == bill.Title, "Un conflit n’écrit rien et le signale");
                 Capture(window, folder, "conflit");
+                // « Réappliquer mes changements »: the new title goes on Obsidian's version, whose new priority stays.
+                await window.ReapplyAsync(service.Snapshot.Find(bill.Id)!);
+                await Settle();
+                var merged = service.Snapshot.Find(bill.Id);
+                Check(merged is { Title: "Payer la facture d’électricité de décembre", Priority: PleyTaskPriority.Highest },
+                    "Réappliquer garde les changements faits dans Obsidian sur les autres champs");
                 await window.CloseDetailsAsync();
                 await window.CloseDetailsAsync();
 

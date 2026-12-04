@@ -1187,7 +1187,9 @@ internal sealed class PleyTasksWindow : Window
         if (openDetails)
         {
             discardArmed = false;
-            details.Show(task, snapshot);
+            // The same task clicked again keeps what the person typed in its details.
+            var editingIt = details.Visibility == Visibility.Visible && details.IsDirty && details.Current?.Id == id;
+            if (!editingIt) details.Show(task, snapshot);
             details.Visibility = Visibility.Visible;
         }
         Repaint();
@@ -1241,6 +1243,8 @@ internal sealed class PleyTasksWindow : Window
 
     private async Task<bool> SaveChangeAsync(PleyTask shown, PleyTask changed)
     {
+        // The fields stay editable while the vault is written; what is typed meanwhile is kept (see the end).
+        var revision = details.Revision;
         // Finishing goes through CompleteAsync, so a repeating task gets its next occurrence and the « ✅ » date.
         var completing = !shown.IsFinished && changed.Status == PleyTaskStatus.Done;
         var edit = completing ? changed with { Status = shown.Status, Completed = shown.Completed } : changed;
@@ -1277,17 +1281,21 @@ internal sealed class PleyTasksWindow : Window
             Say($"« {changed.Title} » enregistrée dans {saved.Source.RelativePath}.");
         }
         snapshot = service.Snapshot;
-        details.Show(snapshot.Find(saved.Id) ?? saved, snapshot);
+        var written = snapshot.Find(saved.Id) ?? saved;
+        if (details.Revision != revision && details.Current?.Id == written.Id) details.KeepEditsOn(written, snapshot);
+        else details.Show(written, snapshot);
         PaintUndo();
         Repaint();
         return true;
     }
 
-    private async Task ReapplyAsync(PleyTask basis)
+    /// <summary>« Réappliquer mes changements »: only the fields the person changed go onto the vault's new version, so
+    /// what Obsidian changed in the other fields stays.</summary>
+    internal async Task ReapplyAsync(PleyTask basis)
     {
-        if (details.BuildOn(basis) is not { } changed) return;
+        if (details.Current is not { } original || details.BuildOn(original) is not { } edited) return;
         details.ClearMessages();
-        await SaveChangeAsync(basis, changed);
+        await SaveChangeAsync(basis, TaskEdits.Rebase(original, edited, basis));
     }
 
     // ───────────────────────────── Changes ─────────────────────────────

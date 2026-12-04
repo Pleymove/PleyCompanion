@@ -111,3 +111,32 @@ public static class TaskProgress
         return $"{children.Count(child => child.IsFinished)}/{children.Count}";
     }
 }
+
+/// <summary>Edits of the details panel carried over to another version of the task.</summary>
+public static class TaskEdits
+{
+    /// <summary>
+    /// <paramref name="basis"/> (the version now in the vault) with only the fields the person changed, that is where
+    /// <paramref name="edited"/> differs from <paramref name="original"/> (the version they started from). A field they
+    /// didn't touch keeps the vault's value, so « Réappliquer mes changements » never writes back an old description,
+    /// date or tag changed in Obsidian meanwhile. The completion date follows the status.
+    /// </summary>
+    public static PleyTask Rebase(PleyTask original, PleyTask edited, PleyTask basis)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(edited);
+        ArgumentNullException.ThrowIfNull(basis);
+        var result = basis;
+        if (!string.Equals(edited.Title, original.Title, StringComparison.Ordinal)) result = result with { Title = edited.Title };
+        if (edited.Status != original.Status) result = result with { Status = edited.Status, Completed = edited.Completed };
+        if (edited.Due != original.Due) result = result with { Due = edited.Due };
+        if (edited.DueTime != original.DueTime) result = result with { DueTime = edited.DueTime };
+        if (edited.Priority != original.Priority) result = result with { Priority = edited.Priority };
+        if (!string.Equals(edited.Project, original.Project, StringComparison.Ordinal)) result = result with { Project = edited.Project };
+        if (!edited.Tags.SequenceEqual(original.Tags, StringComparer.Ordinal)) result = result with { Tags = edited.Tags };
+        if (!string.Equals(edited.Recurrence?.Text, original.Recurrence?.Text, StringComparison.Ordinal)) result = result with { Recurrence = edited.Recurrence };
+        if (edited.Reminder != original.Reminder) result = result with { Reminder = edited.Reminder };
+        if (!string.Equals(edited.Description, original.Description, StringComparison.Ordinal)) result = result with { Description = edited.Description };
+        return result;
+    }
+}

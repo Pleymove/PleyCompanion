@@ -204,4 +204,35 @@ public sealed class TaskManagerModelTests
         Assert.Equal("2/3", TaskProgress.Of(snapshot, parent));
         Assert.Null(TaskProgress.Of(snapshot, snapshot.Find("solo")!));
     }
+
+    [Fact]
+    public void Rebase_carries_only_the_fields_the_person_changed()
+    {
+        var original = Task("t") with { Title = "Payer la facture", Description = "Ancienne note", Tags = ["maison"], Priority = PleyTaskPriority.Medium };
+        // The person renamed the task and raised its priority; the description and tags in the form are the old ones.
+        var edited = original with { Title = "Payer la facture de décembre", Priority = PleyTaskPriority.High };
+        // Meanwhile Obsidian changed the title, the description and the tags.
+        var basis = original with { Title = "Payer l’électricité", Description = "Nouvelle note", Tags = ["maison", "urgent"], Version = "v2" };
+
+        var result = TaskEdits.Rebase(original, edited, basis);
+
+        Assert.Equal("Payer la facture de décembre", result.Title);
+        Assert.Equal(PleyTaskPriority.High, result.Priority);
+        Assert.Equal("Nouvelle note", result.Description);
+        Assert.Equal(["maison", "urgent"], result.Tags);
+        Assert.Equal("v2", result.Version);
+    }
+
+    [Fact]
+    public void Rebase_moves_the_completion_date_with_the_status_and_keeps_the_vault_otherwise()
+    {
+        var original = Task("t");
+        var basis = original with { Due = new DateOnly(2026, 12, 10), Version = "v2" };
+        var done = TaskEdits.Rebase(original, original with { Status = PleyTaskStatus.Done, Completed = new DateOnly(2026, 12, 4) }, basis);
+        Assert.Equal(PleyTaskStatus.Done, done.Status);
+        Assert.Equal(new DateOnly(2026, 12, 4), done.Completed);
+        Assert.Equal(new DateOnly(2026, 12, 10), done.Due);
+
+        Assert.Equal(basis, TaskEdits.Rebase(original, original with { Tags = [] }, basis));
+    }
 }

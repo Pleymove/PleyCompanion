@@ -202,6 +202,10 @@ internal sealed class PleyTaskDetailsPanel : Border
     /// <summary>The fields differ from the task shown.</summary>
     public bool IsDirty { get; private set; }
 
+    /// <summary>Counts the edits typed or chosen in the fields, so a save can tell whether the person kept typing while
+    /// it was writing.</summary>
+    public int Revision { get; private set; }
+
     public event Action? SaveRequested;
     public event Action? CloseRequested;
     public event Action<PleyTask>? DeleteRequested;
@@ -350,7 +354,18 @@ internal sealed class PleyTaskDetailsPanel : Border
 
     private void MarkDirty()
     {
-        if (!loading) IsDirty = true;
+        if (loading) return;
+        IsDirty = true;
+        Revision++;
+    }
+
+    /// <summary>After a save that ended while the person kept editing: the version written becomes the one the fields
+    /// are compared with, and the fields stay as they are now (still to be saved).</summary>
+    public void KeepEditsOn(PleyTask saved, PleyTaskSnapshot snapshot)
+    {
+        Current = saved;
+        ShowSubtasks(snapshot);
+        IsDirty = true;
     }
 
     private void PaintRecurrenceHint()
