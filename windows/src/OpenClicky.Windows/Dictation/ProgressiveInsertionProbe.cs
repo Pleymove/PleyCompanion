@@ -340,6 +340,18 @@ internal static class ProgressiveInsertionProbe
         await Task.Delay(1_500);
         var record = context.Store.Recent().FirstOrDefault(take => !context.EarlierTakes.Contains(take.Id));
         var bubble = await context.OnMain(() => context.Orb.IsBoxOpen ? context.Orb.BoxText : null);
+        if (record is null)
+        {
+            // Why no take was recorded: the orb's state and the controller's own log lines (they hold no dictated text).
+            var phase = await context.OnMain(() => $"{context.Orb.Phase} · {context.Orb.BoxReason}");
+            context.Report.WriteLine($"      no take recorded; orb: {phase}");
+            try
+            {
+                foreach (var line in File.ReadLines(AppLog.FilePath).Where(line => line.Contains("take ") || line.Contains("dictation")).TakeLast(15))
+                    context.Report.WriteLine($"      log: {line}");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         return new TakeOutcome(record, bubble, latency);
     }
 
