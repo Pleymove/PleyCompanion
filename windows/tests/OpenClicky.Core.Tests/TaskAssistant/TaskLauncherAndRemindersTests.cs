@@ -112,6 +112,39 @@ public sealed class TasksLauncherProviderTests
     }
 
     [Fact]
+    public void TheBuiltInExtensionsBringTheTaskActionsAndAdoptTheProvider()
+    {
+        var host = new ExtensionHost(new ExtensionStateStore(""), new ActionRegistry(), "0.14.0");
+        BuiltInExtensions.AddAll(host, new BuiltInServices());
+        Assert.Contains(host.Actions.Available, action => action.Id == "tasks.add");
+        var (provider, _, _) = Make();
+        var modules = new LauncherProviderRegistry();
+        modules.Register(provider);
+        var target = new LauncherProviderRegistry();
+        host.Adopt(modules, target);
+        Assert.NotSame(provider, target.Providers.Single(registered => registered.Id == TasksLauncherProvider.ProviderId));
+        host.Disable(TaskActions.ExtensionId);
+        Assert.DoesNotContain(host.Actions.Available, action => action.Id == "tasks.add");
+    }
+
+    [Fact]
+    public async Task OpeningTheManagerUsesTheHubWindow()
+    {
+        var open = TaskActions.Actions(() => null, null, null).Single(action => action.Id == "tasks.open");
+        var previous = PleyTasksHub.Window;
+        try
+        {
+            PleyTasksHub.Window = null;
+            Assert.False((await open.Run(ActionArguments.Empty, ActionContext.None, CancellationToken.None)).Succeeded);
+            var window = new FakeWindow();
+            PleyTasksHub.Window = window;
+            Assert.True((await open.Run(ActionArguments.Empty, ActionContext.None, CancellationToken.None)).Succeeded);
+            Assert.Equal(["show"], window.Calls);
+        }
+        finally { PleyTasksHub.Window = previous; }
+    }
+
+    [Fact]
     public async Task TheAddActionUsesTheAssistant()
     {
         var service = new InMemoryPleyTaskService(now: () => Now);

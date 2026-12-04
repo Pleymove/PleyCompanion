@@ -33,7 +33,7 @@ public static class TaskActions
 
     /// <param name="assistant">The app's TaskAssistant, read when an action runs.</param>
     /// <param name="notice">A short sentence in the companion's bubble.</param>
-    /// <param name="openManager">Opens the manager, on the interface thread.</param>
+    /// <param name="openManager">Opens the manager; null opens it through <see cref="PleyTasksHub.Window"/>.</param>
     public static IReadOnlyList<ActionDefinition> Actions(Func<TaskAssistant?> assistant, Func<string, Task>? notice, Func<Task>? openManager) =>
     [
         new("tasks.add", "Ajouter une tâche", "Ajoute une tâche à votre base Obsidian, avec sa date, ses #étiquettes et sa !priorité.", "",
@@ -59,8 +59,13 @@ public static class TaskActions
         new("tasks.open", "Ouvrir Pley Tasks", "Ouvre le gestionnaire de tâches.", "",
             ExtensionPermission.PleyApp, async (_, _, _) =>
             {
-                if (openManager is null) return ActionResult.Failed("Indisponible.");
-                await openManager().ConfigureAwait(false);
+                if (openManager is not null)
+                {
+                    await openManager().ConfigureAwait(false);
+                    return ActionResult.Ok();
+                }
+                if (PleyTasksHub.Window is not { } window) return ActionResult.Failed("Pley Tasks n’est pas disponible.");
+                window.Show();
                 return ActionResult.Ok();
             }),
     ];
