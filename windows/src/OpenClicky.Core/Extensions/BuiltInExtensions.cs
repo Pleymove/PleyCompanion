@@ -272,6 +272,9 @@ public static class BuiltInExtensions
         host.AddBuiltIn(SnippetsManifest, Some(snippets));
         host.AddBuiltIn(FilesManifest, asyncProviders: files is null ? [] : [files]);
         host.AddBuiltIn(SystemManifest, system, actions: SystemActions(services));
+        // Pley Tasks (0.14): its provider « tasks » is registered by TaskRemindersModule and adopted like the others.
+        host.AddBuiltIn(TaskAssistant.TaskActions.Manifest,
+            actions: TaskAssistant.TaskActions.Actions(() => TaskAssistant.TaskAssistantHub.Current, services.ShowNotice, openManager: null));
     }
 
     private static IEnumerable<ILauncherProvider> Some(ILauncherProvider? provider) => provider is null ? [] : [provider];
