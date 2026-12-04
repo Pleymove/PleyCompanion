@@ -1080,12 +1080,11 @@ internal sealed class PleyTasksWindow : Window
         {
             PleyTaskStatus.Done => "",
             PleyTaskStatus.Cancelled => "",
-            PleyTaskStatus.InProgress => "",
             _ => "",
         };
         var button = IconButton(glyph, task.IsFinished ? $"Rouvrir « {task.Title} »" : $"Terminer « {task.Title} »",
             task.IsFinished ? "Rouvrir (Espace)" : "Terminer (Espace)");
-        if (button.Content is TextBlock icon) icon.SetResourceReference(TextBlock.ForegroundProperty, task.IsFinished ? "Pley.Accent" : PriorityCheckBrush(task.Priority));
+        if (button.Content is TextBlock icon) icon.SetResourceReference(TextBlock.ForegroundProperty, task.IsFinished || task.Status == PleyTaskStatus.InProgress ? "Pley.Accent" : PriorityCheckBrush(task.Priority));
         button.IsEnabled = task.IsWritable;
         button.Click += async (_, _) => await ToggleAsync(task);
         return button;
