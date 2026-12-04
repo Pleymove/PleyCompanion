@@ -1,0 +1,16 @@
+{
+  "_lisezmoi": "Modèles mesurés par le banc Pley Local. Pour chacun, les dépôts Hugging Face sont essayés dans l'ordre ; le premier qui publie la quantification voulue est retenu, avec son projecteur d'images (mmproj) quand le modèle voit les images. Les fichiers, tailles et SHA-256 réellement mesurés sont écrits dans le journal du run (ligne PLEY_BENCH_RESOLVED).",
+  "llamaCpp": "b12939",
+  "modeles": [
+    { "id": "qwen3.5-0.8b", "nom": "Qwen3.5 0.8B", "vision": true, "depots": ["ggml-org/Qwen3.5-0.8B-GGUF", "unsloth/Qwen3.5-0.8B-GGUF", "lmstudio-community/Qwen3.5-0.8B-GGUF"], "quant": ["Q8_0", "Q4_K_M"] },
+    { "id": "qwen3.5-2b", "nom": "Qwen3.5 2B", "vision": true, "depots": ["ggml-org/Qwen3.5-2B-GGUF", "unsloth/Qwen3.5-2B-GGUF", "lmstudio-community/Qwen3.5-2B-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "qwen3.5-4b", "nom": "Qwen3.5 4B", "vision": true, "depots": ["ggml-org/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-4B-GGUF"], "quant": ["Q4_K_M"] },
+    { "id": "qwen3.5-9b", "nom": "Qwen3.5 9B", "vision": true, "depots": ["ggml-org/Qwen3.5-9B-GGUF", "unsloth/Qwen3.5-9B-GGUF", "lmstudio-community/Qwen3.5-9B-GGUF"], "quant": ["Q4_K_M"] },
+    { "id": "gemma-4-e2b", "nom": "Gemma 4 E2B", "vision": true, "depots": ["ggml-org/gemma-4-E2B-it-GGUF", "unsloth/gemma-4-E2B-it-GGUF", "lmstudio-community/gemma-4-E2B-it-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "gemma-4-e4b", "nom": "Gemma 4 E4B", "vision": true, "depots": ["ggml-org/gemma-4-E4B-it-GGUF", "unsloth/gemma-4-E4B-it-GGUF", "lmstudio-community/gemma-4-E4B-it-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "ministral-3-3b", "nom": "Ministral 3 3B", "vision": true, "depots": ["mistralai/Ministral-3-3B-Instruct-2512-GGUF", "ggml-org/Ministral-3-3B-Instruct-2512-GGUF", "unsloth/Ministral-3-3B-Instruct-2512-GGUF", "lmstudio-community/Ministral-3-3B-Instruct-2512-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "ministral-3-8b", "nom": "Ministral 3 8B", "vision": true, "depots": ["mistralai/Ministral-3-8B-Instruct-2512-GGUF", "ggml-org/Ministral-3-8B-Instruct-2512-GGUF", "unsloth/Ministral-3-8B-Instruct-2512-GGUF", "lmstudio-community/Ministral-3-8B-Instruct-2512-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "granite-4.2-3b", "nom": "Granite 4.2 3B (texte seul)", "vision": false, "depots": ["ibm-granite/granite-4.2-3b-GGUF", "ibm-granite/granite-4.2-micro-GGUF", "unsloth/granite-4.2-3b-GGUF", "lmstudio-community/granite-4.2-3b-GGUF"], "quant": ["Q4_K_M", "Q8_0"] },
+    { "id": "lfm3-1.7b", "nom": "LFM3 1.7B (texte seul, licence restreinte)", "vision": false, "depots": ["LiquidAI/LFM3-1.7B-GGUF", "unsloth/LFM3-1.7B-GGUF"], "quant": ["Q4_K_M", "Q8_0"] }
+  ]
+}
