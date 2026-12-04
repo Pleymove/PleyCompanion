@@ -13,7 +13,8 @@ internal static class OnboardingProbePages
 
         // Étape 3 « voice » (mission D) : remplacer ce commentaire par pages.Register(...).
 
-        // Étape 5 « ai » (mission E) : remplacer ce commentaire par pages.Register(...).
+        // Étape 5 « ai » (mission E) : démonstrations, fournisseur simulé (scénario PLEY_PROBE_AI), jamais de réseau.
+        pages.Register(new Ai.OnboardingAiPage(Ai.OnboardingAiProbe.Create()));
 
         // Étape 6 « memory » (mission F) : remplacer ce commentaire par pages.Register(...).
     }
