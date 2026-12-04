@@ -94,6 +94,31 @@ Les valeurs sont lues en français et en anglais (`done`, `in-progress`, `high`�
 
 Statuts `[ ]`, `[/]`, `[x]`, `[-]`. Dates et priorités au format emoji d’Obsidian Tasks (📅 ⏳ 🛫 ➕ ✅ ❌, 🔺 ⏫ 🔼 🔽 ⏬, 🔁, 🆔). Une case indentée sous une autre est sa sous-tâche.
 
+## Fonctionnement du moteur (`PleyTaskService`)
+
+- **Lecture.** Au démarrage (hors du thread d’interface), puis à chaque changement vu par la surveillance du coffre (`FileSystemWatcher`, 500 ms d’attente), et toutes les 15 minutes par sécurité. Une note modifiée est relue seule ; un dossier renommé ou la base modifiée relancent une lecture complète. Au plus 5 000 notes et 20 000 tâches.
+- **Notes de tâche.** Une note est une tâche quand les filtres globaux de la base l’acceptent. Le titre est le nom du fichier (ou une propriété choisie dans la correspondance) ; le texte avant la première case à cocher est la description ; les cases à cocher de la note sont ses sous-tâches.
+- **Cases à cocher.** Lues dans le dossier de la base (ou les dossiers choisis) et dans les notes de tâche, jamais dans un bloc de code. Une case indentée sous une autre est sa sous-tâche. Le projet d’une case est sa note.
+- **Vues.** Les vues de la base dont tous les filtres sont interprétables listent leurs notes de tâche ; les autres sont marquées « non interprétable » avec la raison. Les cases à cocher n’apparaissent que dans les vues intégrées (une base liste des fichiers, pas des lignes).
+- **Écriture.** Fusion à trois voies (version affichée, fichier actuel, changement voulu) ; conflit si un même champ a changé des deux côtés ; le fichier n’est remplacé que s’il n’a pas changé depuis sa lecture (sinon la fusion recommence une fois). Écriture atomique, fin de ligne et BOM conservés.
+- **Identité.** `pley-id` écrit dans une note au premier changement (même valeur que l’identité affichée, donc stable après un déplacement ou un renommage). Une case à cocher reçoit `^pley-…` au premier changement. Une note ou une ligne copiée reçoit sa propre identité.
+- **Titre d’une note.** Changer le titre renomme le fichier, jamais par-dessus une autre note. Obsidian ne met pas à jour les liens vers une note renommée hors de lui : à faire dans Obsidian si besoin.
+- **Récurrence.** Une note de tâche répétée reste une seule note : ses dates passent à l’occurrence suivante et `terminée le` garde le jour où elle a été faite. Une case à cocher répétée suit Obsidian Tasks : la prochaine occurrence est une nouvelle ligne au-dessus, l’ancienne est cochée.
+- **Suppression.** Une note va dans `.trash` du coffre, comme avec Obsidian ; une case à cocher est retirée avec ses lignes indentées. Les deux s’annulent.
+- **Création de la base.** `Pley Tasks/Pley Tasks.base` (4 vues : À faire, Aujourd’hui, Par statut, Terminées) et le dossier `Pley Tasks/Tâches`, avec une tâche d’accueil. Un fichier existant n’est jamais remplacé.
+
+## Limites connues
+
+- Expressions des bases interprétées : voir l’en-tête de `BaseExpression.cs`. Liens, `this`, fonctions anonymes et regex ne le sont pas (signalés comme tels).
+- Les clés de tri des vues ne sont pas documentées par Obsidian : `sort` (propriété et direction) est lu quand il est présent, sinon le tri intelligent s’applique.
+- Une case à cocher n’a pas d’heure d’échéance (le format d’Obsidian Tasks n’en a pas) ; un rappel `⏰` peut en porter une.
+- Le plugin Obsidian Tasks n’est pas nécessaire ; ses options avancées (statuts personnalisés, dépendances `⛔` évaluées, filtre global en dehors d’une étiquette) ne sont pas interprétées, mais toujours conservées dans le fichier.
+- Les rappels ne sonnent que si Windows et PleyCompanion tournent (lot 4).
+
+## Tests
+
+`windows/tests/OpenClicky.Core.Tests/PleyTasks` : YAML, propriétés conservées, expressions et refus, bases, cases à cocher, récurrences, requêtes, et service sur un coffre temporaire (création de la base, fusion et conflit, renommage, déplacement, copie, corbeille et annulation, notes privées, base anglaise existante).
+
 ## État
 
-- 4 décembre 2026 : contrat publié (modèle, requêtes, service en mémoire). Moteur sur le coffre, bases, correspondance, création automatique et tests en cours.
+- 4 décembre 2026 : contrat (8cded94), moteur, tests et lignes communes (démarrage dans `AppComposition`) sur la branche `claude/project-thread-4ixmho`, PR vers `integration/0.14`.

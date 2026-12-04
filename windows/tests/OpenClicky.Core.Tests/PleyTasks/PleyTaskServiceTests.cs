@@ -219,6 +219,20 @@ public sealed class PleyTaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DoesNotDeleteATaskChangedInObsidianSinceItWasShown()
+    {
+        await ConnectDefault();
+        var task = (await service.CreateAsync(new PleyTaskDraft { Title = "Changée" })).Task!;
+        var path = task.Source.RelativePath;
+        File.WriteAllText(Path.Combine(vault.Root, path), Read(path).Replace("statut: à faire", "statut: en cours"));
+        var result = await service.DeleteAsync(task.Id, task.Version);
+        Assert.Equal(PleyTaskOutcome.Conflict, result.Outcome);
+        Assert.Equal(["Statut"], result.ConflictingFields);
+        Assert.True(File.Exists(Path.Combine(vault.Root, path)));
+        Assert.Equal(PleyTaskOutcome.Conflict, (await service.DeleteAsync(task.Id, "version-inconnue")).Outcome);
+    }
+
+    [Fact]
     public async Task UndoesACreationAndAnEdit()
     {
         await ConnectDefault();

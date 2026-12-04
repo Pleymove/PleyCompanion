@@ -22,7 +22,7 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
     public const int MaximumBases = 200;
     public const int VersionMemory = 4000;
     public static readonly TimeSpan WatchDelay = TimeSpan.FromMilliseconds(500);
-    public static readonly TimeSpan PeriodicReload = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan PeriodicReload = TimeSpan.FromMinutes(15);
 
     private readonly Preferences preferences;
     private readonly Func<DateTimeOffset> now;
@@ -698,11 +698,17 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
         if (Refusal() is { } refused) return PleyTaskResult.Refused(refused);
         if (Locate(id) is not { } located) return PleyTaskResult.NotFound();
         var current = located.Task;
-        if (current.Version != expectedVersion && Remembered(current with { Version = expectedVersion }) is { } seen && PleyTaskFields.Changed(seen, current).Count > 0)
-            return new PleyTaskResult(PleyTaskOutcome.Conflict, current, "Cette tâche a changé dans Obsidian entre-temps : vérifiez-la avant de la supprimer.")
-            {
-                ConflictingFields = PleyTaskFields.Changed(seen, current).Select(PleyTaskFields.French).ToList(),
-            };
+        // Deleted only as the person saw it: a task changed in Obsidian since (on any field) is shown again first.
+        if (current.Version != expectedVersion)
+        {
+            var seen = Remembered(current with { Version = expectedVersion });
+            var differences = seen is null ? PleyTaskFields.All.ToList() : PleyTaskFields.Changed(seen, current);
+            if (differences.Count > 0)
+                return new PleyTaskResult(PleyTaskOutcome.Conflict, current, "Cette tâche a changé dans Obsidian entre-temps : vérifiez-la avant de la supprimer.")
+                {
+                    ConflictingFields = seen is null ? [] : differences.Select(PleyTaskFields.French).ToList(),
+                };
+        }
         if (!current.IsWritable) return PleyTaskResult.Refused(current.ReadOnlyReason ?? "Cette tâche ne peut pas être supprimée depuis PleyCompanion.");
         return current.Source.Kind == PleyTaskKind.Note ? TrashNote(current) : RemoveLines(current, located.Text);
     }, cancellationToken);
