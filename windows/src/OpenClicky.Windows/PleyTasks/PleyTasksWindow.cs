@@ -255,7 +255,7 @@ internal sealed class PleyTasksWindow : Window
             preferences.SetEnum(SortKey, value);
             QueueRepaint();
         };
-        subtasksToggle = ChoiceChip("Sous-tâches", "");
+        subtasksToggle = ChoiceChip("Sous-tâches", "");
         subtasksToggle.Margin = new Thickness(8, 0, 0, 0);
         subtasksToggle.ToolTip = "Afficher aussi les sous-tâches dans la liste";
         subtasksToggle.IsChecked = preferences.GetBool(SubtasksKey);
@@ -275,8 +275,8 @@ internal sealed class PleyTasksWindow : Window
             layouts.Children.Add(chip);
         }
         // One line when there is room: search, priority, sort, subtasks, layouts. Narrower (smaller window, details
-        // open), the subtasks and layout chips drop their labels (tooltips and accessible names stay), then the
-        // pickers move to a second line under the search field.
+        // open), the layout chips drop their labels (tooltips and accessible names stay), then the pickers move to a
+        // second line under the search field and « Sous-tâches » keeps only its glyph.
         var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         controls.Children.Add(priorityFilter);
         controls.Children.Add(sortPicker);
@@ -300,11 +300,12 @@ internal sealed class PleyTasksWindow : Window
             if (labels != compactLabels)
             {
                 compactLabels = labels;
-                foreach (var chip in layoutChips.Values.Append(subtasksToggle)) ShowChipLabel(chip, labels);
+                foreach (var chip in layoutChips.Values) ShowChipLabel(chip, labels);
             }
-            var split = width < 640;
+            var split = width < 720;
             if (split == twoLines) return;
             twoLines = split;
+            ShowChipLabel(subtasksToggle, !split);
             Grid.SetRow(controls, split ? 1 : 0);
             Grid.SetColumn(controls, split ? 0 : 1);
             Grid.SetColumnSpan(controls, split ? 3 : 1);
