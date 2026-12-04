@@ -31,28 +31,35 @@ internal static class TaskActions
     public static bool IsBusy(string id) => busy.Contains(id);
 
     /// <summary>Ticks a task off, or back to « À faire » when it was finished.</summary>
-    public static Task ToggleAsync(string id, bool isFinished) => isFinished
+    public static Task ToggleAsync(string id, bool isFinished)
+    {
+        FocusAssistant(id);
+        return isFinished
         ? RunAsync(id, service => service.ReopenAsync(id), task => $"« {task} » est de nouveau à faire.")
         : RunAsync(id, service => service.CompleteAsync(id), task => $"« {task} » est terminée.");
+    }
 
-    /// <summary>Adds a task to the connected base (its title as typed; the engine picks the file).</summary>
+    /// <summary>The task the person just acted on here becomes « cette tâche » for the voice assistant (lot 4).</summary>
+    private static void FocusAssistant(string id) => Core.TaskAssistant.TaskAssistantHub.Current?.Focus(id);
+
+    /// <summary>Adds a task to the connected base, understood as Alt + Espace and the voice do (TaskQuickAdd: « demain
+    /// 14 h », « #courses », « !haute »…); the engine picks the file.</summary>
     public static Task CreateAsync(string title, string? viewId = null)
     {
         var trimmed = title.Trim();
         if (trimmed.Length == 0) return Task.CompletedTask;
-        // In « Aujourd’hui », a task added here is for today; in other views it has no due day.
-        var draft = new PleyTaskDraft
-        {
-            Title = trimmed,
-            Due = viewId == PleyTaskViews.Today ? DateOnly.FromDateTime(DateTime.Now) : null,
-        };
-        return RunAsync(null, service => service.CreateAsync(draft), _ => $"« {Short(trimmed)} » est ajoutée.");
+        var draft = Core.TaskAssistant.TaskQuickAdd.Parse(trimmed, DateTimeOffset.Now, TimeZoneInfo.Local) ?? new PleyTaskDraft { Title = trimmed };
+        // In « Aujourd’hui », a task added here without a day of its own is for today.
+        if (draft.Due is null && viewId == PleyTaskViews.Today) draft = draft with { Due = DateOnly.FromDateTime(DateTime.Now) };
+        var shown = Short(draft.Title);
+        return RunAsync(null, service => service.CreateAsync(draft), _ => $"« {shown} » est ajoutée.");
     }
 
     /// <summary>« Reporter à demain »: only this task's due day changes (its time, if any, is kept).</summary>
     public static Task PostponeAsync(string id)
     {
         if (TaskBoardSource.Snapshot.Find(id) is not { } task) return Task.CompletedTask;
+        FocusAssistant(id);
         var tomorrow = DateOnly.FromDateTime(DateTime.Now).AddDays(1);
         return RunAsync(id, service => service.UpdateAsync(task with { Due = tomorrow }), title => $"« {title} » est reportée à demain.");
     }
@@ -74,6 +81,7 @@ internal static class TaskActions
 
     public static void OpenTask(string id)
     {
+        FocusAssistant(id);
         if (PleyTasksHub.Window is { } window) window.ShowTask(id);
         else OpenInObsidian(id);
     }
@@ -109,6 +117,7 @@ internal static class TaskActions
     /// <summary>Opens the task's note in Obsidian (obsidian://open). Nothing opens when the path would leave the vault.</summary>
     public static void OpenInObsidian(string id)
     {
+        FocusAssistant(id);
         var snapshot = TaskBoardSource.Snapshot;
         if (snapshot.Find(id) is not { } task || snapshot.Connection.VaultPath is not { Length: > 0 } vault
             || PleyTaskLinks.ObsidianUri(task, vault) is not { } uri)

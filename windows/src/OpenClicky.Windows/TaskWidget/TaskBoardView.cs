@@ -80,7 +80,7 @@ internal sealed class TaskBoardView : Grid
             MaxLength = 300,
         };
         AutomationProperties.SetName(addField, "Nouvelle tâche");
-        addPlaceholder = TaskUi.Text("Nouvelle tâche, puis Entrée", 13, paint.Tertiary);
+        addPlaceholder = TaskUi.Text("Nouvelle tâche (ex. : demain 14 h #courses)", 13, paint.Tertiary);
         var addGrid = new Grid { Margin = new Thickness(30, 0, 8, 0) };
         addGrid.Children.Add(addField);
         addGrid.Children.Add(addPlaceholder);

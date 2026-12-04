@@ -29,7 +29,7 @@ Ce document décrit la partie visible en permanence de Pley Tasks : le module «
 - Mode passif : les clics traversent le widget. Une petite poignée ronde le rend utilisable ; il redevient passif 2 s après le départ du pointeur.
 - Position : un des quatre coins de l’écran choisi, ou la place où on l’a glissé (aimanté aux coins à moins de 28 px). Toujours dans la zone de travail : jamais sur la barre des tâches.
 - Concentration : masqué automatiquement devant une application en plein écran (réglable), ou masqué 30 min, 1 h ou jusqu’à demain matin.
-- Le widget ne prend jamais le clavier : seul son champ d’ajout l’emprunte, et Entrée ou Échap le rend à l’application de devant.
+- Le widget ne prend jamais le clavier : seul son champ d’ajout l’emprunte, et Entrée ou Échap le rend à l’application de devant. Le champ comprend l’ajout rapide en français du lot 4 (« demain 14 h », « #courses », « !haute »).
 - Tous les réglages sont dans son menu « … » et dans Paramètres › Encoche › Widget des tâches.
 
 ## Préférences
