@@ -238,11 +238,19 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
         }
         var previous = Interlocked.Exchange(ref snapshot, next);
         var changed = ChangedIds(previous, next);
-        if (!force && changed.Count == 0 && previous.Connection == next.Connection && previous.Connection.Incompatibilities.SequenceEqual(next.Connection.Incompatibilities)
-            && previous.Views.SequenceEqual(next.Views)) return;
+        if (!force && changed.Count == 0 && SameConnection(previous.Connection, next.Connection) && SameViews(previous.Views, next.Views)) return;
         try { Changed?.Invoke(this, new PleyTasksChangedEventArgs(next, origin, changed)); }
         catch (Exception error) { AppLog.Write($"tasks: listener failed ({error.GetType().Name})"); }
     }
+
+    private static bool SameConnection(PleyTaskConnection a, PleyTaskConnection b) =>
+        a.State == b.State && a.VaultPath == b.VaultPath && a.BasePath == b.BasePath && a.BaseName == b.BaseName && a.ViewId == b.ViewId
+        && a.Problem == b.Problem && a.Incompatibilities.SequenceEqual(b.Incompatibilities);
+
+    private static bool SameViews(IReadOnlyList<PleyTaskView> a, IReadOnlyList<PleyTaskView> b) =>
+        a.Count == b.Count && a.Zip(b).All(pair => pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name
+            && pair.First.IsInterpretable == pair.Second.IsInterpretable && pair.First.Problem == pair.Second.Problem && pair.First.Layout == pair.Second.Layout
+            && pair.First.Limit == pair.Second.Limit && pair.First.GroupBy == pair.Second.GroupBy && pair.First.Sorts.SequenceEqual(pair.Second.Sorts));
 
     private static IReadOnlyCollection<string> ChangedIds(PleyTaskSnapshot before, PleyTaskSnapshot after)
     {
@@ -379,7 +387,8 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
     private void OnPreferenceChanged(string key)
     {
         if (isDisposed || !runsInBackground) return;
-        if (!key.StartsWith("tasks.", StringComparison.Ordinal) && key != MemorySettings.VaultKey) return;
+        // Only the engine's own keys (the windows keep theirs under « tasks.manager. », « tasks.widget. »…).
+        if (!PleyTasksSettings.Keys.Contains(key) && key != MemorySettings.VaultKey) return;
         var timer = preferenceTimer ??= new Timer(_ => _ = RefreshAsync(), null, Timeout.Infinite, Timeout.Infinite);
         timer.Change(TimeSpan.FromMilliseconds(300), Timeout.InfiniteTimeSpan);
     }
