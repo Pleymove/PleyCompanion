@@ -197,8 +197,7 @@ public static class MiniYaml
                 if (position >= text.Length) throw new MiniYamlException("unfinished list");
                 if (text[position] == ']') { position++; return list; }
                 list.Add(ParseFlowItem(text, ref position, depth));
-                SkipSpaces(text, ref position);
-                if (position < text.Length && text[position] == ',') position++;
+                SeparatorOrEnd(text, ref position, ']');
             }
         }
         if (open == '{')
@@ -219,11 +218,20 @@ public static class MiniYaml
                     value = ParseFlowItem(text, ref position, depth);
                 }
                 map[key ?? ""] = value;
-                SkipSpaces(text, ref position);
-                if (position < text.Length && text[position] == ',') position++;
+                SeparatorOrEnd(text, ref position, '}');
             }
         }
         return ParseFlowScalar(text, ref position, stopAtColon: false);
+    }
+
+    /// <summary>After an item: a comma (consumed) or the expected closer (left for the loop). Anything else, such as
+    /// « [a} », is refused, so every turn of the loop moves forward.</summary>
+    private static void SeparatorOrEnd(string text, ref int position, char closer)
+    {
+        SkipSpaces(text, ref position);
+        if (position >= text.Length) throw new MiniYamlException("unfinished flow collection");
+        if (text[position] == ',') { position++; return; }
+        if (text[position] != closer) throw new MiniYamlException("unexpected character in flow collection");
     }
 
     private static object? ParseFlowItem(string text, ref int position, int depth)

@@ -22,7 +22,7 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
     public const int MaximumBases = 200;
     public const int VersionMemory = 4000;
     public static readonly TimeSpan WatchDelay = TimeSpan.FromMilliseconds(500);
-    public static readonly TimeSpan PeriodicReload = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan PeriodicReload = TimeSpan.FromMinutes(15);
 
     private readonly Preferences preferences;
     private readonly Func<DateTimeOffset> now;
@@ -181,7 +181,7 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
                 var id = task.Id;
                 if (!seen.Add(id))
                 {
-                    id = task.Id + "~" + TaskNoteCodec.Hash(read.RelativePath.ToLowerInvariant() + "|" + task.Source.Line)[..6];
+                    id = task.Id + "~" + DuplicateSuffix(read.RelativePath, task.Source.Line);
                     renamed[(read.RelativePath, task.Id)] = id;
                     seen.Add(id);
                 }
@@ -421,15 +421,51 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
                 var path = known.Source.RelativePath;
                 if (reader.ReadText(path) is { } text)
                 {
-                    var read = reader.ReadFile(path, text, null);
-                    // A duplicated identity (« id~xxxx ») is matched on its base identity in its own file.
-                    var baseId = id.Contains('~') ? id[..id.IndexOf('~')] : id;
-                    if (read.Tasks.FirstOrDefault(task => task.Id == baseId) is { } found) return (found with { Id = id, ParentId = known.ParentId }, text);
+                    // Read as at loading, with the file's own dates, so a filter on them keeps the note.
+                    var read = reader.ReadFile(path, text, reader.Info(path));
+                    // A duplicated identity (« id~xxxx ») is the copy at its own place, never the first holder.
+                    if (Occurrence(read.Tasks, id) is { } found) return (found with { Id = id, ParentId = CurrentParent(found, known) }, text);
                 }
             }
             if (attempt == 0) ReloadAll(PleyTaskChangeOrigin.External, CancellationToken.None);
         }
         return null;
+    }
+
+    /// <summary>The suffix that tells a copied identity apart: its file and its line.</summary>
+    internal static string DuplicateSuffix(string relativePath, int? line) =>
+        TaskNoteCodec.Hash(relativePath.ToLowerInvariant() + "|" + line)[..6];
+
+    private static string BaseId(string id) => id.Contains('~') ? id[..id.IndexOf('~')] : id;
+
+    /// <summary>The task of a file that holds <paramref name="id"/>: the first holder of a plain identity, or for a copy
+    /// (« id~xxxx ») the line whose place gives that suffix. Null when the copy moved (the snapshot is read again).</summary>
+    private static PleyTask? Occurrence(IEnumerable<PleyTask> tasks, string id)
+    {
+        var tilde = id.IndexOf('~');
+        if (tilde < 0) return tasks.FirstOrDefault(task => task.Id == id);
+        var baseId = id[..tilde];
+        var suffix = id[(tilde + 1)..];
+        return tasks.FirstOrDefault(task => task.Id == baseId && DuplicateSuffix(task.Source.RelativePath, task.Source.Line) == suffix);
+    }
+
+    /// <summary>The parent as the file says now: a link is resolved again, so a parent changed in Obsidian is seen by the
+    /// merge instead of the one shown.</summary>
+    private string? CurrentParent(PleyTask found, PleyTask known)
+    {
+        if (found.ParentId is not { } parent) return null;
+        if (parent.StartsWith(TaskNoteCodec.ParentLinkPrefix, StringComparison.Ordinal))
+        {
+            var name = parent[TaskNoteCodec.ParentLinkPrefix.Length..];
+            var match = Snapshot.Tasks
+                .Where(task => task.Source.Kind == PleyTaskKind.Note && string.Equals(TaskNoteCodec.FileTitle(task.Source.RelativePath), name, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(task => task.Source.RelativePath, StringComparer.OrdinalIgnoreCase)
+                .Select(task => task.Id)
+                .FirstOrDefault();
+            return match is not null && match != known.Id ? match : null;
+        }
+        // A structural parent (the line or note above) keeps the identity the snapshot gave it.
+        return known.ParentId is { } shown && BaseId(shown) == parent ? shown : parent;
     }
 
     /// <summary>Replaces a note only if it still holds <paramref name="expected"/>. Null when written, else why.</summary>
@@ -569,11 +605,13 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
     {
         var note = MarkdownNote.Parse(text);
         var lines = note.Body.Split('\n').ToList();
-        var parentNote = reader!.ReadFile(task.Source.RelativePath, text, null).Tasks.FirstOrDefault(candidate => candidate.Source.Kind == PleyTaskKind.Note);
-        var baseId = task.Id.Contains('~') ? task.Id[..task.Id.IndexOf('~')] : task.Id;
-        var found = reader.ReadCheckboxes(task.Source.RelativePath, note.Body, parentNote, requireTag: parentNote is null).FirstOrDefault(candidate => candidate.Id == baseId);
+        // Same reading as the snapshot (file line numbers), so a copied line is told apart by its place.
+        var read = reader!.ReadFile(task.Source.RelativePath, text, reader.Info(task.Source.RelativePath));
+        var found = Occurrence(read.Tasks.Where(candidate => candidate.Source.Kind == PleyTaskKind.Checkbox), task.Id);
         if (found?.Source.Line is not { } number) return null;
-        var index = number - 1;
+        var normalized = text.TrimStart('\uFEFF').Replace("\r\n", "\n");
+        var offset = normalized.Length >= note.Body.Length ? normalized[..^note.Body.Length].Count(c => c == '\n') : 0;
+        var index = number - 1 - offset;
         if (index < 0 || index >= lines.Count || CheckboxCodec.Parse(lines[index]) is not { } line) return null;
         var (_, end) = PleyTaskVaultReader.IndentedText(lines.ToArray(), index, line.IndentWidth);
         return (note, lines, index, end, line);
@@ -698,11 +736,17 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
         if (Refusal() is { } refused) return PleyTaskResult.Refused(refused);
         if (Locate(id) is not { } located) return PleyTaskResult.NotFound();
         var current = located.Task;
-        if (current.Version != expectedVersion && Remembered(current with { Version = expectedVersion }) is { } seen && PleyTaskFields.Changed(seen, current).Count > 0)
-            return new PleyTaskResult(PleyTaskOutcome.Conflict, current, "Cette tâche a changé dans Obsidian entre-temps : vérifiez-la avant de la supprimer.")
-            {
-                ConflictingFields = PleyTaskFields.Changed(seen, current).Select(PleyTaskFields.French).ToList(),
-            };
+        // Deleted only as the person saw it: a task changed in Obsidian since (on any field) is shown again first.
+        if (current.Version != expectedVersion)
+        {
+            var seen = Remembered(current with { Version = expectedVersion });
+            var differences = seen is null ? PleyTaskFields.All.ToList() : PleyTaskFields.Changed(seen, current);
+            if (differences.Count > 0)
+                return new PleyTaskResult(PleyTaskOutcome.Conflict, current, "Cette tâche a changé dans Obsidian entre-temps : vérifiez-la avant de la supprimer.")
+                {
+                    ConflictingFields = seen is null ? [] : differences.Select(PleyTaskFields.French).ToList(),
+                };
+        }
         if (!current.IsWritable) return PleyTaskResult.Refused(current.ReadOnlyReason ?? "Cette tâche ne peut pas être supprimée depuis PleyCompanion.");
         return current.Source.Kind == PleyTaskKind.Note ? TrashNote(current) : RemoveLines(current, located.Text);
     }, cancellationToken);
@@ -752,11 +796,25 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
     public Task<PleyTaskResult> UndoAsync(PleyTaskUndo undo, CancellationToken cancellationToken = default) => Exclusive(() =>
     {
         if (Refusal() is { } refused) return PleyTaskResult.Refused(refused);
-        // The next occurrence a completion created goes first.
-        if (undo.CreatedOccurrence is { } occurrence && Locate(occurrence.Id) is { } createdNow)
+        // The next occurrence a completion created is removed only as it was written: changed in Obsidian since (its
+        // words, dates or new sub-tasks), it is kept and nothing is undone.
+        if (undo.CreatedOccurrence is { } occurrence && Locate(occurrence.Id) is { } createdNow && createdNow.Task.Version != occurrence.Version)
+            return new PleyTaskResult(PleyTaskOutcome.Conflict, createdNow.Task, "La prochaine occurrence a changé dans Obsidian : rien n’est annulé, pour ne pas perdre ces changements.");
+        var result = Undo(undo);
+        // Then, once the finished task is open again, its next occurrence goes (checked again: the file was rewritten).
+        if (result.Succeeded && undo.CreatedOccurrence is { } created && Locate(created.Id) is { } still && still.Task.Source.Kind == PleyTaskKind.Checkbox)
         {
-            if (createdNow.Task.Source.Kind == PleyTaskKind.Checkbox) RemoveLines(createdNow.Task, createdNow.Text);
+            if (still.Task.Version != created.Version)
+                return new PleyTaskResult(PleyTaskOutcome.Conflict, still.Task, "La tâche est rouverte, mais sa prochaine occurrence a changé dans Obsidian : elle est gardée.");
+            if (RemoveLines(still.Task, still.Text) is { Succeeded: false } notRemoved)
+                return notRemoved with { Problem = "La tâche est rouverte, mais sa prochaine occurrence n’a pas pu être retirée : " + notRemoved.Problem, Undo = null };
+            result = result with { Task = Snapshot.Find(result.Task?.Id ?? "") ?? result.Task };
         }
+        return result;
+    }, cancellationToken);
+
+    private PleyTaskResult Undo(PleyTaskUndo undo)
+    {
         if (undo.TrashedRelativePath is { } trashed && undo.Before is { } deleted) return RestoreNote(trashed, deleted);
         if (undo.RemovedLines is { } removedLines && undo.Before is { } removedTask) return RestoreLines(removedLines, removedTask);
         if (undo.Before is null && undo.After is { } created)
@@ -773,7 +831,7 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
             return result with { Undo = null };
         }
         return PleyTaskResult.Refused("Rien à annuler.");
-    }, cancellationToken);
+    }
 
     private PleyTaskResult RestoreNote(string trashedRelativePath, PleyTask before)
     {

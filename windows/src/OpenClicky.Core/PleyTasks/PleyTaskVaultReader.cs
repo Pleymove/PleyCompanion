@@ -132,8 +132,11 @@ public sealed partial class PleyTaskVaultReader
         if (string.Equals(relativePath, baseRelativePath, StringComparison.OrdinalIgnoreCase)) return PleyTaskFileRead.Nothing(relativePath);
         var text = ReadText(relativePath);
         if (text is null) return PleyTaskFileRead.Nothing(relativePath);
-        return ReadFile(relativePath, text, FullPath(relativePath) is { } full ? SafeInfo(full) : null);
+        return ReadFile(relativePath, text, Info(relativePath));
     }
+
+    /// <summary>The file's own dates and size, for filters on « file.ctime », « file.mtime » or « file.size ».</summary>
+    public FileInfo? Info(string relativePath) => FullPath(relativePath) is { } full ? SafeInfo(full) : null;
 
     /// <summary>The tasks of one note, from its text (tests give the text directly).</summary>
     public PleyTaskFileRead ReadFile(string relativePath, string text, FileInfo? info)
