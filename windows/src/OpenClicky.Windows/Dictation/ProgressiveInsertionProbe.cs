@@ -106,9 +106,13 @@ internal static class ProgressiveInsertionProbe
                                                    WindowsDictationHost.Create(platform), providers, platform.MainThread,
                                                    audioStore: new TakeAudioStore(Path.Combine(scratch, "audio")));
             }).Task;
+            // The FLEURS sample is very quiet (its loudest 100 ms reads 0.024 on the orb's meter, under the 0.03 under which
+            // a take that typed nothing is dropped as silence): it is played at a microphone's level instead.
+            var (loud, gain) = AtMicrophoneLevel(speech);
+            report.WriteLine($"      recording played ×{gain:F1}, at a microphone's level");
             var context = new Context
             {
-                Check = check, Report = report, Metrics = metrics, Folder = folder, Speech = speech, Dispatcher = dispatcher,
+                Check = check, Report = report, Metrics = metrics, Folder = folder, Speech = loud, Dispatcher = dispatcher,
                 Platform = platform!, Audio = audio, Controller = controller, Orb = orb, Store = store,
                 WpfTarget = BuildWpfTarget(scratch, report),
             };
@@ -618,6 +622,21 @@ internal static class ProgressiveInsertionProbe
     }
 
     // ------------------------------------------------------------------------------------------------ helpers
+
+    /// <summary>The recording amplified so its loudest sample reaches about half of full scale (at most ×10).</summary>
+    private static (byte[] Pcm, double Gain) AtMicrophoneLevel(byte[] pcm16)
+    {
+        var peak = 1;
+        for (var index = 0; index + 1 < pcm16.Length; index += 2) peak = Math.Max(peak, Math.Abs((int)BitConverter.ToInt16(pcm16, index)));
+        var gain = Math.Clamp(16_000.0 / peak, 1, 10);
+        var louder = new byte[pcm16.Length];
+        for (var index = 0; index + 1 < pcm16.Length; index += 2)
+        {
+            var sample = (short)Math.Clamp(Math.Round(BitConverter.ToInt16(pcm16, index) * gain), short.MinValue, short.MaxValue);
+            BitConverter.TryWriteBytes(louder.AsSpan(index, 2), sample);
+        }
+        return (louder, gain);
+    }
 
     /// <summary>Records each time the text grows, until <paramref name="until"/> completes and 8 s more pass.</summary>
     private static async Task WatchAsync(Func<string?> read, List<(TimeSpan At, int Length)> growth, Stopwatch clock, Task until)
