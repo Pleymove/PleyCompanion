@@ -111,7 +111,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "L’orbe",
         DictationSettingsPage.Recognition => "Reconnaissance vocale",
         DictationSettingsPage.Synthesis => "Synthèse vocale",
-        DictationSettingsPage.Memory => "Mémoire",
+        DictationSettingsPage.Memory => "Espace personnel",
         _ => "Agendas",
     };
 
@@ -131,7 +131,7 @@ public static class DictationSettingsPages
         DictationSettingsPage.Orb => "Le petit indicateur affiché pendant la dictée.",
         DictationSettingsPage.Recognition => "Modèles locaux de transcription pour la dictée et l’assistant. Tout reste sur ce PC.",
         DictationSettingsPage.Synthesis => "Voix locales qui lisent les réponses de l’assistant. Tout reste sur ce PC.",
-        DictationSettingsPage.Memory => "Ce que l’assistant retient pour vous, et votre coffre Obsidian. Tout reste sur ce PC.",
+        DictationSettingsPage.Memory => "Vos notes, vos tâches, votre mémoire et votre coffre Obsidian, au même endroit. Tout reste sur ce PC.",
         _ => "Les agendas affichés par l’encoche.",
     };
 

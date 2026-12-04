@@ -79,6 +79,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly TaskReminders.TaskRemindersModule taskReminders;
     /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
     private readonly Onboarding.OnboardingModule onboarding;
+    private readonly PersonalSpace.PersonalSpaceModule personalSpace;
     /// <summary>Mission G : les cartes « Personnaliser votre expérience » (paramètres et encoche) et les visites contextuelles.</summary>
     private readonly Setup.SetupComposition setup;
     private readonly DispatcherTimer memoryWatch;
@@ -309,6 +310,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Routines (Core/Routines, Mission 6): chains of registry actions, launched by name or alias from Alt + Espace.
         routines = Routines.RoutinesModule.Create(extensions, preferences, dispatcher);
         tools.Register(new("routines", "Gérer les routines", () => routines.ShowEditor()));
+        // Espace personnel (mission F) : la page des paramètres qui rassemble notes, tâches, mémoire et Obsidian.
+        tools.Register(new("personal-space", "Espace personnel", () => Companion.ShowSettings(DictationSettingsPage.Memory)));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -329,11 +332,31 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             SyncConfigured: () => sync.Engine.IsConfigured,
             OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
         onboarding.Pages.Register(new Onboarding.Voice.VoiceOnboardingPage());
+        // Étape 5 « ai » de l’accueil (mission E) : démonstrations, connexion d’un fournisseur testée, essai réel.
+        onboarding.Pages.Register(new Onboarding.Ai.OnboardingAiPage(new Onboarding.Ai.CompanionOnboardingAi(Companion, () => Companion.ShowSettings(DictationSettingsPage.Account))));
         // Mission G : les suggestions lisent les capacités hors du fil de l’interface, une fois au démarrage.
         setup = Setup.SetupComposition.Create(preferences, Companion, new Setup.SetupLinks(
             ShowObsidianSetup: pleyMemory.ShowObsidianSetup, ShowMemory: pleyMemory.Show, ShowSync: sync.Show,
             SyncConfigured: () => sync.Engine.IsConfigured));
         _ = setup.Center.Refresh();
+
+        // Espace personnel (mission F, PersonalSpace/**) : notes dans le coffre Obsidian, visite Obsidian (étape 6), page des paramètres.
+        personalSpace = PersonalSpace.PersonalSpaceModule.Install(preferences, dispatcher, bridge => new PersonalSpace.PersonalSpaceServices
+        {
+            Preferences = preferences,
+            Notes = bridge,
+            Memory = pleyMemory.Service,
+            Tasks = pleyTasks,
+            Conversations = () => conversations?.Store,
+            OpenNoteWindow = id => noteWindows.Open(id, activate: true),
+            ShowMemoryWindow = pleyMemory.Show,
+            ShowSyncSettings = () => Companion.ShowSettings(DictationSettingsPage.Privacy),
+            ShowDataLibrary = () => dataLibrary.Show(),
+            OpenLauncher = () => launcher.Toggle(),
+            ShowObsidianTour = () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Obsidian),
+            ShowPersonalSpace = () => Companion.ShowSettings(DictationSettingsPage.Memory),
+        });
+        onboarding.Pages.Register(new PersonalSpace.MemoryOnboardingPage(() => PersonalSpace.PersonalSpaceHub.Services));
 
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
@@ -656,6 +679,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             pleyTasks.Dispose();
         }
         catch (Exception error) { AppLog.Write($"quit: tasks not stopped cleanly ({error.GetType().Name})"); }
+        try { personalSpace.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: personal space not stopped cleanly ({error.GetType().Name})"); }
         try { onboarding.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: onboarding not closed cleanly ({error.GetType().Name})"); }
         try { setup.Dispose(); }

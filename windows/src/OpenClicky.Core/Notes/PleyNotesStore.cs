@@ -230,6 +230,62 @@ public sealed class PleyNotesStore
         return true;
     }
 
+    // MARK: - The Obsidian vault (Espace personnel, 0.14)
+
+    /// <summary>
+    /// True while the notes live in the Obsidian vault: the vault is their source of truth and carries them between PCs,
+    /// so Pley Sync leaves them alone (one mechanism per file). Set by the vault's bridge, not saved.
+    /// </summary>
+    public bool VaultIsSource { get; set; }
+
+    /// <summary>The note's file in the vault changed place or was written. Nothing else changes, not even its date.</summary>
+    public bool SetVaultLink(string id, NoteVaultLink? link)
+    {
+        if (Find(id) is not { } note) return false;
+        if (note.Vault == link) return true;
+        Replace(note with { Vault = link });
+        return true;
+    }
+
+    /// <summary>
+    /// The note takes its file's version (changed in Obsidian), only if <paramref name="stillAsSeen"/> says it was not
+    /// changed here meanwhile: a change typed since is never overwritten (the next pass sees both changes).
+    /// </summary>
+    public bool ImportFromVault(string id, Func<PleyNote, bool> stillAsSeen, string title, string content, bool favorite, DateTimeOffset modified, NoteVaultLink link)
+    {
+        if (Find(id) is not { IsDeleted: false } note || !stillAsSeen(note)) return false;
+        Replace(note with
+        {
+            Title = title.Trim(),
+            Content = content,
+            IsFavorite = favorite ? true : null,
+            UpdatedAt = modified > note.UpdatedAt ? modified : clock(),
+            Vault = link,
+        });
+        return true;
+    }
+
+    /// <summary>A note made from a vault file (written in Obsidian, or a conflict's copy). False when the id is taken.</summary>
+    public PleyNote? CreateFromVault(string id, string title, string content, bool favorite, NoteOrigin origin, DateTimeOffset created, DateTimeOffset modified, NoteVaultLink link)
+    {
+        if (string.IsNullOrWhiteSpace(id) || notes.Any(existing => existing.Id == id)) return null;
+        var note = new PleyNote
+        {
+            Id = id,
+            Title = title.Trim(),
+            Content = content,
+            CreatedAt = created,
+            UpdatedAt = modified,
+            Origin = origin,
+            IsFavorite = favorite ? true : null,
+            Window = NewWindow(isOpen: false),
+            Vault = link,
+        };
+        notes.Add(note);
+        Commit(note.Id);
+        return note;
+    }
+
     // MARK: - The island's notepad
 
     /// <summary>The island's notepad text (the « Bloc-notes » note), or "" when there is none.</summary>

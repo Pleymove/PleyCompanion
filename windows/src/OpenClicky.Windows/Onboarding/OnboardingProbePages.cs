@@ -16,9 +16,11 @@ internal static class OnboardingProbePages
         // Étape 3 « voice » (mission D).
         pages.Register(Voice.VoiceOnboardingProbe.Page);
 
-        // Étape 5 « ai » (mission E) : remplacer ce commentaire par pages.Register(...).
+        // Étape 5 « ai » (mission E) : démonstrations, fournisseur simulé (scénario PLEY_PROBE_AI), jamais de réseau.
+        pages.Register(Ai.OnboardingAiProbe.Page());
 
-        // Étape 6 « memory » (mission F) : remplacer ce commentaire par pages.Register(...).
+        // Étape 6 « memory » (mission F) : la vraie page, sur un profil et un coffre temporaires.
+        pages.Register(new PersonalSpace.MemoryOnboardingPage(PersonalSpace.PersonalSpaceProbe.OnboardingServices));
     }
 
     /// <summary>
@@ -30,9 +32,11 @@ internal static class OnboardingProbePages
         // Étape 3 « voice » (mission D).
         if (step == OnboardingStep.Voice) await Voice.VoiceOnboardingProbe.CaptureStatesAsync(window, capture);
 
-        // Étape 5 « ai » (mission E) : if (step == OnboardingStep.Ai) await ….CaptureStatesAsync(window, capture);
+        // Étape 5 « ai » (mission E) : fournisseurs avancés dépliés, fournisseur vérifié (essai vocal), essai écrit.
+        if (step == OnboardingStep.Ai) await Ai.OnboardingAiProbe.CaptureStatesAsync(window, capture);
 
-        // Étape 6 « memory » (mission F) : if (step == OnboardingStep.Memory) await ….CaptureStatesAsync(window, capture);
+        // Étape 6 « memory » (mission F) : les neuf pages de la visite Obsidian.
+        if (step == OnboardingStep.Memory) await PersonalSpace.PersonalSpaceProbe.CaptureStatesAsync(window, capture);
 
         await Task.CompletedTask;
     }

@@ -988,6 +988,8 @@ public sealed partial class CompanionManager
         }
         // Mission 2: also into the local history, when it is on.
         RecordConversationExchange(userTranscript, assistantResponse);
+        // Mission E: the welcome tour's AI trial waits for a real answer.
+        NoteAssistantAnswered(userTranscript, assistantResponse);
     }
 
     // MARK: - Pure rules (AskLaneFailureTests)

@@ -68,7 +68,9 @@ public static class SettingsLayout
     // Pley Memory (0.14): a page of its own, so the memory and the Obsidian vault are found without searching.
     private static readonly IReadOnlyList<Group> MemoryGroups =
     [
-        new(DictationSettingsPage.Memory, "", ["clicky.memory", "memory.memories"]),
+        // Espace personnel (mission F) : l’état de tout l’espace d’abord, puis la mémoire.
+        new(DictationSettingsPage.Memory, "", ["personal.space"]),
+        new(DictationSettingsPage.Memory, "Mémoire", ["clicky.memory", "memory.memories"]),
         new(DictationSettingsPage.Memory, "Coffre Obsidian", ["memory.obsidian"]),
         new(DictationSettingsPage.Memory, "Entre vos PC", ["memory.sync"]),
     ];
