@@ -1,12 +1,5 @@
 {
-  "_lisezmoi": "La campagne que lance la prochaine PR du banc. Sans ce fichier, tout est mesuré (campagne 1 : 10 modèles, x64 et ARM64, moteurs). Campagne 2 : la requête réelle de l'application (prompt compact, capture et liste des éléments, jetons d'image plafonnés à 384, préchauffage). Campagne 3 : le français de Gemma 4 E2B en Q4_0, la quantification retenue à la campagne 2 (la campagne 1 l'avait mesuré en Q8_0).",
-  "nom": "3 - français de Gemma 4 E2B en Q4_0",
-  "modeles": ["gemma-4-e2b"],
-  "arm64": false,
-  "moteurs": false,
-  "debit": false,
-  "qualite": {
-    "sections": "texte",
-    "imageMaxTokens": 384
-  }
+  "_lisezmoi": "La campagne que lance la prochaine PR du banc. « actif »: false : rien n'est mesuré (le banc ne repart pas à chaque push de la PR). Sans ce fichier, tout est mesuré. Campagnes passées (docs/etudes/pley-local.md, section 4) : 1, les 10 modèles, x64 et ARM64, moteurs ; 2, la requête réelle de l'application (prompt compact, capture et liste des éléments, jetons d'image plafonnés à 384, préchauffage) ; 3, le français de Gemma 4 E2B en Q4_0.",
+  "nom": "aucune mesure en cours",
+  "actif": false
 }

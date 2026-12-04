@@ -90,7 +90,11 @@ def resolve(args):
     emit("RESOLVED", out)
     present = [m["id"] for m in out["modeles"] if not m.get("absent")]
     camp = campaign()
-    if camp.get("modeles"):
+    if camp.get("actif") is False:
+        # Aucune mesure en cours : une PR qui pousse du code ne relance pas le banc pour rien.
+        present = []
+        camp = {**camp, "arm64": False, "moteurs": False}
+    elif camp.get("modeles"):
         present = [i for i in present if i in camp["modeles"]]
     print(f"campagne : {camp.get('nom', 'complète')} : {present}")
     if os.environ.get("GITHUB_OUTPUT"):

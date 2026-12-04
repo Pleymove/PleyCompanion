@@ -54,6 +54,7 @@ jobs:
 
   quality-x64:
     needs: resolve
+    if: needs.resolve.outputs.models != '[]'
     runs-on: windows-2025
     timeout-minutes: 180
     strategy:
@@ -99,7 +100,7 @@ jobs:
 
   perf-arm64:
     needs: resolve
-    if: needs.resolve.outputs.arm64 == 'true'
+    if: needs.resolve.outputs.arm64 == 'true' && needs.resolve.outputs.models != '[]'
     runs-on: windows-11-arm
     timeout-minutes: 150
     strategy:
