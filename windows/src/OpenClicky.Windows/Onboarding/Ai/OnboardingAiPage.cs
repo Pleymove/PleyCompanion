@@ -325,7 +325,8 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
     {
         var card = Card();
         var lines = new StackPanel();
-        var toggle = new ToggleButton { IsChecked = advancedOpen, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        // Un bouton, pas un ToggleButton : le style Pley.QuietButton vise Button (WPF refuse l’autre type).
+        var toggle = new Button { HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
         toggle.SetResourceReference(StyleProperty, "Pley.QuietButton");
         var header = new StackPanel { Orientation = Orientation.Horizontal };
         var chevron = new TextBlock { Text = advancedOpen ? "" : "", FontSize = 12, Margin = new Thickness(0, 4, 8, 0) };
@@ -335,6 +336,7 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
         header.Children.Add(Styled(new TextBlock { Text = OnboardingAiTexts.AdvancedHeading }, "Pley.Heading.Title"));
         toggle.Content = header;
         AutomationProperties.SetName(toggle, OnboardingAiTexts.AdvancedHeading);
+        AutomationProperties.SetItemStatus(toggle, advancedOpen ? "Déplié" : "Replié");
         toggle.Click += (_, _) =>
         {
             advancedOpen = !advancedOpen;
