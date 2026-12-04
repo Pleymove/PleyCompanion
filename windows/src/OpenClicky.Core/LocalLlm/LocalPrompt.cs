@@ -8,9 +8,9 @@ namespace OpenClicky.Core.LocalLlm;
 public static class LocalPrompt
 {
     /// <summary>
-    /// La demande telle qu’envoyée au modèle local. Le prompt système, l’image et les outils restent ceux de l’application :
-    /// le banc a mesuré le prompt réel et ses 21 actions rapides. Seule la limite de réponse est bornée : un petit modèle
-    /// qui s’emballe sur le processeur ne doit pas bloquer la conversation pendant des minutes.
+    /// La demande telle qu’envoyée au modèle local. Dans le fil des questions, le prompt, la capture et la liste des éléments
+    /// de l’écran ont déjà été choisis pour un petit modèle (LocalAskTurn) ; ici, seule la longueur de la réponse est bornée,
+    /// pour toutes les demandes : un petit modèle qui s’emballe sur le processeur ne doit pas bloquer la conversation.
     /// </summary>
     public static AnswerRequest Adapt(AnswerRequest request)
     {

@@ -10,6 +10,33 @@ namespace OpenClicky.Core.LocalLlm;
 
 public sealed class PleyLocalAnswerProvider(LlamaServerSupervisor supervisor, AnswerHttpTransport? transport = null) : IAnswerProvider
 {
+    /// <summary>
+    /// Le silence toléré dans une réponse locale. Sur un processeur, la lecture d’une capture ou d’un long prompt peut
+    /// durer plus de deux minutes avant le premier mot (banc Pley Local) : le délai des services en ligne (120 s) ferait
+    /// échouer une réponse qui arrive.
+    /// </summary>
+    public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(6);
+
+    /// <summary>Le transport des réponses locales : le client HTTP commun, avec le silence toléré ci-dessus.</summary>
+    public static AnswerHttpTransport LocalTransport { get; } = async (request, cancellationToken) =>
+    {
+        var response = await HttpClients.Shared.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        return new AnswerHttpResponseLines((int)response.StatusCode, ResponseLines(response, cancellationToken));
+    };
+
+    private static async IAsyncEnumerable<string> ResponseLines(HttpResponseMessage response,
+                                                                [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using (response)
+        {
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            await foreach (var line in AnswerHttpTransports.ReadLinesAsync(stream, IdleTimeout, cancellationToken).ConfigureAwait(false))
+            {
+                yield return line;
+            }
+        }
+    }
+
     public async Task<AnswerResult> AnswerAsync(AnswerRequest request, Action<string> onTextChunk, CancellationToken cancellationToken = default)
     {
         LocalLlmLease lease;
@@ -24,8 +51,9 @@ public sealed class PleyLocalAnswerProvider(LlamaServerSupervisor supervisor, An
         using (lease)
         {
             var adapted = LocalPrompt.Adapt(request);
+            PleyLocalWarmup.Remember(adapted, lease.Endpoint);
             var endpoint = lease.Endpoint;
-            var provider = new OpenAIChatAnswerProvider(AnswerSource.PleyLocal, endpoint.ApiKey, endpoint.ModelId, transport, endpoint.ChatCompletionsUrl);
+            var provider = new OpenAIChatAnswerProvider(AnswerSource.PleyLocal, endpoint.ApiKey, endpoint.ModelId, transport ?? LocalTransport, endpoint.ChatCompletionsUrl);
             return await provider.AnswerAsync(adapted, onTextChunk, cancellationToken).ConfigureAwait(false);
         }
     }

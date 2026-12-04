@@ -198,7 +198,7 @@ public sealed class LlamaServerTests : IDisposable
     }
 
     /// <summary>/health : 503 pendant le chargement, puis la suite des réponses (la dernière se répète).</summary>
-    private sealed class Health(params HttpStatusCode[] answers) : HttpMessageHandler
+    internal sealed class Health(params HttpStatusCode[] answers) : HttpMessageHandler
     {
         private int index;
 
@@ -211,7 +211,7 @@ public sealed class LlamaServerTests : IDisposable
         }
     }
 
-    private sealed class FakeLlamaRunner : IProcessRunner
+    internal sealed class FakeLlamaRunner : IProcessRunner
     {
         public readonly List<ProcessLaunchRequest> Requests = [];
         public readonly List<FakeLlamaProcess> Processes = [];
@@ -237,7 +237,7 @@ public sealed class LlamaServerTests : IDisposable
             throw new NotSupportedException();
     }
 
-    private sealed class FakeLlamaProcess : IRunningProcess
+    internal sealed class FakeLlamaProcess : IRunningProcess
     {
         private readonly Channel<string> output = Channel.CreateUnbounded<string>();
         private readonly Channel<string> errors = Channel.CreateUnbounded<string>();
