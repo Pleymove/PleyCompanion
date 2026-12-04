@@ -6,6 +6,7 @@
 //   jour normale ne relance donc jamais l’accueil.
 // - Accueil interrompu (application fermée en cours de route, ou « Plus tard ») : il se rouvre à l’étape atteinte,
 //   au plus MaxAutomaticResumes fois, puis attend la personne (Paramètres › Général › Relancer la visite guidée).
+//   La progression (étapes faites, passées, réussies) est gardée : fermer l’accueil ne perd rien.
 //   Seul l’accueil d’une installation neuve reprend ainsi : une visite relancée par la personne puis interrompue
 //   ne se rouvre jamais seule (elle la relance quand elle veut), ni au lancement suivant ni après une mise à jour.
 // - Accueil terminé ou ignoré : plus jamais d’ouverture automatique.
@@ -32,15 +33,21 @@ public enum OnboardingStatus
 /// <summary>L’état enregistré. Les noms des champs JSON sont figés.</summary>
 public sealed record OnboardingState
 {
-    public const int CurrentVersion = 1;
+    /// <summary>2 depuis la refonte du 4 décembre 2026 (7 étapes, visites) ; 1 pour l’accueil précédent (13 étapes, modules).</summary>
+    public const int CurrentVersion = 2;
 
     [JsonPropertyName("version")] public int Version { get; init; } = CurrentVersion;
     [JsonPropertyName("status")] public string Status { get; init; } = "inProgress";
     /// <summary>« newProfile » (installation neuve) ou « replay » (relancée par la personne).</summary>
     [JsonPropertyName("origin")] public string Origin { get; init; } = "newProfile";
+    /// <summary>« general », « ai » ou « obsidian » ; absente (accueil précédent) : la présentation générale.</summary>
+    [JsonPropertyName("tour")] public string? Tour { get; init; }
     [JsonPropertyName("step")] public string? Step { get; init; }
-    [JsonPropertyName("modules")] public string[] Modules { get; init; } = [];
+    /// <summary>Lu seulement pour les états de l’accueil précédent ; plus écrit.</summary>
+    [JsonPropertyName("modules")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? Modules { get; init; }
     [JsonPropertyName("done")] public string[] Done { get; init; } = [];
+    /// <summary>Les étapes dont l’exercice a vraiment réussi (défi du launcher, dictée, note, réponse de l’IA…).</summary>
+    [JsonPropertyName("achieved")] public string[] Achieved { get; init; } = [];
     [JsonPropertyName("skipped")] public string[] Skipped { get; init; } = [];
     [JsonPropertyName("automaticResumes")] public int AutomaticResumes { get; init; }
     [JsonPropertyName("voice")] public bool Voice { get; init; } = true;
@@ -63,32 +70,34 @@ public sealed record OnboardingState
         _ => "inProgress",
     };
 
-    /// <summary>Les modules enregistrés (valeurs inconnues ignorées), ou ceux par défaut si aucun n’est lisible.</summary>
     [JsonIgnore]
-    public IReadOnlyList<OnboardingModule> ModuleValues
-    {
-        get
-        {
-            var modules = Modules.Select(OnboardingSteps.ModuleFromRaw).OfType<OnboardingModule>().Distinct().ToArray();
-            return Modules.Length == 0 ? OnboardingSteps.DefaultModules : modules;
-        }
-    }
+    public OnboardingTour TourValue => OnboardingSteps.TourFromRaw(Tour);
 
     [JsonIgnore]
     public bool IsUnfinished => StatusValue is OnboardingStatus.InProgress or OnboardingStatus.Paused;
 }
 
-/// <summary>Lecture et écriture de l’état dans les préférences.</summary>
-public sealed class OnboardingStore(Preferences preferences)
+/// <summary>
+/// Lecture et écriture de l’état dans les préférences. La présentation générale garde « pley.onboarding » (lu au
+/// lancement) ; une visite IA ou Obsidian relancée seule a sa propre clé, pour ne jamais écraser la progression de
+/// la présentation générale.
+/// </summary>
+public sealed class OnboardingStore(Preferences preferences, string preferenceKey = OnboardingStore.PreferenceKey)
 {
     public const string PreferenceKey = "pley.onboarding";
 
     public Preferences Preferences { get; } = preferences;
 
-    /// <summary>L’état enregistré ; null s’il n’y en a pas ou s’il est illisible (traité comme un profil existant).</summary>
-    public OnboardingState? Load() => Preferences.GetJson<OnboardingState>(PreferenceKey);
+    public string Key { get; } = preferenceKey;
 
-    public void Save(OnboardingState state) => Preferences.SetJson(PreferenceKey, state with { UpdatedAt = DateTimeOffset.UtcNow });
+    /// <summary>Le magasin d’une visite : « pley.onboarding », « pley.onboarding.ai » ou « pley.onboarding.obsidian ».</summary>
+    public static OnboardingStore For(Preferences preferences, OnboardingTour tour) =>
+        new(preferences, tour == OnboardingTour.General ? PreferenceKey : $"{PreferenceKey}.{OnboardingSteps.RawValue(tour)}");
+
+    /// <summary>L’état enregistré ; null s’il n’y en a pas ou s’il est illisible (traité comme un profil existant).</summary>
+    public OnboardingState? Load() => Preferences.GetJson<OnboardingState>(Key);
+
+    public void Save(OnboardingState state) => Preferences.SetJson(Key, state with { UpdatedAt = DateTimeOffset.UtcNow });
 }
 
 public enum OnboardingLaunch

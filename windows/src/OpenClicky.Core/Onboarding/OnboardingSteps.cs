@@ -1,10 +1,20 @@
-// L’accueil de PleyCompanion (0.14, Mission 6) : ses étapes et les modules que la personne choisit.
+// L’accueil de PleyCompanion (0.14, refonte du 4 décembre 2026) : ses étapes, ses visites, et l’ordre du parcours.
 //
-// L’accueil est court et modulable. La page de bienvenue et la page « Confidentialité et raccourcis » sont toujours
-// là ; tout le reste vient de modules cochés sur la page de bienvenue, cochés par défaut pour l’essentiel et décochés
-// pour le facultatif (Raycast, Pley Memory et Obsidian, Pley Sync). Chaque étape peut être passée.
+// Sept étapes, toujours dans cet ordre :
+//   1. Bienvenue                       (Welcome)  – cadre de l’accueil
+//   2. Trouvez tout instantanément      (Launcher) – défi « Découvrir Pley » dans Alt + Espace
+//   3. Parlez au lieu de taper          (Voice)    – modèle vocal et essai de dictée (mission D)
+//   4. Gardez vos idées à portée de main (Notes)   – une vraie note Pley Notes
+//   5. Une IA qui vous accompagne       (Ai)       – fournisseur IA et essai réel (mission E)
+//   6. Donnez une mémoire à votre assistant (Memory) – Obsidian et mini-accueil dédié (mission F)
+//   7. Vous êtes prêt                  (Finish)   – récapitulatif
 //
-// Les identifiants (RawValue) sont écrits dans les préférences : ne jamais les renommer.
+// Trois visites peuvent être relancées une à une depuis les paramètres : la présentation générale (tout), la visite IA
+// (étape 5 seule) et la visite Obsidian (étape 6 seule).
+//
+// Les identifiants (RawValue) sont écrits dans les préférences : ne jamais les renommer. Les identifiants de l’accueil
+// précédent (13 étapes, 0.14.0-beta.5 et beta.6) se lisent encore : StepFromRaw les ramène à l’étape qui les remplace,
+// pour qu’un accueil interrompu reprenne au bon endroit après la mise à jour.
 
 namespace OpenClicky.Core.Onboarding;
 
@@ -12,116 +22,89 @@ namespace OpenClicky.Core.Onboarding;
 public enum OnboardingStep
 {
     Welcome,
-    Provider,
-    Hardware,
-    VoiceModels,
-    Microphone,
-    Assistant,
-    Cursor,
     Launcher,
-    RaycastImport,
-    Memory,
-    Obsidian,
-    Sync,
-    Privacy,
-}
-
-/// <summary>Ce que la personne coche sur la page de bienvenue : chaque module apporte une ou plusieurs étapes.</summary>
-public enum OnboardingModule
-{
-    Provider,
     Voice,
-    Assistant,
-    Cursor,
-    Launcher,
-    Raycast,
+    Notes,
+    Ai,
     Memory,
-    Sync,
+    Finish,
 }
 
-/// <summary>Un module tel que la page de bienvenue le présente.</summary>
-public sealed record OnboardingModuleInfo(
-    OnboardingModule Module,
-    string Title,
-    string Summary,
-    bool IsOptional,
-    IReadOnlyList<OnboardingStep> Steps);
+/// <summary>Les visites que la personne peut relancer une à une.</summary>
+public enum OnboardingTour
+{
+    /// <summary>La présentation générale : toutes les étapes.</summary>
+    General,
+    /// <summary>La visite IA : l’étape « Une IA qui vous accompagne » seule.</summary>
+    Ai,
+    /// <summary>La visite Obsidian : l’étape « Donnez une mémoire à votre assistant » seule.</summary>
+    Obsidian,
+}
 
 public static class OnboardingSteps
 {
-    /// <summary>Les modules, dans l’ordre de la page de bienvenue.</summary>
-    public static IReadOnlyList<OnboardingModuleInfo> Modules { get; } =
-    [
-        new(OnboardingModule.Provider, "Fournisseur IA", "Choisir qui répond à vos questions et tester la connexion.", false,
-            [OnboardingStep.Provider]),
-        new(OnboardingModule.Voice, "Voix et dictée", "Modèles vocaux adaptés à votre PC, puis test du microphone et de la dictée.", false,
-            [OnboardingStep.Hardware, OnboardingStep.VoiceModels, OnboardingStep.Microphone]),
-        new(OnboardingModule.Assistant, "Assistant vocal", "Parler à PleyCompanion et lui poser des questions sur votre écran.", false,
-            [OnboardingStep.Assistant]),
-        new(OnboardingModule.Cursor, "Curseur et annotations", "Le curseur animé qui vous montre où cliquer et annote l’écran.", false,
-            [OnboardingStep.Cursor]),
-        new(OnboardingModule.Launcher, "Launcher, liens rapides et extraits", "Alt + Espace pour tout lancer, chercher et coller.", false,
-            [OnboardingStep.Launcher]),
-        new(OnboardingModule.Raycast, "Import depuis Raycast", "Reprendre vos extraits et liens rapides de Raycast.", true,
-            [OnboardingStep.RaycastImport]),
-        new(OnboardingModule.Memory, "Pley Memory et Obsidian", "Une mémoire locale, et si vous le voulez un coffre Obsidian.", true,
-            [OnboardingStep.Memory, OnboardingStep.Obsidian]),
-        new(OnboardingModule.Sync, "Pley Sync", "Synchroniser vos données entre vos PC, chiffrées.", true,
-            [OnboardingStep.Sync]),
-    ];
+    /// <summary>Toutes les étapes de la présentation générale.</summary>
+    public static IReadOnlyList<OnboardingStep> All { get; } = Enum.GetValues<OnboardingStep>();
 
-    /// <summary>Les modules cochés quand la personne ne change rien : tout sauf le facultatif.</summary>
-    public static IReadOnlyList<OnboardingModule> DefaultModules { get; } =
-        Modules.Where(module => !module.IsOptional).Select(module => module.Module).ToArray();
+    /// <summary>Les étapes qu’on peut passer : toutes sauf la bienvenue et la fin.</summary>
+    public static bool IsOptional(OnboardingStep step) => step is not (OnboardingStep.Welcome or OnboardingStep.Finish);
 
-    public static OnboardingModuleInfo Info(OnboardingModule module) => Modules.First(info => info.Module == module);
-
-    /// <summary>
-    /// Les étapes du parcours pour ces modules : bienvenue d’abord, confidentialité et raccourcis en dernier, et entre
-    /// les deux les étapes des modules choisis, dans l’ordre de <see cref="OnboardingStep"/>, sans doublon.
-    /// </summary>
-    public static IReadOnlyList<OnboardingStep> Plan(IEnumerable<OnboardingModule> modules)
+    /// <summary>Les étapes d’une visite, dans l’ordre.</summary>
+    public static IReadOnlyList<OnboardingStep> Plan(OnboardingTour tour) => tour switch
     {
-        var chosen = modules.ToHashSet();
-        var middle = Modules.Where(module => chosen.Contains(module.Module))
-            .SelectMany(module => module.Steps)
-            .Distinct()
-            .OrderBy(step => (int)step);
-        return [OnboardingStep.Welcome, .. middle, OnboardingStep.Privacy];
-    }
+        OnboardingTour.Ai => [OnboardingStep.Ai],
+        OnboardingTour.Obsidian => [OnboardingStep.Memory],
+        _ => All,
+    };
+
+    /// <summary>Le nom court de l’étape, pour l’indicateur de progression et le récapitulatif.</summary>
+    public static string ShortName(OnboardingStep step) => step switch
+    {
+        OnboardingStep.Welcome => "Bienvenue",
+        OnboardingStep.Launcher => "Launcher",
+        OnboardingStep.Voice => "Dictée",
+        OnboardingStep.Notes => "Notes",
+        OnboardingStep.Ai => "IA",
+        OnboardingStep.Memory => "Mémoire",
+        _ => "Terminé",
+    };
 
     public static string RawValue(OnboardingStep step) => step switch
     {
         OnboardingStep.Welcome => "welcome",
-        OnboardingStep.Provider => "provider",
-        OnboardingStep.Hardware => "hardware",
-        OnboardingStep.VoiceModels => "voiceModels",
-        OnboardingStep.Microphone => "microphone",
-        OnboardingStep.Assistant => "assistant",
-        OnboardingStep.Cursor => "cursor",
         OnboardingStep.Launcher => "launcher",
-        OnboardingStep.RaycastImport => "raycastImport",
+        OnboardingStep.Voice => "voice",
+        OnboardingStep.Notes => "notes",
+        OnboardingStep.Ai => "ai",
         OnboardingStep.Memory => "memory",
-        OnboardingStep.Obsidian => "obsidian",
-        OnboardingStep.Sync => "sync",
-        _ => "privacy",
+        _ => "finish",
     };
 
-    public static OnboardingStep? StepFromRaw(string? raw) =>
-        Enum.GetValues<OnboardingStep>().Cast<OnboardingStep?>().FirstOrDefault(step => RawValue(step!.Value) == raw);
-
-    public static string RawValue(OnboardingModule module) => module switch
+    /// <summary>L’étape enregistrée ; les identifiants de l’accueil précédent sont ramenés à l’étape qui les remplace.</summary>
+    public static OnboardingStep? StepFromRaw(string? raw) => raw switch
     {
-        OnboardingModule.Provider => "provider",
-        OnboardingModule.Voice => "voice",
-        OnboardingModule.Assistant => "assistant",
-        OnboardingModule.Cursor => "cursor",
-        OnboardingModule.Launcher => "launcher",
-        OnboardingModule.Raycast => "raycast",
-        OnboardingModule.Memory => "memory",
-        _ => "sync",
+        "welcome" => OnboardingStep.Welcome,
+        "launcher" or "raycastImport" => OnboardingStep.Launcher,
+        "voice" or "hardware" or "voiceModels" or "microphone" => OnboardingStep.Voice,
+        "notes" => OnboardingStep.Notes,
+        "ai" or "provider" or "assistant" or "cursor" => OnboardingStep.Ai,
+        "memory" or "obsidian" or "sync" => OnboardingStep.Memory,
+        "finish" or "privacy" => OnboardingStep.Finish,
+        _ => null,
     };
 
-    public static OnboardingModule? ModuleFromRaw(string? raw) =>
-        Enum.GetValues<OnboardingModule>().Cast<OnboardingModule?>().FirstOrDefault(module => RawValue(module!.Value) == raw);
+    public static string RawValue(OnboardingTour tour) => tour switch
+    {
+        OnboardingTour.Ai => "ai",
+        OnboardingTour.Obsidian => "obsidian",
+        _ => "general",
+    };
+
+    /// <summary>La visite enregistrée ; absente ou inconnue (accueil précédent) : la présentation générale.</summary>
+    public static OnboardingTour TourFromRaw(string? raw) => raw switch
+    {
+        "ai" => OnboardingTour.Ai,
+        "obsidian" => OnboardingTour.Obsidian,
+        _ => OnboardingTour.General,
+    };
 }
