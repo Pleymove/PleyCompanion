@@ -578,6 +578,14 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
 
     // MARK: - Fin
 
+    /// <summary>Pour la sonde de la CI : ouvre la liste des fournisseurs et déplie « Fournisseurs avancés ».</summary>
+    internal void ShowAdvancedForProbe()
+    {
+        chooserOpen = true;
+        advancedOpen = true;
+        RenderConnect();
+    }
+
     public void Dispose()
     {
         if (disposed) return;

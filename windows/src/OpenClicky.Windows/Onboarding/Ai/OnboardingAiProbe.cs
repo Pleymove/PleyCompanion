@@ -6,10 +6,12 @@
 //     aucune voix : essai vocal proposé, Estelle proposée ;
 //   - « ecrit » : fournisseur vérifié sans vision, aucune reconnaissance vocale : essai écrit seulement.
 // Une réponse simulée n’est jamais envoyée à l’essai : la sonde montre l’attente, jamais une réussite inventée.
+// Après la capture de l’étape, CaptureStatesAsync capture aussi « avances », « verifie » et « ecrit ».
 
 using OpenClicky.Core.Answers;
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Onboarding;
 using OpenClicky.Core.Onboarding.Ai;
 using OpenClicky.Core.Providers;
 
@@ -19,30 +21,78 @@ internal static class OnboardingAiProbe
 {
     public const string ScenarioVariable = "PLEY_PROBE_AI";
 
-    public static IOnboardingAi Create() => Create(Environment.GetEnvironmentVariable(ScenarioVariable));
+    private static ProbeAi? probe;
+    private static OnboardingAiPage? page;
 
-    public static IOnboardingAi Create(string? scenario)
+    /// <summary>La page de la sonde, avec le scénario de PLEY_PROBE_AI ; gardée pour faire défiler ses états.</summary>
+    public static OnboardingAiPage Page()
     {
-        var backend = new ProbeBackend();
-        var speech = new OnboardingAiSpeech(false, false);
-        switch (scenario?.Trim().ToLowerInvariant())
-        {
-            case "verifie":
-                backend.Settings.AnthropicApiKey = "sk-ant-sonde-sans-valeur";
-                backend.Verify(AnswerSource.Anthropic, vision: true);
-                speech = new OnboardingAiSpeech(CanListen: true, CanSpeak: false);
-                break;
-            case "ecrit":
-                backend.Settings.MistralApiKey = "mistral-sonde-sans-valeur";
-                backend.Verify(AnswerSource.Mistral, vision: false);
-                break;
-        }
-        return new ProbeAi(new OnboardingAiSetup(backend), speech);
+        probe = new ProbeAi(Environment.GetEnvironmentVariable(ScenarioVariable));
+        page = new OnboardingAiPage(probe);
+        return page;
     }
 
-    private sealed class ProbeAi(OnboardingAiSetup setup, OnboardingAiSpeech speech) : IOnboardingAi
+    /// <summary>
+    /// Après la capture de l’étape : « Fournisseurs avancés » dépliés, puis fournisseur vérifié avec vision et
+    /// reconnaissance vocale (essai vocal, Estelle proposée), puis fournisseur sans vision ni reconnaissance (essai écrit).
+    /// Le scénario de départ est rétabli à la fin.
+    /// </summary>
+    public static async Task CaptureStatesAsync(OnboardingWindow window, Func<string, Task> capture)
     {
-        public OnboardingAiSetup Setup { get; } = setup;
+        if (probe is null || page is null || window.CurrentStep != OnboardingStep.Ai) return;
+        var initial = probe.Scenario;
+        try
+        {
+            probe.Use("aucun");
+            window.Render(force: true);
+            page.View?.ShowAdvancedForProbe();
+            await capture("avances");
+
+            probe.Use("verifie");
+            window.Render(force: true);
+            await capture("verifie");
+
+            probe.Use("ecrit");
+            window.Render(force: true);
+            await capture("ecrit");
+        }
+        finally
+        {
+            probe.Use(initial);
+            window.Render(force: true);
+        }
+    }
+
+    private sealed class ProbeAi : IOnboardingAi
+    {
+        private OnboardingAiSpeech speech = new(false, false);
+
+        public ProbeAi(string? scenario) => Use(scenario);
+
+        public string? Scenario { get; private set; }
+
+        public OnboardingAiSetup Setup { get; private set; } = null!;
+
+        /// <summary>Remplace le fournisseur simulé par celui du scénario ; rien n’est écrit hors de la mémoire.</summary>
+        public void Use(string? scenario)
+        {
+            Scenario = scenario;
+            var backend = new ProbeBackend();
+            speech = new OnboardingAiSpeech(false, false);
+            switch (scenario?.Trim().ToLowerInvariant())
+            {
+                case "verifie":
+                    backend.Settings.AnthropicApiKey = "sk-ant-sonde-sans-valeur";
+                    backend.Verify(AnswerSource.Anthropic, vision: true);
+                    speech = new OnboardingAiSpeech(CanListen: true, CanSpeak: false);
+                    break;
+                case "ecrit":
+                    backend.Settings.MistralApiKey = "mistral-sonde-sans-valeur";
+                    backend.Verify(AnswerSource.Mistral, vision: false);
+                    break;
+            }
+            Setup = new OnboardingAiSetup(backend);
+        }
 
         public OnboardingAiSpeech Speech() => speech;
 
