@@ -3,7 +3,7 @@
 // first use only (nothing at startup), on the interface thread; the service is the engine's (PleyTasksHub.Service).
 //
 // Integration (in AppComposition, after the engine is created; the second line once lot 4 is merged):
-//     PleyTasksWindowModule.Install(service, preferences, Application.Current.Dispatcher);
+//     PleyTasks.PleyTasksWindowModule.Install(pleyTasks, preferences, dispatcher);   // just after pleyTasks.Start()
 //     PleyTasksWindowModule.TaskFocused = id => TaskAssistantHub.Current?.Focus(id);
 
 using System.Windows;
