@@ -12,7 +12,7 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
     // By id: a model the downloaded catalog adds gets its recognizer on first use (Catalog/CatalogModels).
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ParakeetDictation> recognition = new(
         VoiceModelCatalog.Recognition.Select(model =>
-            KeyValuePair.Create(model.Info.Id, new ParakeetDictation(model, processes, executablePath, mainThread))), StringComparer.Ordinal);
+            KeyValuePair.Create(model.Info.Id, WatchInstall(new ParakeetDictation(model, processes, executablePath, mainThread)))), StringComparer.Ordinal);
 
     private readonly IReadOnlyDictionary<SpeechVoiceChoice, LocalSpeechVoice> synthesis =
         VoiceModelCatalog.Synthesis.ToDictionary(model => model.Choice, model => model.Choice == SpeechVoiceChoice.Kokoro
@@ -21,7 +21,23 @@ public sealed class VoiceModelRuntime(IProcessRunner processes, string executabl
             : new LocalSpeechVoice(model, processes, executablePath, mainThread));
 
     public ParakeetDictation? FindRecognizer(LocalSttModel model) =>
-        recognition.GetOrAdd(model.Info.Id, _ => new ParakeetDictation(model, processes, executablePath, mainThread));
+        recognition.GetOrAdd(model.Info.Id, _ => WatchInstall(new ParakeetDictation(model, processes, executablePath, mainThread)));
+
+    /// <summary>
+    /// Un modèle de reconnaissance vient de s’installer, de disparaître ou d’être relu (fin d’un téléchargement, d’une
+    /// suppression) : les suggestions de configuration et la ligne de raccourcis du menu se mettent à jour (Mission G).
+    /// Les étapes intermédiaires (téléchargement, décompression, suppression en cours) ne le déclenchent pas.
+    /// </summary>
+    public static event Action<DownloadableVoiceModel>? RecognitionInstallChanged;
+
+    internal static T WatchInstall<T>(T model) where T : DownloadableVoiceModel
+    {
+        model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(DownloadableVoiceModel.State) && !model.State.IsBusy) RecognitionInstallChanged?.Invoke(model);
+        };
+        return model;
+    }
 
     /// <summary>The recognizer of a model id, built-in or from the catalog; null when no runnable model has that id.</summary>
     public ParakeetDictation? FindRecognizer(string id) =>
