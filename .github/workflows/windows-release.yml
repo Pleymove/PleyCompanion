@@ -535,6 +535,32 @@ jobs:
             ${{ runner.temp }}/data-probe/*.json
           if-no-files-found: warn
 
+      - name: Check the Pley Tasks manager (quick add, undo, conflict, captures)
+        id: tasks-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          # Demonstration tasks in the engine's in-memory service: no vault, no real data of the runner is read or written.
+          $folder = Join-Path $env:RUNNER_TEMP 'tasks-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-tasks', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(150000)) { Stop-Process -Id $process.Id -Force; throw 'The Pley Tasks manager probe timed out.' }
+          Get-Content "$folder/pley-tasks-report.json" -ErrorAction Continue
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The Pley Tasks manager probe failed with exit code $($process.ExitCode)." }
+          # The 100 % captures also go to the log as base64 (between markers), for a review without downloading the artifact.
+          foreach ($png in Get-ChildItem $folder -Filter 'taches-*-100.png') {
+            "PLEY-PNG-BEGIN $($png.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png.FullName)); "PLEY-PNG-END $($png.BaseName)"
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.tasks-probe.outcome == 'success' || steps.tasks-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-pley-tasks
+          path: |
+            ${{ runner.temp }}/tasks-probe/*.png
+            ${{ runner.temp }}/tasks-probe/*.txt
+            ${{ runner.temp }}/tasks-probe/*.json
+          if-no-files-found: warn
+
       - name: Check the screen region selection with the real OCR
         id: screen-region-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
