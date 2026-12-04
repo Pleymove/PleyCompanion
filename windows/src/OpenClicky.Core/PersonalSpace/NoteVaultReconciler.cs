@@ -195,11 +195,11 @@ public static class NoteVaultReconciler
         }
 
         // A conflict: the vault's version goes into the note, this PC's version into a new note and file.
-        void Conflict(PleyNote note, FileEntry file)
+        void Conflict(PleyNote note, FileEntry file, string fileTitle)
         {
             conflicts++;
-            var link = new NoteVaultLink(file.RelativePath, file.Note.FileHash, NoteVaultFormat.NoteHash(file.Note));
-            actions.Add(new NoteVaultImportAction(note.Id, NoteVaultFormat.NoteHash(note), file.Note.Title, file.Note.Content, file.Note.Favorite, file.Modified, link));
+            var link = new NoteVaultLink(file.RelativePath, file.Note.FileHash, NoteVaultFormat.NoteHash(fileTitle, file.Note.Content, file.Note.Favorite));
+            actions.Add(new NoteVaultImportAction(note.Id, NoteVaultFormat.NoteHash(note), fileTitle, file.Note.Content, file.Note.Favorite, file.Modified, link));
             var copyTitle = $"{note.DisplayTitle} (conflit du {now:dd-MM-yyyy HH'h'mm})";
             var copy = note with { Id = NewId(), Title = copyTitle, Vault = null, Origin = note.Origin, IsFavorite = null };
             var path = NewPath(NoteVaultFormat.FileStem(copyTitle), DirectoryOf(file.RelativePath));
@@ -213,7 +213,7 @@ public static class NoteVaultReconciler
             // The title changed here: the file follows, in the same folder, unless the name is taken.
             var path = file.RelativePath;
             var wanted = NoteVaultFormat.StemFor(note);
-            if (!string.Equals(Path.GetFileNameWithoutExtension(file.RelativePath), wanted, StringComparison.Ordinal))
+            if (!NoteVaultFormat.NameFits(file.RelativePath, note))
             {
                 var renamed = NewPath(wanted, DirectoryOf(file.RelativePath));
                 if (!options.DryRun)
@@ -252,26 +252,31 @@ public static class NoteVaultReconciler
                 }
                 claimed.Add(file.RelativePath);
                 var localChanged = NoteVaultFormat.NoteHash(note) != link.NoteHash;
-                // The file's name is the note's title: a file renamed in Obsidian changed too.
-                var fileChanged = file.Note.FileHash != link.FileHash || NoteVaultFormat.NoteHash(file.Note) != link.NoteHash;
+                // The file's text changed, or its name or folder (a file renamed in Obsidian renames the note).
+                var fileChanged = file.Note.FileHash != link.FileHash || !string.Equals(file.RelativePath, link.File, StringComparison.Ordinal);
+                // The title the file gives: the note's own while the file keeps a name written for it.
+                var fileTitle = NoteVaultFormat.TitleFrom(file.Note, note, link.File);
+                var fileNote = NoteVaultFormat.NoteHash(fileTitle, file.Note.Content, file.Note.Favorite);
                 if (!localChanged && !fileChanged)
                 {
-                    if (!string.Equals(file.RelativePath, link.File, StringComparison.Ordinal))
-                        actions.Add(new NoteVaultLinkAction(note.Id, link with { File = file.RelativePath }));
                     if (file.Note.Id is null) Rewrite(note, file); // its « pley-id » was taken out in Obsidian
                 }
                 else if (localChanged && !fileChanged) Rewrite(note, file);
-                else if (!localChanged || NoteVaultFormat.NoteHash(file.Note) == NoteVaultFormat.NoteHash(note))
+                else if (fileNote == NoteVaultFormat.NoteHash(note))
                 {
-                    var newLink = new NoteVaultLink(file.RelativePath, file.Note.FileHash, NoteVaultFormat.NoteHash(file.Note));
-                    if (NoteVaultFormat.NoteHash(file.Note) == NoteVaultFormat.NoteHash(note)) actions.Add(new NoteVaultLinkAction(note.Id, newLink));
-                    else
-                    {
-                        actions.Add(new NoteVaultImportAction(note.Id, NoteVaultFormat.NoteHash(note), file.Note.Title, file.Note.Content, file.Note.Favorite, file.Modified, newLink));
-                        planned.Add(new(NoteVaultChange.Imported, file.Note.Title.Length > 0 ? file.Note.Title : note.DisplayTitle, file.RelativePath));
-                    }
+                    // The same note on both sides (moved, a property added in Obsidian, the same edit): the link follows
+                    // the file, whose identity and name are put back when needed.
+                    if (file.Note.Id is null || localChanged && !NoteVaultFormat.NameFits(file.RelativePath, note))
+                        Rewrite(note, file);
+                    else actions.Add(new NoteVaultLinkAction(note.Id, new NoteVaultLink(file.RelativePath, file.Note.FileHash, fileNote)));
                 }
-                else Conflict(note, file);
+                else if (!localChanged)
+                {
+                    var newLink = new NoteVaultLink(file.RelativePath, file.Note.FileHash, fileNote);
+                    actions.Add(new NoteVaultImportAction(note.Id, NoteVaultFormat.NoteHash(note), fileTitle, file.Note.Content, file.Note.Favorite, file.Modified, newLink));
+                    planned.Add(new(NoteVaultChange.Imported, fileTitle.Length > 0 ? fileTitle : note.DisplayTitle, file.RelativePath));
+                }
+                else Conflict(note, file, fileTitle);
             }
 
             // 2. Notes in Pley Notes' bin: their file goes to the vault's bin.
@@ -296,12 +301,12 @@ public static class NoteVaultReconciler
                 {
                     // Written by an earlier migration (or another PC with the same notes): no copy.
                     claimed.Add(own.RelativePath);
-                    if (NoteVaultFormat.NoteHash(own.Note) == NoteVaultFormat.NoteHash(note))
+                    if (NoteVaultFormat.NoteHash(own.Note, note, null) == NoteVaultFormat.NoteHash(note))
                     {
                         actions.Add(new NoteVaultLinkAction(note.Id, new NoteVaultLink(own.RelativePath, own.Note.FileHash, NoteVaultFormat.NoteHash(note))));
                         planned.Add(new(NoteVaultChange.Linked, note.DisplayTitle, own.RelativePath));
                     }
-                    else Conflict(note, own);
+                    else Conflict(note, own, NoteVaultFormat.TitleFrom(own.Note, note, null));
                     continue;
                 }
                 var stem = NoteVaultFormat.StemFor(note);

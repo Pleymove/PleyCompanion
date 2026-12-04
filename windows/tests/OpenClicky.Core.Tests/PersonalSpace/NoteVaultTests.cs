@@ -69,6 +69,57 @@ public sealed class NoteVaultTests : IDisposable
     }
 
     [Fact]
+    public void TitlesTheFileNameCannotHoldExactlyAreVerifiedAndStayStable()
+    {
+        // A title that is the note's first line, a title with characters Windows refuses, and two notes with one title.
+        var shopping = store.Create("Courses", "Courses\n- lait");
+        var plan = store.Create("Plan A/B : été", "texte");
+        var first = store.Create("Projet", "un");
+        var second = store.Create("Projet", "deux");
+
+        Pass();
+        var verification = NoteVaultMigration.Verify(All, vault.Root);
+        Assert.True(verification.Succeeded, string.Join(" ", verification.Problems));
+        Assert.Empty(Pass().Planned);
+        Assert.Equal("Courses", store.Find(shopping.Id)!.Title);
+        Assert.Equal("Plan A/B : été", store.Find(plan.Id)!.Title);
+        var firstFile = store.Find(first.Id)!.Vault!.File;
+        var secondFile = store.Find(second.Id)!.Vault!.File;
+        Assert.Equal(["Projet (2).md", "Projet.md"], new[] { firstFile, secondFile }.Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+        // Edits here keep each file's name; an edit in Obsidian keeps each note's title.
+        store.Edit(first.Id, "Projet", "un, modifié");
+        store.Edit(second.Id, "Projet", "deux, modifié");
+        store.Edit(plan.Id, "Plan A/B : été", "texte modifié");
+        Pass();
+        Assert.Equal(firstFile, store.Find(first.Id)!.Vault!.File);
+        Assert.Equal(secondFile, store.Find(second.Id)!.Vault!.File);
+        Assert.Equal(4, NoteFiles().Length);
+        File.WriteAllText(FilePath(shopping), File.ReadAllText(FilePath(shopping)) + "\n- pain");
+        Pass();
+        Assert.Equal("Courses", store.Find(shopping.Id)!.Title);
+        Assert.EndsWith("- pain", store.Find(shopping.Id)!.Content);
+        Assert.Equal("Projet", store.Find(first.Id)!.Title);
+        Assert.Empty(Pass().Planned);
+        Assert.True(NoteVaultMigration.Verify(All, vault.Root).Succeeded);
+    }
+
+    [Fact]
+    public void AFileMovedToAnotherFolderKeepsItsNoteWithoutAChange()
+    {
+        var note = store.Create("Projet", "Projet\ntexte");
+        Pass();
+        var target = Path.Combine(vault.Root, "PleyCompanion", "Notes", "Archives");
+        Directory.CreateDirectory(target);
+        File.Move(FilePath(note), Path.Combine(target, "Projet.md"));
+        var result = Pass();
+        Assert.Empty(result.Actions.OfType<NoteVaultImportAction>());
+        Assert.EndsWith("Archives/Projet.md", store.Find(note.Id)!.Vault!.File);
+        Assert.Equal("Projet", store.Find(note.Id)!.Title);
+        Assert.Empty(Pass().Planned);
+    }
+
+    [Fact]
     public void ASecondMigrationNeverDuplicates()
     {
         var note = store.Create("Projet", "texte");

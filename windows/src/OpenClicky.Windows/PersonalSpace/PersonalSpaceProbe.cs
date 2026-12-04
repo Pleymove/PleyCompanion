@@ -35,7 +35,8 @@ internal static class PersonalSpaceProbe
 {
     public const string Argument = "--pley-smoke-personal-space";
 
-    private static readonly Regex English = new(@"\b(the|your|you|with|click|settings|welcome|press|next|skip|later|download|cancel|vault|notes folder|memory)\b", RegexOptions.IgnoreCase);
+    // « Pley Memory » and « Pley Vault » (the vault created by default) are names, not English sentences.
+    private static readonly Regex English = new(@"\b(the|your|you|with|click|settings|welcome|press|next|skip|later|download|cancel|notes folder)\b", RegexOptions.IgnoreCase);
 
     // MARK: - Step 6 of the welcome's probe
 

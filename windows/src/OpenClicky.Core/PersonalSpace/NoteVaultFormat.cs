@@ -68,6 +68,30 @@ public static class NoteVaultFormat
     public static string StemFor(PleyNote note) => FileStem(note.DisplayTitle);
 
     /// <summary>
+    /// The file still has a name PleyCompanion gives this note: its stem, or its stem with « (2) », « (3) »… when the
+    /// name was taken. Such a name says nothing new about the title (characters Windows refuses, shortening, first line).
+    /// </summary>
+    public static bool NameFits(string relativePath, PleyNote note)
+    {
+        var name = Path.GetFileNameWithoutExtension(relativePath.Replace('/', Path.DirectorySeparatorChar));
+        var wanted = StemFor(note);
+        if (string.Equals(name, wanted, StringComparison.Ordinal)) return true;
+        return name.Length >= wanted.Length + 4 && name.StartsWith(wanted + " (", StringComparison.Ordinal) && name.EndsWith(')')
+            && name[(wanted.Length + 2)..^1].All(char.IsAsciiDigit);
+    }
+
+    /// <summary>
+    /// The title a file gives back to its note: the note's own title while the file keeps the name it was written
+    /// under (<paramref name="writtenPath"/>) or a name that fits the note; the file's name once it was renamed in Obsidian.
+    /// </summary>
+    public static string TitleFrom(VaultNoteFile file, PleyNote note, string? writtenPath) =>
+        string.Equals(file.RelativePath, writtenPath, StringComparison.Ordinal) || NameFits(file.RelativePath, note) ? note.Title : file.Title;
+
+    /// <summary>The empreinte of the note a file holds, seen from the note it belongs to (see <see cref="TitleFrom"/>).</summary>
+    public static string NoteHash(VaultNoteFile file, PleyNote note, string? writtenPath) =>
+        NoteHash(TitleFrom(file, note, writtenPath), file.Content, file.Favorite);
+
+    /// <summary>
     /// The note written into <paramref name="existingText"/> (the file as it is now, or null for a new file): only the
     /// properties PleyCompanion owns change, the rest of the file stays as it was.
     /// </summary>

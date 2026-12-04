@@ -82,7 +82,7 @@ public static class NoteVaultMigration
                     continue;
                 }
                 var file = NoteVaultFormat.Parse(link.File, File.ReadAllText(full));
-                if (file.Id != note.Id || NoteVaultFormat.NoteHash(file) != NoteVaultFormat.NoteHash(note))
+                if (file.Id != note.Id || NoteVaultFormat.NoteHash(file, note, link.File) != NoteVaultFormat.NoteHash(note))
                     problems.Add($"« {note.DisplayTitle} » : le fichier ne correspond pas à la note.");
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
