@@ -97,6 +97,8 @@ public static class ProviderCatalog
             CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.DependsOnModel, "https://lmstudio.ai"),
         AnswerSource.CustomOpenAI => new(source, ProviderBilling.SelfHosted, ProviderAvailability.Available, "Adresse du serveur, clé facultative",
             CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.DependsOnModel, null),
+        AnswerSource.PleyLocal => new(source, ProviderBilling.Local, ProviderAvailability.Available, "Aucune : installé par PleyCompanion",
+            CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.Native, null),
         AnswerSource.CodexPlan => new(source, ProviderBilling.Subscription, ProviderAvailability.Available, "Connexion ChatGPT officielle, par Codex",
             CapabilitySupport.Native, CapabilitySupport.Native, CapabilitySupport.Emulated, CodexInstallUrl),
         AnswerSource.ClaudeCodePlan => new(source, ProviderBilling.Subscription, ProviderAvailability.Retired, "Abonnement Claude par Claude Code",
@@ -113,7 +115,7 @@ public static class ProviderCatalog
     /// <summary>The sources the « Fournisseurs IA » page offers, in the order it lists them.</summary>
     public static IReadOnlyList<AnswerSource> Offered { get; } =
     [
-        AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Mistral, AnswerSource.OpenRouter,
+        AnswerSource.PleyLocal, AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Mistral, AnswerSource.OpenRouter,
         AnswerSource.Groq, AnswerSource.Xai, AnswerSource.CodexPlan, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI,
     ];
 
