@@ -16,6 +16,7 @@ public sealed class OnboardingSession
     private readonly HashSet<OnboardingStep> achieved = [];
     private int automaticResumes;
     private bool voice;
+    private string? demoNote;
 
     private OnboardingSession(OnboardingStore store, string origin, OnboardingTour tour, bool voice)
     {
@@ -73,6 +74,21 @@ public sealed class OnboardingSession
         }
     }
 
+    /// <summary>
+    /// La note de démonstration de l’étape 4, tant que la personne n’a pas choisi de la garder ou de la supprimer
+    /// (null ensuite). Gardée dans l’état pour la proposer encore à la fin, même après une reprise.
+    /// </summary>
+    public string? DemoNoteId
+    {
+        get => demoNote;
+        set
+        {
+            if (demoNote == value) return;
+            demoNote = value;
+            Save();
+        }
+    }
+
     /// <summary>« Étape 3 sur 7 », pour l’en-tête et les lecteurs d’écran.</summary>
     public string Progress => $"Étape {Index + 1} sur {Steps.Count}";
 
@@ -84,7 +100,10 @@ public sealed class OnboardingSession
         var session = new OnboardingSession(store, isReplay ? OnboardingLaunchPolicy.ReplayOrigin : "newProfile", tour, previous?.Voice ?? true);
         // Les réussites d’un passage précédent restent acquises : relancer la visite ne les efface pas.
         if (previous is not null)
-            foreach (var step in previous.Achieved.Select(OnboardingSteps.StepFromRaw).OfType<OnboardingStep>()) session.achieved.Add(step);
+        {
+            Fill(session.achieved, previous.Achieved);
+            session.demoNote = previous.DemoNote;
+        }
         session.Save();
         return session;
     }
@@ -96,6 +115,7 @@ public sealed class OnboardingSession
         var session = new OnboardingSession(store, origin, state.TourValue, state.Voice)
         {
             automaticResumes = state.AutomaticResumes + (automatic ? 1 : 0),
+            demoNote = state.DemoNote,
         };
         Fill(session.done, state.Done);
         Fill(session.skipped, state.Skipped);
@@ -214,6 +234,7 @@ public sealed class OnboardingSession
         Done = Ordered(done),
         Skipped = Ordered(skipped),
         Achieved = Ordered(achieved),
+        DemoNote = demoNote,
         AutomaticResumes = automaticResumes,
         Voice = voice,
     });
