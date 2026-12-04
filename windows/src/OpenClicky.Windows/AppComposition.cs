@@ -72,6 +72,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Conversations.ConversationsModule conversations;
     /// <summary>Pley Memory (0.14): local memories and the Obsidian vault, off by default.</summary>
     private readonly PleyMemory.PleyMemoryModule pleyMemory;
+    /// <summary>Pley Tasks (0.14): the tasks of an Obsidian base, read and written in the vault's Markdown files; off by default.</summary>
+    private readonly OpenClicky.Core.PleyTasks.PleyTaskService pleyTasks;
     /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
     private readonly Onboarding.OnboardingModule onboarding;
     private readonly DispatcherTimer memoryWatch;
@@ -249,6 +251,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         pleyMemory = PleyMemory.PleyMemoryModule.Create(preferences, dispatcher, CopyText);
         providers.Register(pleyMemory.LauncherProvider);
         tools.Register(new("memory", "Ouvrir Pley Memory", () => pleyMemory.Show()));
+        // Pley Tasks (0.14, Core/PleyTasks): off by default; reads the vault chosen in Pley Memory off the interface thread.
+        pleyTasks = new OpenClicky.Core.PleyTasks.PleyTaskService(preferences);
+        OpenClicky.Core.PleyTasks.PleyTasksHub.Service = pleyTasks;
+        pleyTasks.Start();
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
@@ -610,6 +616,12 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         try { pleyMemory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
+        try
+        {
+            OpenClicky.Core.PleyTasks.PleyTasksHub.Service = null;
+            pleyTasks.Dispose();
+        }
+        catch (Exception error) { AppLog.Write($"quit: tasks not stopped cleanly ({error.GetType().Name})"); }
         try { onboarding.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: onboarding not closed cleanly ({error.GetType().Name})"); }
         mouseTalkObservation.Dispose();
