@@ -251,16 +251,16 @@ jobs:
           if-no-files-found: warn
 
       - name: Check Pley Tasks in the notch and the floating widget
-        id: tasks-probe
+        id: task-widget-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}
         timeout-minutes: 4
         run: |
           # Throwaway profile and in-memory tasks: no focus stolen, hover delay, corners, passive clicks, captures.
-          $folder = Join-Path $env:RUNNER_TEMP 'tasks-probe'
-          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-tasks', ('"{0}"' -f $folder))
-          if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The Pley Tasks probe timed out.' }
+          $folder = Join-Path $env:RUNNER_TEMP 'task-widget-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-task-widget', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(180000)) { Stop-Process -Id $process.Id -Force; throw 'The Pley Tasks widget probe timed out.' }
           Get-Content "$folder/results.txt" -ErrorAction Continue
-          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The Pley Tasks probe failed with exit code $($process.ExitCode)." }
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The Pley Tasks widget probe failed with exit code $($process.ExitCode)." }
           '### Pley Tasks : encoche et widget' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/results.txt" | ForEach-Object { "- $_" } >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$folder/measurements.json" -ErrorAction Continue
@@ -270,14 +270,14 @@ jobs:
           }
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && (steps.tasks-probe.outcome == 'success' || steps.tasks-probe.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.task-widget-probe.outcome == 'success' || steps.task-widget-probe.outcome == 'failure') }}
         with:
-          name: windows-x64-pley-tasks
+          name: windows-x64-pley-task-widget
           path: |
-            ${{ runner.temp }}/tasks-probe/*.png
-            ${{ runner.temp }}/tasks-probe/measurements.json
-            ${{ runner.temp }}/tasks-probe/results.txt
-            ${{ runner.temp }}/tasks-probe/error.txt
+            ${{ runner.temp }}/task-widget-probe/*.png
+            ${{ runner.temp }}/task-widget-probe/measurements.json
+            ${{ runner.temp }}/task-widget-probe/results.txt
+            ${{ runner.temp }}/task-widget-probe/error.txt
           if-no-files-found: warn
 
       - name: Check Quicklinks and capture the manager
