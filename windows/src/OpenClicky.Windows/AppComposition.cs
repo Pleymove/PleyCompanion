@@ -257,6 +257,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         pleyTasks = new OpenClicky.Core.PleyTasks.PleyTaskService(preferences);
         OpenClicky.Core.PleyTasks.PleyTasksHub.Service = pleyTasks;
         pleyTasks.Start();
+        // The Pley Tasks manager window (PleyTasks/PleyTasksWindowModule.cs): created on first use only.
+        PleyTasks.PleyTasksWindowModule.Install(pleyTasks, preferences, dispatcher);
+        // The task opened or selected in the manager is the one « termine cette tâche » acts on (lot 4).
+        PleyTasks.PleyTasksWindowModule.TaskFocused = id => OpenClicky.Core.TaskAssistant.TaskAssistantHub.Current?.Focus(id);
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
@@ -356,6 +360,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         _ = launcher.Load();
         companionUi.Show();
         noteWindows.RestoreOpenNotes();
+        // Pley Tasks: the floating tasks widget (shown only if it was switched on).
+        TaskWidget.TaskWidgetManager.Start(preferences, platform.Screens);
         trayIcon.IsVisible = TrayShouldShow();
         // The launcher retries its shortcut on its own (an update restart can find it still held for a moment):
         // the person is told only if it is still missing after half a minute (0.12.9).
@@ -608,6 +614,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { TaskWidget.TaskWidgetManager.Current?.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: tasks widget not closed cleanly: {error.GetType().Name}"); }
         try { smartDictation.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: smart dictation not stopped cleanly: {error.Message}"); }
         try { snippets.Dispose(); }

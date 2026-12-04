@@ -36,7 +36,7 @@ public sealed partial class SettingsCatalog
     /// <summary>Every row as its builder makes it, before the layout gives it a page and a place.</summary>
     private IReadOnlyList<SettingsItem> UnplacedItems() =>
     [
-        .. DictationItems(), .. KeyboardItems(), .. OrbItems(), .. ClickyItems(), .. ModelsItems(), .. VoiceItems(), .. VoiceModelItems(), .. PluginsItems(), .. IslandItems(),
+        .. DictationItems(), .. KeyboardItems(), .. OrbItems(), .. ClickyItems(), .. ModelsItems(), .. VoiceItems(), .. VoiceModelItems(), .. PluginsItems(), .. IslandItems(), .. Plugins.Tasks.TasksSettingsItems.Items(),
         .. AccountItems(), .. ProvidersItems(), .. KeysItems(), .. PrivacyItems(), .. GeneralItems(), .. AboutItems(), .. NavigationItems(),
     ];
 

@@ -87,23 +87,23 @@ public class IslandComponentsTests
     public void TheOrderDropsUnknownIdsAndAppendsMissingOnes()
     {
         var settings = new IslandComponentSettings(Preferences.InMemory()) { Order = ["system", "gone"] };
-        Assert.Equal(["system", "home", "shortcuts", "transcript", "agent", "teacher", "shelf", "agents", "media", "timer", "notes", "clipboard"],
+        Assert.Equal(["system", "home", "shortcuts", "transcript", "agent", "teacher", "shelf", "agents", "media", "timer", "notes", "clipboard", "tasks"],
             settings.ResolvedOrder(IslandComponentRegistry.All));
     }
 
     [Fact]
     public void TheRealRegistryListsTheBuiltInsThenThePlugins()
     {
-        Assert.Equal(["home", "shortcuts", "transcript", "agent", "teacher", "system", "shelf", "agents", "media", "timer", "notes", "clipboard"],
+        Assert.Equal(["home", "shortcuts", "transcript", "agent", "teacher", "system", "shelf", "agents", "media", "timer", "notes", "clipboard", "tasks"],
             IslandComponentRegistry.All.Select(component => component.Id));
         // Home's height follows what is on (IslandHomeLayoutTests).
-        Assert.Equal([45, 52, 52, 64, 84, 84, 76, 84, 110, 120, 130], IslandComponentRegistry.All.Skip(1).Select(component => component.PreferredHeight));
-        Assert.Equal([false, false, false, false, false, true, true, true, true, true, true, true], IslandComponentRegistry.All.Select(component => component.IsPlugin));
-        Assert.Equal(["system", "shelf", "agents", "media", "timer", "notes", "clipboard"], IslandPluginRegistry.All.Select(plugin => plugin.Id));
-        Assert.Equal([false, false, false, false, true, true, true, true, true, true, true, true],
+        Assert.Equal([45, 52, 52, 64, 84, 84, 76, 84, 110, 120, 130, 214], IslandComponentRegistry.All.Skip(1).Select(component => component.PreferredHeight));
+        Assert.Equal([false, false, false, false, false, true, true, true, true, true, true, true, true], IslandComponentRegistry.All.Select(component => component.IsPlugin));
+        Assert.Equal(["system", "shelf", "agents", "media", "timer", "notes", "clipboard", "tasks"], IslandPluginRegistry.All.Select(plugin => plugin.Id));
+        Assert.Equal([false, false, false, false, true, true, true, true, true, true, true, true, true],
             IslandComponentRegistry.All.Select(component => component.SettingsDetail is not null));
         Assert.All(IslandComponentRegistry.All, component => Assert.NotEqual("", component.Glyph));
-        Assert.Equal(["shelf", "clipboard", "notes", "timer"], IslandPluginRegistry.ToolIds);
+        Assert.Equal(["shelf", "clipboard", "notes", "tasks", "timer"], IslandPluginRegistry.ToolIds);
     }
 
     [Fact]

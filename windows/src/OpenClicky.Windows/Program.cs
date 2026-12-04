@@ -32,6 +32,7 @@ public static class Program
         if (args is [Speech.Transcribe.VoxtralProbe.Argument, var voxtralFolder]) return Speech.Transcribe.VoxtralProbe.Run(voxtralFolder);
         if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
+        if (args is [TaskWidget.TaskWidgetProbe.Argument, var widgetFolder]) return TaskWidget.TaskWidgetProbe.Run(widgetFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
         if (args is ["--pley-smoke-extensions", var extensionsFolder]) return Extensions.ExtensionsSmoke.Run(extensionsFolder);
         if (args is ["--pley-smoke-routines", var routinesFolder]) return Routines.RoutinesSmoke.Run(routinesFolder);
@@ -43,6 +44,7 @@ public static class Program
         if (args is [ScreenRegion.ScreenRegionProbe.Argument, var regionFolder]) return ScreenRegion.ScreenRegionProbe.Run(regionFolder);
         if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is [DataLibrary.DataLibraryProbe.Argument, var dataFolder]) return DataLibrary.DataLibraryProbe.Run(dataFolder);
+        if (args is [PleyTasks.PleyTasksProbe.Argument, var tasksFolder]) return PleyTasks.PleyTasksProbe.Run(tasksFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (args is [Annotations.AnnotationFollowProbe.Argument, var followFolder]) return Annotations.AnnotationFollowProbe.Run(followFolder);
         if (args is [Theme.PleyGalleryProbe.Argument, var galleryFolder]) return Theme.PleyGalleryProbe.Run(galleryFolder);

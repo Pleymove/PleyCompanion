@@ -21,6 +21,7 @@ using System.Windows.Shapes;
 using OpenClicky.Core.Companion;
 using OpenClicky.Core.Pointing;
 using OpenClicky.Windows.Overlay;
+using OpenClicky.Windows.Plugins.Tasks;
 using OpenClicky.Windows.Theme;
 using static OpenClicky.Windows.Island.IslandUi;
 
@@ -68,6 +69,8 @@ internal sealed class CollapsedHandleView : Grid, IIslandContent, IIslandAnimati
     private readonly Border? track;
     private readonly Border? fill;
     private readonly Ellipse? badgeDot;
+    private readonly TextBlock? taskCount;
+    private IDisposable? taskCountListener;
     private double shownProgress;
     private double shownLength = RestingLength;
     private double flashUntil;
@@ -138,8 +141,47 @@ internal sealed class CollapsedHandleView : Grid, IIslandContent, IIslandAnimati
             IsHitTestVisible = false,
         };
         Children.Add(badgeDot);
+        if (!isVertical)
+        {
+            // Pley Tasks: the tasks left in the module's view, just left of the pill (nothing when the module is off).
+            taskCount = new TextBlock
+            {
+                FontSize = 9,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = DS.HUD.Text2Brush,
+                Width = 28,
+                Height = 12,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                LineHeight = 12,
+                TextAlignment = TextAlignment.Right,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed,
+            };
+            Children.Add(taskCount);
+            Loaded += (_, _) =>
+            {
+                taskCountListener ??= TasksIslandCount.Listen(UpdateTaskCount);
+                UpdateTaskCount();
+            };
+            Unloaded += (_, _) =>
+            {
+                taskCountListener?.Dispose();
+                taskCountListener = null;
+            };
+        }
         UpdateBadge();
         Tick();
+    }
+
+    private void UpdateTaskCount()
+    {
+        if (taskCount is null) return;
+        var text = taskCountListener is null ? "" : TasksIslandCount.Label;
+        taskCount.Text = text;
+        taskCount.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        System.Windows.Automation.AutomationProperties.SetName(taskCount, text.Length == 0 ? "" : $"{text} tâches restantes");
     }
 
     /// <summary>The line at rest: violet at 55 %, full violet when lit; the system text colour under high contrast.</summary>
@@ -215,6 +257,8 @@ internal sealed class CollapsedHandleView : Grid, IIslandContent, IIslandAnimati
                 ? new Thickness(0, shownLength + 10, 0, 0)
                 : new Thickness(shownLength + 14, 2.5, 0, 0);
         }
+        // Its right edge 6 DIP left of the pill.
+        if (taskCount is not null) taskCount.Margin = new Thickness(0, 0, shownLength + 40, 0);
     }
 }
 
