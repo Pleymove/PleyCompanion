@@ -478,7 +478,7 @@ public sealed class SyncEngine
         SaveState(state);
         lastSync = at;
         devices = DevicesOf(state);
-        foreach (var category in available.Where(category => !category.CanSync))
+        foreach (var category in available.Where(category => !category.CanSync && category.SyncedElsewhere is null))
             problems.Add($"{category.Title} : pas synchronisé pour le moment (le module n’est pas prêt).");
         return new SyncReport
         {

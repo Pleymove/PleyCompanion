@@ -150,7 +150,10 @@ public sealed class NotesDataCategory(PleyNotesStore store, StoreThread storeThr
     }
 
     // Pley Sync: a store that could not read notes.json is read-only, and never synchronised.
-    public override bool CanSync => !store.IsReadOnly;
+    // Notes kept in the Obsidian vault travel with the vault's own synchronisation: one mechanism per file (Espace personnel).
+    public override bool CanSync => !store.IsReadOnly && !store.VaultIsSource;
+
+    public override string? SyncedElsewhere => store.VaultIsSource ? "Vos notes sont dans votre coffre Obsidian : elles passent d’un PC à l’autre avec la synchronisation du coffre." : null;
 
     /// <summary>notes.json.illisible-20261202-090000 and the like (PleyNotesStore.SetAside).</summary>
     public override IReadOnlyList<string>? SyncRecoveryMarks => Sync.SetAsideFiles.All(store.FilePath, Path.GetFileName(store.FilePath) + ".illisible-*");

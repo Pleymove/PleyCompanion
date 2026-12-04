@@ -92,6 +92,11 @@ public interface ISyncableCategory : DataLibrary.IDataCategory
     /// is skipped, so an empty store is never read as « everything was removed ».</summary>
     bool CanSync { get; }
 
+    /// <summary>When CanSync is false because another mechanism carries this category between PCs (the notes kept in
+    /// the Obsidian vault travel with the vault's own synchronisation), a French sentence saying so; null otherwise.
+    /// Such a category is not reported as a problem.</summary>
+    string? SyncedElsewhere { get; }
+
     /// <summary>Names the copies of a damaged file that the store set aside before starting empty (empty when there are
     /// none, null when they can't be listed). When a new one appears, Pley Sync takes this category's items back from
     /// the other PCs instead of sending their removal: what a damaged file lost is never removed elsewhere, even after
