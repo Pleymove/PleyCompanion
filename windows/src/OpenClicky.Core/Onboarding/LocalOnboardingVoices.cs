@@ -54,10 +54,36 @@ public static class OnboardingHub
     /// <summary>Ouvre l’accueil : StartFresh ou Resume au lancement, Replay à la demande de la personne.</summary>
     public static Action<OnboardingLaunch>? Present { get; set; }
 
-    /// <summary>Relance volontaire ; false quand aucune fenêtre d’accueil n’est branchée.</summary>
-    public static bool TryReplay()
+    /// <summary>
+    /// La commande « Découvrir Pley » a été lancée depuis Alt + Espace (DiscoverPleyLauncherProvider). Posé par
+    /// l’accueil ; appelé sur le fil de l’interface, après la fermeture du launcher.
+    /// </summary>
+    public static Action? Discovered { get; set; }
+
+    /// <summary>Nombre de fois où la commande a été lancée depuis le démarrage (pour la sonde).</summary>
+    public static int DiscoveredCount { get; private set; }
+
+    public static void NotifyDiscovered()
     {
-        if (Present is not { } present) return false;
+        DiscoveredCount++;
+        Discovered?.Invoke();
+    }
+
+    /// <summary>Ouvre une visite relancée par la personne (présentation générale, visite IA, visite Obsidian).</summary>
+    public static Action<OnboardingTour>? PresentTour { get; set; }
+
+    /// <summary>Relance volontaire de la présentation générale ; false quand aucune fenêtre d’accueil n’est branchée.</summary>
+    public static bool TryReplay() => TryReplay(OnboardingTour.General);
+
+    /// <summary>Relance volontaire d’une visite ; false quand aucune fenêtre d’accueil n’est branchée.</summary>
+    public static bool TryReplay(OnboardingTour tour)
+    {
+        if (PresentTour is { } presentTour)
+        {
+            presentTour(tour);
+            return true;
+        }
+        if (tour != OnboardingTour.General || Present is not { } present) return false;
         present(OnboardingLaunch.Replay);
         return true;
     }
