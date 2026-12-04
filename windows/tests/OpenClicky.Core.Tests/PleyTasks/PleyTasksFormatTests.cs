@@ -66,6 +66,14 @@ public sealed class MiniYamlTests
 
     [Fact]
     public void RefusesTabIndentation() => Assert.Throws<MiniYamlException>(() => MiniYaml.Parse("a:\n\t- b"));
+
+    [Theory]
+    [InlineData("tags: [perso}")]
+    [InlineData("a: {b: 1]")]
+    [InlineData("a: [x, {y: 2]]")]
+    [InlineData("a: {b: [1}}")]
+    public void RefusesAMismatchedCloserInsteadOfLoopingForever(string yaml) =>
+        Assert.Throws<MiniYamlException>(() => MiniYaml.Parse(yaml));
 }
 
 public sealed class MarkdownNoteTests
