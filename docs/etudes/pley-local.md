@@ -1,6 +1,6 @@
 # Pley Local : un assistant gratuit qui tourne entièrement sur le PC
 
-État : 🚧 étude et première intégration en cours (mission du 4 décembre 2026, PR #81 vers `integration/0.14`). Les mesures du banc sont ajoutées à la section 4 dès que le run GitHub Actions est terminé. **Aucun modèle n’est recommandé avant ces mesures.**
+État : 🗄️ **abandonnée le 4 décembre 2026.** Pley Local a été livré dans la seule `0.14.0-beta.6` (PR #81), puis retiré à la demande de Pierre, que l’expérience d’un LLM local ne convainquait pas assez. Le code, le catalogue, le moteur llama.cpp, le banc (`pley-local-bench.yml`, dossier `banc/`) et l’étape d’accueil ont été supprimés ; les profils de la beta.6 sont migrés et l’application propose de supprimer les fichiers téléchargés (`windows/docs/pley-local-retire.md`). Le banc reste lisible dans l’historique Git (commit bd9b273). Les mesures ci-dessous sont gardées pour référence.
 
 ## 1. Objectif
 
