@@ -13,7 +13,8 @@ internal static class OnboardingProbePages
         // Étapes 1, 2, 4 et 7 (mission C) : bienvenue, launcher, notes, fin.
         Steps.OnboardingCorePages.Register(pages, services);
 
-        // Étape 3 « voice » (mission D) : remplacer ce commentaire par pages.Register(...).
+        // Étape 3 « voice » (mission D).
+        pages.Register(Voice.VoiceOnboardingProbe.Page);
 
         // Étape 5 « ai » (mission E) : remplacer ce commentaire par pages.Register(...).
 
@@ -26,7 +27,8 @@ internal static class OnboardingProbePages
     /// </summary>
     public static async Task AfterCaptureAsync(OnboardingStep step, OnboardingWindow window, Func<string, Task> capture)
     {
-        // Étape 3 « voice » (mission D) : if (step == OnboardingStep.Voice) await ….CaptureStatesAsync(window, capture);
+        // Étape 3 « voice » (mission D).
+        if (step == OnboardingStep.Voice) await Voice.VoiceOnboardingProbe.CaptureStatesAsync(window, capture);
 
         // Étape 5 « ai » (mission E) : if (step == OnboardingStep.Ai) await ….CaptureStatesAsync(window, capture);
 

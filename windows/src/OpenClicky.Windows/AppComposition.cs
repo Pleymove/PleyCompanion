@@ -325,6 +325,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             ShowSync: sync.Show,
             SyncConfigured: () => sync.Engine.IsConfigured,
             OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
+        onboarding.Pages.Register(new Onboarding.Voice.VoiceOnboardingPage());
 
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
