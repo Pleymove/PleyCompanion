@@ -421,7 +421,8 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
                 var path = known.Source.RelativePath;
                 if (reader.ReadText(path) is { } text)
                 {
-                    var read = reader.ReadFile(path, text, null);
+                    // Read as at loading, with the file's own dates, so a filter on them keeps the note.
+                    var read = reader.ReadFile(path, text, reader.Info(path));
                     // A duplicated identity (« id~xxxx ») is the copy at its own place, never the first holder.
                     if (Occurrence(read.Tasks, id) is { } found) return (found with { Id = id, ParentId = CurrentParent(found, known) }, text);
                 }
@@ -605,7 +606,7 @@ public sealed partial class PleyTaskService : IPleyTaskService, IDisposable
         var note = MarkdownNote.Parse(text);
         var lines = note.Body.Split('\n').ToList();
         // Same reading as the snapshot (file line numbers), so a copied line is told apart by its place.
-        var read = reader!.ReadFile(task.Source.RelativePath, text, null);
+        var read = reader!.ReadFile(task.Source.RelativePath, text, reader.Info(task.Source.RelativePath));
         var found = Occurrence(read.Tasks.Where(candidate => candidate.Source.Kind == PleyTaskKind.Checkbox), task.Id);
         if (found?.Source.Line is not { } number) return null;
         var normalized = text.TrimStart('\uFEFF').Replace("\r\n", "\n");

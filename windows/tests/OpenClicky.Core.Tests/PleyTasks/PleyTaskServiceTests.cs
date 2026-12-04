@@ -376,6 +376,23 @@ public sealed class PleyTaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FindsAgainANoteKeptByAFilterOnItsFileDates()
+    {
+        preferences.Set(PleyTasksSettings.EnabledKey, true);
+        vault.Write("Anciennes.base", "filters:\n  and:\n    - file.inFolder(\"Anciennes\")\n    - file.mtime < today()\n");
+        vault.Write("Anciennes/Vieille.md", "---\nstatut: à faire\n---\n");
+        var path = Path.Combine(vault.Root, "Anciennes", "Vieille.md");
+        File.SetLastWriteTime(path, new DateTime(2026, 12, 1, 8, 0, 0));
+        var connection = await service.ConnectBaseAsync("Anciennes.base", null);
+        Assert.Equal(PleyTaskConnectionState.Connected, connection.State);
+        var task = Assert.Single(service.Snapshot.Tasks);
+
+        var result = await service.UpdateAsync(task with { Due = new DateOnly(2026, 12, 8) });
+        Assert.True(result.Succeeded, result.Problem);
+        Assert.Contains("échéance: 2026-12-08", Read("Anciennes/Vieille.md"));
+    }
+
+    [Fact]
     public async Task OnlyReadsCheckboxesWithTheChosenTag()
     {
         preferences.Set(PleyTasksSettings.CheckboxTagKey, "#task");
