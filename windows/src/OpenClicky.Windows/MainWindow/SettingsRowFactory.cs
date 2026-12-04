@@ -59,6 +59,7 @@ internal sealed partial class SettingsRowFactory(MainWindowServices services, IM
             ?? AboutRow(item, query)
             ?? IslandRow(item, query)
             ?? TasksRow(item, query)
+            ?? SetupRow(item, query)
             ?? Ui.Card(Ui.Row(item.Title, item.Detail, query, null));
     }
 

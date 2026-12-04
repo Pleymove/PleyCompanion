@@ -50,6 +50,7 @@ public static class Program
         if (args is [Theme.PleyGalleryProbe.Argument, var galleryFolder]) return Theme.PleyGalleryProbe.Run(galleryFolder);
         if (args is [Onboarding.OnboardingProbe.Argument, var onboardingFolder]) return Onboarding.OnboardingProbe.Run(onboardingFolder);
         if (args is [TaskReminders.TaskRemindersProbe.Argument, var remindersFolder]) return TaskReminders.TaskRemindersProbe.Run(remindersFolder);
+        if (args is [Setup.SetupSuggestionsProbe.Argument, var suggestionsFolder]) return Setup.SetupSuggestionsProbe.Run(suggestionsFolder);
         if (args is [Theme.PleyGallery.Argument]) return Theme.PleyGallery.ShowWindow();
         if (args is [Diagnostics.RobustnessProbe.Argument, var robustnessFolder]) return Diagnostics.RobustnessProbe.Run(robustnessFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
