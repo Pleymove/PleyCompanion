@@ -138,10 +138,25 @@ internal static class TaskUi
 
     /// <summary>A Pley menu: the components' resources are merged into the menu itself, since a menu opened from code does
     /// not see its window's (the cause of the invisible Pley Notes menus in 0.13.0-beta.3).</summary>
+    private static ResourceDictionary? components;
+
+    /// <summary>Pley's components, read once and shared by the menus and lists (the notch rebuilds its views often).</summary>
+    public static ResourceDictionary Components => components ??= PleyTheme.LoadComponents();
+
+    /// <summary>Pley's thin scroll bar for a list, instead of the system's grey one; hidden if the style is missing.</summary>
+    public static void UsePleyScrollBar(ScrollViewer scroller)
+    {
+        scroller.Resources.MergedDictionaries.Add(Components);
+        if (scroller.TryFindResource("Pley.Scrollbar") is Style style)
+            scroller.Resources.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), new Style(typeof(System.Windows.Controls.Primitives.ScrollBar), style));
+        else
+            scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+    }
+
     public static ContextMenu Menu()
     {
         var menu = new ContextMenu { StaysOpen = false, Placement = PlacementMode.MousePoint };
-        menu.Resources.MergedDictionaries.Add(PleyTheme.LoadComponents());
+        menu.Resources.MergedDictionaries.Add(Components);
         if (menu.TryFindResource("Pley.Menu") is Style style) menu.Style = style;
         if (menu.TryFindResource("Pley.MenuItem") is Style itemStyle) menu.ItemContainerStyle = itemStyle;
         return menu;

@@ -60,6 +60,7 @@ internal sealed class TaskBoardView : Grid
             Focusable = false,
             Background = Brushes.Transparent,
         };
+        TaskUi.UsePleyScrollBar(scroller);
         SetRow(top, 0);
         SetRow(scroller, 1);
         SetRow(bottom, 2);

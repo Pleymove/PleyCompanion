@@ -66,6 +66,8 @@ internal static class TaskWidgetProbe
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         var preferences = new Preferences(Path.Combine(folder, "probe-preferences.json"));
         var service = new InMemoryPleyTaskService(Seed());
+        // The widget is left out of screen captures in the app; the probe photographs it over its backdrops.
+        Overlay.FloatingWindowSupport.AllowsScreenCapture = true;
         TaskBoardSource.Override = service;
         TasksIslandView.Preferences = () => preferences;
         app.Startup += async (_, _) =>
