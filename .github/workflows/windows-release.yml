@@ -525,6 +525,10 @@ jobs:
           if (!$process.WaitForExit(150000)) { Stop-Process -Id $process.Id -Force; throw 'The Pley Tasks manager probe timed out.' }
           Get-Content "$folder/pley-tasks-report.json" -ErrorAction Continue
           if ($process.ExitCode -ne 0) { Get-Content "$folder/error.txt" -ErrorAction Continue; throw "The Pley Tasks manager probe failed with exit code $($process.ExitCode)." }
+          # The 100 % captures also go to the log as base64 (between markers), for a review without downloading the artifact.
+          foreach ($png in Get-ChildItem $folder -Filter 'taches-*-100.png') {
+            "PLEY-PNG-BEGIN $($png.BaseName)"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($png.FullName)); "PLEY-PNG-END $($png.BaseName)"
+          }
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && (steps.tasks-probe.outcome == 'success' || steps.tasks-probe.outcome == 'failure') }}
