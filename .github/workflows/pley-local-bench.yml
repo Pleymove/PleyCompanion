@@ -10,16 +10,10 @@ name: Pley Local - banc des LLM locaux (llama.cpp)
 #   avec une clé aléatoire : français, outils réels de PleyCompanion, captures d'écran, pointage, accessibilité.
 # - perf-arm64 : Windows ARM64 (windows-11-arm, 4 vCPU) : llama-bench et latence des questions en français.
 # - engines : taille et contenu des paquets CPU, Vulkan et CUDA ; démarrage des paquets Vulkan et CUDA sans GPU.
-# Déclenchement : à la main, sur une PR qui modifie le banc, ou sur la branche de la mission. Coût : runners standard d'un dépôt public.
+# Déclenchement : à la main ou sur une PR qui modifie le banc. Coût : runners standard d'un dépôt public.
 
 on:
   pull_request:
-    paths:
-      - 'docs/etudes/pley-local/banc/**'
-      - '.github/workflows/pley-local-bench.yml'
-  # La branche de la mission, tant que la PR est en brouillon : les mesures suivent chaque modification du banc.
-  push:
-    branches: ['claude/project-thread-kfm5ms']
     paths:
       - 'docs/etudes/pley-local/banc/**'
       - '.github/workflows/pley-local-bench.yml'
