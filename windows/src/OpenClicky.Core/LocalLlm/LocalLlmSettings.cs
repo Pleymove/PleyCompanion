@@ -93,8 +93,14 @@ public sealed record LocalLlmSettings
         var offload = package.Backend == LlamaBackend.Cpu ? GpuOffload.None : OffloadMode;
         return new LlamaServerPlan(server, model.WeightsPath(modelsFolder), model.ProjectorPath(modelsFolder), model.Id,
             Math.Clamp(ContextTokens ?? LocalLlmAdvisor.DefaultContextTokens, 4096, 65536),
-            Math.Clamp(Threads ?? suggestedThreads, 1, 64), offload);
+            Math.Clamp(Threads ?? suggestedThreads, 1, 64), offload, model.SeesImages ? ImageMaxTokens : null);
     }
+
+    /// <summary>
+    /// Les jetons d’une capture, plafonnés comme au banc (campagne 2) : la lecture d’une capture passe de 50 à 100 s à
+    /// 10 à 35 s sur un processeur, et les éléments sont mieux montrés avec la liste lue par l’accessibilité et l’OCR.
+    /// </summary>
+    public const int ImageMaxTokens = 384;
 }
 
 /// <summary>
