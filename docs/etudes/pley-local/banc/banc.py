@@ -182,8 +182,18 @@ def perf(args):
     out = p.stdout
     first = re.search(r"\[\s*\{", out)
     start, end = (first.start() if first else -1), out.rfind("]")
+    def parse():
+        try:
+            return json.loads(out[start:end + 1])
+        except Exception:
+            # Sous Windows x64, llama-bench peut quitter avant d'écrire le « ] » final (constaté sur b12939) :
+            # les mesures sont complètes, seul le crochet manque.
+            return json.loads(out[start:].rstrip().rstrip(",") + "\n]")
     try:
-        rows = json.loads(out[start:end + 1]) if start >= 0 and end > start else json.loads(out)
+        if start < 0:
+            raise ValueError("pas de tableau")
+        rows = parse()
+        print(f"llama-bench : code de sortie {p.returncode}, {len(rows)} mesures lues")
     except Exception:
         print("début de la sortie :", out[:1500])
         print("fin de la sortie :", out[-1500:])
