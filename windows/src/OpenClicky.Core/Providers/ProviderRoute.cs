@@ -283,7 +283,9 @@ public static class ProviderRouter
     };
 
     /// <summary>What the assistant says when the source the person picked cannot answer and no backup can.</summary>
-    public static string PreferredSourceUnavailableSentence(AnswerSource preferred) => preferred.IsRetired()
+    public static string PreferredSourceUnavailableSentence(AnswerSource preferred) =>
+        preferred == AnswerSource.PleyLocal ? ProviderCatalog.PleyLocalRetiredNote
+        : preferred.IsRetired()
         ? $"{preferred.DisplayName()} n’est plus proposé. Choisissez un autre fournisseur dans les paramètres, page Fournisseurs IA."
         : $"{preferred.DisplayName()} n’est pas configuré. Terminez sa configuration ou choisissez un autre fournisseur dans les paramètres, page Fournisseurs IA.";
 

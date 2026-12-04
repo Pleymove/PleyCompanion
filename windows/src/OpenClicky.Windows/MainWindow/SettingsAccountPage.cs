@@ -74,6 +74,8 @@ internal sealed partial class SettingsRowFactory
             }
             case "providers.claudeCode":
                 return new LiveContent(() => ClaudeCodeNoticeRow(item, query), Changes.Shell);
+            case "providers.pleyLocalRetired":
+                return new LiveContent(() => PleyLocalRetiredCard(item, query), Changes.Shell);
             case "providers.codex":
                 return new CodexPlanCard(item, query, services);
             case "account.keys":
@@ -185,7 +187,7 @@ internal sealed partial class SettingsRowFactory
         {
             AnswerSource.Anthropic => Ui.Picker(new[] { ("claude-sonnet-4-6", "Sonnet"), ("claude-opus-4-6", "Opus") }, anthropicModel,
                 services.Companion.SetSelectedModel, 120),
-            _ when source.IsSelfHosted() => null, // its model is picked in « Modèles locaux », below
+            _ when source.IsSelfHosted() => null, // its model is picked in « Fournisseurs avancés », below
             _ => ModelField(source, shell),
         };
         UIElement? removeButton = ProviderKeyFor(source) is { } removable

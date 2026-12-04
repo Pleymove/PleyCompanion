@@ -374,6 +374,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             notice.Start();
         }
         updater.Start();
+        // Pley Local retired (4 December 2026): a beta.6 profile is told once, and may remove its files (Retired/).
+        Retired.PleyLocalRetirementModule.Start(preferences, dispatcher, () => Companion.ShowSettings(DictationSettingsPage.Account));
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         dataLibrary.Start();

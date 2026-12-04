@@ -91,11 +91,15 @@ public static class SettingsLayout
         // 0.15 « Fournisseurs IA »: who answers and who stands in, the providers set up with their real test, the ChatGPT
         // plan through Codex, the models the person runs (moved here from the assistant's page), then the voice keys.
         // The Claude Code plan's row only shows for an old shell.json that still switches it on (masqué, 3 December 2026).
-        new(DictationSettingsPage.Account, "", ["providers.main"]),
+        // Pley Local's card (retired on 4 December 2026) only shows for a profile that used it, under the picker it points to.
+        new(DictationSettingsPage.Account, "", ["providers.main", "providers.pleyLocalRetired"]),
         new(DictationSettingsPage.Account, "Vos fournisseurs", ["providers.list", "providers.claudeCode", "providers.add", "providers.note"]),
         new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
-        new(DictationSettingsPage.Account, "Modèles locaux", ["models.ollama", "models.lmStudio", "models.custom"]),
-        new(DictationSettingsPage.Account, "Clés des services vocaux", ["account.keys", "account.keysNote", "account.usage.sarvam"]) { IsAdvanced = true },
+        // Ollama, LM Studio and the person's own OpenAI-compatible server, then the voice services' keys: one fold, closed by
+        // default (Pierre, 4 December 2026; a page folds at most one group, last).
+        new(DictationSettingsPage.Account, "Fournisseurs avancés",
+            ["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam"])
+            { IsAdvanced = true, Intro = "Vos propres modèles (Ollama, LM Studio, un serveur compatible OpenAI) et les clés des services vocaux." },
     ];
 
     private static readonly IReadOnlyList<Group> PrivacyGroups =

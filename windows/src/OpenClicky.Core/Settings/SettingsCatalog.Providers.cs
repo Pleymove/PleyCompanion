@@ -21,6 +21,14 @@ public sealed partial class SettingsCatalog
         },
         new()
         {
+            // Pley Local retired on 4 December 2026: only for a profile that used it or still holds its files (PleyLocalRetirement).
+            Id = "providers.pleyLocalRetired", Title = Providers.PleyLocalRetirement.Title,
+            Detail = "L’assistant local par llama.cpp n’existe plus : ce qui a changé, et la suppression de ses fichiers.",
+            Keywords = ["pley local", "llama.cpp", "llama", "modèle local", "assistant gratuit", "espace disque", "supprimer"],
+            IsRelevant = () => Providers.PleyLocalRetirement.ShowsNotice(shellSettings()),
+        },
+        new()
+        {
             Id = "providers.list", Title = "Vos fournisseurs",
             Detail = "Chaque fournisseur configuré : son coût, son modèle, son dernier test.",
             Keywords = ["fournisseur", "tester", "test", "vision", "streaming", "outils", "modèle", "anthropic", "claude", "openai", "gemini",
