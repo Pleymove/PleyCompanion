@@ -551,6 +551,8 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
             return;
         }
         if (disposed) return;
+        // La narration de l’accueil a son propre lecteur : la couper dès l’écoute, sinon le micro transcrit les consignes.
+        if (state == CompanionVoiceState.Listening) host.Services.Narrator.Stop();
         if (state == CompanionVoiceState.Processing) watcher.QuestionStarted();
         // Une réponse arrive juste avant le retour au repos (RememberExchange) : le repos est lu un instant après,
         // pour ne jamais annoncer « aucune réponse » à une question qui vient d’en recevoir une.
