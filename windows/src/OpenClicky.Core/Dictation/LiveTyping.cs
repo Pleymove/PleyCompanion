@@ -118,6 +118,28 @@ public sealed class StableWordCommitter
     public static IReadOnlyList<string> Words(string text) =>
         text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>
+    /// Feeds the words a streaming engine declared final itself (Voxtral Realtime's committed text, which it never
+    /// rewrites): they commit at once, with no stability clock, still never splitting a protected phrase nor typing what
+    /// could still be a spoken shortcut. <paramref name="engineSettledWords"/> are the whole settled words of the take so
+    /// far (EngineCommittedWords.Settled). Returns the words that committed with them (possibly none).
+    /// </summary>
+    public IReadOnlyList<string> ObserveEngineCommitted(IReadOnlyList<string> engineSettledWords)
+    {
+        var alignment = TranscriptAlignment.Align(engineSettledWords, committedWords);
+        if (!alignment.AlignedByWords) return Array.Empty<string>();
+        var uncommittedWords = alignment.RemainingWords(engineSettledWords);
+        if (uncommittedWords.Count == 0) return Array.Empty<string>();
+        if (committedWords.Count == 0 && CouldStillBeASpokenShortcut(engineSettledWords)) return Array.Empty<string>();
+        var settledCount = ShrinkSoNoProtectedPhraseIsSplit(uncommittedWords.Count, uncommittedWords);
+        if (settledCount <= 0) return Array.Empty<string>();
+        var newlyCommittedWords = uncommittedWords.Take(settledCount).ToList();
+        committedWords.AddRange(newlyCommittedWords);
+        // The clocks of the heuristic path no longer match what is left: they start again from the next partial.
+        trackedWords.Clear();
+        return newlyCommittedWords;
+    }
+
     /// <summary>Everything said so far is a beginning (or all) of some trigger.</summary>
     private bool CouldStillBeASpokenShortcut(IReadOnlyList<string> partialWords)
     {
@@ -220,6 +242,10 @@ public static class LivePhraseFormatter
         return false;
     }
 
+    /// <summary>« ? », « ! », « : », « ; » or « » » standing alone at the start of <paramref name="next"/> (French typography puts a space before them).</summary>
+    public static bool StandsAloneAsFrenchHighPunctuation(string next) =>
+        next.Length > 0 && "?!:;»".Contains(next[0]) && (next.Length == 1 || char.IsWhiteSpace(next[1]));
+
     /// <summary>The take's start, or after ".", "!", "?" or a new line: where sentence case would capitalise.</summary>
     public static bool TypedSoFarEndsASentence(string typedSoFar)
     {
@@ -238,6 +264,8 @@ public static class LivePhraseFormatter
         var lastTyped = typedSoFar[^1];
         var firstNext = next[0];
         if (char.IsWhiteSpace(lastTyped) || char.IsWhiteSpace(firstNext)) return false;
+        // « Quoi ? » : the engine wrote the high punctuation as a word of its own (French spacing), so it keeps its space.
+        if (StandsAloneAsFrenchHighPunctuation(next)) return true;
         return !",.;:!?)]}".Contains(firstNext);
     }
 }
@@ -411,6 +439,32 @@ public sealed class LiveTypingSession
         FormattingContext = formattingContext;
     }
 
+    /// <summary>A take that goes to one of PleyCompanion's own boxes (InAppDictationTargets): no keystroke, no UI Automation.</summary>
+    public LiveTypingSession(StableWordCommitter committer, IInAppDictationTarget inAppTarget, TakeFormattingContext formattingContext, int ownProcessId)
+        : this(committer, new FocusedTextTarget { ProcessId = ownProcessId, Role = "Edit" }, formattingContext)
+    {
+        InAppTarget = inAppTarget;
+    }
+
+    /// <summary>The in-app box the take goes to; null when it is typed into another app.</summary>
+    public IInAppDictationTarget? InAppTarget { get; }
+
+    /// <summary>
+    /// The field was accepted on the evidence read at press (a Word or Outlook document, an Electron box: not a plain Edit),
+    /// so it must keep the same role and element to the end.
+    /// </summary>
+    public bool AcceptedOnEditableEvidence { get; init; }
+
+    /// <summary>
+    /// Words may also commit by the stability clock (StableWordCommitter.Observe). False for an engine that revises its
+    /// partials on the final pass (Parakeet in French): then only words the engine itself declares final are inserted
+    /// before release.
+    /// </summary>
+    public bool HeuristicCommitsAllowed { get; init; } = true;
+
+    /// <summary>The engine reported committed text for this take: its partials no longer drive the commits.</summary>
+    public bool UsesEngineCommits { get; set; }
+
     public StableWordCommitter Committer { get; set; }
     /// <summary>The text field that had focus at press; nothing is typed anywhere else.</summary>
     public FocusedTextTarget FocusedTargetAtPress { get; }
@@ -418,6 +472,10 @@ public sealed class LiveTypingSession
     public TakeFormattingContext FormattingContext { get; }
     /// <summary>Everything typed so far, exactly as typed.</summary>
     public string TypedText { get; set; } = "";
+    /// <summary>The text before the caret when the take began (null: not read, or not exposed by the app).</summary>
+    public string? TextBeforeCaretAtPress { get; set; }
+    /// <summary>What was typed before the last segment (that segment may not have reached the app yet when the caret is read).</summary>
+    public string TypedTextBeforeLastPhrase { get; set; } = "";
     /// <summary>The engine's words behind `TypedText` (what the final transcript is lined up against).</summary>
     public List<string> TypedRawWords { get; set; } = new();
     public int TypedPhraseCount { get; set; }

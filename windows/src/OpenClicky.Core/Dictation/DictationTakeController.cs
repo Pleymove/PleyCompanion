@@ -55,6 +55,9 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     public const string NoTextBoxPointerMessage = "Vous n’êtes pas dans une zone de texte. Cliquez dans l’une d’elles et vos mots y iront.";
     public const string NoTextBoxOrbHint = "Cliquez dans une zone de texte pour y mettre vos mots";
 
+    /// <summary>Words that could not be inserted: in the bubble (« coller »), never on the clipboard.</summary>
+    public const string RestKeptInBubbleMessage = "Le reste est gardé dans la bulle";
+
     /// <summary>A take that heard nothing usable; such a take is not written to history.</summary>
     public const string DidNotCatchMessage = "Je n’ai pas compris";
 
@@ -177,6 +180,8 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     private IReadOnlyList<string> nearbyTermsAtPress = [];
     /// <summary>Set when this take's words are typed as they settle (no model polish will run); null otherwise.</summary>
     private LiveTypingSession? liveTyping;
+    /// <summary>PleyCompanion's own box that had the focus at press (the welcome's practice): the take goes to it, never elsewhere.</summary>
+    private IInAppDictationTarget? inAppTargetAtPress;
     /// <summary>The model that may polish this take, chosen once when the key goes down.</summary>
     private ITakePolisher? polisherForThisTake;
     /// <summary>A history write that failed is logged every time but said on the orb only once per run.</summary>
@@ -466,6 +471,9 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         nearbyTermsAtPress = [];
         polisherForThisTake = null;
         liveTyping = null;
+        inAppTargetAtPress = null;
+        // The streaming engine's words of the last take must never be read as this one's.
+        host.ClearStreamingTranscript();
         AudioStore.BeginCapture();
         boxCloseCancellation?.Cancel();
         Capture.UpdateContextualKeyterms(SpaceStore.Space.Dictionary.Select(term => term.Written).ToList());
@@ -514,6 +522,10 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     {
         try
         {
+            // One of PleyCompanion's own boxes with the focus (the welcome's practice) takes the whole take directly.
+            // Only with PleyCompanion in front (a box keeps WPF's focus while another app is in front).
+            if (mode == TakeMode.Dictate && host.FrontAppProcessName() is { } front && IsOwnProcessName(front))
+                inAppTargetAtPress = InAppDictationTargets.FocusedNow();
             // The focused element is read now (a few UI Automation calls); the window's captions,
             // which can take hundreds of milliseconds in a browser, are read once the microphone is open.
             var field = await host.ReadFocusedFieldAsync(cancellationToken);
@@ -527,7 +539,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             liveTyping = session;
             // An edit works on the selection or the last take, and the tour's practice is never
             // pasted: only a dictation needs somewhere to put its words.
-            if (mode == TakeMode.Dictate && !HoldsTakesOnTheIsland && HasNoTextBoxToPasteInto(fieldAtPress, host.IsAccessibilityTrusted()))
+            if (mode == TakeMode.Dictate && !HoldsTakesOnTheIsland && inAppTargetAtPress is null && HasNoTextBoxToPasteInto(fieldAtPress, host.IsAccessibilityTrusted()))
             {
                 Orb.Hint = NoTextBoxOrbHint;
                 OnNoTextBoxAtPress?.Invoke(NoTextBoxPointerMessage);
@@ -659,8 +671,12 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
             var heardButUntyped = HeardButUntypedText(session);
             if (heardButUntyped.Length > 0)
             {
-                host.CopyToClipboard(heardButUntyped);
-                failureLine = $"{message}. Le reste est copié, appuyez sur Ctrl+V";
+                // Kept in the bubble (and its « coller »), not on the clipboard: the words already in the app stay there.
+                Orb.BoxText = heardButUntyped;
+                Orb.BoxReason = RestKeptInBubbleMessage;
+                Orb.IsBoxOpen = true;
+                ScheduleBoxClose(PreviewLingerTime);
+                failureLine = $"{message}. {RestKeptInBubbleMessage}";
             }
             if (historyNote is not null) failureLine += $" · {historyNote}";
             Orb.Phase = DictationOrbPhase.Failed(failureLine);
@@ -873,6 +889,21 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     private async Task<(TakePasteOutcome Outcome, string Message)> DeliverWhereTheTakeBeganAsync(string outputText, FocusedFieldSnapshot fieldAtPress, Guid thisTakeId)
     {
         const string pastedMessage = "Inséré dans la zone de texte";
+        if (inAppTargetAtPress is { } box)
+        {
+            // PleyCompanion's own box (the welcome's practice): the whole take is handed to it, never pasted.
+            if (!ReferenceEquals(InAppDictationTargets.FocusedNow(), box)) return (TakePasteOutcome.LeftInOrb, "Le champ a perdu le focus. " + RestKeptInBubbleMessage);
+            try
+            {
+                box.Insert(new DictatedSegment(thisTakeId, outputText, StableWordCommitter.Words(outputText).Count, IsFinal: true));
+                return (TakePasteOutcome.Posted, pastedMessage);
+            }
+            catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException or ArgumentException)
+            {
+                AppLog.Write($"take {Short(thisTakeId)}: in-app box refused the words ({error.GetType().Name})");
+                return (TakePasteOutcome.LeftInOrb, RestKeptInBubbleMessage);
+            }
+        }
         if (HoldsTakesOnTheIsland)
         {
             // The tour's practice take: shown on the island, never typed into the app in front
@@ -1003,28 +1034,47 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// </summary>
     private async Task<LiveTypingSession?> MakeLiveTypingSessionIfWantedAsync(TakeMode mode, FocusedTextTarget? focusedTarget, CancellationToken cancellationToken)
     {
-        // Parakeet can revise the spelling and punctuation of its French partials on the final pass.
-        if (Settings.Engine == DictationEngineChoice.Parakeet && Settings.Language.BareCode == "fr") return null;
-        if (mode != TakeMode.Dictate || HoldsTakesOnTheIsland || fieldAtPress.IsSecure || focusedTarget is null || !focusedTarget.AcceptsLiveTyping) return null;
-        if (await host.IsSecureInputOnAsync(cancellationToken)) return null;
-        if (LiveTypingExclusions.ReasonNotToType(focusedTarget, fieldAtPress.AppProcessName, host.OwnProcessId, host.OwnProcessName) is { } reason)
+        // « Insertion progressive pendant la dictée » off: every take goes in at release, as one paste.
+        if (!Settings.ProgressiveInsertion || mode != TakeMode.Dictate || HoldsTakesOnTheIsland) return null;
+        // Parakeet can revise the spelling and punctuation of its French partials on the final pass: its partials are
+        // never typed. A streaming engine that says which words are final (Voxtral Realtime) is followed instead.
+        var engineCommitsWords = host.EngineCommitsWords(Settings.Engine);
+        var heuristicCommitsAllowed = !(Settings.Engine == DictationEngineChoice.Parakeet && Settings.Language.BareCode == "fr");
+        if (!heuristicCommitsAllowed && !engineCommitsWords) return null;
+        var inApp = inAppTargetAtPress;
+        var acceptedOnEditableEvidence = false;
+        if (inApp is null)
         {
-            AppLog.Write($"take {Short(takeId)} not typed live: {reason}; the words paste at release");
-            return null;
+            if (fieldAtPress.IsSecure || focusedTarget is null
+                || !ProgressiveInsertionTargets.Accepts(focusedTarget, fieldAtPress, out acceptedOnEditableEvidence)) return null;
+            if (await host.IsSecureInputOnAsync(cancellationToken)) return null;
+            if (LiveTypingExclusions.ReasonNotToType(focusedTarget, fieldAtPress.AppProcessName, host.OwnProcessId, host.OwnProcessName) is { } reason)
+            {
+                AppLog.Write($"take {Short(takeId)} not typed live: {reason}; the words paste at release");
+                return null;
+            }
         }
         var space = SpaceStore.Space;
         var context = MakeFormattingContext(fieldAtPress.AppProcessName, fieldAtPress.AppName);
         // Un mode de la Dictée intelligente autre que « Style de l'application » formate la dictée entière à la fin.
         if (SmartMode != DictationModeKind.AppStyle) return null;
         // L'aperçu et les applications en copie seule ne doivent rien taper dans le champ.
-        if (SmartPreferences.PreviewBeforeInsert || SmartPreferences.IsCopyOnly(fieldAtPress.AppProcessName ?? focusedTarget.AppProcessName)) return null;
+        if (SmartPreferences.PreviewBeforeInsert || (inApp is null && SmartPreferences.IsCopyOnly(fieldAtPress.AppProcessName ?? focusedTarget!.AppProcessName))) return null;
         var modelWillPolish = TakeFormatter.ModelPassWillRun(context, polisherForThisTake, DictationEngineResolver.WantsModelPolish(Settings));
         if (modelWillPolish) return null;
         static IReadOnlyList<string> SplitIntoNormalizedWords(string phrase) =>
             TakeFormatter.NormalizedForMatching(phrase).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var dictionaryAliases = space.Dictionary.SelectMany(term => new[] { term.Written }.Concat(term.HeardAs)).Select(SplitIntoNormalizedWords).ToList();
         var shortcutTriggers = space.Shortcuts.Select(shortcut => SplitIntoNormalizedWords(shortcut.Trigger)).ToList();
-        return new LiveTypingSession(new StableWordCommitter(dictionaryAliases, shortcutTriggers, LiveTypingTiming), focusedTarget, context);
+        var committer = new StableWordCommitter(dictionaryAliases, shortcutTriggers, LiveTypingTiming);
+        if (inApp is not null) return new LiveTypingSession(committer, inApp, context, host.OwnProcessId) { HeuristicCommitsAllowed = heuristicCommitsAllowed };
+        return new LiveTypingSession(committer, focusedTarget!, context)
+        {
+            AcceptedOnEditableEvidence = acceptedOnEditableEvidence,
+            HeuristicCommitsAllowed = heuristicCommitsAllowed,
+            // What sat before the caret at press: the reference for the first segment's caret check.
+            TextBeforeCaretAtPress = await host.ReadTextBeforeCaretAsync(focusedTarget!, cancellationToken),
+        };
     }
 
     /// <summary>
@@ -1108,7 +1158,16 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     private async Task CommitAndTypeSettledWordsAsync(string partial, bool personPaused, LiveTypingSession session, Guid thisTakeId)
     {
         if (session.StoppedReason is not null) return;
-        _ = session.Committer.Observe(partial, host.Now(), personPaused);
+        if (host.LatestStreamingTranscript() is { } streaming)
+        {
+            // The engine says which words are final: only those go in, whole words only (never the tentative tail).
+            session.UsesEngineCommits = true;
+            _ = session.Committer.ObserveEngineCommitted(EngineCommittedWords.Settled(streaming.Committed, streaming.Tentative));
+        }
+        else if (session.HeuristicCommitsAllowed && !session.UsesEngineCommits)
+        {
+            _ = session.Committer.Observe(partial, host.Now(), personPaused);
+        }
         var committedButUntypedWords = session.Committer.CommittedWords.Skip(session.TypedRawWords.Count).ToList();
         if (committedButUntypedWords.Count > 0) await TypeLivePhraseAsync(committedButUntypedWords, session, thisTakeId);
     }
@@ -1132,14 +1191,36 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     {
         if (await host.ReadFocusedTextTargetAsync(CancellationToken.None) is not { } focusedNow) return "Le champ de texte a perdu le focus";
         if (focusedNow.ProcessId != session.FocusedTargetAtPress.ProcessId) return "L’application a changé";
-        if (!focusedNow.IsSameElement(session.FocusedTargetAtPress) || !focusedNow.AcceptsLiveTyping) return "Le focus a changé";
+        if (!ProgressiveInsertionTargets.StillAccepts(focusedNow, session)) return "Le focus a changé";
         if (await host.IsSecureInputOnAsync(CancellationToken.None)) return "Une saisie sécurisée a commencé";
+        if (session.TypedText.Length > 0 && !await CaretFollowsInsertedTextAsync(focusedNow, session)) return "Le texte a été modifié pendant la dictée";
         return null;
     }
 
-    /// <summary>Formats and types one phrase. A phrase is only ever typed whole: when typing stops, or waits for a held modifier, none of it was posted.</summary>
-    private async Task<LivePhraseTypingResult> TypeLivePhraseAsync(IReadOnlyList<string> phraseWords, LiveTypingSession session, Guid thisTakeId)
+    /// <summary>
+    /// The caret still sits right after the inserted words (CaretContinuity): a click elsewhere in the field or a word typed
+    /// by hand stops the insertion instead of writing into the person's own changes. The last segment may not have landed
+    /// yet (keystrokes are processed by the app after they are posted): that also counts, and a slow app gets one more read.
+    /// </summary>
+    private async Task<bool> CaretFollowsInsertedTextAsync(FocusedTextTarget focusedNow, LiveTypingSession session)
     {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var before = await host.ReadTextBeforeCaretAsync(focusedNow, CancellationToken.None);
+            if (CaretContinuity.FollowsInsertedText(before, session.TypedText)) return true;
+            // The last segment is still on its way: the caret must then be exactly where the segment before left it.
+            if (session.TextBeforeCaretAtPress is { } atPress
+                && CaretContinuity.StillMatches(before, atPress + session.TypedTextBeforeLastPhrase)) return true;
+            if (attempt == 0) await Task.Delay(TimeSpan.FromMilliseconds(150), timeProvider);
+        }
+        return false;
+    }
+
+    /// <summary>Formats and types one phrase. A phrase is only ever typed whole: when typing stops, or waits for a held modifier, none of it was posted.</summary>
+    private async Task<LivePhraseTypingResult> TypeLivePhraseAsync(IReadOnlyList<string> phraseWords, LiveTypingSession session, Guid thisTakeId,
+                                                                   bool isFinal = false)
+    {
+        if (session.InAppTarget is { } box) return InsertIntoInAppTarget(box, phraseWords, session, thisTakeId, isFinal);
         if (await LiveTypingStopReasonAsync(session) is { } reason)
         {
             MarkLiveTypingStopped(session, reason, thisTakeId);
@@ -1166,6 +1247,43 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 MarkLiveTypingStopped(session, "Les frappes n’ont pas pu être envoyées", thisTakeId);
                 return LivePhraseTypingResult.Stopped;
             }
+            session.TypedTextBeforeLastPhrase = session.TypedText;
+            session.TypedText += text;
+            session.TypedPhraseCount += 1;
+        }
+        session.TypedRawWords.AddRange(phraseWords);
+        return LivePhraseTypingResult.Typed;
+    }
+
+    /// <summary>A segment for PleyCompanion's own box: handed to it directly, while it still has the focus.</summary>
+    private LivePhraseTypingResult InsertIntoInAppTarget(IInAppDictationTarget box, IReadOnlyList<string> phraseWords, LiveTypingSession session,
+                                                         Guid thisTakeId, bool isFinal)
+    {
+        if (session.IsAbandoned || takeId != thisTakeId) return LivePhraseTypingResult.Stopped;
+        if (!ReferenceEquals(InAppDictationTargets.FocusedNow(), box))
+        {
+            MarkLiveTypingStopped(session, "Le champ a perdu le focus", thisTakeId);
+            return LivePhraseTypingResult.Stopped;
+        }
+        var text = LivePhraseFormatter.TextToType(phraseWords, session.FormattingContext, session.TypedText);
+        if (LivePhraseFormatter.ContainsControlCharacters(text))
+        {
+            MarkLiveTypingStopped(session, "Un saut de ligne ne peut pas être tapé sans risque", thisTakeId);
+            return LivePhraseTypingResult.Stopped;
+        }
+        if (text.Length > 0)
+        {
+            try
+            {
+                box.Insert(new DictatedSegment(thisTakeId, text, phraseWords.Count, isFinal));
+            }
+            catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException or ArgumentException)
+            {
+                AppLog.Write($"take {Short(thisTakeId)}: in-app box refused the words ({error.GetType().Name})");
+                MarkLiveTypingStopped(session, "Le champ n’a pas accepté les mots", thisTakeId);
+                return LivePhraseTypingResult.Stopped;
+            }
+            session.TypedTextBeforeLastPhrase = session.TypedText;
             session.TypedText += text;
             session.TypedPhraseCount += 1;
         }
@@ -1209,7 +1327,7 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         if (session.StoppedReason is null && remainingWords.Count > 0)
         {
             // The dictation key is up by now; a modifier still held is someone else's.
-            if (await TypeLivePhraseAsync(remainingWords, session, thisTakeId) == LivePhraseTypingResult.DeferredForHeldModifier)
+            if (await TypeLivePhraseAsync(remainingWords, session, thisTakeId, isFinal: true) == LivePhraseTypingResult.DeferredForHeldModifier)
             {
                 MarkLiveTypingStopped(session, "Une touche de modification était enfoncée", thisTakeId);
             }
@@ -1221,14 +1339,13 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         var untypedText = "";
         if (session.StoppedReason is { } reason)
         {
-            // Typing stopped before the end: the rest waits on the clipboard for the person's Ctrl+V.
+            // Typing stopped before the end: the rest waits in the orb's bubble (with « coller ») and in history. The
+            // clipboard stays the person's own (0.14: progressive insertion keeps it untouched).
             untypedText = LivePhraseFormatter.TextToType(remainingWords, session.FormattingContext, session.TypedText);
-            var untypedForClipboard = untypedText.Trim();
-            if (untypedForClipboard.Length > 0)
+            if (untypedText.Trim().Length > 0)
             {
-                host.CopyToClipboard(untypedForClipboard);
-                pasteOutcome = TakePasteOutcome.LeftOnPasteboard;
-                message = $"{reason}. Le reste est copié, appuyez sur Ctrl+V";
+                pasteOutcome = TakePasteOutcome.LeftInOrb;
+                message = $"{reason}. {RestKeptInBubbleMessage}";
             }
         }
         LogLiveTypedTotal(session, thisTakeId);
@@ -1250,9 +1367,10 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         Orb.LiveTranscript = "";
         Orb.BoxReason = pasteOutcome == TakePasteOutcome.Posted ? "Votre dernière dictée" : message;
         Orb.QuickRewrites = QuickRewriteLabels(polisherForThisTake);
-        // The rest is on the clipboard and the orb says so; the box opens only when asked for.
-        Orb.IsBoxOpen = Settings.OrbRestsExpanded;
-        ScheduleBoxClose();
+        // Words left over open the bubble, long enough to paste them where they belong.
+        var restLeft = pasteOutcome == TakePasteOutcome.LeftInOrb;
+        Orb.IsBoxOpen = Settings.OrbRestsExpanded || restLeft;
+        ScheduleBoxClose(restLeft ? PreviewLingerTime : null);
         Play(pasteOutcome == TakePasteOutcome.Posted ? DictationEarcon.Complete : DictationEarcon.Notify);
         Orb.Phase = DictationOrbPhase.Done(message);
         AppLog.Write($"take {Short(thisTakeId)} done: {formattedText.Length} chars, paste={pasteOutcome}, engine={Settings.Engine.Id()}, live");

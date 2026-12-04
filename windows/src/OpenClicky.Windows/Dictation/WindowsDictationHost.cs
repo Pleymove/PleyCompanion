@@ -56,6 +56,7 @@ public static class WindowsDictationHost
         Now = () => DateTimeOffset.Now,
         ReadFocusedTextTargetAsync = cancellationToken => focusedElements.FocusedTextTargetAsync(cancellationToken),
         HeldModifiers = () => HeldModifiers(keyboard),
+        ReadTextBeforeCaretAsync = (target, cancellationToken) => focusedElements.TextBeforeCaretAsync(target, CaretContinuity.ReadCharacters, cancellationToken),
         VerifyPasteAsync = (text, before) => PasteLanding.VerifyAsync(text, before, focusedElements, textInserter),
         MakePolisher = DictationEngineResolver.MakePolisher,
         CopySelectionAsync = () => Task.Run(textInserter.CopySelection),

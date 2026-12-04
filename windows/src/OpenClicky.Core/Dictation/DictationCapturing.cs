@@ -70,6 +70,23 @@ public sealed class DictationHost
     public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.Now;
     /// <summary>The focused element system-wide, read at press and before every typed phrase.</summary>
     public Func<CancellationToken, Task<FocusedTextTarget?>> ReadFocusedTextTargetAsync { get; init; } = _ => Task.FromResult<FocusedTextTarget?>(null);
+    /// <summary>
+    /// The text just before the caret of the element live typing types into (CaretContinuity); null when it cannot be read,
+    /// which leaves the decision to the focus checks.
+    /// </summary>
+    public Func<FocusedTextTarget, CancellationToken, Task<string?>> ReadTextBeforeCaretAsync { get; init; } = (_, _) => Task.FromResult<string?>(null);
+    /// <summary>
+    /// The streaming engine's words of the take in progress, settled and tentative (Voxtral Realtime publishes them to
+    /// LiveTranscript); null when the engine reports none.
+    /// </summary>
+    public Func<Speech.Transcribe.StreamingTranscript?> LatestStreamingTranscript { get; init; } = () => Speech.Transcribe.LiveTranscript.Latest;
+    /// <summary>Forgets the previous take's streaming words when a take begins.</summary>
+    public Action ClearStreamingTranscript { get; init; } = Speech.Transcribe.LiveTranscript.Clear;
+    /// <summary>
+    /// The engine declares which words are final (Voxtral Realtime): its partials may be inserted as they settle even in a
+    /// language where the take's final pass revises them (Parakeet in French).
+    /// </summary>
+    public Func<DictationEngineChoice, bool> EngineCommitsWords { get; init; } = DictationEngineResolver.EngineCommitsWords;
     /// <summary>The modifier keys physically held right now (live typing waits while a foreign one is).</summary>
     public Func<LiveTypingModifiers> HeldModifiers { get; init; } = () => LiveTypingModifiers.None;
     /// <summary>Reads the field back after a paste (PasteLanding.VerifyAsync over the Platform reader and inserter).</summary>
