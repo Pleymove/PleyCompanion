@@ -430,6 +430,29 @@ jobs:
           path: ${{ runner.temp }}/onboarding-probe/**
           if-no-files-found: warn
 
+      - name: Check the setup suggestions and draw their cards
+        id: suggestions-probe
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          # Mission G: « Personnaliser votre expérience » on an in-memory profile with simulated capabilities (no network,
+          # no focus taken). The cross hides a card across a restart, « Réafficher » brings it back, a feature set up after
+          # the welcome tour offers only its tour, every button has a Narrator name; the cards drawn dark and light.
+          $folder = Join-Path $env:RUNNER_TEMP 'suggestions-probe'
+          $process = Start-Process (Resolve-Path 'publish/win-x64/PleyCompanion.exe') -PassThru -ArgumentList @('--pley-smoke-suggestions', ('"{0}"' -f $folder))
+          if (!$process.WaitForExit(120000)) { Stop-Process -Id $process.Id -Force; throw 'The suggestions probe timed out.' }
+          '### Suggestions de configuration' >> $env:GITHUB_STEP_SUMMARY
+          "- exit $($process.ExitCode), $(@(Get-ChildItem -Path $folder -Filter '*.png' -ErrorAction SilentlyContinue).Count) PNG" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$folder/suggestions-report.json" -ErrorAction Continue
+          if ($process.ExitCode -ne 0) { Get-Content "$folder/failures.txt", "$folder/error.txt" -ErrorAction Continue; throw "The suggestions probe failed with exit code $($process.ExitCode)." }
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.suggestions-probe.outcome == 'success' || steps.suggestions-probe.outcome == 'failure') }}
+        with:
+          name: windows-x64-suggestions
+          path: ${{ runner.temp }}/suggestions-probe/**
+          if-no-files-found: warn
+
       - name: Check the launcher's action menu with real keys and clicks
         id: launcher-actions-probe
         if: ${{ !cancelled() && steps.package.outcome == 'success' }}

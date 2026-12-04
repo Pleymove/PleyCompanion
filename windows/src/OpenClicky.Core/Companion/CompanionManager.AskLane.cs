@@ -193,6 +193,9 @@ public sealed partial class CompanionManager
     private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
                                    CancellationToken cancellationToken)
     {
+        // Mission G : rien ne peut répondre, rien n’est capturé ; la légende dit quoi configurer.
+        if (Setup.CapabilityRequirements.AskBlockedSentence(ProviderRouter.Current(ProviderCapability.Claude), OpenClickyConfiguration.HostedAccountsEnabled) is { } blocked)
+            throw new ProviderRouteUnavailableException(ProviderCapability.Claude, blocked);
         // Where the mouse was when they let go: what "this" points at.
         var mouseLocationAtRelease = services.Screens.CursorPosition();
         if (pauseSeconds is { } seconds)

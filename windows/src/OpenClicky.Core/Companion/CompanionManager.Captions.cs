@@ -27,7 +27,9 @@ public sealed partial class CompanionManager
     public void ExplainWhatOpenClickyDoes()
     {
         Overlay.CancelTransientHide();
-        Overlay.ShowCaption(IslandTexts.ExplainMessage(DictationSettings.DictationKey), 8);
+        // Mission G : sans fournisseur IA, l’explication ne promet pas l’assistant.
+        Overlay.ShowCaption(Setup.CapabilityRequirements.ExplainMessage(
+            Setup.SetupSuggestionCenter.Shared?.LastCapabilities ?? Setup.SetupCapabilities.All, DictationSettings.DictationKey), 8);
         Overlay.ScheduleTransientHideIfNeeded();
     }
 
