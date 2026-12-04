@@ -62,7 +62,10 @@ public sealed record LocalHardware(
 
     /// <summary>Les threads à donner à llama.cpp : les cœurs physiques sont environ la moitié des cœurs logiques, et
     /// au-delà de 8 le gain est faible sur un PC de bureau qui fait autre chose en même temps.</summary>
-    public int SuggestedThreads => Math.Clamp(LogicalProcessors <= 4 ? LogicalProcessors : LogicalProcessors / 2, 1, 8);
+    public int SuggestedThreads => ThreadsFor(LogicalProcessors);
+
+    /// <summary>Le même choix d’après le seul nombre de cœurs logiques (avant que le matériel soit lu).</summary>
+    public static int ThreadsFor(int logicalProcessors) => Math.Clamp(logicalProcessors <= 4 ? logicalProcessors : logicalProcessors / 2, 1, 8);
 
     public static GpuVendor VendorOf(string name, string? pciVendorId)
     {
