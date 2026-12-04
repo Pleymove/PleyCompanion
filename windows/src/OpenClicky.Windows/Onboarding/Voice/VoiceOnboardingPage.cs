@@ -79,6 +79,8 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
         models = modelsOverride ?? host.Services.VoiceModels;
         leaving = new CancellationTokenSource();
         wasPracticeReady = false;
+        // La place libre a pu changer depuis le dernier passage : un disque trop plein est relu.
+        if (advice is { DiskIsEnough: false }) hardwareRead = false;
 
         var root = new StackPanel();
         modelArea = new StackPanel();
@@ -108,6 +110,13 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
     }
 
     // MARK: Modèle
+
+    /// <summary>Relit le matériel (sonde de la CI, qui simule un autre PC).</summary>
+    internal Task ReassessHardwareAsync()
+    {
+        hardwareRead = false;
+        return leaving is { } token ? ReadHardwareAsync(token.Token) : Task.CompletedTask;
+    }
 
     private async Task ReadHardwareAsync(CancellationToken cancellationToken)
     {

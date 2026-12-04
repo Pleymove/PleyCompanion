@@ -55,9 +55,13 @@ internal static class VoiceOnboardingProbe
         await Show("verification", () => Models.Phase(OnboardingModelPhase.Unpacking), VoiceStepStage.Installing);
         await Show("echec-reprise", () => Models.Failed("La connexion a été interrompue."), VoiceStepStage.Failed);
         Expect(VisibleTexts(window).Any(text => text.Contains("déjà reçus")), "la reprise n’indique pas ce qui est déjà reçu");
-        await Show("pc-trop-juste", () => Models.Weak(), VoiceStepStage.TooWeak);
+        Models.Weak();
+        await Page.ReassessHardwareAsync();
+        await Show("pc-trop-juste", () => { }, VoiceStepStage.TooWeak);
         Expect(FindButton(window, "Télécharger Parakeet Ultra (487 Mo)") is not null, "un PC trop juste ne se voit pas proposer Parakeet Ultra");
-        await Show("deja-installe-parakeet", () => Models.ParakeetInstalled(), VoiceStepStage.Ready);
+        Models.ParakeetInstalled();
+        await Page.ReassessHardwareAsync();
+        await Show("deja-installe-parakeet", () => { }, VoiceStepStage.Ready);
         Expect(Page.Field is not null, "un modèle déjà installé ne propose pas l’essai");
         await Show("pret", () => Models.VoxtralInstalled(), VoiceStepStage.Ready);
 
@@ -66,12 +70,13 @@ internal static class VoiceOnboardingProbe
         await Show("essai-en-cours", () =>
         {
             Page.Field?.Focus();
-            Page.Field?.Write(new DictatedSegment(take, "Bonjour, j’essaie la dictée", 4, IsFinal: false));
-            Page.Field?.Write(new DictatedSegment(take, " de PleyCompanion.", 2, IsFinal: false));
+            Page.Field?.Write(new DictatedSegment(take, "Bonjour,", 1, IsFinal: false));
+            Page.Field?.Write(new DictatedSegment(take, " j’essaie", 1, IsFinal: false));
         }, VoiceStepStage.Ready);
-        Expect(FindButton(window, "Valider l’essai") is null, "l’essai se valide avant cinq mots dictés");
+        Expect(FindButton(window, "Valider l’essai") is not { IsVisible: true }, "l’essai se valide avant cinq mots dictés");
         await Show("essai-reussi", () =>
         {
+            Page.Field?.Write(new DictatedSegment(take, " la dictée de PleyCompanion.", 4, IsFinal: false));
             Page.Field?.Write(new DictatedSegment(take, " Mes mots s’écrivent pendant que je parle,", 7, IsFinal: false));
             Page.Field?.Write(new DictatedSegment(take, " sans toucher au clavier.", 4, IsFinal: true));
         }, VoiceStepStage.Ready);
@@ -92,6 +97,7 @@ internal static class VoiceOnboardingProbe
 
         // Remise à l’état par défaut pour la suite de la sonde.
         Models.Reset();
+        await Page.ReassessHardwareAsync();
         await Settle(window);
         if (failures.Count > 0) throw new InvalidOperationException("Étape vocale : " + string.Join(" ; ", failures));
     }
