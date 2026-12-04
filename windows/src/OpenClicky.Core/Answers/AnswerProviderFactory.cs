@@ -44,11 +44,6 @@ public static class AnswerProviderFactory
                 }
                 return new OpenAIChatAnswerProvider(source, apiKey, model!, chatCompletionsUrl: new Uri($"{baseUrl}/v1/chat/completions"));
             }
-            case AnswerSource.PleyLocal:
-                // The engine and the model PleyCompanion installed, started on demand on 127.0.0.1 (LocalLlm).
-                if (LocalLlm.PleyLocalRuntime.Supervisor is not { } supervisor || !credentials.PleyLocalReady)
-                    throw Missing(source, "installez votre assistant gratuit dans Paramètres › Fournisseurs IA.");
-                return new LocalLlm.PleyLocalAnswerProvider(supervisor);
             case AnswerSource.Gemini:
                 if (credentials.GeminiKey is not { } geminiKey || model is null) throw Missing(source, "ajoutez sa clé dans Paramètres › Fournisseurs IA.");
                 return new GeminiAnswerProvider(geminiKey, model);

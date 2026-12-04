@@ -21,13 +21,6 @@ public sealed partial class SettingsCatalog
         },
         new()
         {
-            Id = "providers.local", Title = "Pley Local",
-            Detail = "Un assistant gratuit qui répond sur ce PC : PleyCompanion installe lui-même le moteur et un modèle adapté au matériel.",
-            Keywords = ["pley local", "local", "gratuit", "hors ligne", "offline", "llama", "llama.cpp", "qwen", "gemma", "ministral", "modèle local",
-                        "installer mon assistant gratuit", "gpu", "carte graphique", "vulkan", "cuda", "mémoire", "sans abonnement", "sans clé"],
-        },
-        new()
-        {
             Id = "providers.list", Title = "Vos fournisseurs",
             Detail = "Chaque fournisseur configuré : son coût, son modèle, son dernier test.",
             Keywords = ["fournisseur", "tester", "test", "vision", "streaming", "outils", "modèle", "anthropic", "claude", "openai", "gemini",

@@ -97,9 +97,6 @@ public static class ProviderPage
             : source switch
             {
                 AnswerSource.CodexPlan => "Modèle : celui de Codex par défaut",
-                AnswerSource.PleyLocal => LocalLlm.LocalLlmCatalog.Find(LocalLlm.LocalLlmSettings.Current.Model) is { } local
-                    ? $"Modèle : {local.DisplayName}, installé sur ce PC"
-                    : "Modèle : aucun installé",
                 _ => "Modèle : le premier servi qui voit les images",
             };
     }

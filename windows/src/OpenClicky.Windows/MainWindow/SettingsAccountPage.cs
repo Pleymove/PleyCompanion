@@ -76,8 +76,6 @@ internal sealed partial class SettingsRowFactory
                 return new LiveContent(() => ClaudeCodeNoticeRow(item, query), Changes.Shell);
             case "providers.codex":
                 return new CodexPlanCard(item, query, services);
-            case "providers.local":
-                return new PleyLocalCard(item, query, services, actions);
             case "account.keys":
                 LiveContent? keys = null;
                 keys = new LiveContent(() => ProviderKeysList(query, () => keys?.Rebuild()), Changes.Shell, Changes.Of(Settings, nameof(Core.Dictation.DictationSettings.Region)));
@@ -188,7 +186,6 @@ internal sealed partial class SettingsRowFactory
             AnswerSource.Anthropic => Ui.Picker(new[] { ("claude-sonnet-4-6", "Sonnet"), ("claude-opus-4-6", "Opus") }, anthropicModel,
                 services.Companion.SetSelectedModel, 120),
             _ when source.IsSelfHosted() => null, // its model is picked in « Modèles locaux », below
-            AnswerSource.PleyLocal => null, // its model is installed and picked in its own card, above
             _ => ModelField(source, shell),
         };
         UIElement? removeButton = ProviderKeyFor(source) is { } removable

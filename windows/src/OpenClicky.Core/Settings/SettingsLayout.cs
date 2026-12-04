@@ -92,8 +92,6 @@ public static class SettingsLayout
         // plan through Codex, the models the person runs (moved here from the assistant's page), then the voice keys.
         // The Claude Code plan's row only shows for an old shell.json that still switches it on (masqué, 3 December 2026).
         new(DictationSettingsPage.Account, "", ["providers.main"]),
-        // Pley Local (0.14): the free assistant PleyCompanion installs and runs on this PC, before the paid providers.
-        new(DictationSettingsPage.Account, "Assistant gratuit sur ce PC", ["providers.local"]),
         new(DictationSettingsPage.Account, "Vos fournisseurs", ["providers.list", "providers.claudeCode", "providers.add", "providers.note"]),
         new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
         new(DictationSettingsPage.Account, "Modèles locaux", ["models.ollama", "models.lmStudio", "models.custom"]),
