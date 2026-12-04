@@ -25,8 +25,12 @@ public sealed class ProgressiveInsertionTests
         Assert.Equal(["Bonjour,", "c'est"], EngineCommittedWords.Settled("Bonjour, c'est l'acc", "ident"));
         // The tentative part starts a new word: the last committed word is whole.
         Assert.Equal(["Bonjour,", "c'est", "l'accident"], EngineCommittedWords.Settled("Bonjour, c'est l'accident", " de"));
-        // Punctuation ends a word even with nothing after it.
-        Assert.Equal(["Bonjour,", "Pierre."], EngineCommittedWords.Settled("Bonjour, Pierre.", ""));
+        // Punctuation alone proves nothing: the next token may continue the word (« 3, » then « 14 »: 3,14).
+        Assert.Equal(["Bonjour,"], EngineCommittedWords.Settled("Bonjour, Pierre.", ""));
+        Assert.Empty(EngineCommittedWords.Settled("3,", "14 euros"));
+        Assert.Equal(["Le", "prix"], EngineCommittedWords.Settled("Le prix 3,", "14 euros"));
+        Assert.Equal(["3,"], EngineCommittedWords.Settled("3,", " puis"));
+        Assert.Equal(["Pierre."], EngineCommittedWords.Settled("Pierre. ", ""));
         // Nothing after the last word yet: it may still go on.
         Assert.Equal(["Bonjour"], EngineCommittedWords.Settled("Bonjour Pie", ""));
         Assert.Empty(EngineCommittedWords.Settled("", " bonjour"));
@@ -55,15 +59,6 @@ public sealed class ProgressiveInsertionTests
         Assert.True(CaretContinuity.FollowsInsertedText(null, "Bonjour"));
         // Nothing inserted yet: nothing to compare.
         Assert.True(CaretContinuity.FollowsInsertedText("Texte de la personne", ""));
-    }
-
-    [Fact]
-    public void ThePendingSegmentCheckWantsTheCaretExactlyWhereItWas()
-    {
-        Assert.True(CaretContinuity.StillMatches("", ""));
-        Assert.True(CaretContinuity.StillMatches("Objet : Réunion\r\n", "Objet : Réunion\r\n"));
-        Assert.False(CaretContinuity.StillMatches("Bonjour et Marie", ""));
-        Assert.True(CaretContinuity.StillMatches(null, ""));
     }
 
     [Fact]
@@ -240,8 +235,17 @@ public sealed class ProgressiveInsertionTests
     public Task ASlowAppThatHasNotShownTheLastSegmentYetIsNotAnEdit() => TakeHarness.Run(async h =>
     {
         UseVoxtralInFrench(h);
-        // The app shows every segment but the last one posted (it is still in its input queue).
-        h.TextBeforeCaret = () => h.Typed.Count <= 1 ? "" : string.Concat(h.Typed.Take(h.Typed.Count - 1));
+        // The app shows each segment 400 ms after it was posted (its input queue is busy): the next one waits for it.
+        var shown = new List<(DateTime At, int Count)>();
+        h.TextBeforeCaret = () =>
+        {
+            lock (shown)
+            {
+                if (shown.Count == 0 || shown[^1].Count != h.Typed.Count) shown.Add((DateTime.UtcNow, h.Typed.Count));
+                var visible = DateTime.UtcNow - shown[^1].At >= TimeSpan.FromMilliseconds(400) ? h.Typed.Count : h.Typed.Count - 1;
+                return string.Concat(h.Typed.Take(Math.Max(0, visible)));
+            }
+        };
         h.Handle(Pressed);
         await h.WaitForState(TakeState.Listening);
         Hear(h, "Bonjour Pierre", " je");
@@ -251,6 +255,31 @@ public sealed class ProgressiveInsertionTests
         Hear(h, "Bonjour Pierre je suis en retard", " ce");
         await TakeHarness.WaitUntil(() => h.Typed.Count == 3);
         Assert.Equal(["Bonjour Pierre", " je suis", " en retard"], h.Typed);
+    });
+
+    [Fact]
+    public Task AClickAtTheStartOfAFieldThatWasEmptyStopsTheInsertion() => TakeHarness.Run(async h =>
+    {
+        UseVoxtralInFrench(h);
+        // The field was empty; once the first segment landed, the person clicks at its start (or deletes it).
+        var clicked = false;
+        h.TextBeforeCaret = () => h.Typed.Count == 0 ? "" : h.Typed.Count == 1 && !clicked ? h.Typed[0] : "";
+        h.Handle(Pressed);
+        await h.WaitForState(TakeState.Listening);
+        Hear(h, "Bonjour Pierre", " je");
+        await TakeHarness.WaitUntil(() => h.Typed.Count == 1);
+        clicked = true;
+        Hear(h, "Bonjour Pierre je voulais", " te");
+        await TakeHarness.Settle(DictationTakeController.SegmentLandingTimeout.TotalSeconds + 0.5);
+        // Never written in front of the first segment: the insertion stopped.
+        Assert.Equal(["Bonjour Pierre"], h.Typed);
+        h.Handle(Held);
+        h.Capture.DeliverFinal("Bonjour Pierre je voulais te dire merci.");
+        await h.WaitForState(TakeState.Idle);
+        Assert.Equal(["Bonjour Pierre"], h.Typed);
+        Assert.Empty(h.Copied);
+        Assert.Equal("je voulais te dire merci.", h.Orb.BoxText);
+        Assert.Equal(TakePasteOutcome.LeftInOrb, h.Rows()[0].PasteOutcome);
     });
 
     [Fact]

@@ -40,7 +40,7 @@ L’insertion progressive s’applique en mode Dictée seulement, hors aperçu a
 
 ### Quels mots sont écrits
 
-- **Moteur en streaming (Voxtral Realtime).** Seuls les mots que le moteur a lui-même déclarés définitifs sont écrits : le texte « committed » de transcribe.cpp, jamais réécrit ensuite. Le texte « tentative » reste dans la bulle de l’orbe. La séparation entre les deux peut tomber au milieu d’un mot (« L’acc » + « ident ») : `EngineCommittedWords.Settled` garde seulement les mots entiers. Le dernier mot attend une espace, une ponctuation, ou un texte tentative qui commence par une espace.
+- **Moteur en streaming (Voxtral Realtime).** Seuls les mots que le moteur a lui-même déclarés définitifs sont écrits : le texte « committed » de transcribe.cpp, jamais réécrit ensuite. Le texte « tentative » reste dans la bulle de l’orbe. La séparation entre les deux peut tomber au milieu d’un mot (« L’acc » + « ident ») : `EngineCommittedWords.Settled` garde seulement les mots entiers. Le dernier mot attend une espace, dans le texte validé ou au début du texte tentative. Une ponctuation seule ne suffit pas : « 3, » peut encore devenir « 3,14 », et « www. » une adresse.
 - **Autres moteurs.** L’ancienne heuristique de stabilité (`StableWordCommitter`) reste utilisée, sauf pour un moteur sans streaming en français, qui peut corriger l’orthographe et la ponctuation à la passe finale. Ce cas garde le collage au relâchement.
 - **Par segments.** Les mots sont écrits par groupes (`LivePhraseFormatter`), jamais caractère par caractère. Au relâchement, seul le reste est écrit : aucun doublon.
 - **Typographie française.** L’espace avant « ? ! : ; » et après « « » est gardée ou ajoutée (espace fine insécable quand le formateur la produit). Un nombre, une adresse ou un raccourci dicté n’est pas coupé au milieu.
@@ -61,7 +61,7 @@ Avant chaque segment :
 
 Une touche de modification tenue (Ctrl, Alt…) n’arrête rien : le segment attend et part avec le suivant, ou au relâchement.
 
-Le dernier point compare les 24 dernières lettres et chiffres, sans casse ni accents : l’autocorrection de Word (’, majuscule, espace insécable) ne l’arrête pas. Un clic ailleurs dans le document ou une modification à la main l’arrêtent. Une application qui n’expose pas son texte n’est pas bloquée, mais les contrôles de fenêtre et d’élément s’appliquent toujours.
+Le dernier point compare les 24 dernières lettres et chiffres, sans casse ni accents : l’autocorrection de Word (’, majuscule, espace insécable) ne l’arrête pas. Un clic ailleurs dans le document ou une modification à la main l’arrêtent. Un segment qui n’est pas encore apparu (application occupée) est attendu jusqu’à 1,5 seconde ; le segment suivant n’est jamais écrit avant que le précédent soit visible juste avant le curseur. Une application qui n’expose pas son texte n’est pas bloquée, mais les contrôles de fenêtre et d’élément s’appliquent toujours.
 
 Une fois arrêtée, l’insertion ne reprend pas dans la même prise. Le reste du texte **reste dans la bulle de l’orbe** (ouverte 45 secondes, bouton Coller) et dans l’historique, avec la raison (« Le focus a changé. Le reste est gardé dans la bulle »). Il ne va **jamais dans le presse-papiers**, qui reste celui de la personne.
 

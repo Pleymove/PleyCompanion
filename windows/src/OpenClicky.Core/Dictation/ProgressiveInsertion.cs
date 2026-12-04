@@ -20,23 +20,17 @@ namespace OpenClicky.Core.Dictation;
 /// <summary>The whole words of a streaming engine's committed text.</summary>
 public static class EngineCommittedWords
 {
-    /// <summary>Characters after which a word is complete even with no space yet.</summary>
-    private const string WordEndingPunctuation = ".,;:!?…»)]}\"";
-
     /// <summary>
-    /// The committed words that are certainly whole: every word of <paramref name="committed"/>, except its last one when
-    /// the next token could still continue it (no space or punctuation after it yet). <paramref name="tentative"/> tells:
-    /// a tentative part that starts with a space starts a new word.
+    /// The committed words that are certainly whole: every word of <paramref name="committed"/>, except its last one until
+    /// a space follows it, in the committed text or at the start of <paramref name="tentative"/> (a tentative part that
+    /// starts with a space starts a new word). Punctuation alone is no proof: « 3, » can still become « 3,14 », and
+    /// « www. » an address. The last word waits for the next token, or for the release.
     /// </summary>
     public static IReadOnlyList<string> Settled(string committed, string tentative)
     {
         var words = StableWordCommitter.Words(committed);
         if (words.Count == 0) return words;
-        var trimmedEnd = committed.TrimEnd();
-        var endsWithSpace = trimmedEnd.Length < committed.Length;
-        var lastIsComplete = endsWithSpace
-            || WordEndingPunctuation.Contains(trimmedEnd[^1])
-            || (tentative.Length > 0 && char.IsWhiteSpace(tentative[0]));
+        var lastIsComplete = char.IsWhiteSpace(committed[^1]) || (tentative.Length > 0 && char.IsWhiteSpace(tentative[0]));
         return lastIsComplete ? words : words.Take(words.Count - 1).ToList();
     }
 }
@@ -67,17 +61,6 @@ public static class CaretContinuity
         // A short read (the field holds little more than the take) is compared on what it has.
         if (before.Length < compared) return inserted.EndsWith(before, StringComparison.Ordinal);
         return before.EndsWith(inserted[^compared..], StringComparison.Ordinal);
-    }
-
-    /// <summary>
-    /// True when the text before the caret is still exactly what was expected there, as far as it can be compared: an
-    /// expected text with no letter means no letter may be there either (the field was empty and nothing landed yet).
-    /// Unknown (null) counts as true.
-    /// </summary>
-    public static bool StillMatches(string? textBeforeCaret, string expected)
-    {
-        if (textBeforeCaret is null) return true;
-        return Folded(expected).Length == 0 ? Folded(textBeforeCaret).Length == 0 : FollowsInsertedText(textBeforeCaret, expected);
     }
 
     /// <summary>Letters and digits only, lower case, accents and ligatures folded (« Œuvre » → « oeuvre »).</summary>
