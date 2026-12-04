@@ -331,6 +331,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             ShowSync: sync.Show,
             SyncConfigured: () => sync.Engine.IsConfigured,
             OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
+        onboarding.Pages.Register(new Onboarding.Voice.VoiceOnboardingPage());
         // Étape 5 « ai » de l’accueil (mission E) : démonstrations, connexion d’un fournisseur testée, essai réel.
         onboarding.Pages.Register(new Onboarding.Ai.OnboardingAiPage(new Onboarding.Ai.CompanionOnboardingAi(Companion, () => Companion.ShowSettings(DictationSettingsPage.Account))));
         // Mission G : les suggestions lisent les capacités hors du fil de l’interface, une fois au démarrage.
