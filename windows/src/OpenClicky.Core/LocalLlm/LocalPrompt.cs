@@ -11,11 +11,14 @@ public static class LocalPrompt
     /// La demande telle qu’envoyée au modèle local. Dans le fil des questions, le prompt, la capture et la liste des éléments
     /// de l’écran ont déjà été choisis pour un petit modèle (LocalAskTurn) ; ici, seule la longueur de la réponse est bornée,
     /// pour toutes les demandes : un petit modèle qui s’emballe sur le processeur ne doit pas bloquer la conversation.
+    /// Un serveur démarré sans projecteur d’images (modèle sans vision) refuserait une demande avec image : les captures
+    /// sont alors retirées, et le modèle répond avec le texte de la question, dont la liste des éléments de l’écran.
     /// </summary>
-    public static AnswerRequest Adapt(AnswerRequest request)
+    public static AnswerRequest Adapt(AnswerRequest request, bool seesImages = true)
     {
         var adapted = request.Copy();
         adapted.MaxTokens = Math.Min(request.MaxTokens, MaximumAnswerTokens);
+        if (!seesImages) adapted.Images = [];
         return adapted;
     }
 

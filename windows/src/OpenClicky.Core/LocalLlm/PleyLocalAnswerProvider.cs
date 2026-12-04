@@ -50,7 +50,7 @@ public sealed class PleyLocalAnswerProvider(LlamaServerSupervisor supervisor, An
         }
         using (lease)
         {
-            var adapted = LocalPrompt.Adapt(request);
+            var adapted = LocalPrompt.Adapt(request, lease.Endpoint.SeesImages);
             PleyLocalWarmup.Remember(adapted, lease.Endpoint);
             var endpoint = lease.Endpoint;
             var provider = new OpenAIChatAnswerProvider(AnswerSource.PleyLocal, endpoint.ApiKey, endpoint.ModelId, transport ?? LocalTransport, endpoint.ChatCompletionsUrl);

@@ -80,6 +80,20 @@ public sealed class PleyLocalProviderTests
     }
 
     [Fact]
+    public void AModelWithoutVisionGetsTheQuestionWithoutTheScreenshot()
+    {
+        var request = Request();
+        request.UserPrompt = "Où est Valider ?\n\n[Éléments de l'écran lus par l'accessibilité Windows et l'OCR, coordonnées en pixels de la capture 1280x800 :\n1. bouton « Valider » centre (35,20)]";
+
+        var adapted = LocalPrompt.Adapt(request, seesImages: false);
+
+        Assert.Empty(adapted.Images);
+        Assert.Single(request.Images);
+        Assert.Equal(request.UserPrompt, adapted.UserPrompt);
+        Assert.DoesNotContain("image_url", OpenAIChatAnswerProvider.MakeRequestBody(AnswerSource.PleyLocal, "granite-4.2-3b", adapted).ToJsonString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheLimitsAreSaidHonestly()
     {
         var limits = LocalPrompt.Limits(null);

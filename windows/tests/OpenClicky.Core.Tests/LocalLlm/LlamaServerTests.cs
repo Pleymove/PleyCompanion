@@ -75,6 +75,7 @@ public sealed class LlamaServerTests : IDisposable
         {
             Assert.Equal(new Uri("http://127.0.0.1:41000/v1/chat/completions"), lease.Endpoint.ChatCompletionsUrl);
             Assert.Equal("qwen3.5-4b", lease.Endpoint.ModelId);
+            Assert.True(lease.Endpoint.SeesImages);
             var request = runner.Requests.Single();
             Assert.Equal(lease.Endpoint.ApiKey, request.Environment![LlamaServerCommand.ApiKeyVariable]);
             Assert.True(request.EndsWithApp);

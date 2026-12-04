@@ -29,8 +29,6 @@ internal sealed partial class SettingsRowFactory
         private LocalHardware? hardware;
         private LocalLlmRecommendation? advice;
         private string? pickedModelId;
-        private CancellationTokenSource? installing;
-        private PleyLocalProgress? progress;
         private bool isTesting;
         private string? note;
 
@@ -45,16 +43,36 @@ internal sealed partial class SettingsRowFactory
             Loaded += (_, _) =>
             {
                 if (PleyLocalRuntime.Supervisor is { } supervisor) supervisor.StateChanged += OnServerState;
+                SharedInstall.Changed += OnInstallChanged;
+                Render();
                 if (hardware is null) _ = DetectAsync();
             };
             Unloaded += (_, _) =>
             {
                 if (PleyLocalRuntime.Supervisor is { } supervisor) supervisor.StateChanged -= OnServerState;
-                // L’installation continue si la personne quitte la page : elle reprend son affichage en revenant.
+                // L’installation continue si la personne quitte la page : la carte suivante reprend son affichage.
+                SharedInstall.Changed -= OnInstallChanged;
             };
         }
 
+        /// <summary>
+        /// L’installation en cours, commune à toutes les cartes : quitter Fournisseurs IA puis y revenir retrouve la
+        /// progression et le bouton Annuler, et une seconde installation ne peut pas démarrer tant que la première tourne
+        /// (les deux manipuleraient les mêmes fichiers temporaires). Lu et changé sur le fil de l’interface, sauf la
+        /// progression, écrite par le téléchargement.
+        /// </summary>
+        private static class SharedInstall
+        {
+            public static CancellationTokenSource? Cancellation;
+            public static volatile PleyLocalProgress? Progress;
+            public static string? Note;
+            public static event Action? Changed;
+            public static void NoteChanged() => Changed?.Invoke();
+        }
+
         private void OnServerState(LlamaServerState state) => Dispatcher.BeginInvoke(Render);
+
+        private void OnInstallChanged() => Dispatcher.BeginInvoke(Render);
 
         private async Task DetectAsync()
         {
@@ -82,7 +100,7 @@ internal sealed partial class SettingsRowFactory
 
         private async void Install()
         {
-            if (installing is not null || Picked is not { } model) return;
+            if (SharedInstall.Cancellation is not null || Picked is not { } model) return;
             var package = Package;
             var bytes = (LlamaCppInstaller.IsInstalled(package, Folder) ? 0 : package.DownloadBytes) + (model.IsInstalledIn(Folder) ? 0 : model.DownloadBytes);
             var voices = PleyLocalHost.MissingVoices(services.Settings);
@@ -92,56 +110,61 @@ internal sealed partial class SettingsRowFactory
                 + (voices.Count == 0 ? ". " : ", puis " + string.Join(" et ", voices.Select(voice => $"{voice.Name} ({voice.Detail.ToLowerInvariant()}, {voice.SizeLabel})")) + ". ")
                 + "Chaque fichier est vérifié avant usage. Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet.";
             if (!SheetWindow.Confirm(actions.OwnerWindow, services.Settings, "Installer votre assistant gratuit ?", message, "Installer")) return;
+            if (SharedInstall.Cancellation is not null) return;
 
             using var cancellation = new CancellationTokenSource();
-            installing = cancellation;
-            progress = new PleyLocalProgress("Préparation", 0);
+            SharedInstall.Cancellation = cancellation;
+            SharedInstall.Progress = new PleyLocalProgress("Préparation", 0);
+            SharedInstall.Note = null;
             note = null;
-            Render();
+            SharedInstall.NoteChanged();
             var lastRender = 0L;
+            string outcome;
             try
             {
                 await Task.Run(() => PleyLocalSetup.InstallAsync(package, model, Folder, step =>
                 {
-                    progress = step;
+                    SharedInstall.Progress = step;
                     // Au plus quatre rafraîchissements par seconde.
                     var now = Environment.TickCount64;
                     if (now - Interlocked.Read(ref lastRender) < 250 && step.Fraction < 1) return;
                     Interlocked.Exchange(ref lastRender, now);
-                    Dispatcher.BeginInvoke(Render);
+                    SharedInstall.NoteChanged();
                 }, cancellation.Token));
                 await PleyLocalHost.RefreshReadinessAsync();
                 if (PleyLocalRuntime.Supervisor is { } supervisor) await supervisor.StopAsync();
-                note = $"{model.DisplayName} est installé. Choisissez « Pley Local » comme fournisseur principal ci-dessus, ou laissez « Automatique » s’il n’y a pas d’autre fournisseur.";
+                outcome = $"{model.DisplayName} est installé. Choisissez « Pley Local » comme fournisseur principal ci-dessus, ou laissez « Automatique » s’il n’y a pas d’autre fournisseur.";
                 if (voices.Count > 0)
                 {
                     // Les voix suivent, avec leur propre progression dans Modèles vocaux ; chacune est choisie une fois installée.
                     PleyLocalHost.InstallVoices(services.Settings);
-                    note += " Les voix locales se téléchargent maintenant : leur progression est dans Paramètres › Modèles vocaux.";
+                    outcome += " Les voix locales se téléchargent maintenant : leur progression est dans Paramètres › Modèles vocaux.";
                 }
                 AppLog.Write($"pley local: installed {package.Id} + {model.Id}");
             }
             catch (OperationCanceledException)
             {
-                note = "Installation annulée. Elle reprendra où elle s’est arrêtée.";
+                outcome = "Installation annulée. Elle reprendra où elle s’est arrêtée.";
             }
             catch (LlamaCppInstallException error)
             {
-                note = error.Message;
+                outcome = error.Message;
                 AppLog.Write($"pley local: install failed ({error.InnerException?.GetType().Name ?? "refused"})");
             }
             catch (Exception error)
             {
-                note = "L’installation n’a pas pu se terminer. Réessayez : elle reprendra où elle s’est arrêtée.";
+                outcome = "L’installation n’a pas pu se terminer. Réessayez : elle reprendra où elle s’est arrêtée.";
                 AppLog.Write($"pley local: install failed ({error.GetType().Name})");
             }
             finally
             {
-                installing = null;
-                progress = null;
+                SharedInstall.Cancellation = null;
+                SharedInstall.Progress = null;
             }
+            // Le résultat va à la carte affichée maintenant, qui n’est pas forcément celle qui a lancé l’installation.
+            SharedInstall.Note = outcome;
             ShellSettingsRevision.NoteChanged();
-            Render();
+            SharedInstall.NoteChanged();
         }
 
         private async void Remove()
@@ -226,11 +249,12 @@ internal sealed partial class SettingsRowFactory
             {
                 Line("Les modèles locaux seront proposés dès que le banc Pley Local les aura mesurés : aucun modèle n’est conseillé sans mesure.", SettingsLook.Caution);
             }
-            else if (installing is not null)
+            else if (SharedInstall.Cancellation is not null)
             {
+                var progress = SharedInstall.Progress;
                 Line($"{progress?.Step ?? "Préparation"} : {Math.Round((progress?.Fraction ?? 0) * 100):0} %", SettingsLook.TextPrimary);
                 lines.Children.Add(new ProgressBar { Minimum = 0, Maximum = 1, Value = progress?.Fraction ?? 0, Height = 4, Margin = new Thickness(0, 8, 0, 2) });
-                controls.Add(Ui.Button("Annuler", () => installing?.Cancel()));
+                controls.Add(Ui.Button("Annuler", () => SharedInstall.Cancellation?.Cancel()));
             }
             else if (installedModel is null)
             {
@@ -277,7 +301,7 @@ internal sealed partial class SettingsRowFactory
                 controls.Add(idle);
                 controls.Add(Ui.Button("Supprimer", Remove));
             }
-            Line(note, SettingsLook.TextPrimary);
+            Line(note ?? SharedInstall.Note, SettingsLook.TextPrimary);
 
             if (controls.Count > 0)
             {

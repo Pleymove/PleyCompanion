@@ -89,8 +89,8 @@ public static class LlamaServerCommand
     }
 }
 
-/// <summary>Le serveur prêt à répondre : son adresse locale et sa clé.</summary>
-public sealed record LocalLlmEndpoint(Uri BaseUrl, string ApiKey, string ModelId)
+/// <summary>Le serveur prêt à répondre : son adresse locale, sa clé, et s’il a été démarré avec un projecteur d’images.</summary>
+public sealed record LocalLlmEndpoint(Uri BaseUrl, string ApiKey, string ModelId, bool SeesImages = true)
 {
     public Uri ChatCompletionsUrl => new(BaseUrl, "/v1/chat/completions");
 }
@@ -339,7 +339,7 @@ public sealed class LlamaServerSupervisor : IAsyncDisposable
             throw;
         }
         LastLoadDuration = started.Elapsed;
-        endpoint = new LocalLlmEndpoint(baseUrl, key, wanted.ModelId);
+        endpoint = new LocalLlmEndpoint(baseUrl, key, wanted.ModelId, wanted.ProjectorPath is not null);
         runningPlan = wanted;
         FailureSentence = null;
         SetState(LlamaServerState.Ready);
