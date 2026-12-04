@@ -32,8 +32,9 @@ internal sealed record TaskPaint(Brush Text, Brush Secondary, Brush Tertiary, Br
         PleyIslandPalette.For(PleyIslandPalette.Hover, SystemColors.HighlightBrush), DS.HUD.PointerBrush, DS.HUD.OnAccentBrush,
         DS.HUD.EdgeBrush, Color.FromRgb(0x0B, 0x0A, 0x10)) { Key = "dark" + Suffix };
 
-    /// <summary>Dark text for a transparent widget over a light backdrop (contrast 4.5:1 on white).</summary>
-    public static TaskPaint Light => new(DS.Brush(DS.Hex("#17161E")), DS.Brush(DS.Hex("#3E3A4D")), DS.Brush(DS.Hex("#5C566E")),
+    /// <summary>Dark text for a transparent widget over a light backdrop (contrast 4.5:1 on white). Under high contrast
+    /// the widget has the system's background, so it keeps the system's colours (Dark).</summary>
+    public static TaskPaint Light => SystemParameters.HighContrast ? Dark : new(DS.Brush(DS.Hex("#17161E")), DS.Brush(DS.Hex("#3E3A4D")), DS.Brush(DS.Hex("#5C566E")),
         DS.Brush(DS.Hex("#5B3FC4")), DS.Brush(DS.Hex("#9A4B00")), DS.Brush(Colors.Black, 0.06), DS.Brush(DS.Hex("#5B3FC4")),
         DS.Brush(Colors.White), DS.Brush(Colors.Black, 0.15), Colors.White) { Key = "light" + Suffix };
 

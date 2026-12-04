@@ -35,6 +35,7 @@ internal sealed class TaskWidgetManager : IDisposable
     private TaskWidgetGrip? grip;
     private bool fullScreenInFront;
     private bool applyScheduled;
+    private (string View, int Max, TaskWidgetFields Fields)? shownBoard;
     private bool disposed;
     private nint keyboardBefore;
     private IDisposable? typingHold;
@@ -139,6 +140,13 @@ internal sealed class TaskWidgetManager : IDisposable
         var growsUp = TaskWidgetLayout.GrowsUpward(settings.Anchor, settings.FreeY);
         current.Present(showList, mode, settings.Opacity, settings.IsPassive, alignsRight);
         if (mode != TaskWidgetMode.Transparent) current.SetPaint(TaskPaint.Dark);
+        // A new view, number of tasks or set of details redraws the list now, not at the engine's next change (Revue Codex).
+        var board = (settings.ViewId, settings.MaxTasks, settings.Fields);
+        if (shownBoard != board)
+        {
+            shownBoard = board;
+            current.Board.Refresh();
+        }
         UpdateHeader(current);
 
         var scale = screen.Scale > 0 ? screen.Scale : 1;
@@ -278,6 +286,12 @@ internal sealed class TaskWidgetManager : IDisposable
     private void SampleBackdrop()
     {
         if (window is not { IsVisible: true, ShowsList: true } || settings.Mode != TaskWidgetMode.Transparent) return;
+        // High contrast: the system's colours on the system's background, whatever is behind (Revue Codex).
+        if (SystemParameters.HighContrast)
+        {
+            if (window.Paint.IsLight) window.SetPaint(TaskPaint.Dark);
+            return;
+        }
         if (preferences.GetBool(Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey)) return;
         if (NoteBackdropSampler.Luminance(window) is not { } luminance) return;
         var dark = NoteBackdrop.WantsDarkText(luminance, autoDarkText);

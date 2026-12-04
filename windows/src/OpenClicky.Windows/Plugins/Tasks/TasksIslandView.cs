@@ -66,7 +66,15 @@ internal sealed class TasksIslandView : Grid, IIslandContent
         // A click inside the module is the module's, not a click on the island that would close it.
         MouseLeftButtonDown += (_, eventArgs) => eventArgs.Handled = true;
         MouseLeftButtonUp += (_, eventArgs) => eventArgs.Handled = true;
-        Unloaded += (_, _) => EndTyping();
+        // Its view, number or details changed in Paramètres while it is open: redrawn at once (Revue Codex).
+        IDisposable? settingsObservation = null;
+        Loaded += (_, _) => settingsObservation ??= settings.Observe(() => Dispatcher.BeginInvoke(board.Refresh));
+        Unloaded += (_, _) =>
+        {
+            settingsObservation?.Dispose();
+            settingsObservation = null;
+            EndTyping();
+        };
         UpdatePin();
     }
 
