@@ -239,7 +239,7 @@ class Server:
         s.close()
         exe = find_exe(engine_dir, "llama-server")
         self.cmd = [exe, "-m", gguf, "--host", "127.0.0.1", "--port", str(self.port), "--api-key", self.key, "-c", str(ctx),
-                    "-t", str(threads), "--no-webui", "--jinja"] + (["--mmproj", mmproj] if mmproj else []) + extra
+                    "-t", str(threads), "--parallel", "1", "--no-webui", "--jinja"] + (["--mmproj", mmproj] if mmproj else []) + extra
         print("serveur : " + " ".join(c if c != self.key else "<clé>" for c in self.cmd), flush=True)
         self.log = open("server.log", "w", encoding="utf-8", errors="replace")
         t0 = time.time()

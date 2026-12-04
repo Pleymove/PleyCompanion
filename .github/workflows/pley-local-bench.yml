@@ -160,6 +160,11 @@ jobs:
           python $env:BANC engine --asset 'llama-b\d+-bin-win-vulkan-x64\.zip' --dir "$env:RUNNER_TEMP/vulkan"
           python $env:BANC engine --asset '(llama-b\d+-bin-win-cuda-12\.4-x64|cudart-llama-bin-win-cuda-12\.4-x64)\.zip' --dir "$env:RUNNER_TEMP/cuda"
           python $env:BANC model --model qwen3.5-0.8b --dir "$env:RUNNER_TEMP/models"
+      - name: Options de llama-server utilisées par PleyCompanion
+        run: |
+          $server = (Get-ChildItem "$env:RUNNER_TEMP/vulkan" -Recurse -Filter llama-server.exe | Select-Object -First 1).FullName
+          & $server --version 2>&1 | Select-Object -First 5
+          & $server --help 2>&1 | Select-String -Pattern '(--alias|--host|--port|--api-key|--ctx-size|--threads|--parallel|--jinja|--no-webui|--n-gpu-layers|--fit|--mmproj|--image-max-tokens|--image-min-tokens|--sleep-idle-seconds|--reasoning|--chat-template-kwargs|--cache-ram|--ctx-checkpoints)'
       - name: Le paquet Vulkan démarre-t-il sans GPU ?
         run: python $env:BANC startcheck --label vulkan-x64 --model qwen3.5-0.8b --engine "$env:RUNNER_TEMP/vulkan" --models "$env:RUNNER_TEMP/models"
       - name: Le paquet CUDA démarre-t-il sans pilote NVIDIA ?
