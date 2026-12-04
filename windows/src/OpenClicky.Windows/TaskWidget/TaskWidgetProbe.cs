@@ -226,7 +226,9 @@ internal static class TaskWidgetProbe
                 settings.IsPassive = true;
                 manager.Apply();
                 await Idle();
-                Check(manager.LetsClicksThrough, "A passive widget lets clicks through");
+                // The add field above woke the widget: it goes back to passive once the pointer has stayed away 2 s.
+                SetCursorPos(work.Left + work.Width / 2, work.Bottom - 10);
+                await WaitFor(() => manager.LetsClicksThrough, "A passive widget lets clicks through once the pointer has stayed away", seconds: 6);
                 var behind = Backdrop("light", window);
                 backdrops.Add(behind);
                 var clicksBehind = 0;
@@ -369,10 +371,10 @@ internal static class TaskWidgetProbe
             await Idle();
         }
 
-        async Task WaitFor(Func<bool> condition, string message)
+        async Task WaitFor(Func<bool> condition, string message, double seconds = 5)
         {
             var waited = Stopwatch.StartNew();
-            while (!condition() && waited.Elapsed < TimeSpan.FromSeconds(5))
+            while (!condition() && waited.Elapsed < TimeSpan.FromSeconds(seconds))
             {
                 await Idle();
                 await Task.Delay(25);
