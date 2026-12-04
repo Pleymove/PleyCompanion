@@ -297,6 +297,12 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
         }
         void Download(OnboardingVoiceModel model)
         {
+            // Un modèle déjà installé ne se retélécharge pas : le choisir suffit.
+            if (model.IsInstalled)
+            {
+                source.Select(model.Id);
+                return;
+            }
             AppLog.Write($"onboarding: voice download {model.Id}");
             meter.Reset();
             downloadingId = model.Id;
@@ -328,7 +334,9 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
                 Add("Pley.Button.Primary", "Réessayer", () => Download(model), plan.CanDownload, $"Réessayer le téléchargement de {model.Name}");
                 break;
             case VoiceStepStage.Ready when plan.Model is { IsInstalled: true } model:
-                Add("Pley.Button.Secondary", $"Utiliser {model.Name} pour la dictée", () => source.Select(model.Id));
+                Add(plan.CanPractice ? "Pley.Button.Secondary" : "Pley.Button.Primary", $"Utiliser {model.Name} pour la dictée", () => source.Select(model.Id));
+                if (plan.SuggestRecommended && recommended is { } other && other.Id != model.Id)
+                    Add("Pley.Button.Ghost", $"Ajouter {other.Name} ({other.SizeLabel})", () => Download(other));
                 break;
             case VoiceStepStage.Ready when plan.SuggestRecommended && recommended is { } suggested:
                 Add("Pley.Button.Ghost", $"Ajouter {suggested.Name} ({suggested.SizeLabel})", () => Download(suggested));

@@ -110,6 +110,17 @@ public static class VoiceStepPlanner
                 null, null, true, true, recommended is not null);
         }
 
+        if (lighter is { IsInstalled: true })
+        {
+            // Le modèle léger est déjà sur le PC, mais la dictée ne s’en sert pas (Moonshine, service non configuré) :
+            // on propose de l’utiliser, jamais de le retélécharger. Le choix reste explicite.
+            var offerRecommended = recommended is not null && advice is not { Verdict: VoiceHardwareVerdict.Insufficient };
+            return new(VoiceStepStage.Ready, $"{lighter.Name} est déjà installé",
+                $"Il est déjà sur ce PC, mais la dictée utilise {current.Name}. Utilisez-le en un clic, sans rien télécharger."
+                + (offerRecommended ? $" {recommended!.Name}, notre modèle recommandé, reste disponible si vous voulez l’ajouter." : ""),
+                lighter, null, true, false, offerRecommended);
+        }
+
         if (recommended is null)
         {
             return lighter is null

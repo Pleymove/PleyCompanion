@@ -170,6 +170,31 @@ public class VoiceStepPlanTests
         Assert.Contains("Votre PC convient", plan.Detail);
     }
 
+    private static readonly OnboardingVoiceModel InstalledParakeet = Parakeet with { IsInstalled = true, Phase = OnboardingModelPhase.Installed, Progress = 1 };
+
+    [Fact]
+    public void AnInstalledLighterModelIsOfferedForUseNotDownloadedAgain()
+    {
+        // Revue Codex (PR 86) : PC trop juste, Parakeet déjà installé mais Moonshine choisi.
+        var weak = new VoiceHardwareAdvice(VoiceHardwareVerdict.Insufficient, true, "Pas de carte graphique compatible.");
+        var plan = VoiceStepPlanner.Decide(Voxtral(), InstalledParakeet, Nothing, weak);
+        Assert.Equal(VoiceStepStage.Ready, plan.Stage);
+        Assert.Equal("parakeet-ultra", plan.Model!.Id);
+        Assert.True(plan.Model.IsInstalled);
+        Assert.False(plan.CanPractice);
+        Assert.False(plan.SuggestRecommended);
+        Assert.Contains("sans rien télécharger", plan.Detail);
+    }
+
+    [Fact]
+    public void AnInstalledLighterModelStillLetsAFitPcAddVoxtral()
+    {
+        var plan = VoiceStepPlanner.Decide(Voxtral(), InstalledParakeet, Nothing, Fine);
+        Assert.Equal(VoiceStepStage.Ready, plan.Stage);
+        Assert.Equal("parakeet-ultra", plan.Model!.Id);
+        Assert.True(plan.SuggestRecommended);
+    }
+
     [Fact]
     public void AnInstalledVoxtralSkipsTheDownload()
     {
