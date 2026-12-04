@@ -85,7 +85,7 @@ internal static class ExtensionsSmoke
                 host.Adopt(modules, launcher);
                 host.LoadLocal(local);
 
-                Check(host.Extensions.Count(e => e.IsBuiltIn) == 8, $"extensions intégrées : {host.Extensions.Count(e => e.IsBuiltIn)}");
+                Check(host.Extensions.Count(e => e.IsBuiltIn) == 9, $"extensions intégrées : {host.Extensions.Count(e => e.IsBuiltIn)}");
                 Check(host.Extensions.Where(e => e.IsBuiltIn).All(e => e.Status == ExtensionStatus.Enabled), "extensions intégrées actives sans aucune action");
                 Check(host.Find("exemple.wikipedia")?.Status == ExtensionStatus.Disabled, "extension locale désactivée par défaut");
                 Check(host.Find("exemple.casse")?.Status == ExtensionStatus.Invalid, "manifeste invalide refusé : " + string.Join(" / ", host.Find("exemple.casse")?.Errors ?? []));
