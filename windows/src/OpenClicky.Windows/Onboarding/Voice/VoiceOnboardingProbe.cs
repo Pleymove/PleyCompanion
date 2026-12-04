@@ -29,21 +29,37 @@ internal static class VoiceOnboardingProbe
     /// </summary>
     public static async Task CaptureStatesAsync(Window window, Func<string, Task> capture)
     {
-        async Task Show(string name, Action change)
+        var failures = new List<string>();
+        async Task Show(string name, Action change, VoiceStepStage expected)
         {
             change();
             await Settle(window);
             await capture(name);
             AppLog.Write($"onboarding probe: voice state {name} ({Page.LastPlan?.Stage})");
+            if (Page.LastPlan?.Stage != expected) failures.Add($"{name} : état {Page.LastPlan?.Stage} au lieu de {expected}");
+        }
+        void Expect(bool condition, string failure)
+        {
+            if (!condition) failures.Add(failure);
         }
 
-        await Show("telechargement", () => Models.Downloading(0.42, seconds: 0));
-        await Show("telechargement-debit", () => Models.Downloading(0.47, seconds: 10));
-        await Show("verification", () => Models.Phase(OnboardingModelPhase.Unpacking));
-        await Show("echec-reprise", () => Models.Failed("La connexion a été interrompue."));
-        await Show("pc-trop-juste", () => Models.Weak());
-        await Show("deja-installe-parakeet", () => Models.ParakeetInstalled());
-        await Show("pret", () => Models.VoxtralInstalled());
+        // Par défaut (capture de la sonde de l’accueil) : Voxtral proposé, pas d’essai sans modèle.
+        Expect(Page.LastPlan is { Stage: VoiceStepStage.Offer, CanPractice: false }, "installation neuve : Voxtral n’est pas proposé seul");
+        Expect(Page.Field is null, "installation neuve : un essai est proposé sans modèle");
+        Expect(FindButton(window, "Télécharger (2,83 Go)") is not null, "le bouton « Télécharger (2,83 Go) » manque");
+
+        await Show("telechargement", () => Models.Downloading(0.42, seconds: 0), VoiceStepStage.Downloading);
+        Expect(FindButton(window, "Mettre en pause") is not null, "le téléchargement de Voxtral ne se met pas en pause");
+        await Show("telechargement-debit", () => Models.Downloading(0.47, seconds: 10), VoiceStepStage.Downloading);
+        Expect(VisibleTexts(window).Any(text => text.Contains("Mo/s") && text.Contains("restante")), "le débit et le temps restant ne s’affichent pas");
+        await Show("verification", () => Models.Phase(OnboardingModelPhase.Unpacking), VoiceStepStage.Installing);
+        await Show("echec-reprise", () => Models.Failed("La connexion a été interrompue."), VoiceStepStage.Failed);
+        Expect(VisibleTexts(window).Any(text => text.Contains("déjà reçus")), "la reprise n’indique pas ce qui est déjà reçu");
+        await Show("pc-trop-juste", () => Models.Weak(), VoiceStepStage.TooWeak);
+        Expect(FindButton(window, "Télécharger Parakeet Ultra (487 Mo)") is not null, "un PC trop juste ne se voit pas proposer Parakeet Ultra");
+        await Show("deja-installe-parakeet", () => Models.ParakeetInstalled(), VoiceStepStage.Ready);
+        Expect(Page.Field is not null, "un modèle déjà installé ne propose pas l’essai");
+        await Show("pret", () => Models.VoxtralInstalled(), VoiceStepStage.Ready);
 
         // L’essai : une dictée rejouée segment par segment, comme la dictée réelle l’écrit.
         var take = Guid.NewGuid();
@@ -52,21 +68,43 @@ internal static class VoiceOnboardingProbe
             Page.Field?.Focus();
             Page.Field?.Write(new DictatedSegment(take, "Bonjour, j’essaie la dictée", 4, IsFinal: false));
             Page.Field?.Write(new DictatedSegment(take, " de PleyCompanion.", 2, IsFinal: false));
-        });
+        }, VoiceStepStage.Ready);
+        Expect(FindButton(window, "Valider l’essai") is null, "l’essai se valide avant cinq mots dictés");
         await Show("essai-reussi", () =>
         {
             Page.Field?.Write(new DictatedSegment(take, " Mes mots s’écrivent pendant que je parle,", 7, IsFinal: false));
             Page.Field?.Write(new DictatedSegment(take, " sans toucher au clavier.", 4, IsFinal: true));
-        });
+        }, VoiceStepStage.Ready);
+        Expect(Page.Field?.Text == VoiceStepTexts.ExampleSentence, $"le champ contient « {Page.Field?.Text} » au lieu de la phrase dictée");
+        Expect(FindButton(window, "Valider l’essai") is { IsVisible: true }, "le bouton « Valider l’essai » n’apparaît pas après une vraie dictée");
         await Show("essai-valide", () =>
         {
             var validate = FindButton(window, "Valider l’essai");
             validate?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        });
+        }, VoiceStepStage.Ready);
+        Expect(FindButton(window, "✓ " + VoiceStepTexts.Validated) is not null, "l’essai validé ne l’indique pas");
+
+        // Un texte tapé au clavier n’est jamais une dictée.
+        FindButton(window, "Effacer")?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Page.Field!.Text = "Ce texte est tapé au clavier et ne doit jamais valider l’essai de dictée.";
+        await Settle(window);
+        Expect(VisibleTexts(window).Any(text => text.StartsWith("Mots dictés : 0", StringComparison.Ordinal)), "un texte tapé compte comme dicté");
 
         // Remise à l’état par défaut pour la suite de la sonde.
         Models.Reset();
         await Settle(window);
+        if (failures.Count > 0) throw new InvalidOperationException("Étape vocale : " + string.Join(" ; ", failures));
+    }
+
+    private static IEnumerable<string> VisibleTexts(DependencyObject root)
+    {
+        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var index = 0; index < count; index++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, index);
+            if (child is TextBlock { Text.Length: > 0, IsVisible: true } block) yield return block.Text;
+            foreach (var text in VisibleTexts(child)) yield return text;
+        }
     }
 
     private static async Task Settle(Window window)
