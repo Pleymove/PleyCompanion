@@ -319,9 +319,9 @@ internal sealed class PleyTaskDetailsPanel : Border
         messages.Children.Clear();
         var again = Button("Pley.Button.Secondary", "", "Réappliquer mes changements");
         again.Click += (_, _) => reapply(current);
-        var what = fields.Count > 0 ? $" ({string.Join(", ", fields)})" : "";
+        var what = fields.Count > 0 ? $" (modifié des deux côtés : {string.Join(", ", fields).ToLowerInvariant()})" : "";
         AddMessage(PleyMessageKind.Warning, "Cette tâche a aussi changé dans Obsidian",
-            $"Le même champ a été modifié des deux côtés{what}. Rien n’a été écrit. Réappliquez vos changements, ou fermez les détails pour garder la version d’Obsidian.", again);
+            $"Elle a été modifiée dans Obsidian pendant que vous l’éditiez{what}. Rien n’a été écrit. Réappliquez vos changements, ou fermez les détails pour garder la version d’Obsidian.", again);
     }
 
     /// <summary>A message above the fields (an error of the last save, the task changed in Obsidian…).</summary>
