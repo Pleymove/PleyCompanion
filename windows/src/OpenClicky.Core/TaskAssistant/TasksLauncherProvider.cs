@@ -29,18 +29,18 @@ public sealed class TasksLauncherProvider : ILauncherProvider
     private readonly TaskAssistant assistant;
     private readonly Func<IPleyTaskService?> service;
     private readonly Func<IPleyTasksWindow?> window;
-    private readonly Func<Uri, bool> openUri;
+    private readonly Action<string, string> openNote;
     private readonly Func<DateTimeOffset> clock;
     private readonly Action<string> log;
 
-    /// <param name="openUri">Opens an « obsidian:// » link (the desktop's default handler); false when it could not.</param>
-    public TasksLauncherProvider(TaskAssistant assistant, Func<IPleyTaskService?> service, Func<IPleyTasksWindow?> window, Func<Uri, bool> openUri,
+    /// <param name="openNote">Opens a note of the vault (vault path, relative path) in Obsidian, or with the app for .md files; off the UI thread.</param>
+    public TasksLauncherProvider(TaskAssistant assistant, Func<IPleyTaskService?> service, Func<IPleyTasksWindow?> window, Action<string, string> openNote,
         Func<DateTimeOffset>? clock = null, Action<string>? log = null)
     {
         this.assistant = assistant;
         this.service = service;
         this.window = window;
-        this.openUri = openUri;
+        this.openNote = openNote;
         this.clock = clock ?? (() => DateTimeOffset.Now);
         this.log = log ?? (_ => { });
     }
@@ -186,11 +186,8 @@ public sealed class TasksLauncherProvider : ILauncherProvider
             actions.Add(new LauncherAction("Me le rappeler dans une heure", invocation =>
                 _ = RunAsync(invocation, new TaskChange.SetReminder(task.Id, task.Title, clock().AddHours(1))), KeepOpen: true) { Glyph = "" });
         }
-        if (snapshot.Connection.VaultPath is { Length: > 0 } vault && PleyTaskLinks.ObsidianUri(task, vault) is { } link)
-            actions.Add(new LauncherAction("Ouvrir dans Obsidian", _ =>
-            {
-                if (!openUri(link)) log("tasks: Obsidian link not opened");
-            }) { Glyph = "" });
+        if (snapshot.Connection.VaultPath is { Length: > 0 } vault && PleyTaskLinks.ObsidianUri(task, vault) is not null)
+            actions.Add(new LauncherAction("Ouvrir dans Obsidian", _ => openNote(vault, task.Source.RelativePath)) { Glyph = "" });
         actions.Add(new LauncherAction("Copier le titre", invocation => invocation.CopyText(task.Title)) { Shortcut = LauncherShortcut.CopyMore, Glyph = "" });
 
         LauncherAction? complete = task.IsWritable && !task.IsFinished

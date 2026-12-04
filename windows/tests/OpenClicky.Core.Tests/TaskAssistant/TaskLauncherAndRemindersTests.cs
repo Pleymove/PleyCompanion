@@ -26,7 +26,7 @@ public sealed class TasksLauncherProviderTests
         var service = new InMemoryPleyTaskService(seed, () => Now, connected);
         var window = new FakeWindow();
         var assistant = new Assistant(() => service, () => Now);
-        return (new TasksLauncherProvider(assistant, () => service, () => window, _ => true, () => Now), service, window);
+        return (new TasksLauncherProvider(assistant, () => service, () => window, (_, _) => { }, () => Now), service, window);
     }
 
     [Fact]
