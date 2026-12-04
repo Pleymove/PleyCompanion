@@ -177,12 +177,13 @@ public sealed class TasksLauncherProvider : ILauncherProvider
         var actions = new List<LauncherAction>();
         if (task.IsWritable && !task.IsFinished)
         {
-            actions.Add(new LauncherAction("Reporter à demain", invocation =>
-            {
-                var today = DateOnly.FromDateTime(now);
-                var from = task.Due is { } due && due >= today ? due : today;
-                _ = RunAsync(invocation, new TaskChange.Reschedule(task.Id, task.Title, from.AddDays(1), task.DueTime));
-            }, KeepOpen: true) { Glyph = "" });
+            // « Demain » is the day after the click, whatever the current due date (a task already due tomorrow does not offer it).
+            if (task.Due != DateOnly.FromDateTime(now).AddDays(1))
+                actions.Add(new LauncherAction("Reporter à demain", invocation =>
+                {
+                    var tomorrow = DateOnly.FromDateTime(clock().DateTime).AddDays(1);
+                    _ = RunAsync(invocation, new TaskChange.Reschedule(task.Id, task.Title, tomorrow, task.DueTime));
+                }, KeepOpen: true) { Glyph = "" });
             actions.Add(new LauncherAction("Me le rappeler dans une heure", invocation =>
                 _ = RunAsync(invocation, new TaskChange.SetReminder(task.Id, task.Title, clock().AddHours(1))), KeepOpen: true) { Glyph = "" });
         }

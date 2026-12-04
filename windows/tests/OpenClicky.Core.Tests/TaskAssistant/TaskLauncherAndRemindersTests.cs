@@ -101,6 +101,24 @@ public sealed class TasksLauncherProviderTests
     }
 
     [Fact]
+    public async Task PostponingToTomorrowMeansTheDayAfterTodayWhateverTheDueDate()
+    {
+        var (provider, service, _) = Make(true,
+            new PleyTaskDraft { Title = "La semaine prochaine", Due = Today.AddDays(9) },
+            new PleyTaskDraft { Title = "En retard", Due = Today.AddDays(-3) },
+            new PleyTaskDraft { Title = "Déjà demain", Due = Today.AddDays(1) });
+        foreach (var title in new[] { "La semaine prochaine", "En retard" })
+        {
+            var row = provider.Search(new LauncherQuery("taches toutes")).Single(item => item.Title == title);
+            row.Actions.Single(action => action.Hint == "Reporter à demain").Run(new LauncherInvocation(0, new LauncherQuery("taches toutes")));
+            for (var i = 0; i < 50 && service.Snapshot.Tasks.Single(task => task.Title == title).Due != Today.AddDays(1); i++) await Task.Delay(10);
+            Assert.Equal(Today.AddDays(1), service.Snapshot.Tasks.Single(task => task.Title == title).Due);
+        }
+        var tomorrow = provider.Search(new LauncherQuery("taches toutes")).Single(item => item.Title == "Déjà demain");
+        Assert.DoesNotContain(tomorrow.Actions, action => action.Hint == "Reporter à demain");
+    }
+
+    [Fact]
     public void TheExtensionDeclaresItsActionsAndPermissions()
     {
         Assert.Contains(ExtensionPermission.TasksWrite, TaskActions.Manifest.Permissions);
