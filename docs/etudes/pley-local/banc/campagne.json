@@ -1,5 +1,0 @@
-{
-  "_lisezmoi": "La campagne que lance la prochaine PR du banc. « actif »: false : rien n'est mesuré (le banc ne repart pas à chaque push de la PR). Sans ce fichier, tout est mesuré. Campagnes passées (docs/etudes/pley-local.md, section 4) : 1, les 10 modèles, x64 et ARM64, moteurs ; 2, la requête réelle de l'application (prompt compact, capture et liste des éléments, jetons d'image plafonnés à 384, préchauffage) ; 3, le français de Gemma 4 E2B en Q4_0.",
-  "nom": "aucune mesure en cours",
-  "actif": false
-}

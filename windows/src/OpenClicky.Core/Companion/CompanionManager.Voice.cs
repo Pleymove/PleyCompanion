@@ -247,8 +247,6 @@ public sealed partial class CompanionManager
         askLiveWordsShownSincePress = false;
         // The drawing stage's browser takes a few seconds to start: it starts while they speak.
         if (DrawStageLesson.IsEnabled(preferences, TeacherPlugin.IsEnabled)) DrawStageController.Shared.Prepare();
-        // Pley Local: its server starts and reads the prompt while they speak (CompanionManager.PleyLocal).
-        PrepareLocalAnswer();
         Overlay.CancelTransientHide();
         // The cursor is hidden: bring it back for this interaction.
         if (!IsClickyCursorEnabled && !Overlay.IsOverlayVisible) Overlay.ShowOverlayOnAllScreens();

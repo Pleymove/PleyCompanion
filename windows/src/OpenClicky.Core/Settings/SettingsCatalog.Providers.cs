@@ -21,10 +21,11 @@ public sealed partial class SettingsCatalog
         },
         new()
         {
-            Id = "providers.local", Title = "Pley Local",
-            Detail = "Un assistant gratuit qui répond sur ce PC : PleyCompanion installe lui-même le moteur et un modèle adapté au matériel.",
-            Keywords = ["pley local", "local", "gratuit", "hors ligne", "offline", "llama", "llama.cpp", "qwen", "gemma", "ministral", "modèle local",
-                        "installer mon assistant gratuit", "gpu", "carte graphique", "vulkan", "cuda", "mémoire", "sans abonnement", "sans clé"],
+            // Pley Local retired on 4 December 2026: only for a profile that used it or still holds its files (PleyLocalRetirement).
+            Id = "providers.pleyLocalRetired", Title = Providers.PleyLocalRetirement.Title,
+            Detail = "L’assistant local par llama.cpp n’existe plus : ce qui a changé, et la suppression de ses fichiers.",
+            Keywords = ["pley local", "llama.cpp", "llama", "modèle local", "assistant gratuit", "espace disque", "supprimer"],
+            IsRelevant = () => Providers.PleyLocalRetirement.ShowsNotice(shellSettings()),
         },
         new()
         {
