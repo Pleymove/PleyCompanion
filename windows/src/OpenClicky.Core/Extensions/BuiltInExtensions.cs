@@ -251,6 +251,8 @@ public static class BuiltInExtensions
         ["windows"] = SystemCommands,
         ["audio"] = SystemCommands,
         ["routines"] = Routines,
+        // Pley Tasks (0.14, Core/TaskAssistant/TaskActions.cs): added by the app with its actions.
+        ["tasks"] = "pley.taches",
     };
 
     /// <summary>
