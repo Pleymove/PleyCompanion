@@ -123,6 +123,15 @@ internal sealed class OnboardingStepHost
     /// <summary>Grise « Suivant » et « Passer » pendant une opération qui ne doit pas être quittée ; true les rend.</summary>
     public void SetNextEnabled(bool enabled) => setNextEnabled(enabled);
 
+    /// <summary>Va à une autre étape de la visite (sans effet si elle n’en fait pas partie).</summary>
+    public void GoTo(OnboardingStep step) => session.GoTo(step);
+
+    /// <summary>L’étape fait partie de la visite en cours.</summary>
+    public bool HasStep(OnboardingStep step) => session.Steps.Contains(step);
+
+    /// <summary>Le passage en cours (réservé aux pages du cadre : note de démonstration, récapitulatif).</summary>
+    internal OnboardingSession Session => session;
+
     /// <summary>Passe à l’étape suivante, comme « Suivant ».</summary>
     public void Next() => next();
 
