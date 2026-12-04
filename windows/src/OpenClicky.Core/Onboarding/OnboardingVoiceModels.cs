@@ -110,6 +110,27 @@ public sealed class CatalogOnboardingVoiceModels : IOnboardingVoiceModels, IDisp
         this.settings = settings;
         this.post = post ?? (action => action());
         Observe();
+        LoadBuiltInCatalog();
+    }
+
+    /// <summary>
+    /// Voxtral est décrit par le catalogue embarqué. Le magasin partagé n’est créé qu’au démarrage (si les actualisations
+    /// automatiques sont permises) ou à l’ouverture des paramètres : sans lui, l’accueil croirait Voxtral indisponible.
+    /// Il est donc créé ici, hors du fil de l’interface, sans aucune requête réseau (seuls le manifeste et le cache sont lus).
+    /// </summary>
+    private void LoadBuiltInCatalog()
+    {
+        if (runtime is null || VoiceCatalogStore.Shared is not null) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                VoiceCatalogStore.EnsureShared();
+                Observe();
+                Changed?.Invoke();
+            }
+            catch (Exception error) { AppLog.Write($"onboarding: voice catalog not loaded ({error.GetType().Name})"); }
+        });
     }
 
     public event Action? Changed;

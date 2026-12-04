@@ -59,6 +59,14 @@ internal static class VoiceOnboardingProbe
         await Page.ReassessHardwareAsync();
         await Show("pc-trop-juste", () => { }, VoiceStepStage.TooWeak);
         Expect(FindButton(window, "Télécharger Parakeet Ultra (487 Mo)") is not null, "un PC trop juste ne se voit pas proposer Parakeet Ultra");
+        // Revue Codex (PR 86) : Parakeet déjà installé mais pas choisi, sur ce même PC : « Utiliser », jamais « Télécharger ».
+        await Show("parakeet-installe-non-choisi", () => Models.ParakeetInstalledNotSelected(), VoiceStepStage.Ready);
+        Expect(FindButton(window, "Télécharger Parakeet Ultra (487 Mo)") is null, "un modèle déjà installé est proposé au téléchargement");
+        Expect(Page.Field is null, "l’essai est proposé alors que la dictée choisie ne comprend pas le français");
+        var use = FindButton(window, "Utiliser Parakeet Ultra pour la dictée");
+        Expect(use is not null, "un modèle déjà installé n’est pas proposé à l’usage");
+        await Show("parakeet-choisi", () => use?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)), VoiceStepStage.Ready);
+        Expect(Page.Field is not null, "choisir le modèle installé n’ouvre pas l’essai");
         Models.ParakeetInstalled();
         await Page.ReassessHardwareAsync();
         await Show("deja-installe-parakeet", () => { }, VoiceStepStage.Ready);
@@ -145,6 +153,7 @@ internal sealed class ProbeVoiceModels : IOnboardingVoiceModels
     private double progress;
     private string? error;
     private bool parakeetInstalled;
+    private bool parakeetSelected;
     private bool voxtralSelected;
     private VoiceHardwareAdvice advice = Comfortable;
 
@@ -165,12 +174,12 @@ internal sealed class ProbeVoiceModels : IOnboardingVoiceModels
 
     public OnboardingVoiceModel LighterDictation() =>
         new("parakeet-ultra", "Parakeet Ultra", OnboardingModelRole.Dictation, "Dictée locale plus légère, sur le processeur", "487 Mo",
-            487_000_000, false, parakeetInstalled, parakeetInstalled && !voxtralSelected,
+            487_000_000, false, parakeetInstalled, parakeetInstalled && parakeetSelected && !voxtralSelected,
             parakeetInstalled ? OnboardingModelPhase.Installed : OnboardingModelPhase.NotInstalled, parakeetInstalled ? 1 : 0, null);
 
     public CurrentDictation CurrentDictation() => voxtralSelected
         ? new(VoxtralId, "Voxtral Mini 4B Realtime · Q4_K_M", true, true, true, true)
-        : parakeetInstalled
+        : parakeetInstalled && parakeetSelected
             ? new("parakeet-ultra", "Parakeet Ultra", true, true, true, false)
             : new(null, "Moonshine (anglais)", true, true, false, false);
 
@@ -178,10 +187,23 @@ internal sealed class ProbeVoiceModels : IOnboardingVoiceModels
 
     public long PartialBytes(string id) => id == VoxtralId && voxtral is OnboardingModelPhase.Failed ? (long)(VoxtralBytes * 0.47) : 0;
 
-    // La sonde ne télécharge rien : les boutons n’ont pas d’effet.
+    // La sonde ne télécharge rien : seul « Utiliser » (Select) change l’état simulé.
     public void Download(string id) { }
     public void Cancel(string id) { }
-    public void Select(string id) { }
+    public void Select(string id)
+    {
+        if (id != "parakeet-ultra" || !parakeetInstalled) return;
+        parakeetSelected = true;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Parakeet est sur le PC, mais la dictée utilise encore Moonshine (le matériel reste tel quel).</summary>
+    public void ParakeetInstalledNotSelected()
+    {
+        parakeetInstalled = true;
+        parakeetSelected = false;
+        Changed?.Invoke();
+    }
 
     public void Downloading(double fraction, int seconds)
     {
@@ -217,6 +239,7 @@ internal sealed class ProbeVoiceModels : IOnboardingVoiceModels
     {
         advice = Comfortable;
         parakeetInstalled = true;
+        parakeetSelected = true;
         Changed?.Invoke();
     }
 
@@ -234,6 +257,7 @@ internal sealed class ProbeVoiceModels : IOnboardingVoiceModels
         progress = 0;
         error = null;
         parakeetInstalled = false;
+        parakeetSelected = false;
         voxtralSelected = false;
         advice = Comfortable;
         Now = Start;
