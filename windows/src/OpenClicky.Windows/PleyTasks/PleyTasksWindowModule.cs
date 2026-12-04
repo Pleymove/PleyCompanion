@@ -2,8 +2,9 @@
 // launcher and the assistant (PleyTasksHub.Window), and keeps one manager window at a time. The window is created on
 // first use only (nothing at startup), on the interface thread; the service is the engine's (PleyTasksHub.Service).
 //
-// Integration (one line in AppComposition, after the engine is created):
+// Integration (in AppComposition, after the engine is created; the second line once lot 4 is merged):
 //     PleyTasksWindowModule.Install(service, preferences, Application.Current.Dispatcher);
+//     PleyTasksWindowModule.TaskFocused = id => TaskAssistantHub.Current?.Focus(id);
 
 using System.Windows;
 using System.Windows.Threading;
@@ -25,6 +26,10 @@ internal sealed class PleyTasksWindowModule : IPleyTasksWindow
         this.preferences = preferences;
         this.dispatcher = dispatcher;
     }
+
+    /// <summary>Told the task the person opened or selected in the manager (on the interface thread), so the voice
+    /// commands « termine cette tâche », « reporte-la à demain » act on it (lot 4's TaskAssistantHub).</summary>
+    public static Action<string>? TaskFocused { get; set; }
 
     /// <summary>Makes the manager reachable from every module (PleyTasksHub.Window).</summary>
     public static PleyTasksWindowModule Install(IPleyTaskService service, Preferences preferences, Dispatcher dispatcher)

@@ -1129,6 +1129,8 @@ internal sealed class PleyTasksWindow : Window
         }
         connecting = false;
         selectedId = id;
+        try { PleyTasksWindowModule.TaskFocused?.Invoke(id); }
+        catch (Exception error) when (error is not OutOfMemoryException) { AppLog.Write($"tasks manager: focus hook failed ({error.GetType().Name})"); }
         if (openDetails)
         {
             discardArmed = false;
@@ -1215,7 +1217,7 @@ internal sealed class PleyTasksWindow : Window
             }
             history.Push(done.Undo, $"« {changed.Title} » terminée");
             saved = done.Task ?? saved;
-            Say(done.NextOccurrence is { } next ? $"« {changed.Title} » terminée. Prochaine : {TaskManagerText.Due(next, clock()) ?? "créée"}." : $"« {changed.Title} » terminée.");
+            Say(done.NextOccurrence is { } next ? Sentence($"« {changed.Title} » terminée. Prochaine : {TaskManagerText.Due(next, clock()) ?? "créée"}") : $"« {changed.Title} » terminée.");
         }
         else
         {
@@ -1312,7 +1314,7 @@ internal sealed class PleyTasksWindow : Window
         {
             history.Push(result.Undo, $"« {current.Title} » terminée");
             Say(result.NextOccurrence is { } next
-                ? $"« {current.Title} » terminée. Prochaine occurrence : {TaskManagerText.Due(next, clock()) ?? "créée"}."
+                ? Sentence($"« {current.Title} » terminée. Prochaine occurrence : {TaskManagerText.Due(next, clock()) ?? "créée"}")
                 : $"« {current.Title} » terminée.");
         }
         else
@@ -1483,6 +1485,9 @@ internal sealed class PleyTasksWindow : Window
     }
 
     private void Say(string text) => status.Text = text;
+
+    /// <summary>Ends with one full stop (« 11 déc. » already has one).</summary>
+    private static string Sentence(string text) => text.EndsWith('.') ? text : text + ".";
 
     // ───────────────────────────── Keyboard, appearance ─────────────────────────────
 
