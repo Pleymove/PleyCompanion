@@ -76,7 +76,10 @@ public static class SettingsLayout
     [
         new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "plugins.islandDefault"]),
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
-        new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
+        new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.tasks", "plugins.timer", "plugins.agents"]),
+        // Pley Tasks (lot 3): the base, the island's Tasks module, then the floating widget.
+        new(DictationSettingsPage.Island, Plugins.Tasks.TasksSettingsItems.IslandGroup, [.. Plugins.Tasks.TasksSettingsItems.IslandIds]),
+        new(DictationSettingsPage.Island, Plugins.Tasks.TasksSettingsItems.WidgetGroup, [.. Plugins.Tasks.TasksSettingsItems.WidgetIds]),
         new(DictationSettingsPage.Island, "More",
             ["appearance.style", "plugins.islandOrder", "island.openCalendars", "weather.unit", "weather.location",
              "timer.focusMinutes", "timer.breakMinutes", "timer.longBreakMinutes"]) { IsAdvanced = true },

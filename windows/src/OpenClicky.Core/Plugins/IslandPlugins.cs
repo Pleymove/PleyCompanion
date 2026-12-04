@@ -8,7 +8,8 @@
 //  depends on it. A plugin is an IslandComponent whose IsPlugin is true; the registry below is the
 //  only place that lists them.
 //
-//  Ported: System, Shelf, Coding agents, Now playing, Timer, Notes and Clipboard, as on the Mac.
+//  Ported: System, Shelf, Coding agents, Now playing, Timer, Notes and Clipboard, as on the Mac. Added on Windows: Tasks
+//  (Pley Tasks, 4 December 2026).
 //  The Teacher is a built-in with its own switch (IslandComponentRegistry, TeacherPlugin). The tools (Shelf, Clipboard, Notes, Timer) get a round
 //  button each in the open island's band instead of a place in the capsule. Home's calendar and
 //  weather are not plugins but switches of their own (Plugins/Calendar, Plugins/Weather).
@@ -35,12 +36,13 @@ public static class IslandPluginRegistry
     public const string TimerId = "timer";
     public const string NotesId = "notes";
     public const string ClipboardId = "clipboard";
+    public const string TasksId = "tasks";
 
     /// <summary>The tools: each gets a round button in the band (in this order) instead of a place in the capsule.</summary>
-    public static IReadOnlyList<string> ToolIds { get; } = [ShelfId, ClipboardId, NotesId, TimerId];
+    public static IReadOnlyList<string> ToolIds { get; } = [ShelfId, ClipboardId, NotesId, TasksId, TimerId];
 
     /// <summary>In the order the capsule and Settings show them.</summary>
     public static IReadOnlyList<IslandComponent> All { get; } =
         [SystemStatsPlugin.Component, ShelfPlugin.Component, CodingAgentsPlugin.Component, MediaPlugin.Component,
-         TimerPlugin.Component, NotesPlugin.Component, ClipboardPlugin.Component];
+         TimerPlugin.Component, NotesPlugin.Component, ClipboardPlugin.Component, Tasks.TasksPlugin.Component];
 }
