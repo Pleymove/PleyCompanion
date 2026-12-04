@@ -472,10 +472,6 @@ public sealed class LiveTypingSession
     public TakeFormattingContext FormattingContext { get; }
     /// <summary>Everything typed so far, exactly as typed.</summary>
     public string TypedText { get; set; } = "";
-    /// <summary>The text before the caret when the take began (null: not read, or not exposed by the app).</summary>
-    public string? TextBeforeCaretAtPress { get; set; }
-    /// <summary>What was typed before the last segment (that segment may not have reached the app yet when the caret is read).</summary>
-    public string TypedTextBeforeLastPhrase { get; set; } = "";
     /// <summary>The engine's words behind `TypedText` (what the final transcript is lined up against).</summary>
     public List<string> TypedRawWords { get; set; } = new();
     public int TypedPhraseCount { get; set; }

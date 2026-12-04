@@ -55,6 +55,9 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     public const string NoTextBoxPointerMessage = "Vous n’êtes pas dans une zone de texte. Cliquez dans l’une d’elles et vos mots y iront.";
     public const string NoTextBoxOrbHint = "Cliquez dans une zone de texte pour y mettre vos mots";
 
+    /// <summary>How long a typed segment may take to show before the caret before the insertion stops (a busy app).</summary>
+    public static readonly TimeSpan SegmentLandingTimeout = TimeSpan.FromSeconds(1.5);
+
     /// <summary>Words that could not be inserted: in the bubble (« coller »), never on the clipboard.</summary>
     public const string RestKeptInBubbleMessage = "Le reste est gardé dans la bulle";
 
@@ -1072,8 +1075,6 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
         {
             AcceptedOnEditableEvidence = acceptedOnEditableEvidence,
             HeuristicCommitsAllowed = heuristicCommitsAllowed,
-            // What sat before the caret at press: the reference for the first segment's caret check.
-            TextBeforeCaretAtPress = await host.ReadTextBeforeCaretAsync(focusedTarget!, cancellationToken),
         };
     }
 
@@ -1200,20 +1201,21 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
     /// <summary>
     /// The caret still sits right after the inserted words (CaretContinuity): a click elsewhere in the field or a word typed
     /// by hand stops the insertion instead of writing into the person's own changes. The last segment may not have landed
-    /// yet (keystrokes are processed by the app after they are posted): that also counts, and a slow app gets one more read.
+    /// yet (keystrokes are processed by the app after they are posted): it is awaited up to <see cref="SegmentLandingTimeout"/>.
     /// </summary>
     private async Task<bool> CaretFollowsInsertedTextAsync(FocusedTextTarget focusedNow, LiveTypingSession session)
     {
-        for (var attempt = 0; attempt < 2; attempt++)
+        // The last segment may not have reached the app yet (its keystrokes are still in its input queue): wait for it,
+        // briefly. Nothing more is typed until the text before the caret ends with everything typed so far, so a click
+        // elsewhere, a deleted segment or an edit right after a segment can never be mistaken for a segment on its way.
+        var deadline = timeProvider.GetUtcNow() + SegmentLandingTimeout;
+        while (true)
         {
             var before = await host.ReadTextBeforeCaretAsync(focusedNow, CancellationToken.None);
             if (CaretContinuity.FollowsInsertedText(before, session.TypedText)) return true;
-            // The last segment is still on its way: the caret must then be exactly where the segment before left it.
-            if (session.TextBeforeCaretAtPress is { } atPress
-                && CaretContinuity.StillMatches(before, atPress + session.TypedTextBeforeLastPhrase)) return true;
-            if (attempt == 0) await Task.Delay(TimeSpan.FromMilliseconds(150), timeProvider);
+            if (timeProvider.GetUtcNow() >= deadline) return false;
+            await Task.Delay(TimeSpan.FromMilliseconds(100), timeProvider);
         }
-        return false;
     }
 
     /// <summary>Formats and types one phrase. A phrase is only ever typed whole: when typing stops, or waits for a held modifier, none of it was posted.</summary>
@@ -1247,7 +1249,6 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 MarkLiveTypingStopped(session, "Les frappes n’ont pas pu être envoyées", thisTakeId);
                 return LivePhraseTypingResult.Stopped;
             }
-            session.TypedTextBeforeLastPhrase = session.TypedText;
             session.TypedText += text;
             session.TypedPhraseCount += 1;
         }
@@ -1283,7 +1284,6 @@ public sealed partial class DictationTakeController : ObservableObject, IDisposa
                 MarkLiveTypingStopped(session, "Le champ n’a pas accepté les mots", thisTakeId);
                 return LivePhraseTypingResult.Stopped;
             }
-            session.TypedTextBeforeLastPhrase = session.TypedText;
             session.TypedText += text;
             session.TypedPhraseCount += 1;
         }
