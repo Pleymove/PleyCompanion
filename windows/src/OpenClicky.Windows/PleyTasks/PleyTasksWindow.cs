@@ -127,6 +127,14 @@ internal sealed class PleyTasksWindow : Window
         SetResourceReference(ForegroundProperty, "Pley.Text");
         SetResourceReference(FontFamilyProperty, "Pley.Font.Ui");
         FontSize = 14;
+        // Every vertical scroll bar of the window (lists, Kanban lanes, details) takes the graphite Pley bar; the
+        // horizontal ones keep the system template (Pley.Scrollbar only draws vertically).
+        var pleyBar = (Style)FindResource("Pley.Scrollbar");
+        var vertical = new Trigger { Property = ScrollBar.OrientationProperty, Value = Orientation.Vertical };
+        foreach (var setter in pleyBar.Setters.OfType<Setter>()) vertical.Setters.Add(new Setter(setter.Property, setter.Value));
+        var implicitBar = new Style(typeof(ScrollBar));
+        implicitBar.Triggers.Add(vertical);
+        Resources.Add(typeof(ScrollBar), implicitBar);
 
         // Header: brand, title and connection, actions, window buttons.
         var brand = new StackPanel { Orientation = Orientation.Horizontal };
@@ -218,7 +226,7 @@ internal sealed class PleyTasksWindow : Window
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.Margin = new Thickness(11, 0, 0, 0);
         lens.IsHitTestVisible = false;
-        var searchBox = new Grid { Width = 240 };
+        var searchBox = new Grid { Width = 220, Margin = new Thickness(0, 0, 8, 8) };
         searchBox.Children.Add(search);
         searchBox.Children.Add(lens);
         priorityFilter = new PleyPicker<PleyTaskPriority?>("Priorité minimale",
@@ -227,7 +235,7 @@ internal sealed class PleyTasksWindow : Window
             (PleyTaskPriority.Medium, "Moyenne et plus"),
             (PleyTaskPriority.High, "Haute et plus"),
             (PleyTaskPriority.Highest, "Urgente"),
-        ], null) { Margin = new Thickness(8, 0, 0, 0), MinWidth = 150 };
+        ], null) { Margin = new Thickness(0, 0, 8, 8), MinWidth = 150 };
         priorityFilter.Chosen += _ => QueueRepaint();
         sortPicker = new PleyPicker<PleyTaskSortField>("Trier par",
         [
@@ -239,7 +247,7 @@ internal sealed class PleyTasksWindow : Window
             (PleyTaskSortField.Status, "Statut"),
             (PleyTaskSortField.Created, "Création"),
             (PleyTaskSortField.Completed, "Date de fin"),
-        ], sort) { Margin = new Thickness(8, 0, 0, 0), MinWidth = 140 };
+        ], sort) { Margin = new Thickness(0, 0, 8, 8), MinWidth = 140 };
         sortPicker.Chosen += value =>
         {
             sort = value;
@@ -248,7 +256,7 @@ internal sealed class PleyTasksWindow : Window
             QueueRepaint();
         };
         subtasksToggle = ChoiceChip("Sous-tâches", "");
-        subtasksToggle.Margin = new Thickness(8, 0, 0, 0);
+        subtasksToggle.Margin = new Thickness(0, 0, 8, 8);
         subtasksToggle.ToolTip = "Afficher aussi les sous-tâches dans la liste";
         subtasksToggle.IsChecked = preferences.GetBool(SubtasksKey);
         subtasksToggle.Click += (_, _) =>
@@ -256,7 +264,7 @@ internal sealed class PleyTasksWindow : Window
             preferences.Set(SubtasksKey, subtasksToggle.IsChecked == true);
             QueueRepaint();
         };
-        var layouts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var layouts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 8) };
         foreach (var (value, label, glyph) in new[] { (PleyTasksLayout.List, "Liste", ""), (PleyTasksLayout.Table, "Tableau", ""), (PleyTasksLayout.Board, "Kanban", "") })
         {
             var chip = ChoiceChip(label, glyph);
@@ -266,15 +274,21 @@ internal sealed class PleyTasksWindow : Window
             layoutChips[value] = chip;
             layouts.Children.Add(chip);
         }
-        var filters = new DockPanel { Margin = new Thickness(0, 12, 0, 0), LastChildFill = false };
-        DockPanel.SetDock(layouts, Dock.Right);
-        filters.Children.Add(layouts);
+        // The filters wrap onto a second line when the window is narrow or the details panel is open; the layout
+        // chips stay on the right of the first line.
+        var filterControls = new WrapPanel { Orientation = Orientation.Horizontal };
         foreach (var element in new FrameworkElement[] { searchBox, priorityFilter, sortPicker, subtasksToggle })
         {
-            DockPanel.SetDock(element, Dock.Left);
-            filters.Children.Add(element);
+            element.VerticalAlignment = VerticalAlignment.Center;
+            filterControls.Children.Add(element);
         }
-        activeFilters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var filters = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        filters.Children.Add(filterControls);
+        Grid.SetColumn(layouts, 1);
+        filters.Children.Add(layouts);
+        activeFilters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 0) };
 
         viewTitle = Text("", "Pley.Heading.Title");
         AutomationProperties.SetHeadingLevel(viewTitle, AutomationHeadingLevel.Level1);
@@ -561,14 +575,21 @@ internal sealed class PleyTasksWindow : Window
         Sorts = sort == PleyTaskSortField.Smart && !sortDescending ? [] : [new PleyTaskSort(sort, sortDescending)],
     };
 
+    /// <summary>The number beside a view: what the list shows for it without search or filters, so « Aujourd’hui 6 »
+    /// matches the 6 rows (subtasks only counted when « Sous-tâches » is on, finished tasks only in « Terminées »).</summary>
+    private int SidebarCount(string id, DateTime now) => PleyTaskQueries.Run(snapshot, new PleyTaskQuery
+    {
+        ViewId = id,
+        IncludeSubtasks = subtasksToggle.IsChecked == true,
+        Statuses = id == PleyTaskViews.Done ? null : [PleyTaskStatus.Todo, PleyTaskStatus.InProgress],
+    }, now).Count;
+
     private void PaintSidebar(DateTime now)
     {
         viewsPanel.Children.Clear();
         foreach (var view in snapshot.Views.Where(view => view.Kind == PleyTaskViewKind.BuiltIn))
         {
-            var count = view.Id == PleyTaskViews.Done
-                ? PleyTaskQueries.Run(snapshot, PleyTaskQuery.ForView(view.Id), now).Count
-                : PleyTaskQueries.CountRemaining(snapshot, view.Id, now);
+            var count = SidebarCount(view.Id, now);
             viewsPanel.Children.Add(SidebarRow(ViewGlyph(view.Id), view.Name, count, view.Id == viewId,
                 view.Id == PleyTaskViews.Overdue && count > 0 ? "Pley.Danger" : null, () => SetView(view.Id)));
         }
@@ -580,7 +601,7 @@ internal sealed class PleyTasksWindow : Window
             viewsPanel.Children.Add(heading);
             foreach (var view in baseViews)
             {
-                var count = view.IsInterpretable ? PleyTaskQueries.CountRemaining(snapshot, view.Id, now) : (int?)null;
+                var count = view.IsInterpretable ? SidebarCount(view.Id, now) : (int?)null;
                 var row = SidebarRow("", view.Name, count, view.Id == viewId, null, () => SetView(view.Id));
                 if (!view.IsInterpretable)
                 {
@@ -827,12 +848,12 @@ internal sealed class PleyTasksWindow : Window
         var columns = new (string Title, GridLength Width, PleyTaskSortField? Sort)[]
         {
             ("", new GridLength(40), null),
-            ("Titre", new GridLength(1, GridUnitType.Star), PleyTaskSortField.Title),
-            ("Statut", new GridLength(96), PleyTaskSortField.Status),
-            ("Échéance", new GridLength(150), PleyTaskSortField.Due),
-            ("Priorité", new GridLength(96), PleyTaskSortField.Priority),
-            ("Projet", new GridLength(130), PleyTaskSortField.Project),
-            ("Étiquettes", new GridLength(140), null),
+            ("Titre", new GridLength(3, GridUnitType.Star), PleyTaskSortField.Title),
+            ("Statut", new GridLength(1, GridUnitType.Star), PleyTaskSortField.Status),
+            ("Échéance", new GridLength(1.4, GridUnitType.Star), PleyTaskSortField.Due),
+            ("Priorité", new GridLength(1, GridUnitType.Star), PleyTaskSortField.Priority),
+            ("Projet", new GridLength(1.2, GridUnitType.Star), PleyTaskSortField.Project),
+            ("Étiquettes", new GridLength(1.3, GridUnitType.Star), null),
         };
         Grid Line()
         {
