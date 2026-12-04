@@ -9,8 +9,8 @@
 //   6. Donnez une mémoire à votre assistant (Memory) – Obsidian et mini-accueil dédié (mission F)
 //   7. Vous êtes prêt                  (Finish)   – récapitulatif
 //
-// Trois visites peuvent être relancées une à une depuis les paramètres : la présentation générale (tout), la visite IA
-// (étape 5 seule) et la visite Obsidian (étape 6 seule).
+// Quatre visites peuvent être relancées une à une (paramètres, suggestions) : la présentation générale (tout), la visite
+// IA (étape 5 seule), la visite Obsidian (étape 6 seule) et la visite de la dictée (étape 3 seule).
 //
 // Les identifiants (RawValue) sont écrits dans les préférences : ne jamais les renommer. Les identifiants de l’accueil
 // précédent (13 étapes, 0.14.0-beta.5 et beta.6) se lisent encore : StepFromRaw les ramène à l’étape qui les remplace,
@@ -39,6 +39,8 @@ public enum OnboardingTour
     Ai,
     /// <summary>La visite Obsidian : l’étape « Donnez une mémoire à votre assistant » seule.</summary>
     Obsidian,
+    /// <summary>La visite de la dictée : l’étape « Parlez au lieu de taper » seule (après l’installation d’un modèle vocal).</summary>
+    Voice,
 }
 
 public static class OnboardingSteps
@@ -54,6 +56,7 @@ public static class OnboardingSteps
     {
         OnboardingTour.Ai => [OnboardingStep.Ai],
         OnboardingTour.Obsidian => [OnboardingStep.Memory],
+        OnboardingTour.Voice => [OnboardingStep.Voice],
         _ => All,
     };
 
@@ -97,6 +100,7 @@ public static class OnboardingSteps
     {
         OnboardingTour.Ai => "ai",
         OnboardingTour.Obsidian => "obsidian",
+        OnboardingTour.Voice => "voice",
         _ => "general",
     };
 
@@ -105,6 +109,7 @@ public static class OnboardingSteps
     {
         "ai" => OnboardingTour.Ai,
         "obsidian" => OnboardingTour.Obsidian,
+        "voice" => OnboardingTour.Voice,
         _ => OnboardingTour.General,
     };
 }

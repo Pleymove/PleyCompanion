@@ -54,6 +54,21 @@ public static class OnboardingHub
     /// <summary>Ouvre l’accueil : StartFresh ou Resume au lancement, Replay à la demande de la personne.</summary>
     public static Action<OnboardingLaunch>? Present { get; set; }
 
+    /// <summary>
+    /// La commande « Découvrir Pley » a été lancée depuis Alt + Espace (DiscoverPleyLauncherProvider). Posé par
+    /// l’accueil ; appelé sur le fil de l’interface, après la fermeture du launcher.
+    /// </summary>
+    public static Action? Discovered { get; set; }
+
+    /// <summary>Nombre de fois où la commande a été lancée depuis le démarrage (pour la sonde).</summary>
+    public static int DiscoveredCount { get; private set; }
+
+    public static void NotifyDiscovered()
+    {
+        DiscoveredCount++;
+        Discovered?.Invoke();
+    }
+
     /// <summary>Ouvre une visite relancée par la personne (présentation générale, visite IA, visite Obsidian).</summary>
     public static Action<OnboardingTour>? PresentTour { get; set; }
 

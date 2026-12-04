@@ -49,6 +49,8 @@ public sealed record OnboardingState
     /// <summary>Les étapes dont l’exercice a vraiment réussi (défi du launcher, dictée, note, réponse de l’IA…).</summary>
     [JsonPropertyName("achieved")] public string[] Achieved { get; init; } = [];
     [JsonPropertyName("skipped")] public string[] Skipped { get; init; } = [];
+    /// <summary>La note de démonstration créée à l’étape 4, tant que la personne ne l’a ni gardée ni supprimée.</summary>
+    [JsonPropertyName("demoNote")] public string? DemoNote { get; init; }
     [JsonPropertyName("automaticResumes")] public int AutomaticResumes { get; init; }
     [JsonPropertyName("voice")] public bool Voice { get; init; } = true;
     [JsonPropertyName("updatedAt")] public DateTimeOffset? UpdatedAt { get; init; }
