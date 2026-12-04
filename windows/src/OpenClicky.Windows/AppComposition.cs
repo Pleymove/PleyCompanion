@@ -353,8 +353,6 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         ParakeetDictation.Shared ??= models.FindRecognizer(VoiceModelCatalog.ParakeetV3);
         // Voxtral (0.14, Mission 2): the transcribe.cpp engine, run in this same executable started as a helper.
         OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine.Shared ??= new OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine(processes, helperPath);
-        // Pley Local (0.14): llama-server started on demand on 127.0.0.1, stopped after the chosen idle time.
-        LocalLlm.PleyLocalHost.Start(processes);
     }
 
     public void Start()
@@ -379,6 +377,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             notice.Start();
         }
         updater.Start();
+        // Pley Local retired (4 December 2026): a beta.6 profile is told once, and may remove its files (Retired/).
+        Retired.PleyLocalRetirementModule.Start(preferences, dispatcher, () => Companion.ShowSettings(DictationSettingsPage.Account));
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         dataLibrary.Start();
@@ -635,8 +635,6 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         try { pleyMemory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
-        try { LocalLlm.PleyLocalHost.Dispose(); }
-        catch (Exception error) { AppLog.Write($"pley local: dispose failed ({error.GetType().Name})"); }
         try { taskReminders.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: task reminders not stopped cleanly ({error.GetType().Name})"); }
         try
