@@ -255,6 +255,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         pleyTasks = new OpenClicky.Core.PleyTasks.PleyTaskService(preferences);
         OpenClicky.Core.PleyTasks.PleyTasksHub.Service = pleyTasks;
         pleyTasks.Start();
+        // The Pley Tasks manager window (PleyTasks/PleyTasksWindowModule.cs): created on first use only.
+        PleyTasks.PleyTasksWindowModule.Install(pleyTasks, preferences, dispatcher);
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
