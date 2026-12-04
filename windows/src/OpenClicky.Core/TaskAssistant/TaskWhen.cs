@@ -75,7 +75,15 @@ public static partial class TaskWhen
     public static TaskWhenSplit Split(string? text, DateTime now)
     {
         var original = text ?? "";
-        if (original.Length == 0 || original.Length > 2000) return new(original.Trim(), null);
+        if (Locate(original, now) is not { } found) return new(original.Trim(), null);
+        return new(Remove(original, found.Spans), found.Moment);
+    }
+
+    /// <summary>The moment in <paramref name="text"/> and where its words are (one span for the day, one for the hour).</summary>
+    public static (TaskMoment Moment, IReadOnlyList<(int Start, int Length)> Spans)? Locate(string? text, DateTime now)
+    {
+        var original = text ?? "";
+        if (original.Length == 0 || original.Length > 2000) return null;
         var folded = NoteSearch.Fold(original);
         var day = DayPattern().Match(folded);
         // The hour is looked for outside the day's words, so « dans 2 heures » is not read twice.
@@ -86,22 +94,23 @@ public static partial class TaskWhen
             time = candidate;
             break;
         }
-        if (!day.Success && time is null) return new(original.Trim(), null);
+        if (!day.Success && time is null) return null;
 
         DateOnly? date = null;
         TimeOnly? at = null;
         if (day.Success) (date, at) = ReadDay(day, now);
+        var dayUnderstood = date is not null || at is not null;
         if (time is not null && ReadTime(time) is { } spokenTime) at = spokenTime;
         else time = null;
-        if (date is null && at is null) return new(original.Trim(), null);
+        if (date is null && at is null) return null;
 
         var today = DateOnly.FromDateTime(now);
         date ??= at is { } onlyTime && onlyTime.ToTimeSpan() <= now.TimeOfDay ? today.AddDays(1) : today;
 
         var spans = new List<(int Start, int Length)>();
-        if (day.Success) spans.Add((day.Index, day.Length));
+        if (dayUnderstood) spans.Add((day.Index, day.Length));
         if (time is not null) spans.Add((time.Index, time.Length));
-        return new(Remove(original, spans), new TaskMoment(date.Value, at));
+        return (new TaskMoment(date.Value, at), spans);
     }
 
     /// <summary>A whole phrase that is only a moment (« demain », « à 15h »); null when anything else is said.</summary>
@@ -280,7 +289,8 @@ public static partial class TaskWhen
         _ => null,
     };
 
-    private static string Remove(string original, List<(int Start, int Length)> spans)
+    /// <summary>The text without these spans, its spaces and edge punctuation tidied.</summary>
+    public static string Remove(string original, IEnumerable<(int Start, int Length)> spans)
     {
         var text = original;
         foreach (var (start, length) in spans.OrderByDescending(span => span.Start)) text = text.Remove(start, length);
