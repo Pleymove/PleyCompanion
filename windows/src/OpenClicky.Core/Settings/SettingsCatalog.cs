@@ -202,6 +202,10 @@ public sealed partial class SettingsCatalog
                 () => settings.Language.IsIndian || (settings.Region.OffersIndianOptions() && settings.Language == DictationLanguage.Auto)),
             Item("dictation.cleanUp", "Corriger mes mots avec l’IA", "Ajoute la ponctuation et corrige les nombres.",
                 ["polish", "clean up", "cleanup", "clean-up", "ai", "punctuation", "grammar", "model", "offline takes"]),
+            // 0.14 mission B: on by default (DictationSettings.ProgressiveInsertion), read at the start of each take.
+            Item("dictation.progressiveInsertion", "Insertion progressive pendant la dictée",
+                "Les mots s’écrivent dans l’application pendant que vous parlez, par groupes de mots déjà validés. Désactivée, la dictée arrive en une fois quand vous relâchez la touche.",
+                ["insertion", "progressive", "temps réel", "streaming", "live typing", "voxtral", "en direct", "au fil de la voix"]),
             Item("dictation.input", "Entrée audio", "Automatique suit le microphone par défaut de Windows. L’assistant écoute aussi par lui.",
                 ["microphone", "mic", "device", "input", "headset", "headphones"]),
             Item("dictation.micTest", "Diagnostics vocaux", "Testez le microphone ou la transcription pendant cinq secondes.",
