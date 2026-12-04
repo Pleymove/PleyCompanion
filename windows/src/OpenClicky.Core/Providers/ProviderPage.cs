@@ -60,7 +60,12 @@ public static class ProviderPage
         return options;
     }
 
-    private static string Unavailable(AnswerSource source) => source.IsRetired() ? "masqué" : "non configuré";
+    private static string Unavailable(AnswerSource source) => source switch
+    {
+        AnswerSource.PleyLocal => "retiré",
+        _ when source.IsRetired() => "masqué",
+        _ => "non configuré",
+    };
 
     /// <summary>The shell.json value a main pick writes (null: automatic).</summary>
     public static string? StoredMain(string choiceId) => choiceId == AutomaticId ? null : choiceId;
@@ -97,9 +102,6 @@ public static class ProviderPage
             : source switch
             {
                 AnswerSource.CodexPlan => "Modèle : celui de Codex par défaut",
-                AnswerSource.PleyLocal => LocalLlm.LocalLlmCatalog.Find(LocalLlm.LocalLlmSettings.Current.Model) is { } local
-                    ? $"Modèle : {local.DisplayName}, installé sur ce PC"
-                    : "Modèle : aucun installé",
                 _ => "Modèle : le premier servi qui voit les images",
             };
     }
