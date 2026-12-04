@@ -50,6 +50,8 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
     private Border? progressiveBadge;
     private Button? validate;
     private bool refreshQueued;
+    private DateTime lastRender;
+    private static readonly TimeSpan MinimumRenderInterval = TimeSpan.FromMilliseconds(250);
     private bool wasPracticeReady;
     private bool takeInserted;
     private string? downloadingId;
@@ -141,16 +143,22 @@ internal sealed class VoiceOnboardingPage : IOnboardingStepPage
             if (refreshQueued) return;
             refreshQueued = true;
         }
-        current.Dispatcher.InvokeAsync(() =>
+        current.Dispatcher.InvokeAsync(async () =>
         {
+            // Au plus quatre rendus par seconde pendant un téléchargement.
+            var wait = lastRender + MinimumRenderInterval - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait);
             lock (meter) refreshQueued = false;
-            if (this.host is not null) Render();
+            if (this.host is null) return;
+            try { Render(); }
+            catch (Exception error) { AppLog.Write($"onboarding: voice step render failed ({error.GetType().Name})"); }
         }, DispatcherPriority.Background);
     }
 
     private void Render()
     {
         if (host is null || models is null || modelArea is null || practiceArea is null) return;
+        lastRender = DateTime.UtcNow;
         var recommended = models.RecommendedDictation();
         var lighter = models.LighterDictation();
         var current = models.CurrentDictation();

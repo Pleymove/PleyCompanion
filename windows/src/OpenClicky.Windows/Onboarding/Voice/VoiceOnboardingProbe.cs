@@ -72,7 +72,8 @@ internal static class VoiceOnboardingProbe
     private static async Task Settle(Window window)
     {
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-        await Task.Delay(250);
+        await Task.Delay(450);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         await window.Dispatcher.InvokeAsync(() => window.UpdateLayout(), DispatcherPriority.Render);
     }
 
