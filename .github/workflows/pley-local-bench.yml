@@ -178,8 +178,8 @@ jobs:
         run: |
           python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, glob, os
-          print("| Modèle | Machine | pp512 4t | tg64 4t | tg64 2t | Chargement | Mémoire de pointe | Texte | Outils (complet) | Outils (compact) | Vision image | Vision image+UIA | UIA seul |")
-          print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+          print("| Modèle | Machine | pp512 4t | tg64 4t | tg64 2t | Chargement | Mémoire de pointe | Texte | Outils (complet) | Outils (compact) | Vision image | Vision 768 px | Vision image+UIA | UIA seul |")
+          print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
           for d in sorted(glob.glob("results/*64-*")):
               name = os.path.basename(d)
               perf = json.load(open(f"{d}/perf.json")) if os.path.exists(f"{d}/perf.json") else {}
@@ -192,5 +192,5 @@ jobs:
                   v = s.get(k)
                   return (f"{v['ok']}/{v['n']}" + (f" [{v['okWithSnap']}]" if "okWithSnap" in v else "") + f" ({v['meanSeconds']} s)") if v else "–"
               mem = q.get("peakMemory")
-              print(f"| {name.split('-', 1)[1]} | {name.split('-')[0]} | {tps(512, 0, 4)} | {tps(0, 64, 4)} | {tps(0, 64, 2)} | {q.get('loadSeconds', '–')} s | {round(mem / 2**30, 2) if mem else '–'} Gio | {cell('texte/compact')} | {cell('outils/complet')} | {cell('outils/compact')} | {cell('vision/image')} | {cell('vision/image+uia')} | {cell('vision/uia')} |")
+              print(f"| {name.split('-', 1)[1]} | {name.split('-')[0]} | {tps(512, 0, 4)} | {tps(0, 64, 4)} | {tps(0, 64, 2)} | {q.get('loadSeconds', '–')} s | {round(mem / 2**30, 2) if mem else '–'} Gio | {cell('texte/compact')} | {cell('outils/complet')} | {cell('outils/compact')} | {cell('vision/image')} | {cell('vision/image-768')} | {cell('vision/image+uia')} | {cell('vision/uia')} |")
           EOF

@@ -404,7 +404,7 @@ def quality(args):
                 r = srv.chat([{"role": "system", "content": prompt}, {"role": "user", "content": c["question"]}], tools=tools, max_tokens=200)
                 record("outils", c["id"], mode, r, "error" not in r and check_tool(r, c))
     if "vision" in sections:
-        modes = (["image", "image+uia"] if m.get("vision") else []) + ["uia"]
+        modes = (["image", "image-768", "image+uia"] if m.get("vision") else []) + ["uia"]
         for mode in modes:
             for c in cases["vision"]:
                 elements = truth[c["ecran"]]
@@ -413,9 +413,11 @@ def quality(args):
                 if mode == "image+uia" and "cible" not in c:
                     continue
                 content = []
-                label = "capture de l'écran principal, focus principal (image dimensions: 1280x800 pixels)"
+                scale = 0.6 if mode == "image-768" else 1.0
+                label = f"capture de l'écran principal, focus principal (image dimensions: {int(1280 * scale)}x{int(800 * scale)} pixels)"
                 if mode.startswith("image"):
-                    b64 = base64.b64encode(open(os.path.join(HERE, "ecrans", c["ecran"] + ".png"), "rb").read()).decode()
+                    folder = os.path.join(HERE, "ecrans", "petit") if mode == "image-768" else os.path.join(HERE, "ecrans")
+                    b64 = base64.b64encode(open(os.path.join(folder, c["ecran"] + ".png"), "rb").read()).decode()
                     content.append({"type": "text", "text": label})
                     content.append({"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}})
                 q = c["question"]
@@ -424,7 +426,7 @@ def quality(args):
                 content.append({"type": "text", "text": q})
                 r = srv.chat([{"role": "system", "content": COMPACT_PROMPT}, {"role": "user", "content": content}], max_tokens=160)
                 if "cible" in c:
-                    box = next(e["box"] for e in elements if e["id"] == c["cible"])
+                    box = [round(v * scale) for v in next(e["box"] for e in elements if e["id"] == c["cible"])]
                     ok, pt = point_hit(r.get("text", ""), box)
                     # PleyCompanion recale le pointeur sur le texte visible donné après « | » (OCR) : un texte exact rattrape
                     # des coordonnées approximatives. On note les deux.

@@ -172,6 +172,15 @@ for (const [name, html] of Object.entries(screens)) {
     return { id: node.dataset.el, role: node.dataset.role, name: text, box: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] };
   }));
 }
+// Les mêmes écrans réduits à 768 × 480 (facteur 0,6) : moins de jetons d'image pour un modèle local, le pointeur étant
+// ensuite recalé par l'OCR sur le texte visible.
+mkdirSync(`${out}/petit`, { recursive: true });
+const small = await browser.newPage({ viewport: { width: 768, height: 480 }, deviceScaleFactor: 0.6 });
+await small.setViewportSize({ width: 1280, height: 800 });
+for (const [name, html] of Object.entries(screens)) {
+  await small.setContent(html);
+  await small.screenshot({ path: `${out}/petit/${name}.png` });
+}
 await browser.close();
 writeFileSync(`${out}/verite-terrain.json`, JSON.stringify(truth, null, 1));
 console.log(Object.keys(truth).map(k => `${k}: ${truth[k].length} éléments`).join('\n'));
