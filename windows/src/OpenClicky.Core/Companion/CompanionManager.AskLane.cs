@@ -326,7 +326,14 @@ public sealed partial class CompanionManager
                 + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
         // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
-        systemPrompt += MemoryPromptLines(transcript);
+        var memoryPromptLines = MemoryPromptLines(transcript);
+        systemPrompt += memoryPromptLines;
+        var askUserPrompt = AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine);
+        // Pley Local: the compact prompt, one screenshot and its element list (CompanionManager.PleyLocal).
+        var localRequest = LocalLlm.LocalAskTurn.AnswersLocally(claudeRoute.AnsweringSource)
+            ? await LocalAskRequestAsync(askUserPrompt, memoryPromptLines, writingTarget is not null, screenWithheld, markedCapture ?? cursorCapture, cancellationToken)
+            : null;
+        cancellationToken.ThrowIfCancellationRequested();
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
@@ -357,10 +364,10 @@ public sealed partial class CompanionManager
         try
         {
             (fullResponseText, toolCalls, _) = await claudeAPI.AnalyzeImageStreamingAsync(
-                labeledImages,
-                systemPrompt,
+                localRequest?.Images ?? labeledImages,
+                localRequest?.SystemPrompt ?? systemPrompt,
                 historyForApi,
-                AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
+                localRequest?.UserPrompt ?? askUserPrompt,
                 askTools,
                 accumulatedAnswer =>
                 {
