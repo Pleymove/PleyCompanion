@@ -2,9 +2,9 @@
 // launcher and the assistant (PleyTasksHub.Window), and keeps one manager window at a time. The window is created on
 // first use only (nothing at startup), on the interface thread; the service is the engine's (PleyTasksHub.Service).
 //
-// Integration (in AppComposition, after the engine is created; the second line once lot 4 is merged):
+// Integration (in AppComposition, just after pleyTasks.Start()):
 //     PleyTasks.PleyTasksWindowModule.Install(pleyTasks, preferences, dispatcher);   // just after pleyTasks.Start()
-//     PleyTasksWindowModule.TaskFocused = id => TaskAssistantHub.Current?.Focus(id);
+//     PleyTasks.PleyTasksWindowModule.TaskFocused = id => TaskAssistantHub.Current?.Focus(id);
 
 using System.Windows;
 using System.Windows.Threading;

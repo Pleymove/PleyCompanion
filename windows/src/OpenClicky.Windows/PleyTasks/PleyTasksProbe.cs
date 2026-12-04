@@ -117,6 +117,10 @@ internal static class PleyTasksProbe
                 report["quickAdd"] = added is null ? null : new { added.Title, due = added.Due?.ToString("yyyy-MM-dd"), time = added.DueTime?.ToString("HH:mm"), priority = added.Priority.ToString(), added.Tags };
                 report["quickAddStatus"] = window.StatusText;
                 Check(service.Snapshot.Tasks.Count == before + 1 && added is not null, "L’ajout rapide crée une tâche");
+                Check(added is { Title: "Appeler Marc", Priority: PleyTaskPriority.High, DueTime: { Hour: 14, Minute: 0 } }
+                    && added.Due == DateOnly.FromDateTime(Now).AddDays(1)
+                    && added.Tags.Contains("perso", StringComparer.OrdinalIgnoreCase),
+                    "L’ajout rapide comprend « demain 14h #perso !haute »");
 
                 // Completing a repeating task creates the next one; undo takes both back.
                 var shopping = Find(service, "Faire les courses");
