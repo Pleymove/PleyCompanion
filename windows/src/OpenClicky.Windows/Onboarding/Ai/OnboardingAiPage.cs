@@ -82,6 +82,15 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
     private bool readingChatGpt;
     private CancellationTokenSource? signIn;
 
+    // Saisies en cours : la section est redessinée à chaque état (ChatGPT détecté, statut, test), sans jamais effacer
+    // ce que la personne tape. Les clés restent en mémoire seulement jusqu’à leur envoi au test ou la fermeture.
+    private readonly Dictionary<AnswerSource, string> keyDrafts = [];
+    private readonly Dictionary<AnswerSource, string> addressDrafts = [];
+    private readonly Dictionary<AnswerSource, string> endpointKeyDrafts = [];
+    private Control? keyField;
+    private Control? addressField;
+    private Control? endpointKeyField;
+
     // Essai.
     private readonly StackPanel trySection = new();
     private readonly OnboardingAiTrialWatcher watcher = new();
@@ -191,6 +200,13 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
     private void RenderConnect()
     {
         if (disposed) return;
+        var focused = System.Windows.Input.Keyboard.FocusedElement;
+        var refocus = focused is null ? null
+            : ReferenceEquals(focused, keyField) ? "key"
+            : ReferenceEquals(focused, addressField) ? "address"
+            : ReferenceEquals(focused, endpointKeyField) ? "endpointKey"
+            : null;
+        keyField = addressField = endpointKeyField = null;
         connectSection.Children.Clear();
         if (current.Source is not null)
         {
@@ -239,6 +255,8 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
         if (!current.Verified)
             connectSection.Children.Add(Styled(new TextBlock { Text = OnboardingAiTexts.SkipNote, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) }, "Pley.Caption"));
         if (chooserOpen && chatGpt is null && !readingChatGpt) _ = ReadChatGptAsync();
+        var again = refocus switch { "key" => keyField, "address" => addressField, "endpointKey" => endpointKeyField, _ => null };
+        if (again is not null) Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (!disposed && again.IsEnabled) again.Focus(); });
     }
 
     private Border ChatGptCard()
@@ -288,8 +306,16 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
         lines.Children.Add(Styled(new TextBlock { Text = $"{keyOption.Pitch} {keyOption.Cost}", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 6) }, "Pley.Body.Secondary"));
         var field = Password($"Clé {keyOption.Title}");
         var save = MakeButton("Pley.Button.Primary", busy ? "Test en cours…" : "Tester et enregistrer", () => { });
-        save.IsEnabled = false;
-        field.PasswordChanged += (_, _) => save.IsEnabled = !busy && field.Password.Trim().Length > 0;
+        var draftSource = keyOption.Source;
+        if (keyDrafts.TryGetValue(draftSource, out var draft)) field.Password = draft;
+        save.IsEnabled = !busy && field.Password.Trim().Length > 0;
+        field.PasswordChanged += (_, _) =>
+        {
+            if (field.Password.Length > 0) keyDrafts[draftSource] = field.Password;
+            else keyDrafts.Remove(draftSource);
+            save.IsEnabled = !busy && field.Password.Trim().Length > 0;
+        };
+        keyField = field;
         void Submit()
         {
             var typed = field.Password;
@@ -355,12 +381,26 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
             var address = new TextBox { Tag = advancedOption.Source.DefaultBaseUrl() ?? "https://votre-serveur/v1", Margin = new Thickness(0, 0, 0, 6) };
             address.SetResourceReference(StyleProperty, "Pley.Field");
             AutomationProperties.SetName(address, $"Adresse de {advancedOption.Title}");
+            var endpointSource = advancedOption.Source;
+            if (addressDrafts.TryGetValue(endpointSource, out var typedAddress)) address.Text = typedAddress;
+            address.TextChanged += (_, _) => addressDrafts[endpointSource] = address.Text;
+            address.IsEnabled = !busy;
+            addressField = address;
             lines.Children.Add(address);
             PasswordBox? key = null;
             if (advancedOption.Source == AnswerSource.CustomOpenAI)
             {
                 key = Password("Clé du serveur (facultative)");
                 key.Margin = new Thickness(0, 0, 0, 6);
+                if (endpointKeyDrafts.TryGetValue(endpointSource, out var typedEndpointKey)) key.Password = typedEndpointKey;
+                var box = key;
+                box.PasswordChanged += (_, _) =>
+                {
+                    if (box.Password.Length > 0) endpointKeyDrafts[endpointSource] = box.Password;
+                    else endpointKeyDrafts.Remove(endpointSource);
+                };
+                box.IsEnabled = !busy;
+                endpointKeyField = box;
                 lines.Children.Add(key);
             }
             var option = advancedOption;
@@ -603,6 +643,9 @@ internal sealed class OnboardingAiView : StackPanel, IDisposable
         signIn?.Cancel();
         lifetime.Cancel();
         lifetime.Dispose();
+        keyDrafts.Clear();
+        endpointKeyDrafts.Clear();
+        addressDrafts.Clear();
     }
 
     // MARK: - Composants
