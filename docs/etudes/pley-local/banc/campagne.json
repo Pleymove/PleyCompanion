@@ -1,0 +1,14 @@
+{
+  "_lisezmoi": "La campagne que lance la prochaine PR du banc. Sans ce fichier, tout est mesuré (campagne 1 : 10 modèles, x64 et ARM64, moteurs). Campagne 2 : ce que PleyCompanion envoie vraiment au modèle local (prompt compact, capture et liste des éléments lus par l'accessibilité et l'OCR, jetons d'image plafonnés) et le préchauffage du prompt au démarrage du serveur.",
+  "nom": "2 - requête de l'application, préchauffage, images plafonnées",
+  "modeles": ["qwen3.5-2b", "qwen3.5-4b", "qwen3.5-9b", "gemma-4-e2b", "gemma-4-e4b", "ministral-3-3b", "ministral-3-8b", "granite-4.2-3b"],
+  "arm64": false,
+  "moteurs": false,
+  "debit": true,
+  "qualite": {
+    "sections": "prechauffage,outils,vision",
+    "outils": ["compact"],
+    "vision": ["app", "uia"],
+    "imageMaxTokens": 384
+  }
+}

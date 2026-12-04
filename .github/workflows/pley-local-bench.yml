@@ -11,6 +11,7 @@ name: Pley Local - banc des LLM locaux (llama.cpp)
 # - perf-arm64 : Windows ARM64 (windows-11-arm, 4 vCPU) : llama-bench et latence des questions en français.
 # - engines : taille et contenu des paquets CPU, Vulkan et CUDA ; démarrage des paquets Vulkan et CUDA sans GPU.
 # Déclenchement : à la main ou sur une PR qui modifie le banc. Coût : runners standard d'un dépôt public.
+# campagne.json choisit les modèles, les jobs et les modes de la prochaine mesure (sans lui : tout).
 
 on:
   pull_request:
@@ -36,6 +37,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       models: ${{ steps.resolve.outputs.models }}
+      arm64: ${{ steps.resolve.outputs.arm64 }}
+      engines: ${{ steps.resolve.outputs.engines }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,6 +99,7 @@ jobs:
 
   perf-arm64:
     needs: resolve
+    if: needs.resolve.outputs.arm64 == 'true'
     runs-on: windows-11-arm
     timeout-minutes: 150
     strategy:
@@ -138,6 +142,7 @@ jobs:
 
   engines:
     needs: resolve
+    if: needs.resolve.outputs.engines == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
     env:
@@ -183,8 +188,8 @@ jobs:
         run: |
           python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
           import json, glob, os
-          print("| Modèle | Machine | pp512 4t | tg64 4t | tg64 2t | Chargement | Mémoire de pointe | Texte | Outils (complet) | Outils (compact) | Vision image | Vision 768 px | Vision image+UIA | UIA seul |")
-          print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+          print("| Modèle | Machine | pp512 4t | tg64 4t | tg64 2t | Chargement | Mémoire de pointe | Texte | Outils (complet) | Outils (compact) | Vision image | Vision 768 px | Vision image+UIA | UIA seul | Préchauffage | Requête de l'app |")
+          print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
           for d in sorted(glob.glob("results/*64-*")):
               name = os.path.basename(d)
               perf = json.load(open(f"{d}/perf.json")) if os.path.exists(f"{d}/perf.json") else {}
@@ -197,5 +202,5 @@ jobs:
                   v = s.get(k)
                   return (f"{v['ok']}/{v['n']}" + (f" [{v['okWithSnap']}]" if "okWithSnap" in v else "") + f" ({v['meanSeconds']} s)") if v else "–"
               mem = q.get("peakMemory")
-              print(f"| {name.split('-', 1)[1]} | {name.split('-')[0]} | {tps(512, 0, 4)} | {tps(0, 64, 4)} | {tps(0, 64, 2)} | {q.get('loadSeconds', '–')} s | {round(mem / 2**30, 2) if mem else '–'} Gio | {cell('texte/compact')} | {cell('outils/complet')} | {cell('outils/compact')} | {cell('vision/image')} | {cell('vision/image-768')} | {cell('vision/image+uia')} | {cell('vision/uia')} |")
+              print(f"| {name.split('-', 1)[1]} | {name.split('-')[0]} | {tps(512, 0, 4)} | {tps(0, 64, 4)} | {tps(0, 64, 2)} | {q.get('loadSeconds', '–')} s | {round(mem / 2**30, 2) if mem else '–'} Gio | {cell('texte/compact')} | {cell('outils/complet')} | {cell('outils/compact')} | {cell('vision/image')} | {cell('vision/image-768')} | {cell('vision/image+uia')} | {cell('vision/uia')} | {cell('prechauffage/compact')} | {cell('vision/app')} |")
           EOF

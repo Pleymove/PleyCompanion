@@ -28,6 +28,14 @@ def emit(kind, data):
     print(f"PLEY_BENCH_{kind} " + json.dumps(data, ensure_ascii=False, separators=(",", ":")), flush=True)
 
 
+# ---------------------------------------------------------------- campagne
+def campaign():
+    """La campagne en cours (campagne.json) : quels modèles, quels jobs et quels modes mesurer. Une PR qui modifie le banc
+    relance seulement ce qu'elle décrit, sans refaire les mesures déjà acquises."""
+    path = os.path.join(HERE, "campagne.json")
+    return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+
+
 # ---------------------------------------------------------------- resolve
 def resolve(args):
     cands = json.load(open(os.path.join(HERE, "candidats.json"), encoding="utf-8"))
@@ -81,9 +89,15 @@ def resolve(args):
     json.dump(out, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     emit("RESOLVED", out)
     present = [m["id"] for m in out["modeles"] if not m.get("absent")]
+    camp = campaign()
+    if camp.get("modeles"):
+        present = [i for i in present if i in camp["modeles"]]
+    print(f"campagne : {camp.get('nom', 'complète')} : {present}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
             fh.write("models=" + json.dumps(present) + "\n")
+            fh.write("arm64=" + ("true" if camp.get("arm64", True) else "false") + "\n")
+            fh.write("engines=" + ("true" if camp.get("moteurs", True) else "false") + "\n")
 
 
 # ---------------------------------------------------------------- downloads
@@ -169,6 +183,9 @@ def model(args):
 
 # ---------------------------------------------------------------- perf
 def perf(args):
+    if not campaign().get("debit", True):
+        print("débit déjà mesuré : pas dans cette campagne")
+        return
     res = json.load(open(args.resolved, encoding="utf-8"))
     m = model_files(res, args.model)
     bench = find_exe(args.engine, "llama-bench")
@@ -393,10 +410,17 @@ def quality(args):
     gguf = os.path.join(args.models, os.path.basename(m["gguf"]["file"]))
     mmproj = os.path.join(args.models, os.path.basename(m["mmproj"]["file"])) if m.get("mmproj") else None
     extra = args.extra.split() if args.extra else []
+    camp = campaign().get("qualite", {})
+    if mmproj and camp.get("imageMaxTokens"):
+        # Comme PleyCompanion : moins de jetons par image, la capture garde sa taille et ses coordonnées.
+        extra += ["--image-max-tokens", str(camp["imageMaxTokens"])]
     srv = Server(args.engine, gguf, mmproj, args.threads, args.ctx, extra)
     out = {"model": args.model, "runner": args.runner, "cpu": cpu_name(), "threads": args.threads, "loadSeconds": srv.load_seconds,
            "memoryAfterLoad": srv.current_memory(), "file": m["gguf"], "mmproj": m.get("mmproj"), "cases": []}
-    sections = set(args.sections.split(","))
+    sections = set((args.sections or camp.get("sections") or "texte,outils,vision").split(","))
+    tool_modes = camp.get("outils") or ["complet", "compact"]
+    vision_modes = camp.get("vision") or ["image", "image-768", "image+uia", "uia"]
+    out["campagne"] = campaign().get("nom")
 
     def record(section, case_id, mode, result, ok, extra_fields=None):
         row = {"section": section, "id": case_id, "mode": mode, "ok": bool(ok), **{k: v for k, v in result.items() if k != "text"},
@@ -413,13 +437,18 @@ def quality(args):
             r = srv.chat([{"role": "system", "content": COMPACT_PROMPT}, {"role": "user", "content": c["question"]}], max_tokens=200)
             ok = "error" not in r and check_expected(r["text"], c) and is_french(r["text"])
             record("texte", c["id"], "compact", r, ok, {"french": is_french(r.get("text", ""))})
+    if "prechauffage" in sections:
+        # PleyCompanion prépare le prompt système et les outils dès que le serveur est prêt (une demande d'un jeton) :
+        # la première vraie question ne paie plus leur lecture.
+        r = srv.chat([{"role": "system", "content": COMPACT_PROMPT}, {"role": "user", "content": "Bonjour"}], tools=tools, max_tokens=1)
+        record("prechauffage", "systeme+outils", "compact", r, "error" not in r)
     if "outils" in sections:
-        for mode, prompt in (("complet", full_prompt), ("compact", COMPACT_PROMPT)):
+        for mode, prompt in [(k, v) for k, v in (("complet", full_prompt), ("compact", COMPACT_PROMPT)) if k in tool_modes]:
             for c in cases["outils"]:
                 r = srv.chat([{"role": "system", "content": prompt}, {"role": "user", "content": c["question"]}], tools=tools, max_tokens=200)
                 record("outils", c["id"], mode, r, "error" not in r and check_tool(r, c))
     if "vision" in sections:
-        modes = (["image", "image-768", "image+uia"] if m.get("vision") else []) + ["uia"]
+        modes = [v for v in vision_modes if v == "uia" or m.get("vision")]
         for mode in modes:
             for c in cases["vision"]:
                 elements = truth[c["ecran"]]
@@ -430,13 +459,15 @@ def quality(args):
                 content = []
                 scale = 0.6 if mode == "image-768" else 1.0
                 label = f"capture de l'écran principal, focus principal (image dimensions: {int(1280 * scale)}x{int(800 * scale)} pixels)"
-                if mode.startswith("image"):
+                if mode.startswith("image") or mode == "app":
                     folder = os.path.join(HERE, "ecrans", "petit") if mode == "image-768" else os.path.join(HERE, "ecrans")
                     b64 = base64.b64encode(open(os.path.join(folder, c["ecran"] + ".png"), "rb").read()).decode()
                     content.append({"type": "text", "text": label})
                     content.append({"type": "image_url", "image_url": {"url": "data:image/png;base64," + b64}})
                 q = c["question"]
-                if "uia" in mode:
+                if "uia" in mode or mode == "app":
+                    # « app » : ce que PleyCompanion envoie au modèle local, la capture et la liste des éléments, pour
+                    # toutes les questions (montrer et lire).
                     q += "\n\n" + uia_lines(elements)
                 content.append({"type": "text", "text": q})
                 r = srv.chat([{"role": "system", "content": COMPACT_PROMPT}, {"role": "user", "content": content}], max_tokens=160)
@@ -502,7 +533,7 @@ def main():
         a.add_argument("--runner", default=os.environ.get("RUNNER_LABEL", platform.platform()))
         a.add_argument("--threads", default="4"); a.add_argument("--out", default=f"{name}.json")
         a.add_argument("--ctx", type=int, default=16384); a.add_argument("--extra", default="")
-        a.add_argument("--sections", default="texte,outils,vision"); a.add_argument("--label", default="")
+        a.add_argument("--sections", default=None); a.add_argument("--label", default="")
     args = p.parse_args()
     {"resolve": resolve, "engine": engine, "model": model, "perf": perf, "quality": quality, "startcheck": startcheck}[args.cmd](args)
 
