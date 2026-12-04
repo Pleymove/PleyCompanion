@@ -25,6 +25,7 @@ internal sealed class TaskWidgetGrip : Window
     {
         Title = "Poignée du widget des tâches";
         FloatingWindowSupport.Configure(this, clickThrough: false, noActivate: true);
+        TaskWindowActivation.RefuseMouseActivation(this, () => false);
         Width = Size;
         Height = Size;
         glyph = TaskUi.Glyph("", 10, DS.HUD.Text2Brush);

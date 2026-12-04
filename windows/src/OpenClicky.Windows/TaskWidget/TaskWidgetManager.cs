@@ -208,6 +208,7 @@ internal sealed class TaskWidgetManager : IDisposable
         var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
         // While typing the window is a normal one (it holds the keyboard); otherwise non-activating.
         FloatingWindowSupport.SetExtendedStyles(handle, clickThrough: LetsClicksThrough, noActivate: typingHold is null);
+        window.AllowsActivation = typingHold is not null;
     }
 
     private void PlaceGrip(PixelRect rect, double scale, bool alignsRight)

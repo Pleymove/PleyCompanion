@@ -57,6 +57,7 @@ internal sealed class TaskWidgetWindow : Window
         this.settings = settings;
         Title = "Tâches · PleyCompanion";
         FloatingWindowSupport.Configure(this, clickThrough: false, noActivate: true);
+        TaskWindowActivation.RefuseMouseActivation(this, () => AllowsActivation);
         PleyTheme.Install(this);
         SizeToContent = SizeToContent.Manual;
         FontFamily = DS.Fonts.Ui;
@@ -174,6 +175,9 @@ internal sealed class TaskWidgetWindow : Window
 
     /// <summary>The pill (Windows probe: real clicks).</summary>
     internal Border Pill => pill;
+
+    /// <summary>While its add field is used the widget is a normal window (a click in it may take the keyboard).</summary>
+    public bool AllowsActivation { get; set; }
 
     /// <summary>The panel's background opacity now (Windows probe).</summary>
     internal double SurfaceAlpha => chrome.Background is SolidColorBrush brush ? brush.Color.A / 255.0 : 0;
