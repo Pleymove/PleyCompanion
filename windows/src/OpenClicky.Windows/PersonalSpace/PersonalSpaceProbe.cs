@@ -176,12 +176,15 @@ internal static class PersonalSpaceProbe
                 page.Close();
 
                 // A vault that is no longer reachable: shown, nothing recreated, the notes stay.
-                var moved = vault + "-deplace";
-                Directory.Move(vault, moved);
+                // (Windows refuses to move a folder that is watched: the vault is « unplugged » by pointing at a missing drive
+                // folder, as when a USB key or a network share is gone.)
+                var unplugged = vault + "-debranche";
+                space.Preferences.Set(MemorySettings.VaultKey, unplugged);
+                await Settle();
                 await PassAsync(bridge);
                 report["vaultMissing"] = bridge.Status.Sentence;
                 if (bridge.Status.State != NoteVaultState.VaultMissing) failures.Add($"coffre inaccessible : état {bridge.Status.State}");
-                if (Directory.Exists(vault)) failures.Add("le coffre inaccessible a été recréé");
+                if (Directory.Exists(unplugged)) failures.Add("le coffre inaccessible a été recréé");
                 if (store.Notes.Count != 3) failures.Add($"{store.Notes.Count} notes pendant que le coffre est inaccessible (attendu 3)");
                 page = Host(PersonalSpacePanel.Create(space.Services), 760);
                 await Settle();
@@ -189,7 +192,8 @@ internal static class PersonalSpaceProbe
                 await Settle();
                 Draw(page, folder, "espace-personnel-coffre-inaccessible", [96]);
                 page.Close();
-                Directory.Move(moved, vault);
+                space.Preferences.Set(MemorySettings.VaultKey, vault);
+                await Settle();
                 await PassAsync(bridge);
                 if (bridge.Status.State != NoteVaultState.Ready) failures.Add($"le coffre revenu n’est pas repris : {bridge.Status.State}");
 
