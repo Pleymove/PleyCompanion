@@ -226,7 +226,7 @@ internal sealed class PleyTasksWindow : Window
         lens.HorizontalAlignment = HorizontalAlignment.Left;
         lens.Margin = new Thickness(11, 0, 0, 0);
         lens.IsHitTestVisible = false;
-        var searchBox = new Grid { Width = 220, Margin = new Thickness(0, 0, 8, 8) };
+        var searchBox = new Grid { MinWidth = 150, MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
         searchBox.Children.Add(search);
         searchBox.Children.Add(lens);
         priorityFilter = new PleyPicker<PleyTaskPriority?>("Priorité minimale",
@@ -235,7 +235,7 @@ internal sealed class PleyTasksWindow : Window
             (PleyTaskPriority.Medium, "Moyenne et plus"),
             (PleyTaskPriority.High, "Haute et plus"),
             (PleyTaskPriority.Highest, "Urgente"),
-        ], null) { Margin = new Thickness(0, 0, 8, 8), MinWidth = 150 };
+        ], null) { Margin = new Thickness(8, 0, 0, 0), MinWidth = 150 };
         priorityFilter.Chosen += _ => QueueRepaint();
         sortPicker = new PleyPicker<PleyTaskSortField>("Trier par",
         [
@@ -247,7 +247,7 @@ internal sealed class PleyTasksWindow : Window
             (PleyTaskSortField.Status, "Statut"),
             (PleyTaskSortField.Created, "Création"),
             (PleyTaskSortField.Completed, "Date de fin"),
-        ], sort) { Margin = new Thickness(0, 0, 8, 8), MinWidth = 140 };
+        ], sort) { Margin = new Thickness(8, 0, 0, 0), MinWidth = 140 };
         sortPicker.Chosen += value =>
         {
             sort = value;
@@ -256,7 +256,7 @@ internal sealed class PleyTasksWindow : Window
             QueueRepaint();
         };
         subtasksToggle = ChoiceChip("Sous-tâches", "");
-        subtasksToggle.Margin = new Thickness(0, 0, 8, 8);
+        subtasksToggle.Margin = new Thickness(8, 0, 0, 0);
         subtasksToggle.ToolTip = "Afficher aussi les sous-tâches dans la liste";
         subtasksToggle.IsChecked = preferences.GetBool(SubtasksKey);
         subtasksToggle.Click += (_, _) =>
@@ -264,7 +264,7 @@ internal sealed class PleyTasksWindow : Window
             preferences.Set(SubtasksKey, subtasksToggle.IsChecked == true);
             QueueRepaint();
         };
-        var layouts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 0, 8) };
+        var layouts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
         foreach (var (value, label, glyph) in new[] { (PleyTasksLayout.List, "Liste", ""), (PleyTasksLayout.Table, "Tableau", ""), (PleyTasksLayout.Board, "Kanban", "") })
         {
             var chip = ChoiceChip(label, glyph);
@@ -274,21 +274,45 @@ internal sealed class PleyTasksWindow : Window
             layoutChips[value] = chip;
             layouts.Children.Add(chip);
         }
-        // The filters wrap onto a second line when the window is narrow or the details panel is open; the layout
-        // chips stay on the right of the first line.
-        var filterControls = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var element in new FrameworkElement[] { searchBox, priorityFilter, sortPicker, subtasksToggle })
-        {
-            element.VerticalAlignment = VerticalAlignment.Center;
-            filterControls.Children.Add(element);
-        }
+        // One line when there is room: search, priority, sort, subtasks, layouts. Narrower (smaller window, details
+        // open), the subtasks and layout chips drop their labels (tooltips and accessible names stay), then the
+        // pickers move to a second line under the search field.
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        controls.Children.Add(priorityFilter);
+        controls.Children.Add(sortPicker);
+        controls.Children.Add(subtasksToggle);
         var filters = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        filters.Children.Add(filterControls);
-        Grid.SetColumn(layouts, 1);
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        filters.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        filters.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        filters.Children.Add(searchBox);
+        filters.Children.Add(controls);
+        Grid.SetColumn(layouts, 2);
         filters.Children.Add(layouts);
-        activeFilters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 0) };
+        var compactLabels = (bool?)null;
+        var twoLines = (bool?)null;
+        void ArrangeFilters(double width)
+        {
+            if (width <= 0) return;
+            var labels = width >= 880;
+            if (labels != compactLabels)
+            {
+                compactLabels = labels;
+                foreach (var chip in layoutChips.Values.Append(subtasksToggle)) ShowChipLabel(chip, labels);
+            }
+            var split = width < 640;
+            if (split == twoLines) return;
+            twoLines = split;
+            Grid.SetRow(controls, split ? 1 : 0);
+            Grid.SetColumn(controls, split ? 0 : 1);
+            Grid.SetColumnSpan(controls, split ? 3 : 1);
+            controls.Margin = split ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+            priorityFilter.Margin = new Thickness(split ? 0 : 8, 0, 0, 0);
+        }
+        filters.SizeChanged += (_, e) => ArrangeFilters(e.NewSize.Width);
+        activeFilters = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
 
         viewTitle = Text("", "Pley.Heading.Title");
         AutomationProperties.SetHeadingLevel(viewTitle, AutomationHeadingLevel.Level1);
@@ -850,7 +874,7 @@ internal sealed class PleyTasksWindow : Window
             ("", new GridLength(40), null),
             ("Titre", new GridLength(3, GridUnitType.Star), PleyTaskSortField.Title),
             ("Statut", new GridLength(1, GridUnitType.Star), PleyTaskSortField.Status),
-            ("Échéance", new GridLength(1.4, GridUnitType.Star), PleyTaskSortField.Due),
+            ("Échéance", new GridLength(1.6, GridUnitType.Star), PleyTaskSortField.Due),
             ("Priorité", new GridLength(1, GridUnitType.Star), PleyTaskSortField.Priority),
             ("Projet", new GridLength(1.2, GridUnitType.Star), PleyTaskSortField.Project),
             ("Étiquettes", new GridLength(1.3, GridUnitType.Star), null),
@@ -1105,6 +1129,14 @@ internal sealed class PleyTasksWindow : Window
         label.SetResourceReference(TextBlock.ForegroundProperty, brush);
         panel.Children.Add(label);
         return panel;
+    }
+
+    /// <summary>Shows or hides the text of a chip made by ChoiceChip(label, glyph), keeping its glyph.</summary>
+    private static void ShowChipLabel(ToggleButton chip, bool visible)
+    {
+        if (chip.Content is not StackPanel { Children.Count: 2 } panel) return;
+        panel.Children[0].SetValue(MarginProperty, new Thickness(0, 0, visible ? 8 : 0, 0));
+        panel.Children[1].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static ScrollViewer Scroll(UIElement child) => new()
