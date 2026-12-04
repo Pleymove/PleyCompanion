@@ -134,12 +134,14 @@ public sealed partial class CompanionManager
         client.InstructionsProvider = () =>
             AskLanePrompts.ComposeTalkInstructions(AskLanePrompts.WithReplyLanguage(client.BaseInstructions + PluginPromptLines()), TalkSkillsBlock())
                 + MemoryPromptLines(null);
-        client.PluginToolDefinitions = () => [.. TeacherPlugin.IsEnabled ? TeacherPlugin.RealtimeToolDefinitions() : [], .. MemoryToolDefinitions()];
+        client.PluginToolDefinitions = () => [.. TeacherPlugin.IsEnabled ? TeacherPlugin.RealtimeToolDefinitions() : [], .. MemoryToolDefinitions(), .. TaskToolDefinitions()];
         // With the drawing stage on, the Teacher's draw and picture tools are drawn on the stage instead of its board.
-        // pley_memory runs Pley Memory's spoken commands (CompanionManager.Memory).
-        client.OnPluginToolCall = (toolName, arguments, capture) => Task.FromResult(TryMemoryTool(toolName, arguments) ?? (DrawingStageIsOn
-            ? DrawOnTheStageInstead(toolName, capture)
-            : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture)));
+        // pley_memory runs Pley Memory's spoken commands (CompanionManager.Memory); pley_tasks Pley Tasks' (CompanionManager.Tasks).
+        client.OnPluginToolCall = async (toolName, arguments, capture) => TryMemoryTool(toolName, arguments)
+            ?? await TryTaskToolAsync(toolName, arguments).ConfigureAwait(false)
+            ?? (DrawingStageIsOn
+                ? DrawOnTheStageInstead(toolName, capture)
+                : TeacherPlugin.Perform(toolName, TeacherPlugin.StringArguments(arguments), capture));
         client.OnPointAt = (screenshotPoint, label, capture) => PointAt(screenshotPoint, label, capture);
         // 0.13.2: the cursor frames what was measured and shows an unconfirmed guess as a zone.
         client.OnPointAtFound = (found, label) => ShowFoundElement(found, label);
