@@ -20,7 +20,8 @@ public enum AnswerSource
     Ollama,
     [RawValue("lmStudio")] LMStudio,
     [RawValue("customOpenAI")] CustomOpenAI,
-    /// <summary>Pley Local : llama.cpp et un modèle installés par PleyCompanion lui-même, servis sur 127.0.0.1 (OpenClicky.Core.LocalLlm).</summary>
+    /// <summary>Pley Local, the assistant PleyCompanion ran itself with llama.cpp (0.14.0-beta.6 only), retired on 4 December
+    /// 2026. Kept so that a shell.json naming it reads as « retired, choose another », never as automatic (PleyLocalRetirement).</summary>
     [RawValue("pleyLocal")] PleyLocal,
     ClaudeCodePlan,
     CodexPlan,
@@ -69,7 +70,7 @@ public static class AnswerSources
         AnswerSource.Ollama => "Ollama (sur ce PC)",
         AnswerSource.LMStudio => "LM Studio (sur ce PC)",
         AnswerSource.CustomOpenAI => "Votre serveur compatible OpenAI",
-        AnswerSource.PleyLocal => "Pley Local (gratuit, sur ce PC)",
+        AnswerSource.PleyLocal => "Pley Local",
         AnswerSource.ClaudeCodePlan => "Claude Code (votre abonnement Claude)",
         AnswerSource.CodexPlan => "Codex (votre abonnement ChatGPT)",
         AnswerSource.OpenClickyAccount => "Crédits gratuits d’OpenClicky",
