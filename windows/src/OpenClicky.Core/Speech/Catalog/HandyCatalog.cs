@@ -192,7 +192,8 @@ public static class HandyCatalog
             : VoiceModelTier.Catalog;
         var languages = model.Languages.Where(code => code.Length is > 0 and <= 8 && code.All(char.IsAsciiLetterLower)).Distinct().ToList();
         var realtime = performance.GetValueOrDefault("cpu") >= 1 ? "cpu" : performance.GetValueOrDefault("accelerated") >= 1 ? "gpu" : null;
-        return new VoiceCatalogModel
+        // Voxtral Realtime est le modèle recommandé par PleyCompanion, en Q4_K_M (RecommendedDictation, décision du 4 décembre).
+        return RecommendedDictation.Promote(new VoiceCatalogModel
         {
             Id = id,
             Kind = VoiceModelKind.Stt,
@@ -226,7 +227,7 @@ public static class HandyCatalog
             Notice = big ? "Matériel puissant : ce modèle demande beaucoup de mémoire. Les poids seuls ne représentent pas toute la mémoire nécessaire." : null,
             Origin = VoiceCatalogModel.Origins.Handy,
             Curated = model.Curated,
-        };
+        });
     }
 
     /// <summary>

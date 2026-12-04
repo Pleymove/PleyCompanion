@@ -30,7 +30,8 @@ public class VoiceModelChoiceTests
         Assert.Same(VoiceModelCatalog.ParakeetV3, VoiceModelCatalog.SelectedParakeet(null));
         Assert.Same(VoiceModelCatalog.ParakeetV3, VoiceModelCatalog.SelectedParakeet("unknown-model"));
         Assert.Same(VoiceModelCatalog.WhisperSmall, VoiceModelCatalog.SelectedParakeet("whisper-small"));
-        Assert.Equal(["parakeet-ultra"], VoiceModelCatalog.Recognition.Where(model => model.Info.IsRecommended).Select(model => model.Info.Id));
+        // The recommended recognition model comes from the catalog (Voxtral Realtime, RecommendedDictation): none built in.
+        Assert.Empty(VoiceModelCatalog.Recognition.Where(model => model.Info.IsRecommended));
     }
 
     [Fact]

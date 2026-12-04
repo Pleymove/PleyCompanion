@@ -61,6 +61,9 @@ internal sealed partial class SettingsRowFactory
                 return new LiveContent(() => Ui.Card(Ui.Row(item.Title, DictationCleanUp.Detail(hasModel: DictationEngineResolver.MakePolisher() is not null), query,
                     Ui.Toggle(DictationCleanUp.SwitchShowsOn(Settings), isOn => DictationCleanUp.SetSwitch(Settings, isOn)))),
                     Changes.Of(Settings), Changes.Shell);
+            case "dictation.progressiveInsertion":
+                return SettingsToggleRow(item.Title, item.Detail, query, () => Settings.ProgressiveInsertion, isOn => Settings.ProgressiveInsertion = isOn,
+                    nameof(DictationSettings.ProgressiveInsertion));
             case "dictation.input":
                 return new LiveContent(() => Ui.Card(MicrophoneInputRow(item, query)),
                     Changes.Of(Settings, nameof(DictationSettings.PreferredMicrophoneUID)),

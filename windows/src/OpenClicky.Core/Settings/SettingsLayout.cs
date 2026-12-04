@@ -33,7 +33,8 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> DictationGroups =
     [
-        new(DictationSettingsPage.Dictation, "", ["keyboard.dictationKey", "keyboard.tapKeepsListening", "dictation.engine.*", "dictation.language", "dictation.cleanUp"]),
+        new(DictationSettingsPage.Dictation, "", ["keyboard.dictationKey", "keyboard.tapKeepsListening", "dictation.engine.*", "dictation.language", "dictation.cleanUp",
+            "dictation.progressiveInsertion"]),
         new(DictationSettingsPage.Dictation, "Your writing", ["dictation.openWords", "dictation.openWriting"]),
         new(DictationSettingsPage.Dictation, "Microphone", ["dictation.input", "dictation.micTest"]),
         new(DictationSettingsPage.Dictation, "More",

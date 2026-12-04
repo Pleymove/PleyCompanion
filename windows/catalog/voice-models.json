@@ -13,7 +13,7 @@
       "engine": "sherpa-onnx-transducer",
       "minEngineVersion": "1.13.8",
       "tier": "recommended",
-      "rank": 1,
+      "rank": 2,
       "languages": [
         "bg",
         "hr",
@@ -89,7 +89,7 @@
       "engine": "sherpa-onnx-transducer",
       "minEngineVersion": "1.13.8",
       "tier": "recommended",
-      "rank": 2,
+      "rank": 3,
       "default": true,
       "languages": [
         "bg",
@@ -174,7 +174,7 @@
       "engine": "sherpa-onnx-canary",
       "minEngineVersion": "1.13.8",
       "tier": "recommended",
-      "rank": 3,
+      "rank": 4,
       "languages": [
         "en",
         "es",

@@ -163,7 +163,7 @@ public static class VoiceModelCatalog
             ParakeetFacts.IsInstalledIn));
 
     public static readonly LocalSttModel ParakeetUltra = new(
-        new("parakeet-ultra", "Parakeet Ultra", "Parakeet V3 affiné par Moondream · ONNX int8", "25 langues européennes · détection automatique", "465 Mio") { Quality = 5, Speed = 4, IsRecommended = true, License = ModelLicense.CcBy4 },
+        new("parakeet-ultra", "Parakeet Ultra", "Parakeet V3 affiné par Moondream · ONNX int8", "25 langues européennes · détection automatique", "465 Mio") { Quality = 5, Speed = 4, IsRecommended = false, License = ModelLicense.CcBy4 },
         new("ParakeetUltra", "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
             new(new Uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2"),
                 "d216b71d7f628b3f2f2a20ee7ead39ff0b075984959eb4bf6ddf8dc8da737c09", 487_134_290),

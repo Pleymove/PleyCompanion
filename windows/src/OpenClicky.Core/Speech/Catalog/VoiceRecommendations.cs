@@ -2,14 +2,17 @@
 // Handy's published method (README of @handy-computer/models, « How the picks are made »): FLEURS error at the
 // benchmarked quant, wait after a 30-second dictation, « Best » balances both, « Fast » is judged on the CPU,
 // « Accurate » is the lowest error within 10 seconds. Only models this app can run and that allow professional use
-// count. The built-in recommendations (Parakeet Ultra first: never replaced without convincing results) come first.
+// count. PleyCompanion's own recommendations come first: Voxtral Mini 4B Realtime (Pierre's choice, 4 December 2026), then
+// Parakeet Ultra as the lighter alternative, each only when this PC can run it.
 
 namespace OpenClicky.Core.Speech.Catalog;
 
 public enum RecommendationRole
 {
-    /// <summary>Recommended by PleyCompanion (the preferred setup: Parakeet Ultra, Estelle).</summary>
+    /// <summary>Recommended by PleyCompanion (the preferred setup: Voxtral Mini 4B Realtime, Estelle).</summary>
     Preferred,
+    /// <summary>Recommandé aussi, nettement plus léger que le premier (Parakeet Ultra à côté de Voxtral Realtime).</summary>
+    Lighter,
     Best,
     Fast,
     Accurate,
@@ -24,6 +27,7 @@ public sealed record VoiceRecommendation(VoiceCatalogModel Model, IReadOnlyList<
         RecommendationRole.Best => "Meilleur équilibre",
         RecommendationRole.Fast => "Le plus rapide sur CPU",
         RecommendationRole.Accurate => "Le plus précis",
+        RecommendationRole.Lighter => "Alternative plus légère",
         _ => "Recommandé",
     };
 }
@@ -54,8 +58,14 @@ public static class VoiceRecommendations
     {
         var all = models.Where(model => model.Kind == VoiceModelKind.Stt && model.Tier != VoiceModelTier.Candidate).ToList();
         var picks = new List<VoiceRecommendation>();
-        foreach (var preferred in all.Where(model => model.Tier == VoiceModelTier.Recommended).OrderBy(model => model.Rank ?? int.MaxValue))
-            picks.Add(new(preferred, [RecommendationRole.Preferred]));
+        // A recommended model this PC cannot run (no engine, too heavy) is left out: the next one, lighter, comes first.
+        foreach (var preferred in all.Where(model => model.Tier == VoiceModelTier.Recommended && canRun(model)).OrderBy(model => model.Rank ?? int.MaxValue))
+        {
+            // Le premier est LE modèle recommandé ; un suivant deux fois plus petit au moins est présenté comme l'alternative légère.
+            var lighter = picks.Count > 0 && CatalogBindings.DownloadBytes(preferred) > 0
+                && CatalogBindings.DownloadBytes(preferred) * 2 <= CatalogBindings.DownloadBytes(picks[0].Model);
+            picks.Add(new(preferred, [lighter ? RecommendationRole.Lighter : RecommendationRole.Preferred]));
+        }
 
         // Handy's pool: runnable, allowed at work, measured in this language under 20 % error.
         var pool = all.Where(model => model.Origin == VoiceCatalogModel.Origins.Handy && model.License.CommercialUse == CommercialUse.Allowed

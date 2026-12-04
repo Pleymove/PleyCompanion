@@ -7,8 +7,12 @@ name: Windows x64 - Voxtral temps réel (transcribe.cpp)
 #   --pley-smoke-voxtral : téléchargement interrompu puis repris, streaming réel d'une prise en français,
 #   réutilisation du modèle, annulation, lecture d'une prise entière. Le runner n'a pas de GPU : tout tourne
 #   sur le processeur, ce qui mesure le cas le plus lent, pas celui d'un PC équipé d'une carte graphique.
+#   Mission B (0.14) : la même sonde mesure la mémoire réelle (processus auxiliaire et PleyCompanion) et vérifie
+#   l'insertion progressive de bout en bout (Bloc-notes, zone WPF multiligne, mot de passe, clic ailleurs,
+#   autre fenêtre devant, annulation, zone d'entraînement de l'accueil, presse-papiers intact).
 # Déclenchement : à la main, ou sur une PR qui modifie les fichiers ci-dessous uniquement.
-# Coût mesuré : 20 à 30 minutes de runner windows-2025 standard (dépôt public), dont 10 s à 15 min pour
+# Coût mesuré : 20 à 30 minutes de runner windows-2025 standard (dépôt public), plus 6 à 10 minutes pour
+# les scénarios d'insertion (enregistrement joué au tiers du temps réel), dont 10 s à 15 min pour
 # télécharger le modèle Q4_K_M (2,8 Go). Pas de cache volontairement : la sonde vérifie le téléchargement
 # interrompu puis repris, et 2,8 Go occuperaient près d'un tiers du cache du dépôt.
 
@@ -18,6 +22,14 @@ on:
       - 'windows/src/OpenClicky.Core/Speech/Transcribe/**'
       - 'windows/src/OpenClicky.Windows/Speech/Transcribe/**'
       - 'windows/src/OpenClicky.Windows/TranscribeNative.targets'
+      - 'windows/src/OpenClicky.Core/Dictation/ProgressiveInsertion.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/InAppDictationTarget.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/LiveTyping.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/DictationTakeController.cs'
+      - 'windows/src/OpenClicky.Core/Speech/RecommendedDictation.cs'
+      - 'windows/src/OpenClicky.Windows/Dictation/ProgressiveInsertionProbe.cs'
+      - 'windows/src/OpenClicky.Windows/Dictation/WindowsDictationHost.cs'
+      - 'windows/src/OpenClicky.Windows/Platform/FocusedElementReader.cs'
       - '.github/workflows/windows-voxtral.yml'
   workflow_dispatch:
 
@@ -56,7 +68,7 @@ jobs:
 
   voxtral-windows:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 75
     defaults:
       run:
         shell: pwsh
@@ -99,8 +111,8 @@ jobs:
             if ($actual -ne $samples[$name]) { throw "$name : SHA-256 inattendu ($actual)" }
           }
 
-      - name: Sonde Voxtral (téléchargement repris, streaming, annulation, réutilisation)
-        timeout-minutes: 45
+      - name: Sonde Voxtral (téléchargement repris, streaming, annulation, réutilisation, mémoire, insertion progressive)
+        timeout-minutes: 60
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'voxtral-probe'
           $app = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
