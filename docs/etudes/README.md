@@ -11,7 +11,7 @@ Une étude prépare une future mission de développement sans modifier le code. 
 | Rendu Markdown dans Pley Notes | [notes-markdown.md](notes-markdown.md) | 📝 spécification rendue, bêta suivante |
 | Suivi de secours des annotations hors UI Automation | [suivi-de-secours.md](suivi-de-secours.md) | 📝 spécification rendue, option A recommandée |
 | Fournisseurs IA : audit, conformité Claude Code, Codex App Server | [fournisseurs-ia.md](fournisseurs-ia.md) | ✅ livrée avec le code de la mission 4 (vers `integration/0.14`) |
-| Pley Local : assistant gratuit sur le PC avec llama.cpp | [pley-local.md](pley-local.md) | 🚧 banc et première intégration (PR #81, vers `integration/0.14`) |
+| Pley Local : assistant gratuit sur le PC avec llama.cpp | [pley-local.md](pley-local.md) | 🗄️ abandonnée le 4 décembre 2026 à la demande de Pierre, code retiré (bêta 0.14.0-beta.6 seulement) |
 | Intégration de l’orchestrateur Hermes | [hermes.md](hermes.md) | 💤 suspendue, conservée pour plus tard |
 
 ## Format d’une étude

@@ -28,7 +28,7 @@ public static class AnswerProviderFactory
                 return new OpenAIChatAnswerProvider(source, key, model);
             case AnswerSource.Ollama or AnswerSource.LMStudio or AnswerSource.CustomOpenAI:
             {
-                if (credentials.SelfHostedUrl(source) is not { } baseUrl) throw Missing(source, "activez-le dans les paramètres des modèles locaux.");
+                if (credentials.SelfHostedUrl(source) is not { } baseUrl) throw Missing(source, "activez-le dans Paramètres › Fournisseurs IA › Fournisseurs avancés.");
                 var apiKey = credentials.Key(source) ?? "";
                 // No model picked: the first one it serves that sees images (a question carries a screenshot).
                 if (model is null)
@@ -44,14 +44,12 @@ public static class AnswerProviderFactory
                 }
                 return new OpenAIChatAnswerProvider(source, apiKey, model!, chatCompletionsUrl: new Uri($"{baseUrl}/v1/chat/completions"));
             }
-            case AnswerSource.PleyLocal:
-                // The engine and the model PleyCompanion installed, started on demand on 127.0.0.1 (LocalLlm).
-                if (LocalLlm.PleyLocalRuntime.Supervisor is not { } supervisor || !credentials.PleyLocalReady)
-                    throw Missing(source, "installez votre assistant gratuit dans Paramètres › Fournisseurs IA.");
-                return new LocalLlm.PleyLocalAnswerProvider(supervisor);
             case AnswerSource.Gemini:
                 if (credentials.GeminiKey is not { } geminiKey || model is null) throw Missing(source, "ajoutez sa clé dans Paramètres › Fournisseurs IA.");
                 return new GeminiAnswerProvider(geminiKey, model);
+            case AnswerSource.PleyLocal:
+                // Retired on 4 December 2026 (PleyLocalRetirement): the router never picks it; this says why if anything asks.
+                throw Missing(source, ProviderCatalog.PleyLocalRetiredNote);
             case AnswerSource.ClaudeCodePlan:
                 // Retired in 0.15: Anthropic's terms do not let a third-party app route its requests through a Claude
                 // plan (ProviderCatalog.ClaudeCodeRetiredNote). The router never picks it; this says why if anything asks.
