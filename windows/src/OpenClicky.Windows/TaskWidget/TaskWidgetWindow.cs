@@ -175,6 +175,9 @@ internal sealed class TaskWidgetWindow : Window
     /// <summary>The pill (Windows probe: real clicks).</summary>
     internal Border Pill => pill;
 
+    /// <summary>The panel's background opacity now (Windows probe).</summary>
+    internal double SurfaceAlpha => chrome.Background is SolidColorBrush brush ? brush.Color.A / 255.0 : 0;
+
     /// <summary>The list is drawn (else the pill).</summary>
     public bool ShowsList => listShown;
 
@@ -223,7 +226,7 @@ internal sealed class TaskWidgetWindow : Window
     /// <summary>Dark text over a light backdrop (transparent look, automatic colour), light text otherwise.</summary>
     public void SetPaint(TaskPaint newPaint)
     {
-        if (newPaint == paint) return;
+        if (newPaint.Key == paint.Key) return;
         paint = newPaint;
         Board.SetPaint(newPaint);
         ApplyPaint();

@@ -18,15 +18,24 @@ namespace OpenClicky.Windows.TaskWidget;
 internal sealed record TaskPaint(Brush Text, Brush Secondary, Brush Tertiary, Brush Accent, Brush Overdue, Brush Hover, Brush Check,
                                  Brush OnCheck, Brush Divider, Color HaloColor)
 {
+    /// <summary>Which surface this is (« dark » or « light », « -hc » under high contrast): two paints with the same key
+    /// draw the same, so a view is not rebuilt for a fresh copy of the same brushes.</summary>
+    public string Key { get; init; } = "dark";
+
+    /// <summary>Dark text for a light backdrop.</summary>
+    public bool IsLight => Key.StartsWith("light", StringComparison.Ordinal);
+
+    private static string Suffix => SystemParameters.HighContrast ? "-hc" : "";
+
     /// <summary>Light text on graphite (system colours under high contrast).</summary>
     public static TaskPaint Dark => new(DS.HUD.TextBrush, DS.HUD.Text2Brush, DS.HUD.Text3Brush, DS.HUD.PointerBrush, DS.HUD.WarnBrush,
         PleyIslandPalette.For(PleyIslandPalette.Hover, SystemColors.HighlightBrush), DS.HUD.PointerBrush, DS.HUD.OnAccentBrush,
-        DS.HUD.EdgeBrush, Color.FromRgb(0x0B, 0x0A, 0x10));
+        DS.HUD.EdgeBrush, Color.FromRgb(0x0B, 0x0A, 0x10)) { Key = "dark" + Suffix };
 
     /// <summary>Dark text for a transparent widget over a light backdrop (contrast 4.5:1 on white).</summary>
     public static TaskPaint Light => new(DS.Brush(DS.Hex("#17161E")), DS.Brush(DS.Hex("#3E3A4D")), DS.Brush(DS.Hex("#5C566E")),
         DS.Brush(DS.Hex("#5B3FC4")), DS.Brush(DS.Hex("#9A4B00")), DS.Brush(Colors.Black, 0.06), DS.Brush(DS.Hex("#5B3FC4")),
-        DS.Brush(Colors.White), DS.Brush(Colors.Black, 0.15), Colors.White);
+        DS.Brush(Colors.White), DS.Brush(Colors.Black, 0.15), Colors.White) { Key = "light" + Suffix };
 
     /// <summary>The two halos of a Pley note without a background: a tight one that outlines each letter and a wide one
     /// that calms a busy wallpaper. Null when the surface has a background.</summary>

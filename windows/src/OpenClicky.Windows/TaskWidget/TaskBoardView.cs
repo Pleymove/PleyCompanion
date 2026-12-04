@@ -98,6 +98,8 @@ internal sealed class TaskBoardView : Grid
                 eventArgs.Handled = true;
                 var title = addField.Text;
                 addField.Clear();
+                // Entrée adds the task and gives the keyboard back to the app in front (« + » again for another one).
+                HideQuickAdd();
                 _ = TaskActions.CreateAsync(title, options().ViewId);
             }
             else if (eventArgs.Key == Key.Escape)
@@ -159,6 +161,12 @@ internal sealed class TaskBoardView : Grid
     /// <summary>The add field (Windows probe).</summary>
     internal TextBox AddField => addField;
 
+    /// <summary>The line under the list, while it shows (Windows probe).</summary>
+    internal string NoticeMessage => noticeBar.Visibility == Visibility.Visible ? noticeText.Text : "";
+
+    /// <summary>« Annuler » on that line (Windows probe: a real click).</summary>
+    internal Border UndoButton => noticeUndo;
+
     public bool IsTyping => typing;
 
     /// <summary>Raised after each rebuild: the host may need another size or counter.</summary>
@@ -167,7 +175,7 @@ internal sealed class TaskBoardView : Grid
     /// <summary>The colours changed (the transparent widget over a lighter or darker backdrop).</summary>
     public void SetPaint(TaskPaint newPaint)
     {
-        if (newPaint == paint) return;
+        if (newPaint.Key == paint.Key) return;
         paint = newPaint;
         ApplyPaint();
         Refresh();

@@ -272,13 +272,15 @@ internal sealed class TaskWidgetManager : IDisposable
 
     /// <summary>The transparent list's automatic colour: dark text above a light page, light above a dark one, read from
     /// a thin band around the widget as Pley Notes does (NoteBackdropSampler), never with « Ne pas regarder l’écran ».</summary>
+    internal void SampleBackdropNow() => SampleBackdrop();
+
     private void SampleBackdrop()
     {
         if (window is not { IsVisible: true, ShowsList: true } || settings.Mode != TaskWidgetMode.Transparent) return;
         if (preferences.GetBool(Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey)) return;
         if (NoteBackdropSampler.Luminance(window) is not { } luminance) return;
         var dark = NoteBackdrop.WantsDarkText(luminance, autoDarkText);
-        if (dark == autoDarkText && window.Paint == (dark ? TaskPaint.Light : TaskPaint.Dark)) return;
+        if (dark == autoDarkText && window.Paint.IsLight == dark) return;
         autoDarkText = dark;
         window.SetPaint(dark ? TaskPaint.Light : TaskPaint.Dark);
     }
@@ -299,7 +301,9 @@ internal sealed class TaskWidgetManager : IDisposable
         if (typingHold is null) return;
         typingHold.Dispose();
         typingHold = null;
-        if (window is not null) FloatingWindowSupport.ReturnKeyboardFocus(window, keyboardBefore);
+        // The keyboard goes back to the app it came from only if the widget still has it: a click in another app that
+        // ended the typing keeps that app in front.
+        if (window is not null) FloatingWindowSupport.ReturnKeyboardFocus(window, window.IsActive ? keyboardBefore : 0);
         keyboardBefore = 0;
         ScheduleApply();
     }
