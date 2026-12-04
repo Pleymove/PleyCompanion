@@ -334,16 +334,9 @@ public sealed partial class CompanionManager
                 + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
         // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
-        var memoryPromptLines = MemoryPromptLines(transcript)
-            // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
-            + TaskPromptLines(transcript);
-        systemPrompt += memoryPromptLines;
-        var askUserPrompt = AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine);
-        // Pley Local: the compact prompt, one screenshot and its element list (CompanionManager.PleyLocal).
-        var localRequest = LocalLlm.LocalAskTurn.AnswersLocally(claudeRoute.AnsweringSource)
-            ? await LocalAskRequestAsync(askUserPrompt, memoryPromptLines, writingTarget is not null, screenWithheld, markedCapture ?? cursorCapture, cancellationToken)
-            : null;
-        cancellationToken.ThrowIfCancellationRequested();
+        systemPrompt += MemoryPromptLines(transcript);
+        // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
+        systemPrompt += TaskPromptLines(transcript);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
@@ -374,10 +367,10 @@ public sealed partial class CompanionManager
         try
         {
             (fullResponseText, toolCalls, _) = await claudeAPI.AnalyzeImageStreamingAsync(
-                localRequest?.Images ?? labeledImages,
-                localRequest?.SystemPrompt ?? systemPrompt,
+                labeledImages,
+                systemPrompt,
                 historyForApi,
-                localRequest?.UserPrompt ?? askUserPrompt,
+                AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
                 askTools,
                 accumulatedAnswer =>
                 {
