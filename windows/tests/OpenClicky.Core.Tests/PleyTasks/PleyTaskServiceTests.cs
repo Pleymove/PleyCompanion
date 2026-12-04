@@ -305,6 +305,77 @@ public sealed class PleyTaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task KeepsANextOccurrenceChangedInObsidianWhenTheCompletionIsUndone()
+    {
+        await ConnectDefault();
+        vault.Write("Pley Tasks/Courses.md", "- [ ] Sortir les poubelles 🔁 every week 📅 2026-12-04\n");
+        await service.RefreshAsync();
+        var task = service.Snapshot.Tasks.Single(item => item.Title == "Sortir les poubelles");
+        var result = await service.CompleteAsync(task.Id);
+        Assert.True(result.Succeeded, result.Problem);
+
+        // In Obsidian, the next occurrence gets a new date and a sub-task.
+        var path = "Pley Tasks/Courses.md";
+        var edited = Read(path).Replace("📅 2026-12-11", "📅 2026-12-12");
+        var lines = edited.Split('\n').ToList();
+        lines.Insert(1, "    - [ ] Sortir aussi le verre");
+        File.WriteAllText(Path.Combine(vault.Root, path), string.Join('\n', lines));
+        var before = Read(path);
+
+        var undone = await service.UndoAsync(result.Undo!);
+        Assert.Equal(PleyTaskOutcome.Conflict, undone.Outcome);
+        Assert.Equal(before, Read(path));
+    }
+
+    [Fact]
+    public async Task ChangesOnlyTheCopyOfACopiedLine()
+    {
+        await ConnectDefault();
+        var path = "Pley Tasks/Liste.md";
+        vault.Write(path, "---\ntype: liste\n---\n- [ ] Appeler le garage ^pley-a1b2c3d4e5\n- [ ] Appeler le garage (copie) ^pley-a1b2c3d4e5\n- [ ] Autre\n");
+        await service.RefreshAsync();
+        var original = service.Snapshot.Tasks.Single(item => item.Title == "Appeler le garage");
+        var copy = service.Snapshot.Tasks.Single(item => item.Title == "Appeler le garage (copie)");
+        Assert.Equal("ca1b2c3d4e5", original.Id);
+        Assert.StartsWith("ca1b2c3d4e5~", copy.Id);
+
+        var done = await service.CompleteAsync(copy.Id);
+        Assert.True(done.Succeeded, done.Problem);
+        Assert.Contains("\n- [ ] Appeler le garage ^pley-a1b2c3d4e5\n- [x] Appeler le garage (copie) ✅ 2026-12-04 ^pley-a1b2c3d4e5\n", Read(path));
+
+        var copyNow = service.Snapshot.Tasks.Single(item => item.Title == "Appeler le garage (copie)");
+        var deleted = await service.DeleteAsync(copyNow.Id, copyNow.Version);
+        Assert.True(deleted.Succeeded, deleted.Problem);
+        Assert.Equal("---\ntype: liste\n---\n- [ ] Appeler le garage ^pley-a1b2c3d4e5\n- [ ] Autre\n", Read(path));
+    }
+
+    [Fact]
+    public async Task SeesAParentChangedInObsidianAsAConflict()
+    {
+        await ConnectDefault();
+        foreach (var name in new[] { "Projet A", "Projet B", "Projet C" }) vault.Write($"Pley Tasks/Tâches/{name}.md", "---\nstatut: à faire\n---\n");
+        vault.Write("Pley Tasks/Tâches/Étape.md", "---\nstatut: à faire\nparent: \"[[Projet A]]\"\n---\n");
+        await service.RefreshAsync();
+        var a = service.Snapshot.Tasks.Single(item => item.Title == "Projet A");
+        var b = service.Snapshot.Tasks.Single(item => item.Title == "Projet B");
+        var c = service.Snapshot.Tasks.Single(item => item.Title == "Projet C");
+        var child = service.Snapshot.Tasks.Single(item => item.Title == "Étape");
+        Assert.Equal(a.Id, child.ParentId);
+
+        // Obsidian moves the task under B while PleyCompanion still shows it under A.
+        var path = child.Source.RelativePath;
+        Assert.Contains("[[Projet A]]", Read(path));
+        File.WriteAllText(Path.Combine(vault.Root, path), Read(path).Replace("[[Projet A]]", "[[Projet B]]"));
+        var before = Read(path);
+
+        var result = await service.UpdateAsync(child with { ParentId = c.Id });
+        Assert.Equal(PleyTaskOutcome.Conflict, result.Outcome);
+        Assert.Equal(["Tâche parente"], result.ConflictingFields);
+        Assert.Equal(b.Id, result.Task!.ParentId);
+        Assert.Equal(before, Read(path));
+    }
+
+    [Fact]
     public async Task OnlyReadsCheckboxesWithTheChosenTag()
     {
         preferences.Set(PleyTasksSettings.CheckboxTagKey, "#task");
