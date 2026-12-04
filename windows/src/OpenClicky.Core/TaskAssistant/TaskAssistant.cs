@@ -86,6 +86,9 @@ public sealed class TaskAssistant
 
     private DateTime Now => clock().DateTime;
 
+    /// <summary>The engine's last snapshot, or null while Pley Tasks is not started.</summary>
+    public PleyTaskSnapshot? Snapshot => service()?.Snapshot;
+
     /// <summary>« Cette tâche » is now this one (selected in the manager, the notch or the widget).</summary>
     public void Focus(string? id)
     {
@@ -157,6 +160,9 @@ public sealed class TaskAssistant
     // MARK: - Connection
 
     /// <summary>Why the tasks can't be used now, as an outcome that opens the right window; null when they can.</summary>
+    /// <summary>Why no task can be changed now (no base, vault offline…), or null when they can.</summary>
+    public TaskCommandOutcome? NotReadyToWrite() => NotReady(writing: true);
+
     private TaskCommandOutcome? NotReady(bool writing)
     {
         if (service() is not { } engine) return new("Pley Tasks n’est pas disponible pour le moment.", false);
