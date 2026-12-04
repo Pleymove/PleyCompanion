@@ -63,7 +63,12 @@ internal static class OnboardingFallbackPages
             panel.Children.Add(field);
             panel.Children.Add(result);
             var test = services.DictationTest;
-            void OnListening() => host.Dispatcher.InvokeAsync(() => result.Content = PleyTheme.Message(PleyMessageKind.Info, "J’écoute… relâchez la touche quand vous avez fini."));
+            void OnListening() => host.Dispatcher.InvokeAsync(() =>
+            {
+                // La narration a son propre lecteur : la couper dès l’écoute, sinon le micro transcrit les consignes de Pley.
+                services.Narrator.Stop();
+                result.Content = PleyTheme.Message(PleyMessageKind.Info, "J’écoute… relâchez la touche quand vous avez fini.");
+            });
             void OnFinished(string text, double loudest) => host.Dispatcher.InvokeAsync(() =>
             {
                 if (!host.IsCurrent) return;
