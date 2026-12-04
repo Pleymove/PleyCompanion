@@ -50,10 +50,11 @@ internal sealed class SetupComposition : IDisposable
             hasObsidian: () => MemorySettings.Load(preferences).HasVault || TaskBoardSource.Snapshot.Connection.IsConnected,
             hasSync: links.SyncConfigured);
         var tours = SetupTourRegistry.Shared;
-        // Les visites de repli, tant que la mission qui possède la vraie visite ne l’a pas inscrite.
-        tours.SetFallback(SetupFeature.AiProvider, () => companion.ShowSettings(DictationSettingsPage.Clicky));
-        tours.SetFallback(SetupFeature.SpeechRecognition, () => companion.ShowDictationWindow(section: DictationSection.Words));
-        tours.SetFallback(SetupFeature.Obsidian, links.ShowMemory);
+        // Les visites de l’accueil (visite IA, visite de la dictée, visite Obsidian), tant qu’une mission n’inscrit pas une
+        // autre visite. Sans fenêtre d’accueil branchée, l’endroit où la fonction se découvre.
+        tours.SetFallback(SetupFeature.AiProvider, () => { if (!OnboardingHub.TryReplay(OnboardingTour.Ai)) companion.ShowSettings(DictationSettingsPage.Clicky); });
+        tours.SetFallback(SetupFeature.SpeechRecognition, () => { if (!OnboardingHub.TryReplay(OnboardingTour.Voice)) companion.ShowDictationWindow(section: DictationSection.Words); });
+        tours.SetFallback(SetupFeature.Obsidian, () => { if (!OnboardingHub.TryReplay(OnboardingTour.Obsidian)) links.ShowMemory(); });
         tours.SetFallback(SetupFeature.Sync, links.ShowSync);
         var actions = new DelegateSetupActions(feature =>
         {

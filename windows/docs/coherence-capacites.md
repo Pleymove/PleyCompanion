@@ -24,14 +24,14 @@ Des cartes discrètes en tête de **Paramètres › Général**, une par capacit
 - **Visite contextuelle** : quand une capacité qui manquait est configurée plus tard, sa carte devient une seule proposition, « Lancer la visite » (ou « Essayer la dictée »). Lancée ou masquée, elle ne revient plus. Seules les capacités vues manquantes **après** l’accueil la proposent : ce qui est configuré pendant l’accueil, ou déjà présent lors d’une mise à jour, ne propose jamais de visite.
 - **Pendant l’accueil** (installation neuve dont l’accueil va encore se rouvrir seul) rien n’est noté. Une visite relancée par la personne ne compte pas comme un accueil en cours.
 
-Les visites sont inscrites par les missions qui les possèdent dans `SetupTourRegistry.Shared` (`Register(SetupFeature, Action)`). Tant qu’aucune n’est inscrite, un repli ouvre l’endroit où la fonction se découvre :
+Les visites viennent de l’accueil (PR #85) : `OnboardingHub.TryReplay` avec `OnboardingTour.Ai`, `Voice` ou `Obsidian`. Une mission peut en inscrire une autre dans `SetupTourRegistry.Shared` (`Register(SetupFeature, Action)`), qui passe alors avant. Sans fenêtre d’accueil branchée, un repli ouvre l’endroit où la fonction se découvre :
 
-| Capacité | Repli actuel | Visite prévue |
+| Capacité | Visite | Repli |
 |---|---|---|
-| Fournisseur IA | Paramètres › Assistant | visite IA de l’accueil (missions C et E, `OnboardingHub.TryReplay(OnboardingTour.Ai)`) |
-| Reconnaissance vocale | Vos mots › Essayer ici | essai vocal de l’accueil (mission D) |
-| Obsidian | page Mémoire (Espace personnel) | visite Obsidian (missions C et F, via `ShowObsidianSetup`) |
-| Pley Sync | fenêtre Pley Sync | aucune autre prévue |
+| Fournisseur IA | visite IA de l’accueil | Paramètres › Assistant |
+| Reconnaissance vocale | visite de la dictée de l’accueil | Vos mots › Essayer ici |
+| Obsidian | visite Obsidian de l’accueil | page Espace personnel |
+| Pley Sync | fenêtre Pley Sync | — |
 
 État JSON (noms de champs figés) :
 
@@ -72,7 +72,6 @@ Launcher (Alt + Espace), dictée brute, Pley Notes et notes flottantes (stockage
 
 - **Phrase « ou choisissez un modèle local »** de `ProviderRouter.NeedsAnthropicKeySentence` : elle parle aussi d’Ollama et LM Studio, qui restent. Si la mission A retire tout modèle local de cette phrase, la question bloquée la reprend automatiquement.
 - **Carte « Pley Local » et groupe « Assistant gratuit sur ce PC »** de la page Fournisseurs IA : retirés par la mission A.
-- **Relancer individuellement la présentation générale, la visite IA ou la visite Obsidian** depuis les paramètres : missions C, E et F. Les cartes « Découvrir » de cette PR s’y brancheront par `SetupTourRegistry`.
 - **Suggestion « Ranger vos notes dans Obsidian »** (`notes.vault.enabled`, mission F) : possible plus tard comme cinquième carte, une fois la migration accompagnée livrée.
 
 ## Vérifications
