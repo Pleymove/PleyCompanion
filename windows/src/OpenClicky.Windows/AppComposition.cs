@@ -223,6 +223,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
+        // Accueil (refonte du 4 décembre 2026) : la commande de démonstration « Découvrir Pley », défi de l’étape 2.
+        providers.Register(new OpenClicky.Core.Onboarding.DiscoverPleyLauncherProvider());
         var quicklinks = Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences);
         providers.Register(quicklinks.Provider);
         // Snippets: insertion only into the window that was in front, never a password field; expansion off by default.
@@ -315,6 +317,7 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // L’accueil (Mission 6, Onboarding/OnboardingModule.cs) : il ouvre les autres modules sans en posséder aucun.
         onboarding = Onboarding.OnboardingModule.Create(Companion, preferences, platform, new Onboarding.OnboardingLinks(
             OpenLauncher: () => launcher.Toggle(),
+            Notes: notes,
             OpenQuicklinks: quicklinks.ShowManager,
             OpenSnippets: () => snippets.OpenManager(),
             ShowMemory: pleyMemory.Show,

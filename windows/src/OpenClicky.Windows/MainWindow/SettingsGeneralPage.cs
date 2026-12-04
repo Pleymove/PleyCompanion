@@ -59,7 +59,22 @@ internal sealed partial class SettingsRowFactory
             case "general.openAtLogin":
                 return LoginItemRow(item, query);
             case "general.walkthrough":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Relancer la visite guidée", companion.ReplayWelcomeTour)));
+            {
+                // Accueil (refonte du 4 décembre 2026) : la présentation générale, ou une visite seule (IA, Obsidian).
+                var tours = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var (label, run) in new (string, Action)[]
+                {
+                    ("Présentation", companion.ReplayWelcomeTour),
+                    ("Visite IA", () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Ai)),
+                    ("Visite Obsidian", () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Obsidian)),
+                })
+                {
+                    var button = Ui.Button(label, run);
+                    button.Margin = new Thickness(tours.Children.Count == 0 ? 0 : 8, 0, 0, 0);
+                    tours.Children.Add(button);
+                }
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, tours));
+            }
             case "general.settingsTour":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Lancer", actions.StartSettingsTour)));
             case "general.reduceMotion":
