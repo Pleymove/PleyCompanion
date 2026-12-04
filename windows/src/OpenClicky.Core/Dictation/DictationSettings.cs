@@ -393,7 +393,10 @@ public sealed class DictationSettings : ObservableObject
         public const string ReadNearbyText = "dictation.readNearbyText";
         public const string PauseBeforeSendingScreen = "openclicky.ask.pauseBeforeSendingScreen";
         public const string HasCompletedDictationOnboarding = "dictation.onboarded";
-        public const string PreferredMicrophoneUID = "dictation.preferredMicrophoneUID";    }
+        public const string PreferredMicrophoneUID = "dictation.preferredMicrophoneUID";
+        /// <summary>Insertion progressive pendant la dictée (0.14) : absente = activée, comme la frappe en direct d'avant.</summary>
+        public const string ProgressiveInsertion = "dictation.progressiveInsertion";
+    }
 
     /// <summary>A fresh install's engine: the built-in Moonshine when this build carries it (no Windows
     /// online-speech prompt), else Windows speech. A stored choice ("offline" included) is kept.</summary>
@@ -446,7 +449,21 @@ public sealed class DictationSettings : ObservableObject
         pauseBeforeSendingScreen = defaults.GetBool(Keys.PauseBeforeSendingScreen, defaultValue: true);
         hasCompletedDictationOnboarding = defaults.GetBool(Keys.HasCompletedDictationOnboarding);
         preferredMicrophoneUID = defaults.GetString(Keys.PreferredMicrophoneUID);
-        orbPosition = DecodePoint(defaults.GetString(Keys.OrbPosition));    }
+        orbPosition = DecodePoint(defaults.GetString(Keys.OrbPosition));
+        progressiveInsertion = defaults.GetBool(Keys.ProgressiveInsertion, defaultValue: true);
+    }
+
+    private bool progressiveInsertion;
+    /// <summary>
+    /// « Insertion progressive pendant la dictée » : les mots validés vont dans le champ pendant que la personne parle
+    /// (Voxtral Realtime : les segments que le moteur déclare définitifs). Seulement quand le mode le permet (pas de
+    /// reformulation complète par un modèle, pas d'aperçu) ; sinon le texte final est inséré au relâchement, comme avant.
+    /// </summary>
+    public bool ProgressiveInsertion
+    {
+        get => progressiveInsertion;
+        set => Store(ref progressiveInsertion, value, () => defaults.Set(Keys.ProgressiveInsertion, value), nameof(ProgressiveInsertion));
+    }
 
     /// <summary>Sets a property, raises PropertyChanged, and stores it (Swift's didSet stores every assignment).</summary>
     private void Store<T>(ref T field, T value, Action persist, string propertyName)

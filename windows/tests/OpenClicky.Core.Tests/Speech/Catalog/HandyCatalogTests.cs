@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using OpenClicky.Core.Speech;
 using OpenClicky.Core.Speech.Catalog;
 
 namespace OpenClicky.Core.Tests.Speech.Catalog;
@@ -46,15 +47,21 @@ public sealed class HandyCatalogTests : IDisposable
     {
         var voxtral = HandyCatalog.ToEntries(Embedded, HandyCatalog.EmbeddedVersion).Single(entry => entry.Id == "voxtral-mini-4b-realtime-2602-gguf");
 
+        // PleyCompanion's recommended model (Pierre, 4 December 2026): offered in Q4_K_M, about 2.83 GB, first of the recommendations.
         var file = Assert.Single(voxtral.Download!.Files!);
-        Assert.Equal("Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf", file.Path);
-        Assert.Equal("e20a7582c5cf8159454c909b7f57b184b287cb3d7c3ec85744727a2cec51b08f", file.Sha256);
-        Assert.Equal(3_281_439_008, file.Bytes);
-        Assert.Equal("https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf/resolve/b3e1c979e3775cbd0a49a65878a0ec7f06789ed7/Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf", file.Url);
-        Assert.Equal("transcribe-voxtral-mini-4b-realtime-2602-gguf--q5-k-m", voxtral.Download.StorageFolder);
+        Assert.Equal("Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf", file.Path);
+        Assert.Equal("39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723", file.Sha256);
+        Assert.Equal(2_830_493_984, file.Bytes);
+        Assert.Equal("https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf/resolve/b3e1c979e3775cbd0a49a65878a0ec7f06789ed7/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf", file.Url);
+        Assert.Equal("transcribe-voxtral-mini-4b-realtime-2602-gguf--q4-k-m", voxtral.Download.StorageFolder);
+        Assert.Equal("Q4_K_M", voxtral.EngineOptions!["quant"]);
+        Assert.Equal(VoiceModelTier.Recommended, voxtral.Tier);
+        Assert.Equal(0, voxtral.Rank);
+        Assert.Equal(RecommendedDictation.ModelId, CatalogModels.DefaultRunnableId(voxtral));
         Assert.Equal(VoiceStreaming.Native, voxtral.Streaming);
         Assert.Equal(6.29, VoiceRecommendations.FrenchError(voxtral)!.Value);
-        Assert.Contains(voxtral.Variants!, variant => variant.Name == "Q4_K_M" && variant.File.Bytes == 2_830_493_984);
+        // The other quantizations stay available, Q5_K_M (the one Handy offers first) included.
+        Assert.Contains(voxtral.Variants!, variant => variant.Name == "Q5_K_M" && variant.File.Bytes == 3_281_439_008);
     }
 
     [Fact]
@@ -117,7 +124,7 @@ public sealed class HandyCatalogTests : IDisposable
     // MARK: Recommendations for French
 
     [Fact]
-    public void ParakeetUltraStaysFirstAndHandysPicksFollowOnlyWhenTheyCanRun()
+    public void VoxtralRealtimeComesFirstAndParakeetUltraIsTheLighterAlternative()
     {
         var builtIn = VoiceCatalogStore.ParseBuiltIn(VoiceCatalogStore.ReadEmbedded(), AppVersion)!.Models;
         var all = builtIn.Concat(HandyCatalog.ToEntries(Embedded, HandyCatalog.EmbeddedVersion)).ToList();
@@ -125,11 +132,17 @@ public sealed class HandyCatalogTests : IDisposable
         var withoutEngine = VoiceRecommendations.Recognition(all, model => model.Origin != VoiceCatalogModel.Origins.Handy);
         var withEngine = VoiceRecommendations.Recognition(all, _ => true);
 
+        // Without the transcribe.cpp engine (or on a PC too small for it), Parakeet Ultra is the recommended model.
         Assert.Equal("parakeet-ultra", withoutEngine[0].Model.Id);
+        Assert.Equal([RecommendationRole.Preferred], withoutEngine[0].Roles);
         Assert.All(withoutEngine, pick => Assert.Equal(VoiceCatalogModel.Origins.BuiltIn, pick.Model.Origin));
-        Assert.Equal("parakeet-ultra", withEngine[0].Model.Id);
+        // With it, Voxtral Realtime comes first and Parakeet Ultra is offered as the lighter alternative.
+        Assert.Equal(RecommendedDictation.CatalogEntryId, withEngine[0].Model.Id);
+        Assert.Equal([RecommendationRole.Preferred], withEngine[0].Roles);
+        Assert.Equal("parakeet-ultra", withEngine[1].Model.Id);
+        Assert.Equal([RecommendationRole.Lighter], withEngine[1].Roles);
+        Assert.Equal("Alternative plus légère", withEngine[1].Label);
         Assert.InRange(withEngine.Count, 4, VoiceRecommendations.MaxRecognition);
-        Assert.Contains(withEngine, pick => pick.Roles.Contains(RecommendationRole.Best));
         Assert.All(withEngine, pick => Assert.Equal(CommercialUse.Allowed, pick.Model.License.CommercialUse));
         Assert.DoesNotContain(withEngine, pick => pick.Model.Tier == VoiceModelTier.Experimental);
     }

@@ -40,6 +40,9 @@ public sealed class FocusedElementReader : IFocusedElementReader
             return current is not null && current.IsSameElement(target);
         }, TargetTimeout, false, cancellationToken);
 
+    public Task<string?> TextBeforeCaretAsync(FocusedTextTarget target, int maximumCharacters, CancellationToken cancellationToken = default) =>
+        UiaSupport.RunAsync<string?>(() => ReadTextBeforeCaret(target, maximumCharacters), TargetTimeout, null, cancellationToken);
+
     public Task<IReadOnlyList<string>> NearbyTermsAsync(int limit = 40, CancellationToken cancellationToken = default) =>
         UiaSupport.RunAsync<IReadOnlyList<string>>(() => ReadNearbyTerms(limit), TreeWalkTimeout, [], cancellationToken);
 
@@ -105,6 +108,9 @@ public sealed class FocusedElementReader : IFocusedElementReader
             Role = role,
             IsSecure = isSecure,
             IsEditable = (isEditable || isTerminal) && !isSecure,
+            // Progressive dictation types into a rich editor (Word, Outlook, an Electron box) only on strong evidence.
+            TakesKeystrokes = isEditable && !isSecure && !isTerminal && role is not null
+                && FocusedFieldEditability.EditableWithEvidenceRoles.Contains(role) && TakesKeystrokes(focused, valuePattern, textPattern),
             Name = UiaSupport.Safe(() => focused.Current.Name),
             RuntimeId = UiaSupport.RuntimeIdString(focused),
         };
@@ -163,6 +169,63 @@ public sealed class FocusedElementReader : IFocusedElementReader
         var value = UiaSupport.Safe(() => textPattern.DocumentRange.GetAttributeValue(TextPattern.IsReadOnlyAttribute));
         if (value is bool isReadOnly) return isReadOnly ? DocumentTextAccess.ReadOnly : DocumentTextAccess.Writable;
         return value is not null && value == TextPattern.MixedAttributeValue ? DocumentTextAccess.Mixed : DocumentTextAccess.NotReported;
+    }
+
+    /// <summary>
+    /// Strong evidence that a rich element takes keystrokes: a writable value, its text reported writable, or an Edit or a
+    /// Document reported writable among its ancestors. A document that says nothing (NotReported) is enough for a paste,
+    /// not for keystrokes: in a web page with nothing clicked, letters can be shortcuts.
+    /// </summary>
+    private static bool TakesKeystrokes(AutomationElement element, ValuePattern? valuePattern, TextPattern? textPattern)
+    {
+        if (ValueIsWritable(valuePattern) || TextAccessOf(textPattern) == DocumentTextAccess.Writable) return true;
+        var walker = TreeWalker.ControlViewWalker;
+        var current = element;
+        for (var level = 0; level < 6; level++)
+        {
+            var parent = UiaSupport.Safe(() => walker.GetParent(current));
+            if (parent is null || parent == AutomationElement.RootElement) return false;
+            var parentType = UiaSupport.Safe(() => parent.Current.ControlType);
+            if (parentType == ControlType.Edit) return true;
+            if (parentType == ControlType.Document)
+                return ValueIsWritable(UiaSupport.ValuePatternOf(parent)) || TextAccessOf(UiaSupport.TextPatternOf(parent)) == DocumentTextAccess.Writable;
+            current = parent;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The text just before the caret of <paramref name="target"/>, while it still has the focus: its TextPattern (or its
+    /// nearest ancestor's), the selection's start moved back by up to <paramref name="maximumCharacters"/> characters.
+    /// Null when unknown (no TextPattern, no caret, another element focused, a password field).
+    /// </summary>
+    private static string? ReadTextBeforeCaret(FocusedTextTarget target, int maximumCharacters)
+    {
+        var focused = UiaSupport.Safe(() => AutomationElement.FocusedElement);
+        if (focused is null || UiaSupport.Safe(() => focused.Current.IsPassword)) return null;
+        var processId = UiaSupport.Safe(() => focused.Current.ProcessId);
+        if (processId != target.ProcessId || UiaSupport.RuntimeIdString(focused) != target.RuntimeId) return null;
+        var walker = TreeWalker.ControlViewWalker;
+        var element = focused;
+        TextPattern? textPattern = null;
+        for (var level = 0; level < 4 && element is not null; level++)
+        {
+            textPattern = UiaSupport.TextPatternOf(element);
+            if (textPattern is not null) break;
+            var current = element;
+            element = UiaSupport.Safe(() => walker.GetParent(current));
+            if (element == AutomationElement.RootElement) element = null;
+        }
+        if (textPattern is null) return null;
+        return UiaSupport.Safe<string?>(() =>
+        {
+            var selection = textPattern.GetSelection();
+            if (selection is not { Length: > 0 }) return null;
+            var before = selection[0].Clone();
+            before.MoveEndpointByRange(TextPatternRangeEndpoint.End, before, TextPatternRangeEndpoint.Start);
+            before.MoveEndpointByUnit(TextPatternRangeEndpoint.Start, TextUnit.Character, -maximumCharacters);
+            return before.GetText(maximumCharacters + 8);
+        });
     }
 
     /// <summary>An Edit, or a Document that takes typing, within six levels: a generic element inside a

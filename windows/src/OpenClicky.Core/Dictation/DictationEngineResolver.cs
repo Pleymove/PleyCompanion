@@ -102,6 +102,13 @@ public static class DictationEngineResolver
         return isInstalled ? null : $"Téléchargez {model.Info.Name} ({model.Info.Size}) dans Reconnaissance vocale.";
     }
 
+    /// <summary>
+    /// The engine says itself which words are final (a streaming transcribe.cpp model, Voxtral Realtime, behind the
+    /// « parakeet » choice): progressive insertion follows its committed text instead of guessing from the partials.
+    /// </summary>
+    public static bool EngineCommitsWords(DictationEngineChoice choice) =>
+        choice == DictationEngineChoice.Parakeet && ParakeetDictation.SelectedModel.Gguf is { Mode: Speech.Transcribe.TranscribeCppMode.Streaming };
+
     /// <summary>Installed but pinned to a language Parakeet does not hear: the island says this, not "download".</summary>
     public const string ParakeetLanguageNotHeardReason = "le modèle de reconnaissance choisi n’entend pas cette langue ; choisissez la détection automatique ou un autre modèle";
 

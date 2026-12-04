@@ -29,6 +29,13 @@ public sealed record FocusedFieldSnapshot
     public string? Name { get; init; }
     /// <summary>The element's UIA runtime id ("42.1234.4.17"): equal ids are the same element (what Automation.Compare compares).</summary>
     public string? RuntimeId { get; init; }
+    /// <summary>
+    /// Strong evidence that this element takes keystrokes, beyond <see cref="IsEditable"/> (which also accepts a document
+    /// that says nothing, for a paste): a writable value, text reported writable, or an Edit or writable Document among its
+    /// ancestors. Progressive dictation types into a rich editor (Word, Outlook, an Electron box) only with it, since in a
+    /// web page with nothing clicked letters can be shortcuts. Read only for the roles that need evidence.
+    /// </summary>
+    public bool TakesKeystrokes { get; init; }
 }
 
 /// <summary>
@@ -83,6 +90,14 @@ public interface IFocusedElementReader
 
     /// <summary>Whether the element in <paramref name="target"/> still has keyboard focus.</summary>
     Task<bool> StillHasFocusAsync(FocusedTextTarget target, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Up to <paramref name="maximumCharacters"/> characters just before the caret of the element in <paramref name="target"/>
+    /// (TextPattern), for progressive dictation to check nobody moved the caret or edited the text meanwhile. Null when the
+    /// element no longer has the focus, is a password field, or does not expose its text.
+    /// </summary>
+    Task<string?> TextBeforeCaretAsync(FocusedTextTarget target, int maximumCharacters, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
 
     /// <summary>Captions near the focus: names of the foreground window's controls (depth &lt; 10, ≤ 400 nodes), 2–60 chars with a letter, de-duplicated.</summary>
     Task<IReadOnlyList<string>> NearbyTermsAsync(int limit = 40, CancellationToken cancellationToken = default);

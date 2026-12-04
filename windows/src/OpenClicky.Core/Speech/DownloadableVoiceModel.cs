@@ -109,6 +109,8 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 processes, cancellation.Token,
                 staging => Package.HasRequiredFiles(Path.Combine(staging, Package.ArchiveFolder))).ConfigureAwait(false);
             Catalog.CatalogModels.OnInstalled(Info.Id);
+            // Le modèle recommandé, sur un profil qui n'a encore rien choisi, devient celui de la dictée (jamais sur un profil existant).
+            RecommendedDictation.OnModelInstalled(Info.Id, mainThread);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
