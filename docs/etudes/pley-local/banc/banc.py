@@ -178,10 +178,15 @@ def perf(args):
     t0 = time.time()
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
     print(p.stderr[-3000:])
+    # llama-bench écrit parfois des lignes de chargement avant le tableau JSON sur la sortie standard : on garde le tableau.
+    out = p.stdout
+    first = re.search(r"\[\s*\{", out)
+    start, end = (first.start() if first else -1), out.rfind("]")
     try:
-        rows = json.loads(p.stdout)
+        rows = json.loads(out[start:end + 1]) if start >= 0 and end > start else json.loads(out)
     except Exception:
-        print(p.stdout[-3000:])
+        print("début de la sortie :", out[:1500])
+        print("fin de la sortie :", out[-1500:])
         raise SystemExit("llama-bench n'a pas rendu de JSON")
     out = {"model": args.model, "runner": args.runner, "cpu": cpu_name(), "logicalCpus": os.cpu_count(), "seconds": round(time.time() - t0),
            "rows": [{"threads": r.get("n_threads"), "prompt": r.get("n_prompt"), "gen": r.get("n_gen"), "tps": round(r.get("avg_ts", 0), 2),
