@@ -91,7 +91,7 @@ public interface IOnboardingVoiceModels
 public sealed class CatalogOnboardingVoiceModels : IOnboardingVoiceModels, IDisposable
 {
     /// <summary>Le modèle de dictée recommandé (même identifiant que la dictée par défaut des nouveaux profils).</summary>
-    public const string RecommendedDictationId = TranscribeCppCatalog.VoxtralMiniRealtimeLightId;
+    public const string RecommendedDictationId = RecommendedDictation.ModelId;
 
     /// <summary>Taille approximative des téléchargements, quand le catalogue ne la donne pas (calcul de place).</summary>
     private const long ParakeetUltraBytes = 487_000_000;
