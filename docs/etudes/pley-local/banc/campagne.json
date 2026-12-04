@@ -1,14 +1,12 @@
 {
-  "_lisezmoi": "La campagne que lance la prochaine PR du banc. Sans ce fichier, tout est mesuré (campagne 1 : 10 modèles, x64 et ARM64, moteurs). Campagne 2 : ce que PleyCompanion envoie vraiment au modèle local (prompt compact, capture et liste des éléments lus par l'accessibilité et l'OCR, jetons d'image plafonnés) et le préchauffage du prompt au démarrage du serveur.",
-  "nom": "2 - requête de l'application, préchauffage, images plafonnées",
-  "modeles": ["qwen3.5-2b", "qwen3.5-4b", "qwen3.5-9b", "gemma-4-e2b", "gemma-4-e4b", "ministral-3-3b", "ministral-3-8b", "granite-4.2-3b"],
+  "_lisezmoi": "La campagne que lance la prochaine PR du banc. Sans ce fichier, tout est mesuré (campagne 1 : 10 modèles, x64 et ARM64, moteurs). Campagne 2 : la requête réelle de l'application (prompt compact, capture et liste des éléments, jetons d'image plafonnés à 384, préchauffage). Campagne 3 : le français de Gemma 4 E2B en Q4_0, la quantification retenue à la campagne 2 (la campagne 1 l'avait mesuré en Q8_0).",
+  "nom": "3 - français de Gemma 4 E2B en Q4_0",
+  "modeles": ["gemma-4-e2b"],
   "arm64": false,
   "moteurs": false,
-  "debit": true,
+  "debit": false,
   "qualite": {
-    "sections": "prechauffage,outils,vision",
-    "outils": ["compact"],
-    "vision": ["app", "uia"],
+    "sections": "texte",
     "imageMaxTokens": 384
   }
 }
