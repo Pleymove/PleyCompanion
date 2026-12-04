@@ -37,7 +37,10 @@ internal sealed class SetupComposition : IDisposable
         OpenClickyConfiguration.SettingsChanged += notify;
         foreach (var key in WatchedKeys) observations.Add(preferences.Observe(key, notify));
         observations.Add(TaskBoardSource.Listen(notify));
+        VoiceModelRuntime.RecognitionInstallChanged += OnRecognitionInstallChanged;
     }
+
+    private void OnRecognitionInstallChanged(DownloadableVoiceModel _) => notify();
 
     public static SetupComposition Create(Preferences preferences, CompanionManager companion, SetupLinks links)
     {
@@ -62,17 +65,19 @@ internal sealed class SetupComposition : IDisposable
                 default: links.ShowSync(); break;
             }
         }, tours);
-        var center = new SetupSuggestionCenter(preferences, capabilities, actions, () => IsOnboardingInProgress(preferences));
+        var center = new SetupSuggestionCenter(preferences, capabilities, actions, () => IsOnboardingInProgress(preferences, OpenClickyConfiguration.StartedWithNewProfile));
         SetupSuggestionCenter.Shared = center;
         return new SetupComposition(center, preferences);
     }
 
     /// <summary>
-    /// L’accueil d’une installation neuve qui va encore se rouvrir tout seul : pendant ce temps, rien n’est noté (l’accueil
-    /// présente déjà tout). Une visite relancée par la personne, ou un accueil qui ne se rouvrira plus, ne compte pas.
+    /// L’accueil d’une installation neuve qui va s’ouvrir ou se rouvrir tout seul : pendant ce temps, rien n’est noté
+    /// (l’accueil présente déjà tout). Même décision que CompanionManager au démarrage, y compris pendant les deux secondes
+    /// où l’accueil n’a pas encore enregistré son état (revue Codex).
     /// </summary>
-    internal static bool IsOnboardingInProgress(Preferences preferences) =>
-        OnboardingLaunchPolicy.Decide(profileIsNew: false, new OnboardingStore(preferences).Load(), isAutomatedRun: false) == OnboardingLaunch.Resume;
+    internal static bool IsOnboardingInProgress(Preferences preferences, bool startedWithNewProfile) =>
+        SetupSuggestionRules.OnboardingInProgress(startedWithNewProfile, new OnboardingStore(preferences).Load(),
+            FirstRunTourController.IsAutomatedRun(Environment.GetEnvironmentVariable));
 
     /// <summary>Un modèle de reconnaissance vocale téléchargé : ceux du code, puis ceux que le catalogue a installés.</summary>
     private static bool HasInstalledRecognitionModel()
@@ -88,6 +93,7 @@ internal sealed class SetupComposition : IDisposable
     {
         OpenClickyConfiguration.CredentialsChanged -= notify;
         OpenClickyConfiguration.SettingsChanged -= notify;
+        VoiceModelRuntime.RecognitionInstallChanged -= OnRecognitionInstallChanged;
         foreach (var observation in observations) observation.Dispose();
         observations.Clear();
         if (ReferenceEquals(SetupSuggestionCenter.Shared, Center)) SetupSuggestionCenter.Shared = null;

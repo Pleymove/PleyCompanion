@@ -74,6 +74,15 @@ public static class SetupSuggestionRules
         return missing.Length == 0 ? state : state with { SeenMissing = [.. state.SeenMissing, .. missing] };
     }
 
+    /// <summary>
+    /// L’accueil va-t-il s’ouvrir ou se rouvrir tout seul ? La même décision que le démarrage
+    /// (<see cref="Onboarding.OnboardingLaunchPolicy.Decide"/>) : sur une installation neuve, l’accueil compte comme en
+    /// cours avant même d’avoir enregistré son état (il s’ouvre deux secondes après le lancement). Une visite relancée par
+    /// la personne, un accueil terminé ou masqué, ou une exécution automatisée ne comptent pas.
+    /// </summary>
+    public static bool OnboardingInProgress(bool startedWithNewProfile, Onboarding.OnboardingState? state, bool isAutomatedRun) =>
+        Onboarding.OnboardingLaunchPolicy.Decide(startedWithNewProfile, state, isAutomatedRun) != Onboarding.OnboardingLaunch.None;
+
     /// <summary>Les cartes à montrer, dans l’ordre de <see cref="SetupFeature"/>.</summary>
     /// <param name="hasTour">Une visite guidée existe-t-elle pour cette fonction ? Sans visite, pas de carte « Découvrir ».</param>
     public static IReadOnlyList<SetupSuggestion> Cards(SetupSuggestionState state, SetupCapabilities capabilities, Func<SetupFeature, bool> hasTour)
