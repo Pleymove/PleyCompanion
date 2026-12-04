@@ -342,6 +342,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         _ = launcher.Load();
         companionUi.Show();
         noteWindows.RestoreOpenNotes();
+        // Pley Tasks: the floating tasks widget (shown only if it was switched on).
+        TaskWidget.TaskWidgetManager.Start(preferences, platform.Screens);
         trayIcon.IsVisible = TrayShouldShow();
         // The launcher retries its shortcut on its own (an update restart can find it still held for a moment):
         // the person is told only if it is still missing after half a minute (0.12.9).
@@ -594,6 +596,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { TaskWidget.TaskWidgetManager.Current?.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: tasks widget not closed cleanly: {error.GetType().Name}"); }
         try { smartDictation.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: smart dictation not stopped cleanly: {error.Message}"); }
         try { snippets.Dispose(); }
