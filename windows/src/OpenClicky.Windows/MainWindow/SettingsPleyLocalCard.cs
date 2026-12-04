@@ -85,9 +85,12 @@ internal sealed partial class SettingsRowFactory
             if (installing is not null || Picked is not { } model) return;
             var package = Package;
             var bytes = (LlamaCppInstaller.IsInstalled(package, Folder) ? 0 : package.DownloadBytes) + (model.IsInstalledIn(Folder) ? 0 : model.DownloadBytes);
+            var voices = PleyLocalHost.MissingVoices(services.Settings);
+            bytes += voices.Sum(voice => voice.DownloadBytes ?? 0);
             var message = $"PleyCompanion va télécharger environ {LocalHardware.Gigabytes(bytes)} : le moteur llama.cpp ({package.Label}) depuis GitHub (ggml-org) "
-                + $"et le modèle {model.DisplayName} ({model.License}) depuis Hugging Face. Chaque fichier est vérifié avant usage. "
-                + "Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet.";
+                + $"et le modèle {model.DisplayName} ({model.License}) depuis Hugging Face"
+                + (voices.Count == 0 ? ". " : ", puis " + string.Join(" et ", voices.Select(voice => $"{voice.Name} ({voice.Detail.ToLowerInvariant()}, {voice.SizeLabel})")) + ". ")
+                + "Chaque fichier est vérifié avant usage. Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet.";
             if (!SheetWindow.Confirm(actions.OwnerWindow, services.Settings, "Installer votre assistant gratuit ?", message, "Installer")) return;
 
             using var cancellation = new CancellationTokenSource();
@@ -110,6 +113,12 @@ internal sealed partial class SettingsRowFactory
                 await PleyLocalHost.RefreshReadinessAsync();
                 if (PleyLocalRuntime.Supervisor is { } supervisor) await supervisor.StopAsync();
                 note = $"{model.DisplayName} est installé. Choisissez « Pley Local » comme fournisseur principal ci-dessus, ou laissez « Automatique » s’il n’y a pas d’autre fournisseur.";
+                if (voices.Count > 0)
+                {
+                    // Les voix suivent, avec leur propre progression dans Modèles vocaux ; chacune est choisie une fois installée.
+                    PleyLocalHost.InstallVoices(services.Settings);
+                    note += " Les voix locales se téléchargent maintenant : leur progression est dans Paramètres › Modèles vocaux.";
+                }
                 AppLog.Write($"pley local: installed {package.Id} + {model.Id}");
             }
             catch (OperationCanceledException)

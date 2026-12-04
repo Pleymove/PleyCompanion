@@ -4,7 +4,9 @@
 
 using System.IO;
 using OpenClicky.Core.Configuration;
+using OpenClicky.Core.Dictation;
 using OpenClicky.Core.LocalLlm;
+using OpenClicky.Core.Onboarding;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Speech.Catalog;
 
@@ -14,6 +16,7 @@ internal static class PleyLocalHost
 {
     private static LocalHardware? hardware;
     private static Task<LocalHardware>? detecting;
+    private static CatalogOnboardingVoiceModels? voices;
 
     /// <summary>Le matériel lu (null tant qu’il ne l’a pas été).</summary>
     public static LocalHardware? Hardware => hardware;
@@ -60,6 +63,30 @@ internal static class PleyLocalHost
         return detecting;
     }
 
+    /// <summary>
+    /// Les voix locales recommandées que « Installer mon assistant gratuit » ajoute quand elles manquent : Parakeet Ultra
+    /// pour la dictée et l’écoute, Estelle pour la voix des réponses (seulement si le processeur a AVX2, qu’elle exige).
+    /// </summary>
+    public static IReadOnlyList<OnboardingVoiceModel> MissingVoices(DictationSettings settings) =>
+        Voices(settings).Recommended()
+            .Where(model => !model.IsInstalled && model.Phase is not (OnboardingModelPhase.Downloading or OnboardingModelPhase.Unpacking))
+            .Where(model => !model.NeedsAvx2 || hardware?.HasAvx2 != false)
+            .ToList();
+
+    /// <summary>Télécharge les voix manquantes ; chacune devient la voix utilisée dès qu’elle est installée.</summary>
+    public static void InstallVoices(DictationSettings settings)
+    {
+        foreach (var model in MissingVoices(settings))
+        {
+            AppLog.Write($"pley local: voice {model.Id} download started");
+            Voices(settings).Download(model.Id);
+        }
+    }
+
+    private static CatalogOnboardingVoiceModels Voices(DictationSettings settings) =>
+        voices ??= new CatalogOnboardingVoiceModels(Core.Speech.VoiceModelRuntime.Shared, settings,
+            action => System.Windows.Application.Current?.Dispatcher.BeginInvoke(action));
+
     /// <summary>Applique un nouveau délai d’inactivité au serveur déjà créé.</summary>
     public static void ApplyIdleMinutes(int minutes)
     {
@@ -69,6 +96,8 @@ internal static class PleyLocalHost
     /// <summary>À la fermeture : l’arrêt du processus part tout de suite (Kill synchrone quand aucun démarrage n’est en cours).</summary>
     public static void Dispose()
     {
+        voices?.Dispose();
+        voices = null;
         if (PleyLocalRuntime.Supervisor is not { } supervisor) return;
         PleyLocalRuntime.Supervisor = null;
         _ = supervisor.DisposeAsync().AsTask().ContinueWith(task => AppLog.Write($"pley local: stop at exit failed ({task.Exception?.GetBaseException().GetType().Name})"),
