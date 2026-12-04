@@ -261,7 +261,7 @@ public sealed class ExtensionHostTests : IDisposable
         host.Disable(BuiltInExtensions.Notes);
         Assert.DoesNotContain(host.Actions.Available, a => a.Id == "notes.create");
         Assert.Contains(host.Actions.Validate("notes.create", ActionArguments.Empty), e => e.Contains("désactivée"));
-        Assert.Equal(8, host.Extensions.Count(e => e.IsBuiltIn)); // Routines are added by their own module.
+        Assert.Equal(9, host.Extensions.Count(e => e.IsBuiltIn)); // Routines are added by their own module; Pley Tasks is the 9th.
     }
 }
 

@@ -114,6 +114,13 @@ public sealed partial class CompanionManager
             IsAskInFlight = false;
             return;
         }
+        // « Ajoute une tâche… », « qu’ai-je à faire ? », « termine cette tâche »: done on this PC, nothing is sent (CompanionManager.Tasks, Pley Tasks).
+        if (!isGuidedStepContinuation && TryTaskCommand(transcript))
+        {
+            // The voice state is TryTaskCommand's: processing, then responding while it says the result, idle otherwise.
+            IsAskInFlight = false;
+            return;
+        }
         // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
         if (!isGuidedStepContinuation && TryNoteCommand(transcript))
         {
@@ -320,13 +327,16 @@ public sealed partial class CompanionManager
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
             .. stageCanDraw ? [DrawingRequestGuard.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. WrittenAnswerToolDefinitions(),
+            .. TaskAnthropicToolDefinitions(),
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
             pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines()
                 + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
         // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
-        var memoryPromptLines = MemoryPromptLines(transcript);
+        var memoryPromptLines = MemoryPromptLines(transcript)
+            // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
+            + TaskPromptLines(transcript);
         systemPrompt += memoryPromptLines;
         var askUserPrompt = AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine);
         // Pley Local: the compact prompt, one screenshot and its element list (CompanionManager.PleyLocal).
@@ -440,6 +450,12 @@ public sealed partial class CompanionManager
             if (TeacherPlugin.ToolNames.Contains(call.Name))
             {
                 TeacherPlugin.Perform(call.Name, call.Arguments, cursorCapture);
+                continue;
+            }
+            // pley_tasks: one change at once, several proposed for the person's « oui » (CompanionManager.Tasks).
+            if (call.Name == TaskAssistant.TaskAssistantTool.Name)
+            {
+                if (await RunTaskToolForAskLaneAsync(call.Arguments) is { Length: > 0 } taskSentence) toolOutcomes.Add(taskSentence);
                 continue;
             }
             if (call.Name == WriteInPlace.ToolName)

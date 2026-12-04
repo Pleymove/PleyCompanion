@@ -38,6 +38,7 @@ public sealed partial class CompanionManager
             var offersQuickActions = AskLanePrompts.OffersQuickActionsToAskLane(agentLaneRuns: false, route.AnsweringSource);
             var tools = AskLanePrompts.AskTools(offersQuickActions, hasWritingTarget: false, DesktopAction.AnthropicToolDefinitions())
                 .Concat(WrittenAnswerToolDefinitions())
+                .Concat(TaskAnthropicToolDefinitions())
                 .Select(ClaudeAPI.AnswerTool)
                 .OfType<AnswerRequest.Tool>();
             _ = PleyLocalWarmup.PrepareAsync(supervisor, new AnswerRequest([], LocalAskTurn.SystemPrompt, [], "", tools), log: AppLog.Write);

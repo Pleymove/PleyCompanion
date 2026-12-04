@@ -45,6 +45,12 @@ public enum ExtensionPermission
 
     /// <summary>Opens PleyCompanion's own windows (Settings, dictation, assistant).</summary>
     PleyApp,
+
+    /// <summary>Reads the tasks of the base connected in Pley Tasks (0.14).</summary>
+    TasksRead,
+
+    /// <summary>Adds tasks to the base connected in Pley Tasks (0.14).</summary>
+    TasksWrite,
 }
 
 public static class ExtensionPermissions
@@ -66,6 +72,8 @@ public static class ExtensionPermissions
         (ExtensionPermission.WindowsManage, "windows.manage", "Déplacer et activer les fenêtres des autres applications", true),
         (ExtensionPermission.TextInsert, "text.insert", "Écrire du texte dans la fenêtre active", true),
         (ExtensionPermission.PleyApp, "pley.app", "Ouvrir les fenêtres de PleyCompanion", false),
+        (ExtensionPermission.TasksRead, "tasks.read", "Lire vos tâches Pley Tasks", false),
+        (ExtensionPermission.TasksWrite, "tasks.write", "Ajouter des tâches à votre base Pley Tasks", false),
     ];
 
     public static IReadOnlyList<ExtensionPermission> All { get; } = Table.Select(row => row.Permission).ToList();
