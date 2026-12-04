@@ -218,6 +218,9 @@ internal static class TaskWidgetProbe
                     await Idle();
                     if (kind == "light") Check(window.Paint.IsLight, "Dark text over a light page");
                     if (kind == "dark") Check(!window.Paint.IsLight, "Light text over a dark page");
+                    // A layered window is drawn on the render thread: let the new colours reach the screen first.
+                    await Task.Delay(400);
+                    await Idle();
                     ScreenCaptureTo(folder, window, $"widget-transparent-{kind}");
                     backdrop.Hide();
                 }
