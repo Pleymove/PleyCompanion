@@ -17,6 +17,9 @@ namespace OpenClicky.Core.TaskAssistant;
 public static class TaskAssistantHub
 {
     public static TaskAssistant? Current { get; set; }
+
+    /// <summary>Shows a waiting proposal with « Ajouter » / « Annuler » buttons (TaskRemindersModule); on the UI thread.</summary>
+    public static Action<TaskProposal>? ShowProposal { get; set; }
 }
 
 public static class TaskActions

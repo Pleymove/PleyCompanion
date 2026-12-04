@@ -20,7 +20,7 @@ public sealed class TaskAssistantToolTests
     private static JsonObject Call(string request, string action, string[]? tasks = null, string? when = null, string? view = null)
     {
         var arguments = new JsonObject { ["request"] = request, ["action"] = action };
-        if (tasks is not null) arguments["tasks"] = new JsonArray(tasks.Select(task => (JsonNode)JsonValue.Create(task)!).ToArray());
+        if (tasks is not null) arguments["tasks"] = string.Join("\n", tasks);
         if (when is not null) arguments["when"] = when;
         if (view is not null) arguments["view"] = view;
         return arguments;
@@ -48,6 +48,18 @@ public sealed class TaskAssistantToolTests
         var (assistant, service) = Make();
         var outcome = await TaskAssistantTool.RunAsync(assistant, Call("organise ça en tâches", "add", ["Réserver le train lundi", "Prévenir l'équipe"]), Now);
         Assert.NotNull(outcome.Proposal);
+        Assert.Empty(service.Snapshot.Tasks);
+    }
+
+    [Fact]
+    public async Task ClaudesTextArgumentsAndAnArrayAreReadAlike()
+    {
+        var (assistant, service) = Make();
+        var fromClaude = TaskAssistantTool.Arguments(new Dictionary<string, string> { ["request"] = "ajoute", ["action"] = "add", ["tasks"] = "- Un\n- Deux" });
+        Assert.Equal(2, (await TaskAssistantTool.RunAsync(assistant, fromClaude, Now)).Proposal!.Changes.Count);
+        assistant.Decline();
+        var array = new JsonObject { ["request"] = "ajoute", ["action"] = "add", ["tasks"] = new JsonArray("Un", "Deux", "Trois") };
+        Assert.Equal(3, (await TaskAssistantTool.RunAsync(assistant, array, Now)).Proposal!.Changes.Count);
         Assert.Empty(service.Snapshot.Tasks);
     }
 

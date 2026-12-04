@@ -43,9 +43,8 @@ public static class TaskAssistantTool
                 },
                 ["tasks"] = new JsonObject
                 {
-                    ["type"] = "array",
-                    ["items"] = new JsonObject { ["type"] = "string" },
-                    ["description"] = "add: each new task in one line, in the user's language, with its date if any (« Appeler Marc demain 14h », « Réserver le train lundi »). " +
+                    ["type"] = "string",
+                    ["description"] = "One task per line. add: each new task in the user's language, with its date if any (« Appeler Marc demain 14h », « Réserver le train lundi »). " +
                         "complete, postpone, remind: the titles of existing tasks as the user said them; empty for « this task ».",
                 },
                 ["when"] = new JsonObject
@@ -173,14 +172,22 @@ public static class TaskAssistantTool
     private static string Text(JsonObject arguments, string name) =>
         arguments[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
 
+    /// <summary>The lines of a text argument (an array of texts is read too), each trimmed, empty ones left out.</summary>
     private static IEnumerable<string> Strings(JsonObject arguments, string name)
     {
-        if (arguments[name] is JsonArray array)
-        {
-            foreach (var node in array)
-                if (node is JsonValue value && value.GetValueKind() == JsonValueKind.String && value.GetValue<string>().Trim() is { Length: > 0 and <= 500 } text)
-                    yield return text;
-        }
-        else if (Text(arguments, name).Trim() is { Length: > 0 and <= 500 } single) yield return single;
+        IEnumerable<string> texts = arguments[name] is JsonArray array
+            ? array.OfType<JsonValue>().Where(value => value.GetValueKind() == JsonValueKind.String).Select(value => value.GetValue<string>())
+            : [Text(arguments, name)];
+        foreach (var text in texts)
+            foreach (var line in text.Split('\n'))
+                if (line.Trim().TrimStart('-', '*', '•').Trim() is { Length: > 0 and <= 500 } clean) yield return clean;
+    }
+
+    /// <summary>Claude's tool call arguments (texts by name) as the JSON object RunAsync reads.</summary>
+    public static JsonObject Arguments(IReadOnlyDictionary<string, string> arguments)
+    {
+        var json = new JsonObject();
+        foreach (var (key, value) in arguments) json[key] = value;
+        return json;
     }
 }
