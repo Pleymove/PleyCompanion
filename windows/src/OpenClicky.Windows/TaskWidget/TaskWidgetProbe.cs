@@ -1,4 +1,4 @@
-// --pley-smoke-tasks <folder>: Pley Tasks' notch module and floating widget on the CI's Windows desktop, in a throwaway
+// --pley-smoke-task-widget <folder>: Pley Tasks' notch module and floating widget on the CI's Windows desktop, in a throwaway
 // profile, with an in-memory engine (nothing is read or written in a vault). Checks, with real mouse clicks and keys:
 // the widget never takes the keyboard from the app in front (shown, hovered, ticked, its pill clicked), except while its
 // add field is used, and gives it back after Entrée; the pill opens only after the hover delay and not for a pointer
@@ -32,7 +32,7 @@ namespace OpenClicky.Windows.TaskWidget;
 
 internal static class TaskWidgetProbe
 {
-    public const string Argument = "--pley-smoke-tasks";
+    public const string Argument = "--pley-smoke-task-widget";
 
     internal static int Run(string folder)
     {

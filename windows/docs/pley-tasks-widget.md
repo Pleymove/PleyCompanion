@@ -57,4 +57,4 @@ Une valeur absente ou inconnue garde le défaut ; rien n’est réécrit au dém
 ## Vérification
 
 - Tests Core : `TaskWidgetTests`, `TaskLinesTests`, `TasksSettingsItemsTests`, `IslandComponentsTests`.
-- Sonde Windows `--pley-smoke-tasks <dossier>` (job `windows-client`, artefact `windows-x64-pley-tasks`) : clavier laissé à l’application de devant, délai de survol, quatre coins, clics traversants et poignée, couleur de texte automatique, état sans base, module de l’encoche et compteur, captures à 96, 120, 144 et 192 ppp.
+- Sonde Windows `--pley-smoke-task-widget <dossier>` (job `windows-client`, artefact `windows-x64-pley-task-widget`) : clavier laissé à l’application de devant, délai de survol, quatre coins, clics traversants et poignée, couleur de texte automatique, état sans base, module de l’encoche et compteur, captures à 96, 120, 144 et 192 ppp.
