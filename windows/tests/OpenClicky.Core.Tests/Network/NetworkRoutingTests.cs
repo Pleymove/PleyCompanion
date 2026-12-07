@@ -346,6 +346,38 @@ public sealed class NetworkRoutingTests
     }
 
     [Fact]
+    public async Task TheGatewayTestThroughTheSharedHandlerCarriesTheToken()
+    {
+        // Revue Codex (PR #90) : « Tester » passes through AiGatewayHandler, which used to strip the token it sends.
+        string? token = null;
+        var inner = new DelegatingTestHandler((request, _) =>
+        {
+            token = request.Headers.TryGetValues(AiGateway.TokenHeader, out var values) ? values.Single() : null;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+        var settings = new NetworkSettings { GatewayBase = Gateway, GatewayToken = "jeton-123" };
+        using var client = new HttpClient(new AiGatewayHandler(inner, () => settings));
+        var sentence = await AiGatewayCheck.CheckAsync(Gateway, settings.GatewayToken, client);
+        Assert.Equal("jeton-123", token);
+        Assert.Contains("répond et accepte", sentence);
+    }
+
+    [Theory]
+    [InlineData("https://passerelle.exemple/pley", true)]
+    [InlineData("https://passerelle.exemple/pley/pley-sante", true)]
+    [InlineData("https://PASSERELLE.exemple/pley/anthropic/v1/messages", true)]
+    [InlineData("https://passerelle.exemple/pleyx/pley-sante", false)]
+    [InlineData("https://passerelle.exemple/autre", false)]
+    [InlineData("http://passerelle.exemple/pley/pley-sante", false)]
+    [InlineData("https://passerelle.exemple:8443/pley/pley-sante", false)]
+    [InlineData("https://autre.exemple/pley/pley-sante", false)]
+    public void OnlyTheGatewayItselfGetsItsToken(string address, bool expected)
+    {
+        Assert.Equal(expected, AiGateway.IsUnder(new Uri(address), Gateway));
+        Assert.False(AiGateway.IsUnder(new Uri(address), null));
+    }
+
+    [Fact]
     public async Task WithoutAGatewayTheHandlerChangesNothing()
     {
         Uri? seen = null;

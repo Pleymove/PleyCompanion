@@ -90,6 +90,19 @@ public static class AiGateway
             || (b[0] == 169 && b[1] == 254);
     }
 
+    /// <summary>Whether `uri` is the gateway itself or below it: same scheme, host and port, and a path under its own.</summary>
+    public static bool IsUnder(Uri uri, Uri? gateway)
+    {
+        if (gateway is null || !uri.IsAbsoluteUri) return false;
+        if (!string.Equals(uri.Scheme, gateway.Scheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(uri.IdnHost, gateway.IdnHost, StringComparison.OrdinalIgnoreCase)
+            || uri.Port != gateway.Port) return false;
+        var basePath = gateway.AbsolutePath.TrimEnd('/');
+        return basePath.Length == 0
+            || uri.AbsolutePath.Equals(basePath, StringComparison.Ordinal)
+            || uri.AbsolutePath.StartsWith(basePath + "/", StringComparison.Ordinal);
+    }
+
     /// <summary>Whether a request for `uri` goes to the gateway: an online AI provider's host, over https or wss.</summary>
     public static bool IsProviderRequest(Uri uri) =>
         uri.IsAbsoluteUri && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == "wss") && Prefixes.ContainsKey(uri.Host);

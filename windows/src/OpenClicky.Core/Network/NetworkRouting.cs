@@ -211,6 +211,11 @@ public sealed class AiGatewayHandler(HttpMessageHandler inner, Func<NetworkSetti
             request.RequestUri = rewritten;
             if (now.GatewayToken is { } token) request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, token);
         }
+        // A request already addressed to the gateway (« Tester », its health address) carries the gateway's own token too.
+        else if (request.RequestUri is { } direct && AiGateway.IsUnder(direct, now.GatewayBase) && now.GatewayToken is { } token)
+        {
+            request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, token);
+        }
         return base.SendAsync(request, cancellationToken);
     }
 }
