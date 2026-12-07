@@ -259,6 +259,17 @@ public sealed class NetworkRoutingTests
     }
 
     [Fact]
+    public void AProfileThatSetsNothingKeepsWindowsOwnProxyObject()
+    {
+        var system = new ManualProxy(new Uri("http://proxy-windows:8080"), []);
+        Assert.Same(system, NetworkRouting.BuildProxy(NetworkSettings.Default, system));
+        Assert.False(NetworkSettings.Default.IsCustomized);
+        Assert.True((NetworkSettings.Default with { UseWindowsCredentials = true }).IsCustomized);
+        Assert.True((NetworkSettings.Default with { GatewayBase = Gateway }).IsCustomized);
+        Assert.True((NetworkSettings.Default with { ProxyMode = NetworkProxyMode.None }).IsCustomized);
+    }
+
+    [Fact]
     public void NoProxyMeansEveryAddressDirectly()
     {
         var proxy = NetworkRouting.BuildProxy(new NetworkSettings { ProxyMode = NetworkProxyMode.None },

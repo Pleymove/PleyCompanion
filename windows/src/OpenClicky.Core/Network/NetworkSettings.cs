@@ -55,6 +55,9 @@ public sealed record NetworkSettings
 
     public bool HasGateway => GatewayBase is not null;
 
+    /// <summary>Whether anything differs from earlier versions (the proxy Windows uses, as is, and no gateway).</summary>
+    public bool IsCustomized => ProxyMode != NetworkProxyMode.System || UseWindowsCredentials || HasGateway;
+
     /// <summary>shell.json's `networkProxyMode`: null or "system", "none", "manual".</summary>
     public static NetworkProxyMode ModeFrom(string? raw) => raw?.Trim().ToLowerInvariant() switch
     {

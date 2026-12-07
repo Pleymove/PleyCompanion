@@ -126,6 +126,9 @@ public static class NetworkRouting
     /// </summary>
     public static IWebProxy BuildProxy(NetworkSettings settings, IWebProxy? system)
     {
+        // A profile that sets nothing keeps Windows' own proxy object, untouched: the behaviour of earlier versions,
+        // PAC scripts and their failover list included.
+        if (!settings.IsCustomized && system is not null) return system;
         ICredentials? credentials = settings.ProxyUser is { } user
             ? new NetworkCredential(user, settings.ProxyPassword ?? "")
             : settings.UseWindowsCredentials ? CredentialCache.DefaultCredentials : null;
