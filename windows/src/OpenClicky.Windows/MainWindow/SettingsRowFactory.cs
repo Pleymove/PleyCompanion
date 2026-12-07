@@ -54,6 +54,7 @@ internal sealed partial class SettingsRowFactory(MainWindowServices services, IM
             ?? PluginsRow(item, query)
             ?? KeyboardRow(item, query)
             ?? KeysRow(item, query)
+            ?? NetworkRow(item, query)
             ?? AccountRow(item, query)
             ?? PrivacyRow(item, query)
             ?? AboutRow(item, query)

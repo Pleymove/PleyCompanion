@@ -72,6 +72,21 @@ public sealed class OpenClickyShellSettings
     [JsonPropertyName("customOpenAIUrl")] public string? CustomOpenAIUrl { get; set; }
     [JsonPropertyName("customOpenAIKey")] public string? CustomOpenAIKey { get; set; }
 
+    /// <summary>Réseau d'entreprise (Network/NetworkSettings): the proxy, null or "system" (the one Windows uses, as before),
+    /// "none" or "manual" with `networkProxyUrl`, its bypass list, a user name and a password sealed for this Windows
+    /// session (« dpapi:… »); `networkProxyWindowsCredentials` sends the session's identity to the proxy.</summary>
+    [JsonPropertyName("networkProxyMode")] public string? NetworkProxyMode { get; set; }
+    [JsonPropertyName("networkProxyUrl")] public string? NetworkProxyUrl { get; set; }
+    [JsonPropertyName("networkProxyBypass")] public string? NetworkProxyBypass { get; set; }
+    [JsonPropertyName("networkProxyWindowsCredentials")] public bool? NetworkProxyWindowsCredentials { get; set; }
+    [JsonPropertyName("networkProxyUser")] public string? NetworkProxyUser { get; set; }
+    [JsonPropertyName("networkProxyPassword")] public string? NetworkProxyPassword { get; set; }
+
+    /// <summary>The AI gateway (Network/AiGateway): the person's own server relaying the online AI providers' requests
+    /// (null: straight to each provider), and its access token, sealed for this Windows session.</summary>
+    [JsonPropertyName("aiGatewayUrl")] public string? AiGatewayUrl { get; set; }
+    [JsonPropertyName("aiGatewayToken")] public string? AiGatewayToken { get; set; }
+
     /// <summary>Who writes drawn answers (the drawing stage): null uses whoever answers questions, else an
     /// AnswerSource raw value; `drawingModel` overrides that source's model for drawings only.</summary>
     [JsonPropertyName("drawingSource")] public string? DrawingSource { get; set; }

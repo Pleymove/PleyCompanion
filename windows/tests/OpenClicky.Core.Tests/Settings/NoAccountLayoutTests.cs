@@ -24,9 +24,11 @@ public class NoAccountLayoutTests
     public void OtherProvidersFoldIntoTheAdvancedGroup()
     {
         var advanced = Assert.Single(SettingsLayout.Groups, group => group.Page == DictationSettingsPage.Account && group.IsAdvanced);
-        // Ollama, LM Studio and the person's own server join the voice keys in one fold (Pierre, 4 December 2026).
+        // Ollama, LM Studio and the person's own server join the voice keys in one fold (Pierre, 4 December 2026), then the
+        // network: the AI gateway and the proxy (Réseau d'entreprise, 7 December 2026).
         Assert.Equal("Fournisseurs avancés", advanced.Title);
-        Assert.Equal(["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam"], advanced.ItemIds);
+        Assert.Equal(["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam",
+                      "network.gateway", "network.proxy"], advanced.ItemIds);
         Assert.Equal("Fournisseurs IA", DictationSettingsPage.Account.Title());
     }
 

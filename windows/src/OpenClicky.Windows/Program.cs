@@ -80,6 +80,9 @@ public static class Program
             return 0;
         }
 
+        // Réseau d'entreprise: the proxy and the AI gateway chosen in Fournisseurs IA, before the first request.
+        OpenClicky.Core.Network.NetworkRouting.Start(new Network.DpapiNetworkSecretProtector());
+
         // Debug: let screenshots (and so the person's own screen captures) see the floating windows,
         // which are otherwise left out of every capture (WDA_EXCLUDEFROMCAPTURE).
         if (args.Contains("--openclicky-capturable-windows") || Environment.GetEnvironmentVariable("OPENCLICKY_CAPTURABLE_WINDOWS") == "1")

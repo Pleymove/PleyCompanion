@@ -100,9 +100,10 @@ public static class SettingsLayout
         new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
         // Ollama, LM Studio and the person's own OpenAI-compatible server, then the voice services' keys: one fold, closed by
         // default (Pierre, 4 December 2026; a page folds at most one group, last).
+        // Réseau d'entreprise (7 December 2026): the AI gateway and the proxy, in the same fold.
         new(DictationSettingsPage.Account, "Fournisseurs avancés",
-            ["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam"])
-            { IsAdvanced = true, Intro = "Vos propres modèles (Ollama, LM Studio, un serveur compatible OpenAI) et les clés des services vocaux." },
+            ["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam", "network.gateway", "network.proxy"])
+            { IsAdvanced = true, Intro = "Vos propres modèles (Ollama, LM Studio, un serveur compatible OpenAI), les clés des services vocaux, et le réseau : passerelle IA et proxy." },
     ];
 
     private static readonly IReadOnlyList<Group> PrivacyGroups =
