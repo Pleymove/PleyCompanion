@@ -74,6 +74,7 @@ Documentation technique Windows :
 - Les modèles vocaux téléchargeables sont décrits dans `Core/Speech/VoiceModelCatalog.cs` et vérifiés par taille et SHA-256 avant usage.
 - Les fournisseurs de réponses sont listés dans `Core/Providers/AnswerSource.cs` et choisis par `ProviderRoute`.
 - Le pointage passe par les balises `[POINT:x,y:label:screenN]` (`Core/Pointing/PointTagParser.cs`) et l’overlay par moniteur (`Windows/Overlay/OverlayWindow.cs`).
+- Le réseau passe par `Core/Network` : proxy choisi (`NetworkRouting`, appliqué à `HttpClient.DefaultProxy`) et passerelle IA facultative (`AiGatewayHandler` dans `HttpClients.Shared`, réécriture des websockets vocaux). Un nouvel appel à un fournisseur d’IA utilise `HttpClients.Shared` ou `ClientSpeechWebSocket`, jamais un `HttpClient` à lui ([guide](windows/docs/reseau-entreprise.md)).
 - Les données utilisateur sont dans `%LOCALAPPDATA%\PleyCompanion` (`shell.json`, préférences, modèles, journaux).
 
 ## Direction artistique
