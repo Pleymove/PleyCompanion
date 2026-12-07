@@ -37,7 +37,7 @@ public sealed partial class SettingsCatalog
     private IReadOnlyList<SettingsItem> UnplacedItems() =>
     [
         .. DictationItems(), .. KeyboardItems(), .. OrbItems(), .. ClickyItems(), .. ModelsItems(), .. VoiceItems(), .. VoiceModelItems(), .. PluginsItems(), .. IslandItems(), .. Plugins.Tasks.TasksSettingsItems.Items(), .. Setup.SetupSettingsItems.Items(),
-        .. AccountItems(), .. ProvidersItems(), .. KeysItems(), .. PrivacyItems(), .. GeneralItems(), .. AboutItems(), .. NavigationItems(),
+        .. AccountItems(), .. ProvidersItems(), .. NetworkItems(), .. KeysItems(), .. PrivacyItems(), .. GeneralItems(), .. AboutItems(), .. NavigationItems(),
     ];
 
     /// <summary>The items that apply now.</summary>
