@@ -196,26 +196,46 @@ public sealed class RoutedProxy(IWebProxy inner, string? directHost, ICredential
 /// <summary>
 /// Sends a request meant for an online AI provider to the AI gateway instead (AiGateway.Rewrite), with the gateway's
 /// access token. Every other request goes out unchanged. Reads the settings on each request: a change applies at once.
+/// With a sign-in (« Se connecter à mon serveur »), the access token is renewed first when it is about to expire, and once
+/// more after the gateway refuses it (the next request then carries the new one). The sign-in's own requests
+/// (GatewaySignIn.SignInRequest) go out as they are, without the token.
 /// </summary>
-public sealed class AiGatewayHandler(HttpMessageHandler inner, Func<NetworkSettings>? settings = null) : DelegatingHandler(inner)
+public sealed class AiGatewayHandler(HttpMessageHandler inner, Func<NetworkSettings>? settings = null, GatewaySession? session = null) : DelegatingHandler(inner)
 {
     private readonly Func<NetworkSettings> settings = settings ?? (() => NetworkRouting.Current);
+    private readonly GatewaySession? session = session ?? (settings is null ? GatewaySession.Shared : null);
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         // The header is the gateway's alone: never let one reach a provider or any other server.
         request.Headers.Remove(AiGateway.TokenHeader);
+        if (request.Options.TryGetValue(GatewaySignIn.SignInRequest, out var signIn) && signIn)
+            return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+
         var now = settings();
+        var toGateway = request.RequestUri is { } target
+            && (AiGateway.IsProviderRequest(target) || AiGateway.IsUnder(target, now.GatewayBase)) && now.HasGateway;
+        if (toGateway && now.GatewaySignedIn && session is not null)
+        {
+            await session.EnsureFreshAsync(cancellationToken).ConfigureAwait(false);
+            now = settings();
+        }
+
+        string? sent = null;
         if (request.RequestUri is { } uri && AiGateway.Rewrite(uri, now.GatewayBase) is { } rewritten)
         {
             request.RequestUri = rewritten;
-            if (now.GatewayToken is { } token) request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, token);
+            if (now.GatewayToken is { } token) request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, sent = token);
         }
         // A request already addressed to the gateway (« Tester », its health address) carries the gateway's own token too.
         else if (request.RequestUri is { } direct && AiGateway.IsUnder(direct, now.GatewayBase) && now.GatewayToken is { } token)
         {
-            request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, token);
+            request.Headers.TryAddWithoutValidation(AiGateway.TokenHeader, sent = token);
         }
-        return base.SendAsync(request, cancellationToken);
+
+        var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized && now.GatewaySignedIn && sent is not null && session is not null)
+            await session.RenewAfterRejectionAsync(sent, cancellationToken).ConfigureAwait(false);
+        return response;
     }
 }

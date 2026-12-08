@@ -87,6 +87,14 @@ public sealed class OpenClickyShellSettings
     [JsonPropertyName("aiGatewayUrl")] public string? AiGatewayUrl { get; set; }
     [JsonPropertyName("aiGatewayToken")] public string? AiGatewayToken { get; set; }
 
+    /// <summary>« Se connecter à mon serveur » (Network/GatewaySession): the gateway address the session was opened for
+    /// (its tokens are never sent to another), the access and refresh tokens sealed for this Windows session, and when
+    /// the access token expires (ISO 8601). Absent: no session, the token typed by hand applies as before.</summary>
+    [JsonPropertyName("aiGatewaySignInUrl")] public string? AiGatewaySignInUrl { get; set; }
+    [JsonPropertyName("aiGatewayAccessToken")] public string? AiGatewayAccessToken { get; set; }
+    [JsonPropertyName("aiGatewayRefreshToken")] public string? AiGatewayRefreshToken { get; set; }
+    [JsonPropertyName("aiGatewayAccessTokenExpiresAt")] public string? AiGatewayAccessTokenExpiresAt { get; set; }
+
     /// <summary>Who writes drawn answers (the drawing stage): null uses whoever answers questions, else an
     /// AnswerSource raw value; `drawingModel` overrides that source's model for drawings only.</summary>
     [JsonPropertyName("drawingSource")] public string? DrawingSource { get; set; }
