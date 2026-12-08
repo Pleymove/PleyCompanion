@@ -83,6 +83,12 @@ public sealed class ClientSpeechWebSocket : ISpeechWebSocket
         // Réseau d'entreprise: the proxy in force now (a websocket would otherwise keep the one of its first connection),
         // and an online AI provider's socket goes to the person's AI gateway when one is set, with its token.
         var network = Network.NetworkRouting.Current;
+        if (network.GatewaySignedIn && Network.AiGateway.IsProviderRequest(uri))
+        {
+            // « Se connecter à mon serveur »: a token about to expire is renewed before the socket opens with it.
+            await Network.GatewaySession.Shared.EnsureFreshAsync(cancellationToken).ConfigureAwait(false);
+            network = Network.NetworkRouting.Current;
+        }
         if (network.IsCustomized) socket.Options.Proxy = Network.NetworkRouting.DefaultProxy;
         if (Network.AiGateway.Rewrite(uri, network.GatewayBase) is { } rewritten)
         {

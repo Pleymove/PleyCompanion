@@ -30,6 +30,108 @@ Le jeton d’accès facultatif est envoyé dans l’en-tête `X-Pley-Gateway-Tok
 
 Sécurité : l’adresse doit être en `https://`. Le `http://` simple n’est accepté que pour une adresse qui ne traverse pas Internet en clair : ce PC, un réseau privé (10.x, 172.16 à 31.x, 192.168.x), Tailscale (100.64.0.0/10, `*.ts.net`) ou un réseau IPv6 privé.
 
+## Se connecter à mon serveur (connexion par navigateur)
+
+Au lieu de saisir un jeton à la main, chaque personne peut se connecter avec **le compte qu’elle a déjà sur votre serveur** (identifiant, mot de passe, double authentification). Dans **Passerelle IA**, elle indique l’adresse du serveur puis clique sur **Se connecter à mon serveur** : la page de connexion habituelle du serveur s’ouvre dans son navigateur, et le jeton revient tout seul dans PleyCompanion. Rien n’est installé sur le PC : seulement des échanges HTTPS, compatibles avec les proxys d’entreprise qui inspectent le trafic, tant que leur certificat est reconnu par Windows.
+
+- Le mot de passe et le second facteur restent dans le navigateur : ils ne passent jamais par PleyCompanion.
+- L’adresse de la passerelle et la session sont enregistrées ensemble, seulement si la connexion réussit. Les jetons sont chiffrés pour la session Windows (DPAPI) et ne sont jamais envoyés à une autre adresse que celle pour laquelle ils ont été obtenus.
+- Le jeton d’accès remplace le jeton saisi à la main tant que la session existe. **Se déconnecter** révoque la session sur le serveur (s’il le propose), l’oublie sur le PC, et le jeton saisi à la main, s’il y en a un, s’applique de nouveau.
+- Le jeton d’accès est renouvelé tout seul une minute avant son expiration, ou une fois après un refus `401` de la passerelle. Si le serveur n’accepte plus la session, la page affiche « Votre session a expiré » et propose de se reconnecter.
+
+C’est le standard OAuth 2.0 pour les applications de bureau : n’importe quel serveur peut le proposer. Le contrat exact que PleyCompanion attend est ci-dessous.
+
+### Contrat côté serveur
+
+`{passerelle}` désigne l’adresse saisie dans PleyCompanion, par exemple `https://passerelle.exemple/pley`.
+
+| Élément | Valeur attendue |
+|---|---|
+| Normes | OAuth 2.0 code d’autorisation (RFC 6749), PKCE `S256` obligatoire (RFC 7636), application native avec retour sur l’adresse de bouclage (RFC 8252), découverte (RFC 8414), révocation facultative (RFC 7009), paramètre `iss` facultatif (RFC 9207) |
+| Client | public, `client_id` = `pleycompanion`, **sans secret** (`token_endpoint_auth_method` = `none`) |
+| Portée | `scope` = `pley.gateway` |
+| Adresse de retour | `http://127.0.0.1:{port}/callback`, le port change à chaque connexion : accepter tout port pour cette forme exacte (RFC 8252, section 7.3), refuser toute autre adresse |
+| Adresses | `https://`, avec un certificat reconnu par Windows (`http://` simple seulement sur un réseau privé ou Tailscale) |
+
+**1. Découverte.** `GET {passerelle}/.well-known/oauth-authorization-server` répond `200` en `application/json`, **sans exiger le jeton de la passerelle** :
+
+```json
+{
+  "issuer": "https://passerelle.exemple/pley",
+  "authorization_endpoint": "https://passerelle.exemple/connexion/autoriser",
+  "token_endpoint": "https://passerelle.exemple/connexion/jeton",
+  "revocation_endpoint": "https://passerelle.exemple/connexion/revoquer",
+  "response_types_supported": ["code"],
+  "grant_types_supported": ["authorization_code", "refresh_token"],
+  "code_challenge_methods_supported": ["S256"],
+  "token_endpoint_auth_methods_supported": ["none"],
+  "scopes_supported": ["pley.gateway"],
+  "authorization_response_iss_parameter_supported": true
+}
+```
+
+Si cette adresse répond `404`, PleyCompanion essaie ensuite la forme de la RFC 8414 (`https://hôte/.well-known/oauth-authorization-server/pley`), puis la racine (`https://hôte/.well-known/oauth-authorization-server`). `revocation_endpoint` et `authorization_response_iss_parameter_supported` sont facultatifs. Si le serveur annonce les listes `response_types_supported`, `grant_types_supported` ou `code_challenge_methods_supported`, elles doivent contenir `code`, `authorization_code` et `S256`.
+
+**2. Autorisation (dans le navigateur).** PleyCompanion ouvre :
+
+```
+{authorization_endpoint}?response_type=code&client_id=pleycompanion
+  &redirect_uri=http%3A%2F%2F127.0.0.1%3A{port}%2Fcallback&scope=pley.gateway
+  &state={aléatoire}&code_challenge={BASE64URL(SHA256(verifier))}&code_challenge_method=S256
+```
+
+Le serveur affiche sa propre page de connexion (mot de passe, double authentification), éventuellement une page de consentement, puis redirige vers `http://127.0.0.1:{port}/callback?code={code}&state={state}` (avec `&iss={issuer}` s’il l’annonce). En cas de refus : `?error=access_denied&state={state}`. Le code est à usage unique et de courte durée (une minute suffit).
+
+**3. Jeton.** `POST {token_endpoint}` en `application/x-www-form-urlencoded`, sans jeton de passerelle :
+
+```
+grant_type=authorization_code&code={code}&redirect_uri={même adresse}&client_id=pleycompanion&code_verifier={verifier}
+```
+
+Le serveur vérifie le code, l’adresse de retour et `BASE64URL(SHA256(code_verifier)) == code_challenge`, puis répond :
+
+```json
+{ "access_token": "…", "token_type": "Bearer", "expires_in": 3600, "refresh_token": "…", "scope": "pley.gateway" }
+```
+
+Le jeton d’accès est fait de caractères ASCII visibles, 8 Kio au plus (il voyage dans un en-tête). `expires_in` est conseillé (une heure par exemple) ; une valeur hors d’une minute à un an est ignorée.
+
+**4. Renouvellement.** `POST {token_endpoint}` avec `grant_type=refresh_token&refresh_token={…}&client_id=pleycompanion`. La rotation est conseillée : renvoyer un nouveau `refresh_token` et invalider l’ancien (PleyCompanion garde l’ancien si aucun n’est renvoyé). Une session révoquée, expirée ou un compte désactivé répond `400` avec `{"error":"invalid_grant"}` : PleyCompanion oublie la session et demande de se reconnecter. Toute autre erreur (`5xx`, réseau) est réessayée plus tard.
+
+**5. Révocation (facultative).** À la déconnexion, `POST {revocation_endpoint}` avec `token={refresh_token}&token_type_hint=refresh_token&client_id=pleycompanion`. Répondre `200` même pour un jeton inconnu.
+
+**6. Utilisation par la passerelle.** Chaque demande vers `{passerelle}/…` (fournisseurs d’IA, `pley-sante`) porte `X-Pley-Gateway-Token: {access_token}`. La passerelle vérifie le jeton (signature et expiration d’un JWT, ou introspection RFC 7662 auprès du serveur d’autorisation), la portée `pley.gateway` et que le compte est actif, retire l’en-tête, puis relaie. Jeton invalide ou expiré : `401`. Les adresses des étapes 1 à 5 ne doivent **pas** exiger ce jeton. Un jeton statique saisi à la main peut continuer d’être accepté à côté.
+
+**7. Inscription (conseillée).** Le serveur peut considérer la première connexion réussie du client `pleycompanion` comme l’inscription de la personne : c’est seulement ensuite qu’une rubrique PleyCompanion apparaît pour elle dans l’application du serveur (voir et révoquer ses sessions, par exemple). Désactiver un compte ou révoquer ses sessions invalide les jetons de renouvellement.
+
+Bonnes pratiques : jetons d’accès courts (une heure), rotation des jetons de renouvellement, limite de tentatives sur l’adresse de jeton, aucun jeton dans les journaux, et les clés des fournisseurs gardées sur le serveur (une clé par équipe ou par personne si besoin, choisie selon le compte du jeton).
+
+### Exemple nginx avec vérification par le serveur d’autorisation
+
+Avec la connexion par navigateur, remplacez dans l’exemple nginx ci-dessous la règle globale `if ($pley_autorise = 0) { return 401; }` par une vérification sur chaque `location` de fournisseur. Ici, un service local du serveur (`/verifier`, à écrire dans votre application) répond `204` pour un jeton valide et `401` sinon :
+
+```nginx
+location = /pley-verification {
+    internal;
+    proxy_pass http://127.0.0.1:8081/verifier;   # votre application, sur le serveur
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Pley-Gateway-Token $http_x_pley_gateway_token;
+}
+
+location /pley/anthropic/ {
+    auth_request /pley-verification;
+    proxy_pass https://api.anthropic.com/;
+    proxy_set_header Host api.anthropic.com;
+    proxy_set_header X-Pley-Gateway-Token "";
+}
+
+# Découverte, autorisation, jeton et révocation : sans auth_request.
+location = /pley/.well-known/oauth-authorization-server { proxy_pass http://127.0.0.1:8081/oauth/metadata; }
+```
+
+Faites relire ce choix par la personne qui gère la sécurité du serveur.
+
 ## Puissance nécessaire côté serveur
 
 Très faible. Le serveur relaie seulement des requêtes HTTPS : le calcul de l’IA reste chez le fournisseur. Une petite machine virtuelle (1 vCPU, 512 Mo de RAM) suffit largement pour quelques utilisateurs. Les réponses en continu gardent une connexion ouverte pendant la réponse, ce que nginx gère sans effort.
@@ -135,5 +237,8 @@ Si la DSI préfère que **toutes** les sorties de PleyCompanion passent par le s
 | « n’a pas d’adresse /pley-sante » | Bloc `location = …/pley-sante` absent : sans gravité, testez un fournisseur |
 | « Le proxy demande un identifiant » | Proxy d’entreprise authentifié : activez « Utiliser ma session Windows » ou renseignez l’identifiant |
 | « certificat https … pas reconnu » | Certificat auto-signé : utilisez un certificat reconnu par Windows, ou Tailscale en `http://` |
+| « ne propose pas la connexion par navigateur » | Aucune adresse de découverte (étape 1 du contrat) : utilisez un jeton saisi à la main |
+| « n’accepte pas encore PleyCompanion (invalid_client…) » | Client `pleycompanion` ou adresse de retour `http://127.0.0.1:{port}/callback` non déclarés sur le serveur |
+| « Votre session a expiré » | Le serveur a répondu `invalid_grant` au renouvellement : reconnectez-vous |
 
 Le journal de PleyCompanion indique seulement le mode choisi (« proxy de Windows, passerelle IA active »), jamais une adresse.

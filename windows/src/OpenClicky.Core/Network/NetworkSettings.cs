@@ -47,8 +47,20 @@ public sealed record NetworkSettings
     /// <summary>The AI gateway's address (null: requests go straight to each provider).</summary>
     public Uri? GatewayBase { get; init; }
 
-    /// <summary>The gateway's access token, sent as <see cref="AiGateway.TokenHeader"/> to the gateway only.</summary>
+    /// <summary>
+    /// The gateway's access token, sent as <see cref="AiGateway.TokenHeader"/> to the gateway only: the one of the sign-in
+    /// (« Se connecter à mon serveur ») when there is one for this gateway, else the one typed by hand.
+    /// </summary>
     public string? GatewayToken { get; init; }
+
+    /// <summary>The token comes from a sign-in to this gateway (GatewaySession), not from the field typed by hand.</summary>
+    public bool GatewaySignedIn { get; init; }
+
+    /// <summary>When the sign-in's access token expires, if the server said (it is renewed a minute before).</summary>
+    public DateTimeOffset? GatewayTokenExpiresAt { get; init; }
+
+    /// <summary>A sign-in was made for this gateway, but its tokens are gone or unreadable: sign in again.</summary>
+    public bool GatewaySessionLost { get; init; }
 
     /// <summary>The settings of a profile that sets nothing: the behaviour of earlier versions.</summary>
     public static NetworkSettings Default { get; } = new();
@@ -83,6 +95,8 @@ public sealed record NetworkSettings
         var mode = ModeFrom(shell.NetworkProxyMode);
         var proxy = mode == NetworkProxyMode.Manual ? ProxyAddress(shell.NetworkProxyUrl, out _) : null;
         if (mode == NetworkProxyMode.Manual && proxy is null) mode = NetworkProxyMode.System;
+        var gateway = AiGateway.BaseAddress(shell.AiGatewayUrl, out _);
+        var session = gateway is null ? null : GatewaySessionState.Read(shell, gateway, protector);
         return new NetworkSettings
         {
             ProxyMode = mode,
@@ -91,8 +105,11 @@ public sealed record NetworkSettings
             UseWindowsCredentials = shell.NetworkProxyWindowsCredentials == true,
             ProxyUser = mode == NetworkProxyMode.Manual ? OpenClickyConfiguration.Cleaned(shell.NetworkProxyUser) : null,
             ProxyPassword = mode == NetworkProxyMode.Manual ? NetworkSecrets.Open(shell.NetworkProxyPassword, protector) : null,
-            GatewayBase = AiGateway.BaseAddress(shell.AiGatewayUrl, out _),
-            GatewayToken = AiGateway.BaseAddress(shell.AiGatewayUrl, out _) is null ? null : NetworkSecrets.Open(shell.AiGatewayToken, protector),
+            GatewayBase = gateway,
+            GatewayToken = gateway is null ? null : session?.AccessToken ?? NetworkSecrets.Open(shell.AiGatewayToken, protector),
+            GatewaySignedIn = session?.AccessToken is not null,
+            GatewayTokenExpiresAt = session?.AccessToken is not null ? session.ExpiresAt : null,
+            GatewaySessionLost = session is { AccessToken: null, RefreshToken: null },
         };
     }
 
@@ -148,7 +165,9 @@ public sealed record NetworkSettings
             _ => "Proxy de Windows" + (UseWindowsCredentials ? ", avec votre session Windows." : "."),
         };
         var gateway = HasGateway
-            ? " Les fournisseurs d’IA en ligne passent par votre passerelle."
+            ? GatewaySignedIn
+                ? " Les fournisseurs d’IA en ligne passent par votre passerelle, avec votre compte."
+                : " Les fournisseurs d’IA en ligne passent par votre passerelle."
             : " Les fournisseurs d’IA en ligne sont joints directement.";
         return proxy + gateway;
     }

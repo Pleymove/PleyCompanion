@@ -3,6 +3,8 @@
 // (Network/NetworkSettings, AiGateway, AiGatewayCheck); NetworkRouting puts a saved change in force when shell.json
 // reloads. The proxy password and the gateway token are sealed for this Windows session (DPAPI) before they are written,
 // and a password box never shows a saved secret back: left empty, it keeps the one saved.
+// « Se connecter à mon serveur » (8 December 2026): the server's own sign-in page in the browser, the token coming back by
+// itself (Network/GatewaySession). It saves the address and the session together, only when the sign-in succeeds.
 
 using System.Windows;
 using System.Windows.Controls;
@@ -24,6 +26,9 @@ internal sealed partial class SettingsRowFactory
         public bool TestingGateway;
         /// <summary>The proxy mode picked but not saved yet (Personnalisé shows its fields before they are filled).</summary>
         public NetworkProxyMode? PendingMode;
+        /// <summary>The sign-in under way (« Annuler » cancels it); null when none.</summary>
+        public CancellationTokenSource? SigningIn;
+        public bool SigningOut;
     }
 
     private readonly NetworkState networkState = new();
@@ -84,6 +89,8 @@ internal sealed partial class SettingsRowFactory
                 {
                     stored.AiGatewayUrl = gateway.AbsoluteUri.TrimEnd('/');
                     if (sealedToken is not null) stored.AiGatewayToken = sealedToken;
+                    // A session opened for another address is of no use here: its tokens never go to this one.
+                    GatewaySession.ForgetOtherGateway(stored, gateway);
                 });
                 ShellSettingsRevision.NoteChanged();
                 networkState.GatewayStatus = "Enregistrée. Les fournisseurs d’IA en ligne passent maintenant par votre passerelle.";
@@ -125,16 +132,93 @@ internal sealed partial class SettingsRowFactory
             }
         }
 
-        void TurnOff()
+        async void TurnOff()
         {
-            OpenClickyConfiguration.Update(stored =>
+            // From a click (async void): the session is revoked first when there is one, then everything is cleared.
+            try
             {
-                stored.AiGatewayUrl = null;
-                stored.AiGatewayToken = null;
-            });
-            ShellSettingsRevision.NoteChanged();
-            networkState.GatewayStatus = "Passerelle désactivée : chaque fournisseur est joint directement.";
+                networkState.SigningIn?.Cancel();
+                if (NetworkRouting.Current.GatewaySignedIn)
+                {
+                    networkState.SigningOut = true;
+                    networkState.GatewayStatus = "Déconnexion…";
+                    redraw();
+                    await GatewaySession.Shared.SignOutAsync();
+                }
+                OpenClickyConfiguration.Update(stored =>
+                {
+                    stored.AiGatewayUrl = null;
+                    stored.AiGatewayToken = null;
+                    GatewaySession.ForgetOtherGateway(stored, null);
+                });
+                ShellSettingsRevision.NoteChanged();
+                networkState.GatewayStatus = "Passerelle désactivée : chaque fournisseur est joint directement.";
+            }
+            catch (Exception failure) when (failure is not OutOfMemoryException)
+            {
+                AppLog.Write($"settings: turning the AI gateway off failed ({failure.GetType().Name})");
+                networkState.GatewayStatus = "Désactivation impossible. Réessayez.";
+            }
+            finally
+            {
+                networkState.SigningOut = false;
+                redraw();
+            }
+        }
+
+        async void SignIn()
+        {
+            if (networkState.SigningIn is not null) return;
+            if (AiGateway.BaseAddress(urlField.Text.Trim(), out var problem) is not { } gateway)
+            {
+                networkState.GatewayStatus = problem ?? "Indiquez d’abord l’adresse de votre serveur, par exemple https://votre-serveur/pley.";
+                redraw();
+                return;
+            }
+            using var cancel = new CancellationTokenSource();
+            networkState.SigningIn = cancel;
+            networkState.GatewayStatus = "Connexion dans votre navigateur… Terminez-la puis revenez ici.";
             redraw();
+            try
+            {
+                var result = await GatewaySession.Shared.SignInAsync(gateway, OpenInBrowser, cancel.Token);
+                if (result.Succeeded) ShellSettingsRevision.NoteChanged();
+                networkState.GatewayStatus = result.Message;
+            }
+            // From a click (async void): a failure is shown on the row, never ends the app.
+            catch (Exception failure) when (failure is not OutOfMemoryException)
+            {
+                AppLog.Write($"settings: gateway sign-in failed ({failure.GetType().Name})");
+                networkState.GatewayStatus = "La connexion n’a pas pu se faire. Réessayez.";
+            }
+            finally
+            {
+                networkState.SigningIn = null;
+                redraw();
+            }
+        }
+
+        async void SignOut()
+        {
+            networkState.SigningOut = true;
+            networkState.GatewayStatus = "Déconnexion…";
+            redraw();
+            try
+            {
+                var result = await GatewaySession.Shared.SignOutAsync();
+                ShellSettingsRevision.NoteChanged();
+                networkState.GatewayStatus = result.Message;
+            }
+            catch (Exception failure) when (failure is not OutOfMemoryException)
+            {
+                AppLog.Write($"settings: gateway sign-out failed ({failure.GetType().Name})");
+                networkState.GatewayStatus = "Déconnexion impossible. Réessayez.";
+            }
+            finally
+            {
+                networkState.SigningOut = false;
+                redraw();
+            }
         }
 
         urlField.KeyDown += (_, arguments) => { if (arguments.Key == System.Windows.Input.Key.Enter) Save(); };
@@ -151,11 +235,62 @@ internal sealed partial class SettingsRowFactory
         var fields = Ui.HStack(8, urlField, tokenField, saveButton, testButton, offButton);
         fields.Margin = new Thickness(0, 10, 0, 0);
         stack.Children.Add(fields);
+        stack.Children.Add(Ui.Divider());
+        stack.Children.Add(SignInRow(query, SignIn, SignOut));
         var help = Ui.Text("Dictée et voix locales ne passent jamais par la passerelle. Guide de mise en place : windows/docs/reseau-entreprise.md dans le dépôt.",
             SettingsLook.CaptionSize, SettingsLook.TextSecondary);
         help.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(help);
         return stack;
+    }
+
+    /// <summary>
+    /// « Se connecter à mon serveur »: the person signs in with their server's own account, in the browser. Offered for
+    /// any gateway address; a server that does not offer it says so when the button is pressed.
+    /// </summary>
+    private UIElement SignInRow(string query, Action signIn, Action signOut)
+    {
+        var settings = NetworkRouting.Current;
+        var busy = networkState.SigningIn is not null || networkState.SigningOut;
+        string detail;
+        UIElement trailing;
+        if (networkState.SigningIn is { } cancel)
+        {
+            detail = "Connexion en cours dans votre navigateur.";
+            trailing = Ui.Button("Annuler", () => cancel.Cancel());
+        }
+        else if (settings.GatewaySignedIn)
+        {
+            detail = "Connecté avec votre compte. La session se renouvelle toute seule ; le mot de passe n’est jamais passé par PleyCompanion.";
+            trailing = Ui.Button("Se déconnecter", signOut, isEnabled: !busy);
+        }
+        else
+        {
+            detail = settings.GatewaySessionLost
+                ? "Votre session a expiré. Reconnectez-vous pour continuer à utiliser votre serveur."
+                : "Facultatif. Connectez-vous avec le compte de votre serveur, dans votre navigateur. Le mot de passe ne passe jamais par PleyCompanion et remplace le jeton à saisir.";
+            trailing = Ui.Button("Se connecter à mon serveur", signIn,
+                settings.GatewaySessionLost ? WpfUi.ControlAppearance.Primary : WpfUi.ControlAppearance.Secondary,
+                isEnabled: !busy, toolTip: "Ouvre la page de connexion de votre serveur dans votre navigateur");
+        }
+        Ui.AutomationProperties(trailing, "Connexion à votre serveur");
+        return Ui.Row("Compte de votre serveur", detail, query, trailing);
+    }
+
+    /// <summary>Opens the server's sign-in page in the default browser. Only an https (or private http) address, checked in Core.</summary>
+    private static bool OpenInBrowser(Uri page)
+    {
+        if (!GatewaySignIn.IsAcceptableEndpoint(page)) return false;
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception failure) when (failure is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AppLog.Write($"settings: opening the browser failed ({failure.GetType().Name})");
+            return false;
+        }
     }
 
     private UIElement ProxyContent(SettingsItem item, string query, Action redraw)
