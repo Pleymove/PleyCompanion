@@ -155,6 +155,20 @@ public sealed class GatewaySession
     /// <summary>Forgets the session on this PC, after asking the server to revoke it when it offers that. The token typed by hand applies again.</summary>
     public async Task<GatewaySignInResult> SignOutAsync(CancellationToken cancellationToken = default)
     {
+        // Revue Codex : one lock with the renewals, so a renewal under way can never write the session back after this.
+        await renewing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await SignOutLockedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            renewing.Release();
+        }
+    }
+
+    private async Task<GatewaySignInResult> SignOutLockedAsync(CancellationToken cancellationToken)
+    {
         var shell = read();
         var gateway = AiGateway.BaseAddress(shell.AiGatewaySignInUrl, out _);
         var session = gateway is null ? null : GatewaySessionState.Read(shell, gateway, protector());
@@ -203,6 +217,7 @@ public sealed class GatewaySession
 
     private async Task RenewAsync(string? rejectedToken, CancellationToken cancellationToken)
     {
+        string? usedRefresh = null; // the sealed refresh token as stored: the session this renewal belongs to
         try
         {
             await renewing.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -213,7 +228,9 @@ public sealed class GatewaySession
         }
         try
         {
-            // Another request may have renewed it while this one waited.
+            // Another request may have renewed it while this one waited, or failed just now (Revue Codex : the 30 s pause
+            // holds for the requests that were already waiting too).
+            if (WaitingAfterFailure) return;
             var shell = read();
             if (AiGateway.BaseAddress(shell.AiGatewayUrl, out _) is not { } gateway
                 || GatewaySessionState.Read(shell, gateway, protector()) is not { RefreshToken: { } refreshToken } session)
@@ -222,18 +239,19 @@ public sealed class GatewaySession
                 ? session.AccessToken == rejectedToken
                 : session.AccessToken is null || session.ExpiresAt is { } expires && expires - RenewAhead <= Now;
             if (!stillNeeded) return;
+            usedRefresh = shell.AiGatewayRefreshToken;
 
             using var limit = Limit(cancellationToken);
             var server = await DiscoverAsync(gateway, limit.Token).ConfigureAwait(false);
             var tokens = await GatewaySignIn.RefreshAsync(server, refreshToken, client(), Now, limit.Token).ConfigureAwait(false);
-            Save(gateway, tokens, setGateway: false);
+            Save(gateway, tokens, setGateway: false, replacing: shell.AiGatewayRefreshToken);
             Interlocked.Exchange(ref retryNotBeforeTicks, 0);
         }
         catch (GatewaySignInException error) when (error.SessionEnded)
         {
             // The server no longer accepts this session: forget its tokens, keep the address so the page asks to sign in again.
             AppLog.Write("passerelle : session expirée, reconnexion nécessaire");
-            Forget(keepAddress: true);
+            Forget(keepAddress: true, replacing: usedRefresh);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -268,7 +286,11 @@ public sealed class GatewaySession
         return limit;
     }
 
-    private void Save(Uri gateway, GatewayTokens tokens, bool setGateway)
+    /// <summary>
+    /// Writes the session. With `replacing` (a renewal), only when shell.json still holds that session: a sign-out, a new
+    /// sign-in or another address in the meantime wins, and the renewed tokens are dropped.
+    /// </summary>
+    private void Save(Uri gateway, GatewayTokens tokens, bool setGateway, string? replacing = null)
     {
         var sealer = protector() ?? throw new GatewaySignInException("Ce PC ne peut pas protéger le jeton de connexion.");
         var access = NetworkSecrets.Seal(tokens.AccessToken, sealer);
@@ -276,6 +298,7 @@ public sealed class GatewaySession
         var address = gateway.AbsoluteUri.TrimEnd('/');
         update(stored =>
         {
+            if (replacing is not null && (stored.AiGatewayRefreshToken != replacing || stored.AiGatewaySignInUrl is null)) return;
             if (setGateway) stored.AiGatewayUrl = address;
             stored.AiGatewaySignInUrl = address;
             stored.AiGatewayAccessToken = access;
@@ -284,10 +307,11 @@ public sealed class GatewaySession
         });
     }
 
-    private void Forget(bool keepAddress)
+    private void Forget(bool keepAddress, string? replacing = null)
     {
         update(stored =>
         {
+            if (replacing is not null && stored.AiGatewayRefreshToken != replacing) return;
             if (!keepAddress) stored.AiGatewaySignInUrl = null;
             stored.AiGatewayAccessToken = null;
             stored.AiGatewayRefreshToken = null;

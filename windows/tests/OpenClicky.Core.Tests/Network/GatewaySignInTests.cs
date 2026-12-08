@@ -59,6 +59,9 @@ public sealed class GatewaySignInTests
         public int Issued;
         public string? RefuseRefreshWith;
         public HttpStatusCode ProviderStatus = HttpStatusCode.OK;
+        /// <summary>Holds each renewal until released (to play requests that overlap).</summary>
+        public TaskCompletionSource? HoldRefresh;
+        public int RefreshAsked;
 
         public async Task<HttpResponseMessage> Answer(HttpRequestMessage request, CancellationToken _)
         {
@@ -69,6 +72,11 @@ public sealed class GatewaySignInTests
             if (url == "https://passerelle.exemple/pley/.well-known/oauth-authorization-server") return Json(Metadata);
             if (url == "https://passerelle.exemple/connexion/jeton")
             {
+                if (form["grant_type"] == "refresh_token")
+                {
+                    Interlocked.Increment(ref RefreshAsked);
+                    if (HoldRefresh is { } hold) await hold.Task;
+                }
                 if (form["grant_type"] == "refresh_token" && RefuseRefreshWith is { } error)
                     return Json($$"""{"error":"{{error}}"}""", HttpStatusCode.BadRequest);
                 Issued++;
@@ -403,6 +411,57 @@ public sealed class GatewaySignInTests
         await session.EnsureFreshAsync(); // within 30 s: not asked again
         Assert.Equal(tries, server.Requests.Count);
         Assert.NotNull(store.Settings.AiGatewayRefreshToken);
+    }
+
+    [Fact]
+    public async Task RequestsWaitingDuringAFailedRenewalDoNotEachTryAgain()
+    {
+        // Revue Codex : the 30 s pause also holds for the requests already waiting on the renewal lock.
+        var (session, _, server, time, _) = Setup();
+        await session.SignInAsync(Gateway, Browser(q => $"code=c&state={Uri.EscapeDataString(q["state"])}"), CancellationToken.None);
+        server.RefuseRefreshWith = "temporarily_unavailable";
+        server.HoldRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        time.Now = time.Now.AddHours(2);
+        var waiting = Enumerable.Range(0, 3).Select(_ => session.EnsureFreshAsync()).ToList();
+        while (Volatile.Read(ref server.RefreshAsked) == 0) await Task.Delay(10);
+        server.HoldRefresh.SetResult();
+        await Task.WhenAll(waiting);
+        Assert.Equal(1, server.RefreshAsked);
+    }
+
+    [Fact]
+    public async Task ARenewalUnderWayNeverWritesTheSessionBackAfterASignOut()
+    {
+        // Revue Codex : sign-out and renewal share one lock, and a renewal only writes over the session it started from.
+        var (session, store, server, time, _) = Setup();
+        await session.SignInAsync(Gateway, Browser(q => $"code=c&state={Uri.EscapeDataString(q["state"])}"), CancellationToken.None);
+        server.HoldRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        time.Now = time.Now.AddHours(2);
+        var renewal = session.EnsureFreshAsync();
+        while (Volatile.Read(ref server.RefreshAsked) == 0) await Task.Delay(10);
+        var signOut = session.SignOutAsync();
+        server.HoldRefresh.SetResult();
+        await Task.WhenAll(renewal, signOut);
+        Assert.Null(store.Settings.AiGatewaySignInUrl);
+        Assert.Null(store.Settings.AiGatewayAccessToken);
+        Assert.Null(store.Settings.AiGatewayRefreshToken);
+        Assert.False(NetworkSettings.FromShell(store.Settings, new FakeProtector()).GatewaySignedIn);
+    }
+
+    [Fact]
+    public async Task ARenewalFromAnOldSessionIsDroppedWhenANewOneWasSaved()
+    {
+        var (session, store, server, time, _) = Setup();
+        await session.SignInAsync(Gateway, Browser(q => $"code=c&state={Uri.EscapeDataString(q["state"])}"), CancellationToken.None);
+        server.HoldRefresh = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        time.Now = time.Now.AddHours(2);
+        var renewal = session.EnsureFreshAsync();
+        while (Volatile.Read(ref server.RefreshAsked) == 0) await Task.Delay(10);
+        var newer = NetworkSecrets.Seal("renouv-nouvelle-session", new FakeProtector());
+        store.Update(stored => stored.AiGatewayRefreshToken = newer);
+        server.HoldRefresh.SetResult();
+        await renewal;
+        Assert.Equal(newer, store.Settings.AiGatewayRefreshToken);
     }
 
     [Fact]
