@@ -16,7 +16,7 @@ def get(url, token=None):
 MODELS = [
     ("qwen4-35b-a3b", "unsloth/Qwen4-35B-A3B-GGUF", {
         "q4km": r"^UD-Q4_K_M/.*-00001-of-\d+\.gguf$", "iq4xs": r"^UD-IQ4_XS/.*-00001-of-\d+\.gguf$",
-        "q3kxl": r"^UD-Q3_K_XL/.*-00001-of-\d+\.gguf$", "engram": r"(?i)engram.*iq4_nl.*\.gguf$", "q4km_part2": r"^UD-Q4_K_M/.*-00002-of-\d+\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
+        "q3kxl": r"^UD-Q3_K_XL/.*-00001-of-\d+\.gguf$", "iq2xxs": r"^UD-IQ2_XXS/.*-00001-of-\d+\.gguf$", "engram": r"(?i)engram.*iq4_nl.*\.gguf$", "q4km_part2": r"^UD-Q4_K_M/.*-00002-of-\d+\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("qwen3.6-35b-a3b", "unsloth/Qwen3.6-35B-A3B-GGUF", {"q4km": r"UD-Q4_K_M.*\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("gemma-4-26b-a4b", "unsloth/gemma-4-26B-A4B-it-GGUF", {"q4km": r"^gemma-4-26B-A4B-it-UD-Q4_K_M\.gguf$|^gemma-4-26B-A4B-it-Q4_K_M\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("gpt-oss-20b", "ggml-org/gpt-oss-20b-GGUF", {"mxfp4": r"(?i)^gpt-oss-20b-mxfp4\.gguf$"}),

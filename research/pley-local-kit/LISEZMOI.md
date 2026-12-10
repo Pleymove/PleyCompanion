@@ -21,7 +21,7 @@ Ce kit mesure un LLM local sur **ton** PC, avec la vraie carte graphique, pour v
 ## Avant de lancer
 
 - Branche le chargeur et choisis le mode d’alimentation « Performances ». Ferme les jeux et les applications lourdes.
-- Place libre : environ **45 Go** pour la liste par défaut (Qwen4 35B-A3B en Q4_K_M fait 35 Go à lui seul), **110 Go** avec `-Modeles tout`.
+- Place libre : environ **60 Go** pour la liste par défaut (Qwen4 35B-A3B en Q4_K_M fait 35 Go à lui seul ; la version IQ2_XXS ajoute 12 Go et partage la même table engram), **125 Go** avec `-Modeles tout`.
 - Durée : 15 à 30 minutes de téléchargement selon le réseau, puis 45 à 90 minutes de mesures.
 - **Règles de l’entreprise** : le kit utilise le proxy et les certificats de Windows tels qu’ils sont. Il ne désactive aucune vérification et ne demande pas de droits administrateur. Si un téléchargement, un exécutable ou l’exécution de scripts est bloqué (Zscaler, antivirus, stratégie de groupe), **ne contourne pas le blocage** : lance le kit sur un PC où c’est permis, ou demande l’accès. Vérifie d’abord avec `Get-ExecutionPolicy -List` : si une ligne `MachinePolicy` ou `UserPolicy` est définie, c’est ton entreprise qui décide.
 
@@ -40,10 +40,9 @@ Options utiles :
 
 | Option | Effet |
 |---|---|
-| `-Modeles qwen4-35b-a3b,gpt-oss-20b,qwen3.5-4b` | Liste par défaut. `tout` ajoute qwen4-35b-a3b-iq4xs, qwen3.6-35b-a3b, gemma-4-26b-a4b et qwen3.5-9b. |
+| `-Modeles qwen4-35b-a3b,qwen4-35b-a3b-iq2xxs,gpt-oss-20b,qwen3.5-4b` | Liste par défaut. La version IQ2_XXS de Qwen4 (11,9 Go) tient **entière** dans 16 Go de VRAM : c’est l’alternative au déport des experts en RAM. `tout` ajoute qwen4-35b-a3b-iq4xs, qwen3.6-35b-a3b, gemma-4-26b-a4b et qwen3.5-9b. |
 | `-AvecVoix` | Estelle parle en boucle pendant une série de mesures. |
-| `-ComparerVulkan` | Réservé : la comparaison CUDA/Vulkan se fait en relançant avec `-Moteur vulkan`. |
-| `-Moteur cuda12` / `cuda13` / `vulkan` / `cpu` | Force un paquet (par défaut : CUDA 13.5 si le pilote le permet, sinon CUDA 12.4). |
+| `-Moteur cuda12` / `cuda13` / `vulkan` / `cpu` | Force un paquet (par défaut : CUDA 13.5 si le pilote le permet, sinon CUDA 12.4). Pour comparer CUDA et Vulkan, relance avec `-Moteur vulkan -SansQualite`. |
 | `-Rapide` | Moins de réglages (pas de processeur seul, pas de 65 536 jetons). |
 | `-SansQualite` | Vitesse seulement. |
 | `-HorsLigne` | Aucun téléchargement : les fichiers doivent déjà être dans le dossier. |

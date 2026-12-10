@@ -26,9 +26,9 @@
 [CmdletBinding()]
 param(
   [string]$Dossier = (Join-Path $env:LOCALAPPDATA 'PleyLocalBench'),
-  # Liste séparée par des virgules, ou « tout ». Ids : qwen4-35b-a3b, qwen4-35b-a3b-iq4xs, qwen3.6-35b-a3b,
+  # Liste séparée par des virgules, ou « tout ». Ids : qwen4-35b-a3b, qwen4-35b-a3b-iq2xxs, qwen4-35b-a3b-iq4xs, qwen3.6-35b-a3b,
   # gemma-4-26b-a4b, gpt-oss-20b, qwen3.5-9b, qwen3.5-4b
-  [string]$Modeles = 'qwen4-35b-a3b,gpt-oss-20b,qwen3.5-4b',
+  [string]$Modeles = 'qwen4-35b-a3b,qwen4-35b-a3b-iq2xxs,gpt-oss-20b,qwen3.5-4b',
   [ValidateSet('auto', 'cuda13', 'cuda12', 'vulkan', 'cpu')]
   [string]$Moteur = 'auto',
   [switch]$ComparerVulkan,
@@ -170,6 +170,7 @@ function Installer-Moteur([string]$type) {
 $ModeleFichiers = @{
   'qwen4-35b-a3b'       = @{ pin = 'qwen4-35b-a3b'; fichiers = @('q4km', 'q4km_part2'); mmproj = 'mmproj'; principal = 'q4km' }
   'qwen4-35b-a3b-iq4xs' = @{ pin = 'qwen4-35b-a3b'; fichiers = @('iq4xs', 'q4km_part2'); mmproj = 'mmproj'; principal = 'iq4xs'; ple = 'q4km_part2' }
+  'qwen4-35b-a3b-iq2xxs' = @{ pin = 'qwen4-35b-a3b'; fichiers = @('iq2xxs', 'q4km_part2'); mmproj = 'mmproj'; principal = 'iq2xxs'; ple = 'q4km_part2' }
   'qwen3.6-35b-a3b'     = @{ pin = 'qwen3.6-35b-a3b'; fichiers = @('q4km'); mmproj = 'mmproj'; principal = 'q4km' }
   'gemma-4-26b-a4b'     = @{ pin = 'gemma-4-26b-a4b'; fichiers = @('q4km'); mmproj = 'mmproj'; principal = 'q4km' }
   'gpt-oss-20b'         = @{ pin = 'gpt-oss-20b'; fichiers = @('mxfp4'); mmproj = $null; principal = 'mxfp4' }
