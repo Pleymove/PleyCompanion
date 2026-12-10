@@ -53,6 +53,15 @@ $Resultats = [ordered]@{ kit = 'pley-local-2026-12'; debut = $Debut.ToString('s'
 $Cache = @{}
 if ($env:OS -eq 'Windows_NT') { $Cache.WindowStyle = 'Hidden' }   # fenêtres des processus auxiliaires masquées sous Windows
 function Dire([string]$t) { Write-Host ("[{0}] {1}" -f (Get-Date).ToString('HH:mm:ss'), $t) }
+# Windows PowerShell 5.1 transforme toute ligne écrite sur stderr par un programme en erreur bloquante
+# quand $ErrorActionPreference vaut Stop : les programmes externes passent donc par cette fonction.
+function Natif([string]$Exe, [string[]]$Arguments) {
+  $ancien = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { $sortie = @(& $Exe @Arguments 2>&1 | ForEach-Object { "$_" }) }
+  finally { $ErrorActionPreference = $ancien }
+  return ,$sortie
+}
 function Anonymiser([string]$t) {
   if (-not $t) { return $t }
   if ($env:USERPROFILE) { $t = $t.Replace([string]$env:USERPROFILE, '%USERPROFILE%') }
@@ -71,13 +80,13 @@ function Lire-Materiel {
   $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
   if ($smi) {
     try {
-      $q = & nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version,pcie.link.gen.max,pcie.link.width.max,pcie.link.gen.current,pcie.link.width.current,power.limit,power.max_limit,clocks.max.graphics,clocks.max.memory --format=csv,noheader,nounits 2>$null
-      $head = (& nvidia-smi 2>$null | Select-String 'CUDA Version:\s*([\d.]+)').Matches
+      $q = Natif 'nvidia-smi' @('--query-gpu=name,memory.total,memory.used,driver_version,pcie.link.gen.max,pcie.link.width.max,pcie.link.gen.current,pcie.link.width.current,power.limit,power.max_limit,clocks.max.graphics,clocks.max.memory', '--format=csv,noheader,nounits')
+      $head = (Natif 'nvidia-smi' @() | Select-String 'CUDA Version:\s*([\d.]+)').Matches
       $nv = [ordered]@{ brut = ($q -join ' | '); cudaPilote = $(if ($head.Count) { $head[0].Groups[1].Value } else { $null }) }
     } catch { $nv = [ordered]@{ erreur = $_.Exception.Message } }
   }
   $batt = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
-  $plan = (& powercfg /getactivescheme 2>$null) -join ' '
+  $plan = (Natif 'powercfg' @('/getactivescheme')) -join ' '
   $libre = $null
   try { $libre = [math]::Round((Get-PSDrive -Name ((Resolve-Path $Dossier).Path.Substring(0, 1))).Free / 1GB) } catch { }
   return [ordered]@{
@@ -149,7 +158,11 @@ function Installer-Moteur([string]$type) {
     if ($found.DirectoryName -ne $dir) { Copy-Item "$($found.DirectoryName)\*" $dir -Recurse -Force }
   }
   # Les fichiers téléchargés portent la marque « Internet » : un antivirus ou une règle peut les bloquer.
-  try { & $exe --version 2>&1 | Select-Object -First 3 | ForEach-Object { Dire "  $_" } }
+  try {
+    $v = Natif $exe @('--version')
+    $v | Select-Object -First 3 | ForEach-Object { Dire "  $_" }
+    if (-not ($v -match 'version')) { throw "réponse inattendue : $($v -join ' ')" }
+  }
   catch { throw "llama-server.exe ne peut pas être lancé ($type) : $($_.Exception.Message). Si un antivirus ou une règle de l'entreprise le bloque, ne contourne pas ce blocage." }
   return $exe
 }
@@ -194,7 +207,7 @@ $Client.Timeout = [TimeSpan]::FromMinutes(20)
 
 $HelpCache = @{}
 function Option-Connue([string]$exe, [string]$opt) {
-  if (-not $HelpCache.ContainsKey($exe)) { $HelpCache[$exe] = (& $exe --help 2>&1 | Out-String) }
+  if (-not $HelpCache.ContainsKey($exe)) { $HelpCache[$exe] = ((Natif $exe @('--help')) -join "`n") }
   return ($HelpCache[$exe] -match ([regex]::Escape($opt) + '\b'))
 }
 
