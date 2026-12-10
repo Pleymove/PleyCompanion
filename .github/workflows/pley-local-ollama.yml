@@ -35,9 +35,10 @@ jobs:
           ollama pull hf.co/ggml-org/Qwen3.5-0.8B-GGUF:Q8_0
           M=hf.co/ggml-org/Qwen3.5-0.8B-GGUF:Q8_0
           (curl -s --max-time 300 http://127.0.0.1:11434/api/generate -d "{\"model\":\"$M\",\"prompt\":\"Écris trois phrases sur la mer.\",\"stream\":false,\"think\":false,\"options\":{\"num_gpu\":99,\"draft_num_predict\":0,\"num_predict\":80}}" > gen.json; echo "curl=$?") &
+          CURL_PID=$!
           for i in 1 2 3 4 5 6; do sleep 5; ps -eo pid,ppid,etimes,args --forest | grep -E 'ollama|llama' | grep -v grep || true; done
           for p in $(pgrep -f 'ollama|llama'); do echo "== $p : $(tr '\0' ' ' < /proc/$p/cmdline | cut -c1-400)"; sudo cat /proc/$p/environ 2>/dev/null | tr '\0' '\n' | grep -E '^LLAMA_ARG|^OLLAMA_' || true; done
-          wait
+          wait "$CURL_PID"   # pas « wait » seul : il attendrait aussi « ollama serve », qui ne s'arrête jamais
           python3 -c "import json;d=json.load(open('gen.json'));print('PLEY_BENCH_OLLAMA', json.dumps({'cas':'$CAS','version':'$(ollama --version 2>&1 | tail -1)', **{k:d.get(k) for k in ('eval_count','eval_duration','prompt_eval_count','load_duration','error')}}))" || cat gen.json
           echo "---- journal Ollama (extraits)"
           grep -n -i -E 'llama-server|LLAMA_ARG|draft|invalid option|unknown|moe|num_gpu|starting|runner|offload|error|panic|engine' ollama.log | cut -c1-400 | head -120 || true

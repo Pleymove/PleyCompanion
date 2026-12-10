@@ -509,7 +509,10 @@ def serve(args):
 
 # ------------------------------------------------------------------------------------------------ quality
 def fold(s):
-    s = unicodedata.normalize("NFKD", s.lower().replace("’", "'").replace(" ", " ").replace(" ", " "))
+    s = s.lower().replace("’", "'").replace("\u00a0", " ").replace("\u202f", " ")
+    for tiret in "\u2010\u2011\u2012\u2013\u2014\u2212":
+        s = s.replace(tiret, "-")
+    s = unicodedata.normalize("NFKD", s)
     return "".join(c for c in s if not unicodedata.combining(c))
 
 
@@ -527,10 +530,17 @@ POINT = re.compile(r"\[POINT:\s*(-?\d+)\s*,\s*(-?\d+)")
 POINT_TEXT = re.compile(r"\[POINT:[^\]|]*\|([^\]]*)\]")
 
 
+def fold_pattern(p):
+    # Retire seulement les accents : passer le motif en minuscules changerait \W en \w ou \S en \s.
+    p = unicodedata.normalize("NFKD", p.replace("’", "'"))
+    return "".join(c for c in p if not unicodedata.combining(c))
+
+
 def check_expected(text, case):
-    t = fold(text).strip()
-    ok = all(re.search(fold(p), t, re.M) for p in case.get("attendu", []))
-    ok = ok and not any(re.search(fold(p), t, re.M) for p in case.get("interdit", []))
+    # Les balises [POINT:…] sont retirées par l'app avant affichage et synthèse vocale.
+    t = fold(re.sub(r"\[POINT:[^\]]*\]", "", text)).strip()
+    ok = all(re.search(fold_pattern(p), t, re.M | re.I) for p in case.get("attendu", []))
+    ok = ok and not any(re.search(fold_pattern(p), t, re.M | re.I) for p in case.get("interdit", []))
     if "maxMots" in case:
         ok = ok and len(re.findall(r"\S+", re.sub(r"\[POINT:[^\]]*\]", "", text))) <= case["maxMots"]
     return ok
