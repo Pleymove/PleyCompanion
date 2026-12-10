@@ -16,10 +16,10 @@ def get(url, token=None):
 MODELS = [
     ("qwen4-35b-a3b", "unsloth/Qwen4-35B-A3B-GGUF", {
         "q4km": r"^UD-Q4_K_M/.*-00001-of-\d+\.gguf$", "iq4xs": r"^UD-IQ4_XS/.*-00001-of-\d+\.gguf$",
-        "q3kxl": r"^UD-Q3_K_XL/.*-00001-of-\d+\.gguf$", "engram": r"^engram/.*IQ4_NL.*\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
+        "q3kxl": r"^UD-Q3_K_XL/.*-00001-of-\d+\.gguf$", "engram": r"(?i)engram.*iq4_nl.*\.gguf$", "q4km_part2": r"^UD-Q4_K_M/.*-00002-of-\d+\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("qwen3.6-35b-a3b", "unsloth/Qwen3.6-35B-A3B-GGUF", {"q4km": r"UD-Q4_K_M.*\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("gemma-4-26b-a4b", "unsloth/gemma-4-26B-A4B-it-GGUF", {"q4km": r"^gemma-4-26B-A4B-it-UD-Q4_K_M\.gguf$|^gemma-4-26B-A4B-it-Q4_K_M\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
-    ("gpt-oss-20b", "ggml-org/gpt-oss-20b-GGUF", {"mxfp4": r"mxfp4.*\.gguf$"}),
+    ("gpt-oss-20b", "ggml-org/gpt-oss-20b-GGUF", {"mxfp4": r"(?i)^gpt-oss-20b-mxfp4\.gguf$"}),
     ("qwen3.5-9b", "unsloth/Qwen3.5-9B-GGUF", {"q4km": r"^Qwen3.5-9B-Q4_K_M\.gguf$", "mmproj": r"^mmproj-F16\.gguf$"}),
     ("qwen3.5-4b", "ggml-org/Qwen3.5-4B-GGUF", {"q4km": r"Q4_K_M\.gguf$", "mmproj": r"mmproj.*\.gguf$"}),
 ]
@@ -45,6 +45,6 @@ for mid, repo, pats in MODELS:
             entry["files"][key] = {"path": f["path"], "size": f["size"], "sha256": (f.get("lfs") or {}).get("oid")}
             print(f"{mid} {key}: {f['path']} {f['size']/1e9:.2f} Go")
         else:
-            print(f"{mid} {key}: rien pour {pat} ; exemples {[x['path'] for x in files][:15]}")
+            print(f"{mid} {key}: rien pour {pat} ; fichiers {[x['path'] for x in files if 'UD-Q4_K_M' in x['path'] or 'ngram' in x['path'].lower()]}")
     out["models"][mid] = entry
 print("PLEY_KIT_PINS " + json.dumps(out, separators=(",", ":")))
