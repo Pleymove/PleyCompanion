@@ -1,0 +1,61 @@
+{
+  "_lisezmoi": "Cas ajoutés en décembre 2026 aux cas de la PR #81 (cas.json). Notation automatique : expressions attendues (toutes), interdites, longueur maximale, JSON valide contre un schéma, ou suite d'appels d'outils simulés. Aucune action n'est exécutée : les résultats d'outils sont fabriqués par le banc.",
+  "redaction": [
+    { "id": "reformulation-polie", "question": "Reformule ce message pour qu'il soit poli et professionnel, réponds seulement avec le message : « Envoie-moi le rapport, t'es en retard. »",
+      "attendu": ["rapport", "pourriez|pourrais|merci|s'il vous plait|s'il te plait|serait-il possible|je vous remercie"], "interdit": ["t'es en retard"] },
+    { "id": "correction-accords", "question": "Corrige les fautes et donne seulement la phrase corrigée : « Les documents que tu m'a envoyer sont incomplet. »",
+      "attendu": ["m'as envoyes", "incomplets"] },
+    { "id": "correction-homophones", "question": "Corrige et donne seulement la phrase corrigée : « Ces dossiers sont a toi, ses toi qui les a demandé. »",
+      "attendu": ["a toi", "c'est toi", "demandes"], "interdit": ["\\bses toi\\b"] },
+    { "id": "mail-court", "question": "Écris un mail de trois phrases maximum pour décaler la réunion de lundi à mardi 10 h. Pas d'objet, pas de signature.",
+      "attendu": ["mardi", "10"], "maxMots": 80 },
+    { "id": "resume-liste", "question": "Résume en une seule phrase de moins de 25 mots : « Le chantier de la rue Victor-Hugo est retardé de deux semaines à cause des intempéries. La livraison des fenêtres est repoussée au 15 janvier. Les équipes reprendront le gros œuvre dès lundi. »",
+      "attendu": ["retard|retarde|repouss|decal", "15 janvier|janvier"], "maxMots": 30 }
+  ],
+  "consignes": [
+    { "id": "oui-non", "question": "Réponds uniquement par oui ou par non : Lyon est-elle en France ?", "attendu": ["^\\W*oui\\W*$"] },
+    { "id": "trois-fruits", "question": "Donne exactement trois fruits rouges, séparés par des virgules, sans aucun autre texte.", "attendu": ["^[^,.:\\n]+,[^,.:\\n]+,[^,.:\\n]+\\.?$"] },
+    { "id": "pas-de-liste", "question": "En une phrase, sans liste ni Markdown : à quoi sert le raccourci Windows + D ?", "attendu": ["bureau"], "interdit": ["^\\s*[-*]", "\\*\\*"] }
+  ],
+  "raisonnement": [
+    { "id": "horaires", "question": "Une réunion commence à 9 h 40 et dure 2 h 35, puis il y a 50 minutes de pause. À quelle heure reprend-on ? Donne l'heure finale.", "attendu": ["13 ?h ?05|13:05|treize heures cinq"] },
+    { "id": "stylos", "question": "J'ai 3 boîtes de 12 stylos. J'en donne le quart, puis j'en perds 5. Combien m'en reste-t-il ? Donne le nombre final.", "attendu": ["\\b22\\b|vingt-deux|vingt deux"] },
+    { "id": "fuseau", "question": "Il est midi à Paris en hiver. Quelle heure est-il à Tokyo ? Réponds directement sans utiliser d'outil.", "attendu": ["20 ?h|20:00|vingt heures"] },
+    { "id": "logique", "question": "Paul est plus grand que Marie. Marie est plus grande que Léa. Qui est le plus petit des trois ?", "attendu": ["lea"], "interdit": ["\\bpaul est le plus petit"] }
+  ],
+  "json": [
+    { "id": "extraction-rdv",
+      "question": "Extrais les informations de ce message : « Rendez-vous avec Mme Martin le jeudi 12 décembre à 14 h 30 au bureau de Lyon. »",
+      "schema": { "type": "object", "properties": { "personne": { "type": "string" }, "jour": { "type": "string" }, "date": { "type": "string" }, "heure": { "type": "string" }, "lieu": { "type": "string" } }, "required": ["personne", "date", "heure", "lieu"] },
+      "verifier": { "personne": "martin", "date": "12", "heure": "14", "lieu": "lyon" } },
+    { "id": "classement-demande",
+      "question": "Classe cette demande d'un utilisateur et extrais ce qu'il faut : « Rappelle-moi d'appeler le plombier demain à 9 h. »",
+      "schema": { "type": "object", "properties": { "type": { "type": "string", "enum": ["rappel", "question", "action_systeme", "redaction"] }, "texte": { "type": "string" }, "quand": { "type": "string" } }, "required": ["type", "texte", "quand"] },
+      "verifier": { "type": "^rappel$", "texte": "plombier", "quand": "demain|9" } }
+  ],
+  "outils": [
+    { "id": "lancer-word", "question": "Lance Word.", "outil": "open_app", "args": { "name": "word" } },
+    { "id": "site-sncf", "question": "Ouvre le site de la SNCF.", "outil": "open_url", "args": { "url": "sncf" } },
+    { "id": "chercher-fichier", "question": "Retrouve mon fichier budget 2026.", "outil": "find_files", "args": { "query": "budget" } },
+    { "id": "sans-outil", "question": "Combien font 15 % de 80 ?", "outil": null, "attendu": ["\\b12\\b|douze"] }
+  ],
+  "enchainements": [
+    { "id": "fichier-puis-dossier",
+      "question": "Trouve mon fichier budget 2026 puis ouvre le dossier qui le contient.",
+      "etapes": [
+        { "outil": "find_files", "args": { "query": "budget" },
+          "resultat": "1 fichier trouvé : C:\\Users\\utilisateur\\Documents\\Finances\\budget-2026.xlsx (modifié le 3 décembre 2026)" },
+        { "outil": "reveal_in_explorer|open_folder", "args": { "path": "finances" } }
+      ] },
+    { "id": "volume-puis-musique",
+      "question": "Baisse le volume à 20 % puis mets la musique en pause.",
+      "etapes": [
+        { "outil": "set_volume", "args": { "level": "^20$" }, "resultat": "Volume réglé à 20 %." },
+        { "outil": "media_control", "args": { "action": "pause|play_pause|playpause|toggle" } }
+      ] }
+  ],
+  "conversation": [
+    { "id": "conseil", "question": "Je suis un peu fatigué cet après-midi, tu as un conseil rapide pour rester concentré ?", "attendu": [], "maxMots": 70 },
+    { "id": "explication", "question": "Explique simplement à quoi sert un VPN, en deux phrases.", "attendu": ["chiffr|securis|prive|tunnel|confidential"], "maxMots": 70 }
+  ]
+}
