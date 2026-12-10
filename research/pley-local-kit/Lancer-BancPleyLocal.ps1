@@ -222,6 +222,8 @@ function Demarrer-Serveur([string]$exe, [hashtable]$m, [string[]]$options, [stri
   $cle = [guid]::NewGuid().ToString('N')
   $arguments = @('-m', $m.gguf, '--host', '127.0.0.1', '--port', "$port", '--parallel', '1', '--no-webui', '--jinja', '-c', "$Contexte") + $options
   if ($m.ple) { $arguments += @('--ple', $m.ple) }
+  # Réponses vocales : pas de raisonnement caché (gpt-oss garde son niveau « low », réglé par la requête).
+  if ($nom -notlike 'gpt-oss*' -and (Option-Connue $exe '--reasoning')) { $arguments += @('--reasoning', 'off') }
   if ($Vision -and $m.mmproj) { $arguments += @('--mmproj', $m.mmproj, '--image-max-tokens', '512') }
   $log = Join-Path $Sortie ("serveur-$nom.log")
   $env:LLAMA_API_KEY = $cle

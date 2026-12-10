@@ -2,27 +2,133 @@
   "_lisezmoi": "Recherche Pley Local (décembre 2026). Modèles mesurés sur des runners GitHub SANS GPU (4 vCPU, 16 Go). Pour chaque modèle, les dépôts Hugging Face sont essayés dans l'ordre ; la première quantification de la liste dont les poids tiennent sous maxGo est retenue (toutes les parties d'un GGUF découpé sont téléchargées). Les modèles MoE de 26 à 35 milliards de paramètres ne tiennent en 16 Go qu'en 2 ou 3 bits : leur qualité mesurée ici est donc un PLANCHER, pas la qualité du Q4_K_M visé sur un PC avec carte graphique.",
   "llamaCpp": "latest",
   "modeles": [
-    { "id": "qwen3.5-4b", "nom": "Qwen3.5 4B (dense, référence Pley Local beta.6)", "vision": true,
-      "depots": ["ggml-org/Qwen3.5-4B-GGUF", "unsloth/Qwen3.5-4B-GGUF"], "quant": ["Q4_K_M"], "maxGo": 4,
-      "kwargs": { "enable_thinking": false } },
-    { "id": "qwen3.5-9b", "nom": "Qwen3.5 9B (dense)", "vision": true,
-      "depots": ["ggml-org/Qwen3.5-9B-GGUF", "unsloth/Qwen3.5-9B-GGUF"], "quant": ["Q4_K_M"], "maxGo": 7,
-      "kwargs": { "enable_thinking": false } },
-    { "id": "gpt-oss-20b", "nom": "gpt-oss 20B (MoE 21B/3,6B actifs, texte seul)", "vision": false,
-      "depots": ["ggml-org/gpt-oss-20b-GGUF", "unsloth/gpt-oss-20b-GGUF"], "quant": ["mxfp4", "MXFP4", "F16"], "maxGo": 13.5,
-      "kwargs": { "reasoning_effort": "low" } },
-    { "id": "gemma-4-26b-a4b", "nom": "Gemma 4 26B A4B (MoE, vision)", "vision": true,
-      "depots": ["unsloth/gemma-4-26B-A4B-it-GGUF", "ggml-org/gemma-4-26B-A4B-it-GGUF", "lmstudio-community/gemma-4-26B-A4B-it-GGUF"],
-      "quant": ["UD-Q3_K_XL", "UD-IQ3_XXS", "Q3_K_M", "UD-Q2_K_XL", "Q4_K_M"], "maxGo": 13.5,
-      "kwargs": {} },
-    { "id": "qwen3.6-35b-a3b", "nom": "Qwen3.6 35B A3B (MoE, vision)", "vision": true,
-      "depots": ["unsloth/Qwen3.6-35B-A3B-GGUF", "ggml-org/Qwen3.6-35B-A3B-GGUF", "lmstudio-community/Qwen3.6-35B-A3B-GGUF"],
-      "quant": ["UD-IQ3_XXS", "UD-Q2_K_XL", "UD-IQ2_M", "Q2_K"], "maxGo": 13.5,
-      "kwargs": { "enable_thinking": false } },
-    { "id": "qwen4-35b-a3b", "nom": "Qwen4 35B A3B (MoE + table engram, vision)", "vision": true,
-      "depots": ["unsloth/Qwen4-35B-A3B-GGUF", "ggml-org/Qwen4-35B-A3B-GGUF"],
-      "quant": ["UD-IQ2_XXS", "UD-IQ2_XS", "UD-IQ2_M"], "maxGo": 13.5, "engramSepare": true,
-      "extra": ["-ot", "per_layer_token_embd=CPU"], "extraSiDispo": [["--load-mode", "mmap"], ["--lazy-mode", "on"]],
-      "kwargs": { "enable_thinking": false } }
+    {
+      "id": "qwen3.5-4b",
+      "nom": "Qwen3.5 4B (dense, référence Pley Local beta.6)",
+      "vision": true,
+      "depots": [
+        "ggml-org/Qwen3.5-4B-GGUF",
+        "unsloth/Qwen3.5-4B-GGUF"
+      ],
+      "quant": [
+        "Q4_K_M"
+      ],
+      "maxGo": 4,
+      "kwargs": {
+        "enable_thinking": false
+      }
+    },
+    {
+      "id": "qwen3.5-9b",
+      "nom": "Qwen3.5 9B (dense)",
+      "vision": true,
+      "depots": [
+        "ggml-org/Qwen3.5-9B-GGUF",
+        "unsloth/Qwen3.5-9B-GGUF"
+      ],
+      "quant": [
+        "Q4_K_M"
+      ],
+      "maxGo": 7,
+      "kwargs": {
+        "enable_thinking": false
+      }
+    },
+    {
+      "id": "gpt-oss-20b",
+      "nom": "gpt-oss 20B (MoE 21B/3,6B actifs, texte seul)",
+      "vision": false,
+      "depots": [
+        "ggml-org/gpt-oss-20b-GGUF",
+        "unsloth/gpt-oss-20b-GGUF"
+      ],
+      "quant": [
+        "mxfp4",
+        "MXFP4",
+        "F16"
+      ],
+      "maxGo": 13.5,
+      "kwargs": {
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "nom": "Gemma 4 26B A4B (MoE, vision)",
+      "vision": true,
+      "depots": [
+        "unsloth/gemma-4-26B-A4B-it-GGUF",
+        "ggml-org/gemma-4-26B-A4B-it-GGUF",
+        "lmstudio-community/gemma-4-26B-A4B-it-GGUF"
+      ],
+      "quant": [
+        "UD-Q3_K_XL",
+        "UD-IQ3_XXS",
+        "Q3_K_M",
+        "UD-Q2_K_XL",
+        "Q4_K_M"
+      ],
+      "maxGo": 13.5,
+      "kwargs": {
+        "enable_thinking": false
+      },
+      "extra": [
+        "--reasoning",
+        "off"
+      ]
+    },
+    {
+      "id": "qwen3.6-35b-a3b",
+      "nom": "Qwen3.6 35B A3B (MoE, vision)",
+      "vision": true,
+      "depots": [
+        "unsloth/Qwen3.6-35B-A3B-GGUF",
+        "ggml-org/Qwen3.6-35B-A3B-GGUF",
+        "lmstudio-community/Qwen3.6-35B-A3B-GGUF"
+      ],
+      "quant": [
+        "UD-IQ3_XXS",
+        "UD-Q2_K_XL",
+        "UD-IQ2_M",
+        "Q2_K"
+      ],
+      "maxGo": 13.5,
+      "kwargs": {
+        "enable_thinking": false
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "nom": "Qwen4 35B A3B (MoE + table engram, vision)",
+      "vision": true,
+      "depots": [
+        "unsloth/Qwen4-35B-A3B-GGUF",
+        "ggml-org/Qwen4-35B-A3B-GGUF"
+      ],
+      "quant": [
+        "UD-IQ2_XXS",
+        "UD-IQ2_XS",
+        "UD-IQ2_M"
+      ],
+      "maxGo": 13.5,
+      "engramSepare": true,
+      "extra": [
+        "-ot",
+        "per_layer_token_embd=CPU"
+      ],
+      "extraSiDispo": [
+        [
+          "--load-mode",
+          "mmap"
+        ],
+        [
+          "--lazy-mode",
+          "on"
+        ]
+      ],
+      "kwargs": {
+        "enable_thinking": false
+      }
+    }
   ]
 }
