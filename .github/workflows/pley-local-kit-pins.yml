@@ -20,3 +20,19 @@ jobs:
         with: { persist-credentials: false }
       - env: { GITHUB_TOKEN: '${{ github.token }}' }
         run: python3 research/pley-local-kit/kit_pins.py b13146
+
+  kit-windows:
+    # Vérifie le kit tel que Pierre le lancera : Windows PowerShell 5.1, sans droits particuliers, vrai téléchargement
+    # vérifié, vrai llama-server (processeur seul ici, le runner n'a pas de GPU), Estelle en parallèle.
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Kit Pley Local (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion
+          powershell -NoProfile -ExecutionPolicy Bypass -File research\pley-local-kit\Lancer-BancPleyLocal.ps1 -Dossier "$env:RUNNER_TEMP\kb" -Modeles qwen3.5-4b -Rapide -AvecVoix
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem "$env:RUNNER_TEMP\kb" -Filter 'resultats-*' -Directory | ForEach-Object { Get-Content "$($_.FullName)\resume.md" -Encoding UTF8 }
