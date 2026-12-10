@@ -12,6 +12,11 @@ on:
       - 'research/pley-local/**'
       - '.github/workflows/pley-local-research.yml'
   workflow_dispatch:
+    inputs:
+      seulement:
+        description: "Ids de candidats séparés par des virgules (vide = tous) ; à la main, seul le banc processeur tourne"
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -36,8 +41,10 @@ jobs:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - id: r
-        env: { GITHUB_TOKEN: '${{ github.token }}' }
-        run: python3 "$BANC" resolve --out resolved.json
+        env:
+          GITHUB_TOKEN: '${{ github.token }}'
+          SEULEMENT: ${{ inputs.seulement }}
+        run: python3 "$BANC" resolve --out resolved.json --only "$SEULEMENT"
       - uses: actions/upload-artifact@v4
         with: { name: resolved, path: resolved.json }
 
@@ -94,6 +101,7 @@ jobs:
 
   concurrence-windows:
     needs: resolve
+    if: github.event_name == 'push'
     runs-on: windows-2025
     timeout-minutes: 180
     strategy:
@@ -158,6 +166,7 @@ jobs:
 
   ollama:
     needs: resolve
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -183,6 +192,7 @@ jobs:
 
   ik-llama:
     needs: resolve
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     continue-on-error: true
