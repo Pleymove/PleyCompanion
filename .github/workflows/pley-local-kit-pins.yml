@@ -1,0 +1,22 @@
+name: Recherche Pley Local (épingles du kit PC)
+
+# Relève les révisions, tailles et SHA-256 des fichiers du kit de mesure Pley Local. Ne publie rien, aucun secret.
+on:
+  push:
+    branches: [claude/project-thread-yelvyp]
+    paths:
+      - 'research/pley-local-kit/**'
+      - '.github/workflows/pley-local-kit-pins.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env: { GITHUB_TOKEN: '${{ github.token }}' }
+        run: python3 research/pley-local-kit/kit_pins.py b13146
