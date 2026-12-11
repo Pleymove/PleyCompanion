@@ -39,6 +39,16 @@ public static class LocalAskTurn
     public static bool AnswersLocally(AnswerSource? answeringSource) => answeringSource == AnswerSource.PleyLocal;
 
     /// <summary>
+    /// Les écrans auxquels se rapportent les coordonnées de la réponse locale. Le modèle local ne voit qu’une capture (la
+    /// zone marquée, sinon l’écran du pointeur) et son prompt ne parle pas de numéro d’écran : ses coordonnées sont celles
+    /// de cette capture, même si le pointeur est passé sur un autre écran depuis (revue Codex, PR #92). Sans capture
+    /// envoyée, les écrans habituels.
+    /// </summary>
+    public static IReadOnlyList<Platform.CompanionScreenCapture> AnswerCaptures(IReadOnlyList<Platform.CompanionScreenCapture> screenCaptures,
+                                                                                Platform.CompanionScreenCapture? sentCapture, bool sentAnImage) =>
+        sentAnImage && sentCapture is not null ? [sentCapture with { IsCursorScreen = true }] : screenCaptures;
+
+    /// <summary>
     /// La question envoyée : ce qui a été dit (avec ses lignes de contexte), puis la liste des éléments de l’écran quand elle
     /// a pu être lue, puis les consignes qui changent d’une question à l’autre (souvenirs, texte à réécrire, écran masqué).
     /// </summary>

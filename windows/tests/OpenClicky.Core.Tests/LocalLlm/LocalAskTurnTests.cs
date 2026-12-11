@@ -26,6 +26,23 @@ public sealed class LocalAskTurnTests
     }
 
     [Fact]
+    public void TheLocalAnswerPointsInTheOneScreenshotItSaw()
+    {
+        static OpenClicky.Core.Platform.CompanionScreenCapture Screen(string label, bool cursor, int x) =>
+            new([], "image/png", label, cursor, 1920, 1080, new OpenClicky.Core.Platform.PixelRect(x, 0, 1920, 1080), 1, label, 1920, 1080);
+        var left = Screen("screen 1", cursor: false, 0);
+        var right = Screen("screen 2", cursor: true, 1920);
+
+        // A zone marked on the left screen, the pointer now on the right one: « [POINT:x,y] » belongs to the left capture.
+        var captures = LocalAskTurn.AnswerCaptures([left, right], left, sentAnImage: true);
+        var only = Assert.Single(captures);
+        Assert.Equal("screen 1", only.Label);
+        Assert.True(only.IsCursorScreen);
+        // No screenshot sent (screen withheld): the usual screens.
+        Assert.Equal(2, LocalAskTurn.AnswerCaptures([left, right], left, sentAnImage: false).Count);
+    }
+
+    [Fact]
     public void OnlyPleyLocalGetsTheLocalTurn()
     {
         Assert.True(LocalAskTurn.AnswersLocally(AnswerSource.PleyLocal));
