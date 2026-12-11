@@ -33,7 +33,17 @@ public sealed record LlamaServerPlan(
     int ContextTokens,
     int Threads,
     GpuOffload Offload,
-    int? ImageMaxTokens = null);
+    int? ImageMaxTokens = null,
+    IReadOnlyList<string>? ModelArguments = null,
+    bool MixtureOfExperts = false,
+    int? MoeCacheMib = null)
+{
+    /// <summary>
+    /// Les options propres au modèle (<see cref="LocalLlmModel.ServerArguments"/>). La liste est celle du catalogue,
+    /// toujours la même instance : deux plans du même modèle restent égaux et le serveur n’est pas relancé.
+    /// </summary>
+    public IReadOnlyList<string> ModelArguments { get; init; } = ModelArguments ?? [];
+}
 
 /// <summary>La ligne de commande, construite ici seulement.</summary>
 public static class LlamaServerCommand
@@ -60,8 +70,32 @@ public static class LlamaServerCommand
             "--parallel", "1",
             "--jinja",
             "--no-webui",
-            "--n-gpu-layers", plan.Offload == GpuOffload.None ? "0" : "auto",
         };
+        if (plan.Offload == GpuOffload.None)
+        {
+            // Processeur seul, même avec un paquet CUDA ou Vulkan : aucune carte n’est ouverte (repli après une panne du GPU).
+            arguments.AddRange(["--n-gpu-layers", "0", "--device", "none"]);
+        }
+        else if (plan.MixtureOfExperts && plan.MoeCacheMib is > 0 and var cache)
+        {
+            // Experts en mémoire vive, le reste sur la carte, et un cache des experts les plus utilisés dans la mémoire vidéo libre.
+            arguments.AddRange(["--n-gpu-layers", "999", "--cpu-moe", "--moe-cache-mib", cache.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        }
+        else if (plan.MixtureOfExperts)
+        {
+            // llama.cpp place lui-même ce qui tient dans la mémoire vidéo, experts compris.
+            arguments.AddRange(["--n-gpu-layers", "auto", "--fit", "on"]);
+        }
+        else
+        {
+            arguments.AddRange(["--n-gpu-layers", "auto"]);
+        }
+        foreach (var argument in plan.ModelArguments)
+        {
+            // Des options fixes du catalogue, jamais un chemin ni une adresse : l’écoute reste sur 127.0.0.1.
+            if (argument is "--host" or "--port" or "--model" or "-m" or "--mmproj" or "--api-key") throw new ArgumentException("option réservée", nameof(plan));
+            arguments.Add(argument);
+        }
         if (plan.ProjectorPath is { } projector)
         {
             arguments.Add("--mmproj");
@@ -259,16 +293,36 @@ public sealed class LlamaServerSupervisor : IAsyncDisposable
         {
             return await StartOnceAsync(wanted, cancellationToken).ConfigureAwait(false);
         }
+        catch (LocalLlmUnavailableException) when (wanted.MoeCacheMib is not null && wanted.Offload != GpuOffload.None && !cancellationToken.IsCancellationRequested)
+        {
+            // Le cache d’experts ne tient pas (mémoire vidéo occupée, pilote) : llama.cpp place lui-même ce qui tient.
+            log("pley local: expert cache start failed, retrying with automatic placement");
+            try
+            {
+                var ready = await StartOnceAsync(wanted with { MoeCacheMib = null }, cancellationToken).ConfigureAwait(false);
+                runningPlan = wanted;
+                return ready;
+            }
+            catch (LocalLlmUnavailableException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return await OnProcessorAsync(wanted, cancellationToken).ConfigureAwait(false);
+            }
+        }
         catch (LocalLlmUnavailableException) when (wanted.Offload != GpuOffload.None && !cancellationToken.IsCancellationRequested)
         {
-            // Pilote graphique absent ou trop ancien, mémoire vidéo occupée : le même modèle sur le processeur.
-            log("pley local: GPU start failed, retrying on the processor");
-            var onProcessor = wanted with { Offload = GpuOffload.None };
-            var ready = await StartOnceAsync(onProcessor, cancellationToken).ConfigureAwait(false);
-            FellBackToProcessor = true;
-            runningPlan = wanted;
-            return ready;
+            return await OnProcessorAsync(wanted, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<LocalLlmEndpoint> OnProcessorAsync(LlamaServerPlan wanted, CancellationToken cancellationToken)
+    {
+        // Pilote graphique absent ou trop ancien, mémoire vidéo occupée : le même modèle sur le processeur.
+        log("pley local: GPU start failed, retrying on the processor");
+        var onProcessor = wanted with { Offload = GpuOffload.None, MoeCacheMib = null };
+        var ready = await StartOnceAsync(onProcessor, cancellationToken).ConfigureAwait(false);
+        FellBackToProcessor = true;
+        runningPlan = wanted;
+        return ready;
     }
 
     private async Task<LocalLlmEndpoint> StartOnceAsync(LlamaServerPlan wanted, CancellationToken cancellationToken)
@@ -304,7 +358,7 @@ public sealed class LlamaServerSupervisor : IAsyncDisposable
         process = running;
         _ = DrainAsync(running.StandardOutputLines);
         _ = DrainAsync(running.StandardErrorLines);
-        log($"pley local: starting llama-server on 127.0.0.1:{port} ({Path.GetFileName(wanted.ModelPath)}, ctx {wanted.ContextTokens}, {wanted.Threads} threads, gpu {wanted.Offload})");
+        log($"pley local: starting llama-server on 127.0.0.1:{port} ({Path.GetFileName(wanted.ModelPath)}, ctx {wanted.ContextTokens}, {wanted.Threads} threads, gpu {wanted.Offload}{(wanted.MoeCacheMib is { } cacheMib ? $", experts in RAM, cache {cacheMib} MiB" : wanted.MixtureOfExperts && wanted.Offload != GpuOffload.None ? ", fit" : "")})");
 
         var baseUrl = new Uri($"http://{LlamaServerCommand.LoopbackHost}:{port}");
         var exit = running.WaitForExitAsync(CancellationToken.None);

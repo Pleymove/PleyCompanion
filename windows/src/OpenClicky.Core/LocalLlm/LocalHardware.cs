@@ -29,9 +29,25 @@ public enum CpuArchitecture
 /// <summary>Une carte graphique lue dans le registre.</summary>
 /// <param name="DedicatedBytes">Sa mémoire dédiée (0 : inconnue). Une carte intégrée n’annonce souvent que quelques centaines de Mo.</param>
 /// <param name="PciVendorId">« 10DE », « 1002 », « 8086 »… quand le pilote le donne.</param>
-public sealed record GpuInfo(string Name, long DedicatedBytes, string? PciVendorId = null)
+/// <param name="DriverVersion">La version Windows du pilote (« 32.0.15.6094 »), quand elle a pu être lue.</param>
+public sealed record GpuInfo(string Name, long DedicatedBytes, string? PciVendorId = null, string? DriverVersion = null)
 {
     public GpuVendor Vendor => LocalHardware.VendorOf(Name, PciVendorId);
+
+    /// <summary>
+    /// La version NVIDIA du pilote (« 560.94 » pour « 32.0.15.6094 » : les cinq derniers chiffres des deux derniers
+    /// nombres), null pour une autre carte ou une version illisible.
+    /// </summary>
+    public decimal? NvidiaDriver
+    {
+        get
+        {
+            if (Vendor != GpuVendor.Nvidia || DriverVersion?.Split('.') is not { Length: 4 } parts) return null;
+            var digits = parts[2] + parts[3].PadLeft(4, '0');
+            if (digits.Length < 5 || !digits.All(char.IsAsciiDigit)) return null;
+            return decimal.Parse(digits[^5..], CultureInfo.InvariantCulture) / 100m;
+        }
+    }
 
     /// <summary>
     /// Intégrée au processeur : elle partage la mémoire vive et calcule bien plus lentement qu’une carte dédiée. Une carte

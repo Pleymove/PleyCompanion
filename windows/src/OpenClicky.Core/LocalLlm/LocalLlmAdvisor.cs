@@ -1,6 +1,8 @@
 // Pley Local : la configuration locale recommandée pour ce PC (moteur, modèle, contexte, threads, GPU), avec ses raisons
 // en français. Seuls les modèles mesurés par le banc sont recommandés ; un modèle non mesuré peut être choisi à la main.
 // La règle est volontairement simple et lisible :
+// - profil Pro, expérimental (11 décembre 2026) : carte NVIDIA avec assez de mémoire vidéo et de mémoire vive, paquet
+//   CUDA et Qwen4 35B-A3B (non mesuré en version complète : c’est ce que la bêta doit dire) ;
 // - carte graphique dédiée (NVIDIA, AMD, Intel Arc) avec assez de mémoire vidéo : paquet Vulkan, modèle le plus juste
 //   qui tient dans la mémoire vidéo ;
 // - sinon le processeur : le modèle le plus juste qui tient dans la mémoire vive en laissant 4 Go à Windows et aux
@@ -26,7 +28,8 @@ public sealed record LocalLlmRecommendation(
     int ContextTokens,
     int Threads,
     GpuOffload Offload,
-    IReadOnlyList<AdviceLine> Lines)
+    IReadOnlyList<AdviceLine> Lines,
+    int? MoeCacheMib = null)
 {
     public bool CanInstall => Model is not null && Lines.All(line => line.Level != AdviceLevel.Blocking);
 
@@ -57,8 +60,51 @@ public static class LocalLlmAdvisor
     /// <summary>Le nombre de cœurs du banc (runner windows-2025) auquel les débits mesurés se rapportent.</summary>
     public const int BenchThreads = 4;
 
+    /// <summary>Profil Pro : la mémoire vive à partir de laquelle Qwen4 complet est conseillé (une barrette de « 32 Go »).</summary>
+    public const long ProFullMinimumRamBytes = 30L * 1024 * 1024 * 1024;
+
+    /// <summary>Profil Pro compact : la mémoire vive minimale (la table engram est lue à la demande, le reste est sur la carte).</summary>
+    public const long ProCompactMinimumRamBytes = 15L * 1024 * 1024 * 1024;
+
+    /// <summary>
+    /// Ce que la carte garde hors du cache d’experts : l’affichage, les couches communes du modèle, le contexte, le
+    /// projecteur d’images et les voix locales. 16 Go de mémoire vidéo laissent ainsi environ 9 Go de cache, le réglage
+    /// du rapport du 10 décembre 2026.
+    /// </summary>
+    public const int ExpertCacheReserveMib = 7400;
+
+    /// <summary>Le pilote NVIDIA conseillé pour CUDA 12.4.</summary>
+    public const decimal MinimumNvidiaDriver = 551.61m;
+
+    /// <summary>Le pilote NVIDIA demandé par CUDA 13.</summary>
+    public const decimal Cuda13NvidiaDriver = 580m;
+
+    /// <summary>
+    /// Le cache d’experts à donner à un modèle MoE sur ce PC, en Mo, quand il ne tient pas entier dans la mémoire vidéo
+    /// d’une carte NVIDIA. Null : placement automatique de llama.cpp (le modèle tient, la carte est trop petite, ou ce
+    /// n’est pas une carte NVIDIA).
+    /// </summary>
+    public static int? ExpertCacheMib(LocalLlmModel model, LocalHardware? pc)
+    {
+        if (!model.MixtureOfExperts || pc?.DedicatedGpu is not { Vendor: GpuVendor.Nvidia, DedicatedBytes: > 0 } gpu) return null;
+        if (model.RunningBytes + VramReserveBytes <= gpu.DedicatedBytes) return null;
+        var cache = gpu.DedicatedBytes / (1024 * 1024) - ExpertCacheReserveMib;
+        return cache >= 1024 ? (int)Math.Min(cache, 262_144) : null;
+    }
+
+    /// <summary>
+    /// Le paquet CUDA de cette carte : CUDA 13.5 pour une RTX 50 avec un pilote 580 ou plus récent, sinon CUDA 12.4.
+    /// </summary>
+    public static LlamaCppPackage? CudaPackage(GpuInfo gpu)
+    {
+        var blackwell = System.Text.RegularExpressions.Regex.IsMatch(gpu.Name, @"RTX\s*(PRO\s*)?50\d0|RTX\s*PRO\s*\d{4}\s*Blackwell", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var id = blackwell && gpu.NvidiaDriver >= Cuda13NvidiaDriver ? "cuda-13.5-x64" : "cuda-12.4-x64";
+        return LlamaCppRelease.Find(id);
+    }
+
     public static LocalLlmRecommendation Recommend(LocalHardware pc, IReadOnlyList<LocalLlmModel>? catalog = null)
     {
+        if (RecommendPro(pc, catalog ?? LocalLlmCatalog.Models) is { } pro) return pro;
         var models = (catalog ?? LocalLlmCatalog.Models).Where(model => model.Tier != LocalLlmTier.Optional && model.Measures is not null).ToList();
         var lines = new List<AdviceLine>();
         var threads = pc.SuggestedThreads;
@@ -125,6 +171,41 @@ public static class LocalLlmAdvisor
             lines.Add(new(AdviceLevel.Good, $"Téléchargement : environ {LocalHardware.Gigabytes(download)} une seule fois (moteur et modèle). Ensuite tout fonctionne sans Internet."));
 
         return new(package, choice, DefaultContextTokens, threads, useGpu ? GpuOffload.Auto : GpuOffload.None, lines);
+    }
+
+    /// <summary>
+    /// Profil Pro, expérimental (11 décembre 2026) : une carte NVIDIA, le paquet CUDA et Qwen4 35B-A3B. Complet (experts
+    /// en mémoire vive, cache sur la carte) à partir de 8 Go de mémoire vidéo et 32 Go de mémoire vive ; compact (tout sur
+    /// la carte) à partir de 14 Go de mémoire vidéo et 16 Go de mémoire vive. Null : ce PC suit les profils d’origine.
+    /// </summary>
+    private static LocalLlmRecommendation? RecommendPro(LocalHardware pc, IReadOnlyList<LocalLlmModel> catalog)
+    {
+        if (pc.Architecture != CpuArchitecture.X64 || pc.DedicatedGpu is not { Vendor: GpuVendor.Nvidia } gpu) return null;
+        if (CudaPackage(gpu) is not { } package) return null;
+        var pro = catalog.Where(model => model.Tier == LocalLlmTier.Pro && model.RecommendedVramBytes > 0).ToList();
+        // Le plus complet d’abord. Un modèle qui ne tient pas sur la carte garde ses experts en mémoire vive : il lui faut 32 Go.
+        var choice = pro.OrderByDescending(model => model.DownloadBytes).FirstOrDefault(model => gpu.DedicatedBytes >= model.RecommendedVramBytes
+            && pc.RamBytes >= (model.RunningBytes + VramReserveBytes <= gpu.DedicatedBytes ? ProCompactMinimumRamBytes : ProFullMinimumRamBytes));
+        if (choice is null) return null;
+
+        var cache = ExpertCacheMib(choice, pc);
+        var lines = new List<AdviceLine>
+        {
+            new(AdviceLevel.Good, $"Votre carte {gpu.Name} ({LocalHardware.Gigabytes(gpu.DedicatedBytes)}) fera les calculs avec CUDA, le moteur NVIDIA de llama.cpp."),
+            new(AdviceLevel.Good, $"Profil Pro, expérimental : {choice.DisplayName}. Qwen4 a obtenu le meilleur score du banc Pley Local (51 réussites sur 56 en version compacte)."),
+            new(AdviceLevel.Good, cache is { } mib
+                ? $"Ses experts restent en mémoire vive ({LocalHardware.Gigabytes(pc.RamBytes)} sur ce PC) ; un cache de {LocalHardware.Gigabytes(mib * 1024L * 1024)} garde les plus utilisés sur la carte."
+                : "Il tient sur la carte graphique ; llama.cpp place lui-même ce qui tient dans la mémoire vidéo."),
+            new(AdviceLevel.Warning, "Expérimental : vitesse et réglages sont à confirmer sur ce PC. Branchez le chargeur : sur batterie, la carte ralentit fortement."),
+        };
+        if (gpu.NvidiaDriver is { } driver && driver < MinimumNvidiaDriver)
+            lines.Add(new(AdviceLevel.Warning, $"Le pilote NVIDIA ({driver.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}) est ancien : mettez-le à jour (551.61 ou plus récent), sinon le processeur prendra le relais."));
+        var download = package.DownloadBytes + choice.DownloadBytes;
+        if (pc.FreeDiskBytes > 0 && pc.FreeDiskBytes < download + 2L * 1024 * 1024 * 1024)
+            lines.Add(new(AdviceLevel.Blocking, $"Espace disque insuffisant : prévoyez environ {LocalHardware.Gigabytes(download + 2L * 1024 * 1024 * 1024)} libres, sur un SSD. Vous pouvez changer le dossier des modèles dans Paramètres › Modèles vocaux."));
+        else
+            lines.Add(new(AdviceLevel.Good, $"Téléchargement : environ {LocalHardware.Gigabytes(download)} une seule fois (moteur CUDA et modèle). Ensuite tout fonctionne sans Internet."));
+        return new(package, choice, choice.DefaultContextTokens ?? DefaultContextTokens, pc.SuggestedThreads, GpuOffload.Auto, lines, cache);
     }
 
     /// <summary>Le plus juste d’abord (Strong, puis Balanced, puis Light), à niveau égal le mieux noté.</summary>

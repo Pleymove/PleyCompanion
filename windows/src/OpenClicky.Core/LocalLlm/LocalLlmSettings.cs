@@ -27,6 +27,13 @@ public sealed record LocalLlmSettings
     /// <summary>« auto » (la carte graphique quand le paquet le permet) ou « none » (processeur seul).</summary>
     [JsonPropertyName("offload")] public string? Offload { get; init; }
 
+    /// <summary>
+    /// Pour un modèle à experts (Qwen4) sur une carte graphique : la taille du cache d’experts en Mo, les experts restant
+    /// en mémoire vive. Null ou 0 : llama.cpp place lui-même ce qui tient (« --fit on »). Choisi à l’installation d’après
+    /// la mémoire vidéo, modifiable dans la page.
+    /// </summary>
+    [JsonPropertyName("moeCacheMib")] public int? MoeCacheMib { get; init; }
+
     public static string DefaultPath => Path.Combine(OpenClickyPaths.AppDataDirectory, "pley-local.json");
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
@@ -92,8 +99,10 @@ public sealed record LocalLlmSettings
         if (LlamaCppInstaller.ServerPath(package, modelsFolder) is not { } server || !model.IsInstalledIn(modelsFolder)) return null;
         var offload = package.Backend == LlamaBackend.Cpu ? GpuOffload.None : OffloadMode;
         return new LlamaServerPlan(server, model.WeightsPath(modelsFolder), model.ProjectorPath(modelsFolder), model.Id,
-            Math.Clamp(ContextTokens ?? LocalLlmAdvisor.DefaultContextTokens, 4096, 65536),
-            Math.Clamp(Threads ?? suggestedThreads, 1, 64), offload, model.SeesImages ? ImageMaxTokens : null);
+            Math.Clamp(ContextTokens ?? model.DefaultContextTokens ?? LocalLlmAdvisor.DefaultContextTokens, 4096, 65536),
+            Math.Clamp(Threads ?? suggestedThreads, 1, 64), offload, model.SeesImages ? ImageMaxTokens : null,
+            model.ServerArguments, model.MixtureOfExperts,
+            model.MixtureOfExperts && offload != GpuOffload.None && MoeCacheMib is > 0 and var cache ? Math.Min(cache, 262_144) : null);
     }
 
     /// <summary>

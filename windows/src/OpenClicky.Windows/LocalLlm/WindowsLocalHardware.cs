@@ -64,7 +64,7 @@ internal static class WindowsLocalHardware
                 var vendor = VendorId(adapter.GetValue("MatchingDeviceId") as string);
                 // Le même modèle de carte apparaît parfois deux fois (ancien pilote) : on ne garde que la première.
                 if (gpus.Any(gpu => gpu.Name == name.Trim() && gpu.DedicatedBytes == bytes)) continue;
-                gpus.Add(new GpuInfo(name.Trim(), bytes, vendor));
+                gpus.Add(new GpuInfo(name.Trim(), bytes, vendor, (adapter.GetValue("DriverVersion") as string)?.Trim()));
             }
         }
         catch (Exception error) when (error is System.Security.SecurityException or UnauthorizedAccessException or IOException)

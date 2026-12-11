@@ -8,10 +8,14 @@
 namespace OpenClicky.Core.Speech.Transcribe;
 
 /// <summary>One GGUF file, at a fixed Hugging Face commit.</summary>
-public sealed record GgufFile(string Repository, string Revision, string FileName, string Sha256, long Bytes, string Quantization)
+/// <param name="RemoteFolder">The sub-folder of the repository that holds the file (« UD-Q4_K_M » for some split LLM
+/// weights), null when it sits at the root. The file is always installed under <see cref="FileName"/> alone.</param>
+public sealed record GgufFile(string Repository, string Revision, string FileName, string Sha256, long Bytes, string Quantization, string? RemoteFolder = null)
 {
     /// <summary>The download address: the pinned commit, never a moving branch.</summary>
-    public Uri Url => new($"https://huggingface.co/{Repository}/resolve/{Revision}/{FileName}");
+    public Uri Url => new(RemoteFolder is null
+        ? $"https://huggingface.co/{Repository}/resolve/{Revision}/{FileName}"
+        : $"https://huggingface.co/{Repository}/resolve/{Revision}/{RemoteFolder}/{FileName}");
 }
 
 /// <summary>How a transcribe.cpp model hears a take.</summary>

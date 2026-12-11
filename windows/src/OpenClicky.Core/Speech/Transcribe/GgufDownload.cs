@@ -53,6 +53,9 @@ public sealed partial class GgufDownload
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*\\.gguf$")]
     private static partial Regex FileNamePattern();
 
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*$")]
+    private static partial Regex FolderPattern();
+
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")]
     private static partial Regex RepositoryPattern();
 
@@ -64,6 +67,8 @@ public sealed partial class GgufDownload
         if (!CommitPattern().IsMatch(file.Revision)) return "la révision doit être un commit immuable";
         if (!FileNamePattern().IsMatch(file.FileName) || file.FileName.Contains("..", StringComparison.Ordinal))
             return "nom de fichier refusé (un simple fichier .gguf est attendu)";
+        if (file.RemoteFolder is { } remoteFolder && (!FolderPattern().IsMatch(remoteFolder) || remoteFolder.Contains("..", StringComparison.Ordinal)))
+            return "dossier Hugging Face refusé";
         if (file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit)) return "somme SHA-256 invalide";
         if (file.Bytes <= 0) return "taille attendue invalide";
         if (file.Url.Scheme != Uri.UriSchemeHttps || file.Url.Host != "huggingface.co") return "source non autorisée";

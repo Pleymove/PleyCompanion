@@ -30,6 +30,7 @@ internal sealed partial class SettingsRowFactory
         private LocalLlmRecommendation? advice;
         private string? pickedModelId;
         private bool isTesting;
+        private bool choosing;
         private string? note;
 
         public PleyLocalCard(SettingsItem item, string query, MainWindowServices services, IMainWindowActions actions)
@@ -94,21 +95,32 @@ internal sealed partial class SettingsRowFactory
         private LocalLlmModel? Picked =>
             LocalLlmCatalog.Find(pickedModelId) ?? LocalLlmCatalog.Find(LocalLlmSettings.Current.Model) ?? advice?.Model ?? LocalLlmCatalog.Models.FirstOrDefault();
 
-        /// <summary>Le moteur déjà choisi s’il y en a un, sinon celui que le conseiller recommande pour ce PC.</summary>
-        private LlamaCppPackage Package =>
-            LlamaCppRelease.Find(LocalLlmSettings.Current.Package) ?? advice?.Package ?? LlamaCppRelease.ProcessorPackage(hardware?.Architecture ?? CpuArchitecture.X64);
+        /// <summary>
+        /// Le moteur déjà choisi s’il y en a un, sinon celui que le conseiller recommande pour ce PC. Un modèle du profil
+        /// Pro sur une carte NVIDIA prend toujours le paquet CUDA : un moteur Vulkan ou processeur installé en beta.6 ne
+        /// garderait pas ses experts en mémoire vive.
+        /// </summary>
+        private LlamaCppPackage PackageFor(LocalLlmModel model)
+        {
+            if (model.Tier == LocalLlmTier.Pro && hardware?.DedicatedGpu is { Vendor: GpuVendor.Nvidia } gpu && hardware.Architecture == CpuArchitecture.X64
+                && LocalLlmAdvisor.CudaPackage(gpu) is { } cuda)
+                return cuda;
+            return LlamaCppRelease.Find(LocalLlmSettings.Current.Package) ?? advice?.Package ?? LlamaCppRelease.ProcessorPackage(hardware?.Architecture ?? CpuArchitecture.X64);
+        }
 
         private async void Install()
         {
             if (SharedInstall.Cancellation is not null || Picked is not { } model) return;
-            var package = Package;
+            var package = PackageFor(model);
+            var cache = LocalLlmAdvisor.ExpertCacheMib(model, hardware);
             var bytes = (LlamaCppInstaller.IsInstalled(package, Folder) ? 0 : package.DownloadBytes) + (model.IsInstalledIn(Folder) ? 0 : model.DownloadBytes);
             var voices = PleyLocalHost.MissingVoices(services.Settings);
             bytes += voices.Sum(voice => voice.DownloadBytes ?? 0);
             var message = $"PleyCompanion va télécharger environ {LocalHardware.Gigabytes(bytes)} : le moteur llama.cpp ({package.Label}) depuis GitHub (ggml-org) "
                 + $"et le modèle {model.DisplayName} ({model.License}) depuis Hugging Face"
                 + (voices.Count == 0 ? ". " : ", puis " + string.Join(" et ", voices.Select(voice => $"{voice.Name} ({voice.Detail.ToLowerInvariant()}, {voice.SizeLabel})")) + ". ")
-                + "Chaque fichier est vérifié avant usage. Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet.";
+                + "Chaque fichier est vérifié avant usage. Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet."
+                + (model.Experimental ? " Ce modèle est expérimental : il demande un SSD, le chargeur branché, et sa vitesse reste à mesurer sur ce PC." : "");
             if (!SheetWindow.Confirm(actions.OwnerWindow, services.Settings, "Installer votre assistant gratuit ?", message, "Installer")) return;
             if (SharedInstall.Cancellation is not null) return;
 
@@ -130,7 +142,8 @@ internal sealed partial class SettingsRowFactory
                     if (now - Interlocked.Read(ref lastRender) < 250 && step.Fraction < 1) return;
                     Interlocked.Exchange(ref lastRender, now);
                     SharedInstall.NoteChanged();
-                }, cancellation.Token));
+                }, cancellation.Token, moeCacheMib: cache));
+                choosing = false;
                 await PleyLocalHost.RefreshReadinessAsync();
                 if (PleyLocalRuntime.Supervisor is { } supervisor) await supervisor.StopAsync();
                 outcome = $"{model.DisplayName} est installé. Choisissez « Pley Local » comme fournisseur principal ci-dessus, ou laissez « Automatique » s’il n’y a pas d’autre fournisseur.";
@@ -140,7 +153,7 @@ internal sealed partial class SettingsRowFactory
                     PleyLocalHost.InstallVoices(services.Settings);
                     outcome += " Les voix locales se téléchargent maintenant : leur progression est dans Paramètres › Modèles vocaux.";
                 }
-                AppLog.Write($"pley local: installed {package.Id} + {model.Id}");
+                AppLog.Write($"pley local: installed {package.Id} + {model.Id}{(cache is { } mib ? $", expert cache {mib} MiB" : "")}");
             }
             catch (OperationCanceledException)
             {
@@ -217,7 +230,9 @@ internal sealed partial class SettingsRowFactory
         {
             var settings = LocalLlmSettings.Current;
             var supervisor = PleyLocalRuntime.Supervisor;
-            var installedModel = PleyLocalReadiness.IsReady ? LocalLlmCatalog.Find(settings.Model) : null;
+            var readyModel = PleyLocalReadiness.IsReady ? LocalLlmCatalog.Find(settings.Model) : null;
+            // « Changer de modèle » montre le choix sans rien supprimer : l’ancien modèle reste installé.
+            var installedModel = choosing ? null : readyModel;
             var lines = new StackPanel();
             void Line(string? text, string brush = SettingsLook.TextSecondary)
             {
@@ -241,8 +256,14 @@ internal sealed partial class SettingsRowFactory
             }, isPositive: installedModel is not null && supervisor?.State != LlamaServerState.Failed);
             stateTag.Margin = new Thickness(6, 1, 0, 0);
             titleLine.Children.Add(stateTag);
+            if ((installedModel ?? Picked)?.Experimental == true)
+            {
+                var experimental = Ui.Tag("Expérimental", isPositive: false);
+                experimental.Margin = new Thickness(6, 1, 0, 0);
+                titleLine.Children.Add(experimental);
+            }
             lines.Children.Add(titleLine);
-            Line("Un petit modèle qui répond sur ce PC, sans abonnement ni Internet. PleyCompanion installe et démarre lui-même le moteur : ni Ollama, ni LM Studio, ni Python.");
+            Line("Un modèle qui répond sur ce PC, sans abonnement ni Internet. PleyCompanion installe et démarre lui-même le moteur : ni Ollama, ni LM Studio, ni Python.");
 
             var controls = new List<UIElement?>();
             if (LocalLlmCatalog.Models.Count == 0)
@@ -274,13 +295,24 @@ internal sealed partial class SettingsRowFactory
                     Ui.AutomationProperties(picker, "Modèle local");
                     controls.Add(picker);
                     var canInstall = hardware is not null && (advice?.CanInstall == true || model != advice?.Model);
-                    controls.Add(Ui.Button("Installer mon assistant gratuit", Install, WpfUi.ControlAppearance.Primary, isEnabled: canInstall));
+                    controls.Add(Ui.Button(model.IsInstalledIn(Folder) ? "Utiliser ce modèle" : "Installer mon assistant gratuit", Install, WpfUi.ControlAppearance.Primary, isEnabled: canInstall));
+                    if (choosing)
+                        controls.Add(Ui.Button("Annuler", () =>
+                        {
+                            choosing = false;
+                            pickedModelId = null;
+                            Render();
+                        }));
                 }
             }
             else
             {
                 var package = LlamaCppRelease.Find(settings.Package);
                 Line($"Modèle : {installedModel.DisplayName} · moteur : {package?.Label ?? "inconnu"} · libéré après {settings.IdleMinutes} min sans question");
+                if (installedModel.MixtureOfExperts && package?.Backend != LlamaBackend.Cpu && settings.OffloadMode != GpuOffload.None)
+                    Line(settings.MoeCacheMib is > 0 and var mib
+                        ? $"Placement : experts en mémoire vive, cache de {LocalHardware.Gigabytes(mib * 1024L * 1024)} sur la carte graphique"
+                        : "Placement : automatique (llama.cpp met sur la carte ce qui tient dans la mémoire vidéo)");
                 if (supervisor?.LastLoadDuration is { } load) Line($"Dernier chargement : {load.TotalSeconds:0.#} s");
                 if (supervisor?.FellBackToProcessor == true) Line("La carte graphique n’a pas pu démarrer le moteur : le processeur a pris le relais.", SettingsLook.Caution);
                 if (supervisor?.FailureSentence is { } failure) Line(failure, SettingsLook.Danger);
@@ -299,6 +331,12 @@ internal sealed partial class SettingsRowFactory
                 }, 130);
                 Ui.AutomationProperties(idle, "Libérer la mémoire après");
                 controls.Add(idle);
+                controls.Add(Ui.Button("Changer de modèle", () =>
+                {
+                    choosing = true;
+                    pickedModelId = null;
+                    Render();
+                }, toolTip: "Choisir un autre modèle local. Celui-ci reste installé : vous pourrez y revenir sans le retélécharger."));
                 controls.Add(Ui.Button("Supprimer", Remove));
             }
             Line(note ?? SharedInstall.Note, SettingsLook.TextPrimary);

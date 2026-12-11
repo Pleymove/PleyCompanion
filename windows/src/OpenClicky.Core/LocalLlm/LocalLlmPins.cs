@@ -1,6 +1,7 @@
 // Pley Local : les modèles proposés, chacun épinglé à un commit Hugging Face avec sa taille, son SHA-256 et les mesures
-// du banc Pley Local (docs/etudes/pley-local.md, section 4). Seuls des modèles mesurés figurent ici ; les notes sont
-// celles du banc (runner GitHub windows-2025, 4 threads, sans carte graphique), jamais des chiffres d’éditeur.
+// du banc Pley Local (docs/etudes/pley-local.md, section 4). Les notes sont celles du banc (runner GitHub windows-2025,
+// 4 threads, sans carte graphique), jamais des chiffres d’éditeur ; Qwen4 (expérimental, 11 décembre 2026) dit ce qui
+// a été mesuré et ce qui reste à mesurer.
 // Écartés après mesure : Qwen3.5 0.8B (2 questions en français sur 12), Gemma 4 E4B (1 élément d’écran sur 9, plus lent
 // que Qwen3.5 4B sans rien de mieux) et LFM3 1.7B (licence restreinte, 4 actions rapides sur 10).
 // Les débits viennent de processeurs de serveur différents d’un modèle à l’autre (Source) : ils donnent un ordre de
@@ -12,8 +13,62 @@ namespace OpenClicky.Core.LocalLlm;
 
 internal static class LocalLlmPins
 {
+    private const string Qwen4Repository = "unsloth/Qwen4-35B-A3B-GGUF";
+    private const string Qwen4Revision = "3260a77d6f04ad2a5b227b1915b6a1d148140fad";
+
+    /// <summary>
+    /// Qwen4 35B-A3B : la table engram (2e partie, 11,5 Go, identique pour toutes les quantifications) reste sur le
+    /// processeur et n’est lue qu’à la demande ; pas de réflexion avant de répondre ; cache du prompt réutilisé. Options
+    /// vérifiées sur llama.cpp b13146 par le banc du 10 décembre 2026.
+    /// </summary>
+    private static readonly IReadOnlyList<string> Qwen4Arguments =
+        ["-fa", "on", "-ot", "per_layer_token_embd=CPU", "--load-mode", "mmap", "--lazy-mode", "on", "--reasoning", "off", "--cache-reuse", "256"];
+
+    private static readonly GgufFile Qwen4Projector =
+        new(Qwen4Repository, Qwen4Revision, "mmproj-F16.gguf", "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6", 899_283_200, "F16");
+
     public static IReadOnlyList<LocalLlmModel> Models { get; } =
     [
+        // Pley Local expérimental (11 décembre 2026) : Qwen4 35B-A3B, profil Pro pour les cartes NVIDIA.
+        new("qwen4-35b-a3b-q4km", "Qwen4 35B-A3B", "Alibaba Qwen", 35,
+            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433", 23_664_328_800, "UD-Q4_K_M", "UD-Q4_K_M"),
+            Qwen4Projector,
+            "Apache 2.0", false, true, LocalLlmTier.Pro, null,
+            "Le plus juste : experts en mémoire vive, cache sur la carte NVIDIA. Il faut 32 Go de mémoire vive et un SSD.")
+        {
+            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-Q4_K_M")],
+            ServerArguments = Qwen4Arguments,
+            MixtureOfExperts = true,
+            Experimental = true,
+            DefaultContextTokens = 32768,
+            EstimatedRunningBytes = 27L * 1024 * 1024 * 1024,
+            RecommendedVramBytes = 8L * 1024 * 1024 * 1024,
+            Notes =
+            [
+                "Non mesuré par notre banc : trop lourd pour les machines de test sans carte graphique. C’est ce que cette bêta doit mesurer.",
+                "Publié : 25 à 34 jetons/s sur une RTX 3060 12 Go, experts en mémoire vive. Mémoire : environ 24 Go répartis entre la carte et la mémoire vive, plus la table engram lue à la demande sur le disque.",
+            ],
+        },
+        new("qwen4-35b-a3b-iq2xxs", "Qwen4 35B-A3B compact", "Alibaba Qwen", 35,
+            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b", 11_876_524_128, "UD-IQ2_XXS", "UD-IQ2_XXS"),
+            Qwen4Projector,
+            "Apache 2.0", false, true, LocalLlmTier.Pro, null,
+            "Tient entièrement dans une carte NVIDIA de 16 Go : le plus rapide, un peu moins précis que la version complète.")
+        {
+            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-IQ2_XXS")],
+            ServerArguments = Qwen4Arguments,
+            MixtureOfExperts = true,
+            Experimental = true,
+            DefaultContextTokens = 32768,
+            EstimatedRunningBytes = 14L * 1024 * 1024 * 1024,
+            RecommendedVramBytes = 14L * 1024 * 1024 * 1024,
+            Notes =
+            [
+                "Banc du 10 déc. 2026 : 51 réussites sur 56, le meilleur score mesuré (outils 14/14, français 11/12, éléments montrés 7/9, lecture d’écran 3/3).",
+                "Sans carte graphique (4 cœurs) : 7,7 jetons/s et 13 Go de mémoire. Sur une carte NVIDIA de 16 Go : vitesse à mesurer sur votre PC.",
+            ],
+        },
+
         new("gemma-4-e2b", "Gemma 4 E2B", "Google", 5.1,
             new GgufFile("ggml-org/gemma-4-E2B-it-GGUF", "2a8538c2e2d4687953a86c422c7c623cfd022880", "gemma-4-E2B-it-Q4_0.gguf", "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52", 2_841_481_184, "Q4_0"),
             new GgufFile("ggml-org/gemma-4-E2B-it-GGUF", "2a8538c2e2d4687953a86c422c7c623cfd022880", "mmproj-gemma-4-E2B-it-Q8_0.gguf", "042cc2561806cd3b5cb5efb25cab76911e3100c43cc09d854904f921924b1429", 557_368_096, "Q8_0"),

@@ -78,6 +78,21 @@ public sealed class LocalHardwareTests
         Assert.Equal("Espace libre : non détecté", unknown[3]);
     }
 
+    [Theory]
+    [InlineData("32.0.15.6094", "560.94")]
+    [InlineData("32.0.15.8129", "581.29")]
+    [InlineData("31.0.15.3640", "536.40")]
+    public void TheNvidiaDriverVersionIsReadFromTheWindowsOne(string windows, string nvidia) =>
+        Assert.Equal(decimal.Parse(nvidia, System.Globalization.CultureInfo.InvariantCulture), new GpuInfo("NVIDIA GeForce RTX 4090", 16 * Gb, "10DE", windows).NvidiaDriver);
+
+    [Fact]
+    public void OnlyANvidiaCardHasANvidiaDriver()
+    {
+        Assert.Null(new GpuInfo("AMD Radeon RX 7800 XT", 16 * Gb, "1002", "31.0.24027.1012").NvidiaDriver);
+        Assert.Null(new GpuInfo("NVIDIA GeForce RTX 4090", 16 * Gb, "10DE", "illisible").NvidiaDriver);
+        Assert.Null(new GpuInfo("NVIDIA GeForce RTX 4090", 16 * Gb, "10DE").NvidiaDriver);
+    }
+
     internal static LocalHardware Pc(long ramGb = 16, int logical = 12, IReadOnlyList<GpuInfo>? gpus = null, long freeGb = 120,
                                      CpuArchitecture architecture = CpuArchitecture.X64) =>
         new("Intel(R) Core(TM) i5-1235U", architecture, logical, architecture == CpuArchitecture.X64, ramGb * Gb, 9 * Gb, gpus ?? [], freeGb * Gb);

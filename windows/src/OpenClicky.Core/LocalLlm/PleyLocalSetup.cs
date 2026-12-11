@@ -20,7 +20,8 @@ public static class PleyLocalSetup
     /// </summary>
     public static async Task InstallAsync(LlamaCppPackage package, LocalLlmModel model, string modelsFolder, Action<PleyLocalProgress> progress,
                                           CancellationToken cancellationToken = default, HttpClient? engineClient = null,
-                                          GgufDownload? gguf = null, Func<string, long>? freeSpace = null, string? settingsPath = null)
+                                          GgufDownload? gguf = null, Func<string, long>? freeSpace = null, string? settingsPath = null,
+                                          int? moeCacheMib = null)
     {
         if (!ModelStorage.TryBeginModelWork()) throw new LlamaCppInstallException(ModelStorage.MovingMessage);
         try
@@ -40,6 +41,11 @@ public static class PleyLocalSetup
             {
                 await gguf.InstallAsync(model.Weights, folder, fraction => Report(model.DisplayName, model.Weights.Bytes, fraction), cancellationToken).ConfigureAwait(false);
                 done += model.Weights.Bytes;
+                foreach (var part in model.ExtraParts)
+                {
+                    await gguf.InstallAsync(part, folder, fraction => Report(model.DisplayName + " (2e partie)", part.Bytes, fraction), cancellationToken).ConfigureAwait(false);
+                    done += part.Bytes;
+                }
                 if (model.Projector is { } projector)
                 {
                     await gguf.InstallAsync(projector, folder, fraction => Report("Vision du modèle", projector.Bytes, fraction), cancellationToken).ConfigureAwait(false);
@@ -55,7 +61,7 @@ public static class PleyLocalSetup
                 throw new LlamaCppInstallException("Le modèle local n’a pas pu être téléchargé. Vérifiez la connexion et réessayez : le téléchargement reprendra où il s’est arrêté.", error);
             }
 
-            if (!LocalLlmSettings.Save(Read(settingsPath) with { Package = package.Id, Model = model.Id }, settingsPath))
+            if (!LocalLlmSettings.Save(Read(settingsPath) with { Package = package.Id, Model = model.Id, MoeCacheMib = moeCacheMib }, settingsPath))
                 throw new LlamaCppInstallException("L’assistant local est installé, mais son réglage n’a pas pu être enregistré. Vérifiez les droits du dossier %LOCALAPPDATA%\\PleyCompanion.");
             progress(new PleyLocalProgress("Prêt", 1));
         }

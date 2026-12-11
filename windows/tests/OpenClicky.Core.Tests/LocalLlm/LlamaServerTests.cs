@@ -51,6 +51,56 @@ public sealed class LlamaServerTests : IDisposable
         Assert.DoesNotContain("--image-max-tokens", arguments);
     }
 
+    [Fact]
+    public void AMixtureOfExpertsKeepsItsExpertsInMemoryWithACacheOnTheCard()
+    {
+        string[] model = ["-fa", "on", "-ot", "per_layer_token_embd=CPU"];
+        var cached = LlamaServerCommand.Arguments(plan with { MixtureOfExperts = true, MoeCacheMib = 8984, ModelArguments = model }, 8080).ToList();
+        Assert.Equal("999", cached[cached.IndexOf("--n-gpu-layers") + 1]);
+        Assert.Contains("--cpu-moe", cached);
+        Assert.Equal("8984", cached[cached.IndexOf("--moe-cache-mib") + 1]);
+        Assert.Equal("per_layer_token_embd=CPU", cached[cached.IndexOf("-ot") + 1]);
+
+        var fit = LlamaServerCommand.Arguments(plan with { MixtureOfExperts = true }, 8080).ToList();
+        Assert.Equal("on", fit[fit.IndexOf("--fit") + 1]);
+        Assert.DoesNotContain("--cpu-moe", fit);
+
+        var processor = LlamaServerCommand.Arguments(plan with { MixtureOfExperts = true, MoeCacheMib = 8984, Offload = GpuOffload.None }, 8080).ToList();
+        Assert.Equal("none", processor[processor.IndexOf("--device") + 1]);
+        Assert.DoesNotContain("--moe-cache-mib", processor);
+    }
+
+    [Theory]
+    [InlineData("--host")]
+    [InlineData("--port")]
+    [InlineData("--api-key")]
+    [InlineData("--model")]
+    public void AModelCannotChangeWhereTheServerListens(string reserved) =>
+        Assert.Throws<ArgumentException>(() => LlamaServerCommand.Arguments(plan with { ModelArguments = [reserved, "x"] }, 8080));
+
+    [Fact]
+    public async Task AnExpertCacheThatDoesNotFitFallsBackToAutomaticPlacementThenTheProcessor()
+    {
+        var runner = new FakeLlamaRunner { ExitWhen = request => request.Arguments.Contains("--moe-cache-mib"), ExitLine = "ggml_cuda: out of memory" };
+        var moe = plan with { MixtureOfExperts = true, MoeCacheMib = 9000 };
+        await using var supervisor = new LlamaServerSupervisor(runner, () => moe, new HttpClient(new Health(HttpStatusCode.OK)), _ => { }, freePort: () => 41000);
+
+        using (await supervisor.AcquireAsync()) { }
+
+        Assert.Equal(2, runner.Requests.Count);
+        Assert.Contains("--fit", runner.Requests[1].Arguments);
+        Assert.False(supervisor.FellBackToProcessor);
+        // Le même plan ne relance pas le cache à la question suivante.
+        using (await supervisor.AcquireAsync()) { }
+        Assert.Equal(2, runner.Requests.Count);
+
+        var failing = new FakeLlamaRunner { ExitWhen = request => !request.Arguments.Contains("none"), ExitLine = "CUDA error: no CUDA-capable device is detected" };
+        await using var second = new LlamaServerSupervisor(failing, () => moe, new HttpClient(new Health(HttpStatusCode.OK)), _ => { }, freePort: () => 41001);
+        using (await second.AcquireAsync()) { }
+        Assert.Equal(3, failing.Requests.Count);
+        Assert.True(second.FellBackToProcessor);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(70000)]
