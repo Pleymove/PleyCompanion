@@ -62,7 +62,9 @@ jobs:
         run: |
           for u in \
             "https://modelscope.cn/models/unsloth/Qwen4-35B-A3B-GGUF/resolve/master/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf" \
-            "https://modelscope.cn/models/unsloth/Qwen4-35B-A3B-GGUF/resolve/master/mmproj-F16.gguf" \
+            "https://modelscope.cn/models/unsloth/Qwen4-35B-A3B-GGUF/resolve/926874980b8daeb472a04dbf521236a97e0f2327/mmproj-F16.gguf" \
+            "https://modelscope.cn/models/unsloth/Qwen4-35B-A3B-GGUF/resolve/926874980b8daeb472a04dbf521236a97e0f2327/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf" \
+            "https://modelscope.cn/models/unsloth/Qwen4-35B-A3B-GGUF/resolve/0000000000000000000000000000000000000000/mmproj-F16.gguf" \
             "https://modelscope.cn/api/v1/models/unsloth/Qwen4-35B-A3B-GGUF/repo?Revision=master&FilePath=mmproj-F16.gguf"; do
             echo "=== $u"
             curl -sS -o /tmp/head.bin -r 0-1023 -L --max-redirs 5 -A pley-modelscope-check -w 'final %{http_code} hops %{num_redirects} host %{url_effective} size %{size_download}\n' "$u" | sed -E 's/\?.*//'
