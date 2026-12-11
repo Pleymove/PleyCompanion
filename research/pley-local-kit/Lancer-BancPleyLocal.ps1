@@ -266,10 +266,11 @@ function Memoire-Serveur($s) {
 function Chat($s, [object[]]$messages, [int]$max = 200, $outils = $null, $format = $null, [bool]$cache = $true, $kwargs = $null) {
   $body = [ordered]@{ messages = $messages; stream = $true; max_tokens = $max; temperature = 0.3; top_p = 0.9; top_k = 20; seed = 42; cache_prompt = $cache }
   if ($kwargs) { $body.chat_template_kwargs = $kwargs }
-  if ($outils) { $body.tools = $outils }
+  if ($outils) { $body.tools = '@@OUTILS@@' }
   if ($format) { $body.response_format = $format }
   Tracer 'sérialisation de la requête'
   $json = ConvertTo-Json -InputObject $body -Depth 40 -Compress
+  if ($outils) { $json = $json.Replace('"@@OUTILS@@"', $OutilsJson) }
   Tracer ("requête de {0:N0} caractères envoyée" -f $json.Length)
   $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "http://127.0.0.1:$($s.port)/v1/chat/completions")
   $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $s.cle)
@@ -279,7 +280,11 @@ function Chat($s, [object[]]$messages, [int]$max = 200, $outils = $null, $format
   try {
     $resp = $Client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
     Tracer ("en-têtes reçus après {0:N1} s (HTTP {1})" -f $sw.Elapsed.TotalSeconds, [int]$resp.StatusCode)
-    if (-not $resp.IsSuccessStatusCode) { return @{ erreur = "HTTP $([int]$resp.StatusCode) " + $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult(); secondes = $sw.Elapsed.TotalSeconds } }
+    if (-not $resp.IsSuccessStatusCode) {
+      $e = "HTTP $([int]$resp.StatusCode) " + $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+      Dire ("  requête refusée : {0}" -f $e.Substring(0, [math]::Min(300, $e.Length)))
+      return @{ erreur = $e; secondes = $sw.Elapsed.TotalSeconds }
+    }
     $reader = New-Object IO.StreamReader($resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult(), [Text.Encoding]::UTF8)
     while (-not $reader.EndOfStream) {
       $line = $reader.ReadLine()
@@ -352,7 +357,10 @@ function Arreter-Capteurs($c) {
 
 # ------------------------------------------------------------------------------------------------ 5. mesures de vitesse
 $Cas = Join-Path $Ici 'cas'
-$Outils = (Lire-Texte (Join-Path $Cas 'tools.json')) | ConvertFrom-Json
+$OutilsJson = (Lire-Texte (Join-Path $Cas 'tools.json')).Trim()
+$Outils = $OutilsJson | ConvertFrom-Json
+# Windows PowerShell 5.1 réécrit mal certains tableaux venus de ConvertFrom-Json : la liste d'outils est donc
+# insérée telle quelle dans la requête (llama-server répondait HTTP 500).
 $PromptApp = (Lire-Texte (Join-Path $Cas 'system-prompt-fr.txt'))
 $PromptCompact = "Tu es Pley, l'assistant vocal de PleyCompanion sur ce PC Windows. Réponds toujours en français, en une ou deux phrases courtes faites pour être lues à voix haute : pas de liste, pas de Markdown, pas d'emoji.`nSi la question concerne l'écran, regarde la capture. Pour montrer un élément, commence ta réponse par [POINT:x,y:nom court|texte exact affiché] où x et y sont les coordonnées en pixels du centre de l'élément dans la capture (origine en haut à gauche). Si montrer n'aide pas, commence par [POINT:none].`nQuand on te demande d'ouvrir une application, un site ou un dossier, de chercher sur le web ou un fichier, de régler le volume, de contrôler la musique ou de faire défiler, appelle l'outil correspondant au lieu d'expliquer."
 $Questions = @('Donne-moi une idée de repas rapide pour ce soir.', "Explique ce qu'est un tableur à un enfant de dix ans.", 'Comment écrire un mail pour décaler une réunion ?',
