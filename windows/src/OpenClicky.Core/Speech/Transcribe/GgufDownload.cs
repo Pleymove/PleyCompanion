@@ -3,6 +3,10 @@
 // whole file before it takes its final name. Only a plain .gguf file name, an immutable Hugging Face commit and the
 // huggingface.co host are accepted: no archive is unpacked and no path comes from the server.
 //
+// A file pinned with a ModelScope mirror (the same file published by its author, same commit-pinned bytes) is fetched there
+// only when Hugging Face refuses or cannot be reached; it goes through the same checks. PleyCompanion never works around a
+// network filter: when both official sources are refused, the message says so and names what to ask the IT department.
+//
 // A file already in place with the right size is checked and kept: a compatible model is never downloaded twice.
 
 using System.Net;
@@ -12,7 +16,17 @@ using System.Text.RegularExpressions;
 
 namespace OpenClicky.Core.Speech.Transcribe;
 
-public sealed class GgufDownloadException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class GgufDownloadException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>True when the source itself refused or could not be reached (before any byte), so another source may be tried.</summary>
+    public bool SourceRefused { get; init; }
+
+    /// <summary>The HTTP status of the refusal, null when the connection itself failed.</summary>
+    public int? Status { get; init; }
+
+    /// <summary>The network filter that answered, when its headers name it.</summary>
+    public string? Filter { get; init; }
+}
 
 public sealed partial class GgufDownload
 {
@@ -53,6 +67,9 @@ public sealed partial class GgufDownload
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*\\.gguf$")]
     private static partial Regex FileNamePattern();
 
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._-]*$")]
+    private static partial Regex FolderPattern();
+
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$")]
     private static partial Regex RepositoryPattern();
 
@@ -64,10 +81,64 @@ public sealed partial class GgufDownload
         if (!CommitPattern().IsMatch(file.Revision)) return "la révision doit être un commit immuable";
         if (!FileNamePattern().IsMatch(file.FileName) || file.FileName.Contains("..", StringComparison.Ordinal))
             return "nom de fichier refusé (un simple fichier .gguf est attendu)";
+        if (file.RemoteFolder is { } remoteFolder && (!FolderPattern().IsMatch(remoteFolder) || remoteFolder.Contains("..", StringComparison.Ordinal)))
+            return "dossier Hugging Face refusé";
         if (file.Sha256.Length != 64 || !file.Sha256.All(Uri.IsHexDigit)) return "somme SHA-256 invalide";
         if (file.Bytes <= 0) return "taille attendue invalide";
         if (file.Url.Scheme != Uri.UriSchemeHttps || file.Url.Host != "huggingface.co") return "source non autorisée";
+        if (file.Mirror is { } mirror)
+        {
+            if (!RepositoryPattern().IsMatch(mirror.Repository) || mirror.Repository.Contains("..", StringComparison.Ordinal))
+                return "dépôt ModelScope invalide";
+            if (!CommitPattern().IsMatch(mirror.Revision)) return "la révision ModelScope doit être un commit immuable";
+            if (file.MirrorUrl is not { } mirrorUrl || mirrorUrl.Scheme != Uri.UriSchemeHttps || mirrorUrl.Host != GgufMirror.Host)
+                return "source de secours non autorisée";
+        }
         return null;
+    }
+
+    private static readonly string[] KnownFilters =
+        ["Zscaler", "Netskope", "FortiGate", "Fortinet", "Forcepoint", "Websense", "BlueCoat", "Symantec", "McAfee Web Gateway", "Skyhigh",
+         "Palo Alto", "Cisco Umbrella", "iboss", "Squid", "Sophos", "Check Point", "Cloudflare Gateway"];
+
+    /// <summary>
+    /// The web filter that answered instead of Hugging Face, when it says so in its headers (« Server: Zscaler/6.2 »,
+    /// « X-Zscaler-… »), else null. Read only to say who refused: PleyCompanion never works around a filter.
+    /// </summary>
+    public static string? NetworkFilterName(HttpResponseMessage response)
+    {
+        var names = response.Headers.Select(header => header.Key + ": " + string.Join(" ", header.Value))
+            .Concat(response.Content.Headers.Select(header => header.Key + ": " + string.Join(" ", header.Value)));
+        foreach (var line in names)
+        {
+            var known = KnownFilters.FirstOrDefault(filter => line.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                                                              || line.Replace(" ", "", StringComparison.Ordinal).Contains(filter.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
+            if (known is not null) return known;
+        }
+        return null;
+    }
+
+    /// <summary>The sentence shown when the download is refused, in French.</summary>
+    public static string RefusalSentence(int status, string? filter) => (status, filter) switch
+    {
+        (_, { } name) => $"Le filtre réseau de votre entreprise ({name}) a refusé ce téléchargement (HTTP {status}). PleyCompanion ne le contourne pas : "
+            + "demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, ou placez les fichiers du modèle à la main dans son dossier.",
+        (403 or 401 or 407, _) => $"Téléchargement refusé (HTTP {status}). Sur un réseau d’entreprise, un filtre peut bloquer Hugging Face : "
+            + "demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, ou placez les fichiers du modèle à la main dans son dossier.",
+        _ => $"Téléchargement impossible : le serveur a répondu {status}.",
+    };
+
+    /// <summary>The sentence shown when Hugging Face and its ModelScope mirror both refused, in French.</summary>
+    public static string BothRefusedSentence(GgufDownloadException huggingFace, GgufDownloadException modelScope)
+    {
+        static string Answer(GgufDownloadException refusal) => refusal.Status is { } status ? $"HTTP {status}" : "connexion impossible";
+        var sources = $"Hugging Face ({Answer(huggingFace)}) et ModelScope ({Answer(modelScope)})";
+        var filter = huggingFace.Filter ?? modelScope.Filter;
+        var who = filter is null
+            ? $"Les deux sources officielles du modèle ont refusé le téléchargement : {sources}. Sur un réseau d’entreprise, un filtre peut les bloquer."
+            : $"Le filtre réseau de votre entreprise ({filter}) refuse les deux sources officielles du modèle : {sources}.";
+        return who + " PleyCompanion ne le contourne pas : demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, "
+            + "ou modelscope.cn, ou placez les fichiers du modèle à la main dans son dossier (« Ouvrir le dossier du modèle »).";
     }
 
     /// <summary>The installed file's path in <paramref name="folder"/>.</summary>
@@ -127,7 +198,30 @@ public sealed partial class GgufDownload
             throw new GgufDownloadException(FormattableString.Invariant(
                 $"Espace disque insuffisant : {needed / 1e9:F1} Go nécessaires, {free / 1e9:F1} Go libres."));
 
-        if (have < file.Bytes) await FetchAsync(file, partial, have, progress, cancellationToken).ConfigureAwait(false);
+        if (have < file.Bytes)
+        {
+            try
+            {
+                await FetchAsync(file, file.Url, partial, have, progress, cancellationToken).ConfigureAwait(false);
+            }
+            catch (GgufDownloadException refused) when (refused.SourceRefused && file.MirrorUrl is { } mirrorUrl)
+            {
+                // Hugging Face refused before sending anything: the same file, from its author's ModelScope copy, resumes
+                // where the partial file stopped. Its bytes are checked exactly the same way below.
+                OpenClicky.Core.Configuration.AppLog.Write($"gguf download: {file.Url.Host} refused, trying {mirrorUrl.Host}");
+                try
+                {
+                    await FetchAsync(file, mirrorUrl, partial, PartialBytes(file, folder), progress, cancellationToken).ConfigureAwait(false);
+                }
+                catch (GgufDownloadException alsoRefused) when (alsoRefused.SourceRefused)
+                {
+                    throw new GgufDownloadException(BothRefusedSentence(refused, alsoRefused), alsoRefused)
+                    {
+                        SourceRefused = true, Status = alsoRefused.Status, Filter = alsoRefused.Filter ?? refused.Filter,
+                    };
+                }
+            }
+        }
         progress(1);
 
         if (!await MatchesAsync(partial, file, cancellationToken).ConfigureAwait(false))
@@ -138,9 +232,9 @@ public sealed partial class GgufDownload
         File.Move(partial, target, overwrite: true);
     }
 
-    private async Task FetchAsync(GgufFile file, string partial, long have, Action<double> progress, CancellationToken cancellationToken)
+    private async Task FetchAsync(GgufFile file, Uri url, string partial, long have, Action<double> progress, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         stall.CancelAfter(StallTimeout);
@@ -151,11 +245,12 @@ public sealed partial class GgufDownload
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new GgufDownloadException("Le serveur ne répond pas ; réessayez, le téléchargement reprendra où il s’est arrêté.");
+            throw new GgufDownloadException("Le serveur ne répond pas ; réessayez, le téléchargement reprendra où il s’est arrêté.") { SourceRefused = true };
         }
         catch (HttpRequestException error)
         {
-            throw new GgufDownloadException("Téléchargement impossible : " + error.Message, error);
+            OpenClicky.Core.Configuration.AppLog.Write($"gguf download: no connection to {url.Host} ({error.HttpRequestError})");
+            throw new GgufDownloadException("Téléchargement impossible : " + error.Message, error) { SourceRefused = true };
         }
         using (response)
         {
@@ -166,7 +261,16 @@ public sealed partial class GgufDownload
                 throw new GgufDownloadException("Le téléchargement partiel n’a pas pu reprendre ; réessayez pour repartir de zéro.");
             }
             if (!response.IsSuccessStatusCode)
-                throw new GgufDownloadException($"Téléchargement impossible : le serveur a répondu {(int)response.StatusCode}.");
+            {
+                var filter = NetworkFilterName(response);
+                var answeredBy = response.RequestMessage?.RequestUri?.Host ?? url.Host;
+                // The host and the filter's name only: never the signed address, nor anything about the person.
+                OpenClicky.Core.Configuration.AppLog.Write($"gguf download: HTTP {(int)response.StatusCode} from {answeredBy}{(filter is null ? "" : $" (network filter: {filter})")}");
+                throw new GgufDownloadException(RefusalSentence((int)response.StatusCode, filter))
+                {
+                    SourceRefused = true, Status = (int)response.StatusCode, Filter = filter,
+                };
+            }
 
             // 206 continues the partial file; 200 means the server sends the whole file again.
             var resumes = have > 0 && response.StatusCode == HttpStatusCode.PartialContent

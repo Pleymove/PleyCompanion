@@ -337,9 +337,19 @@ public sealed partial class CompanionManager
                 + (stageCanDraw ? "\n\n" + DrawingRequestGuard.PromptInstruction : ""));
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
         // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
-        systemPrompt += MemoryPromptLines(transcript);
-        // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
-        systemPrompt += TaskPromptLines(transcript);
+        var memoryPromptLines = MemoryPromptLines(transcript)
+            // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
+            + TaskPromptLines(transcript);
+        systemPrompt += memoryPromptLines;
+        var askUserPrompt = AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine);
+        // Pley Local: the compact prompt, one screenshot and its element list (CompanionManager.PleyLocal).
+        var localRequest = LocalLlm.LocalAskTurn.AnswersLocally(claudeRoute.AnsweringSource)
+            ? await LocalAskRequestAsync(askUserPrompt, memoryPromptLines, writingTarget is not null, screenWithheld, markedCapture ?? cursorCapture, cancellationToken)
+            : null;
+        cancellationToken.ThrowIfCancellationRequested();
+        // Pley Local points in the one screenshot it saw, whatever screen the pointer is on now.
+        var answerCaptures = localRequest is null ? screenCaptures
+            : LocalLlm.LocalAskTurn.AnswerCaptures(screenCaptures, markedCapture ?? cursorCapture, localRequest.Images.Count > 0);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
@@ -354,7 +364,7 @@ public sealed partial class CompanionManager
                 Overlay.DismissCursorCaption();
                 AppLog.Write("ask: voice started");
             },
-            onPointTag: pointTag => PointAtAnswerTag(pointTag, screenCaptures));
+            onPointTag: pointTag => PointAtAnswerTag(pointTag, answerCaptures));
         var playbackCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var answerPlayback = answerSpeaker.PlayAsync(playbackCancellation.Token);
         activeAnswerSpeaker = answerSpeaker;
@@ -370,10 +380,10 @@ public sealed partial class CompanionManager
         try
         {
             (fullResponseText, toolCalls, _) = await claudeAPI.AnalyzeImageStreamingAsync(
-                labeledImages,
-                systemPrompt,
+                localRequest?.Images ?? labeledImages,
+                localRequest?.SystemPrompt ?? systemPrompt,
                 historyForApi,
-                AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine),
+                localRequest?.UserPrompt ?? askUserPrompt,
                 askTools,
                 accumulatedAnswer =>
                 {
@@ -470,7 +480,7 @@ public sealed partial class CompanionManager
                     AppLog.Write("ask: click not offered during a guide, ignored");
                     continue;
                 }
-                toolOutcomes.Add(await ClickForAskLaneAsync(call.Arguments, screenCaptures, cancellationToken));
+                toolOutcomes.Add(await ClickForAskLaneAsync(call.Arguments, answerCaptures, cancellationToken));
                 continue;
             }
             switch (DesktopAction.Parse(call.Name, call.Arguments))
@@ -538,7 +548,7 @@ public sealed partial class CompanionManager
         {
             if (spokenText.Length == 0 || !speaksAnswer) Overlay.DismissCursorCaption();
             // Written mode: the voice never started, so the pointer flies now.
-            if (!speaksAnswer && pointedCoordinate is not null) PointAtAnswerTag(fullResponseText, screenCaptures);
+            if (!speaksAnswer && pointedCoordinate is not null) PointAtAnswerTag(fullResponseText, answerCaptures);
             RememberExchange(transcript, Answers.WrittenAnswer.ForHistory(spokenText, writtenAnswer));
             ShowWrittenAnswer(transcript, spokenText, writtenAnswer, cursorCapture);
             if (replyIsAGuidedStep) WaitForTheGuidedStepToBeDone();

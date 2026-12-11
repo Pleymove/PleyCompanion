@@ -72,10 +72,6 @@ public static class ProviderCatalog
     public const string ClaudeCodeRetiredNote =
         "Masqué en attendant une confirmation d’Anthropic : ses conditions n’autorisent pas clairement une application tierce à faire répondre son assistant par un abonnement Claude (Pro, Max). Utilisez une clé API Anthropic.";
 
-    /// <summary>Why Pley Local no longer answers (retired on 4 December 2026, PleyLocalRetirement).</summary>
-    public const string PleyLocalRetiredNote =
-        "Pley Local a été retiré de PleyCompanion. Choisissez un autre fournisseur dans les paramètres, page Fournisseurs IA.";
-
     public const string AnthropicKeyUrl = "https://console.anthropic.com/settings/keys";
     public const string CodexInstallUrl = "https://developers.openai.com/codex/cli";
 
@@ -101,13 +97,12 @@ public static class ProviderCatalog
             CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.DependsOnModel, "https://lmstudio.ai"),
         AnswerSource.CustomOpenAI => new(source, ProviderBilling.SelfHosted, ProviderAvailability.Available, "Adresse du serveur, clé facultative",
             CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.DependsOnModel, null),
+        AnswerSource.PleyLocal => new(source, ProviderBilling.Local, ProviderAvailability.Available, "Aucune : installé par PleyCompanion",
+            CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.Native, null),
         AnswerSource.CodexPlan => new(source, ProviderBilling.Subscription, ProviderAvailability.Available, "Connexion ChatGPT officielle, par Codex",
             CapabilitySupport.Native, CapabilitySupport.Native, CapabilitySupport.Emulated, CodexInstallUrl),
         AnswerSource.ClaudeCodePlan => new(source, ProviderBilling.Subscription, ProviderAvailability.Retired, "Abonnement Claude par Claude Code",
             CapabilitySupport.Native, CapabilitySupport.Native, CapabilitySupport.Emulated, AnthropicKeyUrl, ClaudeCodeRetiredNote),
-        // Retired on 4 December 2026: never offered nor routed; a shell.json that names it is told so (PleyLocalRetirement).
-        AnswerSource.PleyLocal => new(source, ProviderBilling.Local, ProviderAvailability.Retired, "Aucune (retiré)",
-            CapabilitySupport.DependsOnModel, CapabilitySupport.Native, CapabilitySupport.DependsOnModel, null, PleyLocalRetiredNote),
         // The old OpenClicky credits: only reachable when a build turns hosted accounts on (OpenClickyConfiguration.
         // HostedAccountsEnabled, off in PleyCompanion), so it is never offered on the page.
         _ => new(source, ProviderBilling.PayPerUse, ProviderAvailability.Available, "Compte OpenClicky (service hérité)",
@@ -120,7 +115,7 @@ public static class ProviderCatalog
     /// <summary>The sources the « Fournisseurs IA » page offers, in the order it lists them.</summary>
     public static IReadOnlyList<AnswerSource> Offered { get; } =
     [
-        AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Mistral, AnswerSource.OpenRouter,
+        AnswerSource.PleyLocal, AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Mistral, AnswerSource.OpenRouter,
         AnswerSource.Groq, AnswerSource.Xai, AnswerSource.CodexPlan, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI,
     ];
 
