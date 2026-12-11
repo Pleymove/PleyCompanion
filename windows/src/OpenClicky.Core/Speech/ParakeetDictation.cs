@@ -1,6 +1,7 @@
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.Speech.Transcribe;
 
 namespace OpenClicky.Core.Speech;
 
@@ -29,7 +30,8 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
         var model = SelectedModel;
         var installed = VoiceModelRuntime.Shared?.FindRecognizer(model)?.IsModelInstalled
             ?? (model == VoiceModelCatalog.ParakeetV3 && ParakeetFacts.IsInstalled);
-        return DictationEngineResolver.ParakeetUnavailableReason(installed, language, model);
+        return DictationEngineResolver.ParakeetUnavailableReason(installed, language, model)
+            ?? (model.Engine == LocalSttEngine.TranscribeCpp ? TranscribeCppCatalog.UnavailableReason(model) : null);
     }
 
     public ParakeetDictation(IProcessRunner processes, string executablePath, IMainThread? mainThread = null)
@@ -46,6 +48,12 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     public void PrepareForTake(string? language)
     {
         UnloadedForMemoryPressure = false;
+        // transcribe.cpp models (Voxtral) run in their own engine, which keeps the model loaded between takes.
+        if (Model.Engine == LocalSttEngine.TranscribeCpp)
+        {
+            if (IsModelInstalled) TranscribeCppEngine.Shared?.Prepare(TranscribeCppCatalog.FileOf(Model));
+            return;
+        }
         WarmUp(() => TranscribeAsync([], language));
     }
 
@@ -54,6 +62,11 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     public void KeepReady()
     {
         if (UnloadedForMemoryPressure) return;
+        if (Model.Engine == LocalSttEngine.TranscribeCpp)
+        {
+            if (IsModelInstalled) TranscribeCppEngine.Shared?.KeepReady(TranscribeCppCatalog.FileOf(Model));
+            return;
+        }
         var language = lastHeard is { } heard ? heard.Code : DictationSettings.StoredLanguage().BareCode;
         KeepEngineLoaded(() => TranscribeAsync([], language));
     }
@@ -75,10 +88,30 @@ public sealed class ParakeetDictation : DownloadableVoiceModel
     public async Task<string> TranscribeAsync(byte[] pcm16, string? language, CancellationToken cancellationToken = default)
     {
         lastHeard = new HeardLanguage(language);
+        if (Model.Engine == LocalSttEngine.TranscribeCpp)
+        {
+            if (!IsModelInstalled) throw new ParakeetException(ParakeetException.NotInstalledMessage);
+            return await TranscribeCppCatalog.TranscribeAsync(Model, pcm16, language, cancellationToken).ConfigureAwait(false);
+        }
+        var builtIn = VoiceModelCatalog.IsBuiltIn(Model);
         var request = new ParakeetEngineRequest(Convert.ToBase64String(pcm16), Package.ModelFolder, Model.Info.Id,
-            Model.LanguageHint(language, ReplyLanguage.CurrentCode));
+            Model.LanguageHint(language, ReplyLanguage.CurrentCode),
+            Engine: builtIn ? null : Model.Engine.ToString(),
+            Files: builtIn ? null : Model.Files);
         var reply = await RunAsync<ParakeetEngineRequest, ParakeetEngineReply>(request,
             new ParakeetException(ParakeetException.NotInstalledMessage), cancellationToken).ConfigureAwait(false);
         return reply.Text;
+    }
+
+    /// <summary>A transcribe.cpp model leaves memory with its engine's helper (removal, low memory).</summary>
+    protected override async Task UnloadEnginesAsync()
+    {
+        if (Model.Engine == LocalSttEngine.TranscribeCpp)
+        {
+            if (TranscribeCppEngine.Shared is { } engine && engine.LoadedModelPath == TranscribeCppCatalog.FileOf(Model).Path)
+                await engine.UnloadAsync().ConfigureAwait(false);
+            return;
+        }
+        await base.UnloadEnginesAsync().ConfigureAwait(false);
     }
 }

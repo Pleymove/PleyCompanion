@@ -24,10 +24,9 @@ public sealed class AskScreenCaptureException(Exception underlyingError)
 
 public static class AskLaneFailures
 {
-    /// <summary>Said when an answer came back empty: in French for French replies (0.14), otherwise the English
-    /// sentence, which has its own recording (RecordedVoice).</summary>
-    public static string EmptyAnswerSentence =>
-        ReplyLanguage.CurrentCode == "fr" ? FrenchEmptyAnswerSentence : "i didn't get an answer. please ask again.";
+    /// <summary>Said when an answer came back empty, in French (0.14, French only): this PC's voice says it, no
+    /// English recording plays.</summary>
+    public static string EmptyAnswerSentence => FrenchEmptyAnswerSentence;
 
     public const string FrenchEmptyAnswerSentence = "Je n’ai pas reçu de réponse. Reposez votre question.";
 
@@ -63,7 +62,7 @@ public static class AskLaneFailures
     {
         if (error is AskScreenCaptureException) return "Je n’ai pas pu voir votre écran. Reposez votre question.";
         if (IsUnreachable(error)) return "Je n’arrive pas à joindre le service de réponses. Vérifiez votre connexion, puis reposez votre question.";
-        if (RefusedQuestion(error) is { Status: 401 or 403 }) return "Le service de réponses a refusé la clé. Vérifiez-la dans Paramètres › Clés API.";
+        if (RefusedQuestion(error) is { Status: 401 or 403 }) return "Le service de réponses a refusé la clé. Vérifiez-la dans Paramètres › Fournisseurs IA.";
         if (RefusedQuestion(error) is { Status: 500 or 502 or 503 or 504 or 529 }) return "Le service de réponses est surchargé pour le moment. Réessayez dans quelques secondes.";
         if (error is ClaudeApiException { Code: ClaudeAPI.MidStreamErrorCode }) return "La réponse s’est interrompue en route. Reposez votre question.";
         return "Quelque chose s’est mal passé. Reposez votre question.";

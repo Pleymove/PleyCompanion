@@ -7,6 +7,7 @@
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Platform;
+using OpenClicky.Core.Speech.Transcribe;
 
 namespace OpenClicky.Core.Speech;
 
@@ -46,6 +47,9 @@ public sealed class ParakeetTranscriptionProvider : IBuddyTranscriptionProvider
         if (dictation() is not { } parakeet) throw new ParakeetException(ParakeetException.NotInstalledMessage);
         // The warm-up and the take use the same language, so Whisper and Canary load once.
         var heard = language();
+        // transcribe.cpp models: real streaming for Voxtral Realtime, one read on release for the offline ones.
+        if (parakeet.Model.Engine == LocalSttEngine.TranscribeCpp)
+            return Task.FromResult(TranscribeCppCatalog.StartSession(parakeet.Model, heard, onTranscriptUpdate, onFinalTranscriptReady, onError));
         parakeet.PrepareForTake(heard);
         IBuddyStreamingTranscriptionSession session = new ParakeetTranscriptionSession(
             onTranscriptUpdate, onFinalTranscriptReady, onError, (pcm16, token) => parakeet.TranscribeAsync(pcm16, heard, token));
@@ -57,7 +61,7 @@ public sealed class ParakeetTranscriptionProvider : IBuddyTranscriptionProvider
 public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionSession
 {
     /// <summary>A cold start on an older PC loads the model (a few seconds) before it reads the take.</summary>
-    public TimeSpan FinalTranscriptFallbackDelay => TimeSpan.FromSeconds(20);
+    public TimeSpan FinalTranscriptFallbackDelay { get; } = TimeSpan.FromSeconds(20);
 
     private const int SampleRate = 16_000;
     /// <summary>How often the audio so far is read again for the live words.</summary>
@@ -79,13 +83,24 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
     private bool hasRequestedFinal;
     private bool isCancelled;
     private readonly CancellationTokenSource partialLoopCancellation = new();
+    private readonly CancellationTokenSource finalReadCancellation = new();
+    private readonly bool cancelFinalRead;
 
+    /// <param name="liveWords">Whether the audio so far is read again about once a second for the live words; false for a
+    /// model too heavy to re-read a take every second (Voxtral Small), which then only reads it once on release.</param>
+    /// <param name="cancelFinalRead">Whether Cancel() also stops the final read in progress (its token is cancelled): set for
+    /// transcribe.cpp, whose engine aborts the computation; the sherpa models keep their helper and simply drop the answer.</param>
     public ParakeetTranscriptionSession(
         Action<string> onTranscriptUpdate,
         Action<string> onFinalTranscriptReady,
         Action<Exception> onError,
-        Func<byte[], CancellationToken, Task<string>> transcribe)
+        Func<byte[], CancellationToken, Task<string>> transcribe,
+        bool liveWords = true,
+        TimeSpan? finalTranscriptFallbackDelay = null,
+        bool cancelFinalRead = false)
     {
+        this.cancelFinalRead = cancelFinalRead;
+        if (finalTranscriptFallbackDelay is { } delay) FinalTranscriptFallbackDelay = delay;
         this.onTranscriptUpdate = onTranscriptUpdate;
         this.onFinalTranscriptReady = onFinalTranscriptReady;
         this.onError = onError;
@@ -93,7 +108,7 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
         // The loop holds the session only weakly, and strongly only for the length of one live
         // read: a session nobody uses any more goes away instead of being kept alive by its own
         // loop until a cancel that may never come.
-        _ = LiveWordsLoopAsync(new WeakReference<ParakeetTranscriptionSession>(this), partialLoopCancellation.Token);
+        if (liveWords) _ = LiveWordsLoopAsync(new WeakReference<ParakeetTranscriptionSession>(this), partialLoopCancellation.Token);
     }
 
     ~ParakeetTranscriptionSession()
@@ -150,11 +165,13 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
         {
             try
             {
-                var text = audio.Length == 0 ? "" : await transcribe(audio, CancellationToken.None).ConfigureAwait(false);
+                var token = cancelFinalRead ? finalReadCancellation.Token : CancellationToken.None;
+                var text = audio.Length == 0 ? "" : await transcribe(audio, token).ConfigureAwait(false);
                 if (!IsCancelled) onFinalTranscriptReady(text);
             }
             catch (Exception error)
             {
+                if (IsCancelled) return;
                 AppLog.Write($"transcription (parakeet): {error.Message}");
                 if (!IsCancelled) onError(error);
             }
@@ -169,6 +186,7 @@ public sealed class ParakeetTranscriptionSession : IBuddyStreamingTranscriptionS
             pcm16.SetLength(0);
         }
         partialLoopCancellation.Cancel();
+        if (cancelFinalRead) finalReadCancellation.Cancel();
     }
 
     private bool IsCancelled

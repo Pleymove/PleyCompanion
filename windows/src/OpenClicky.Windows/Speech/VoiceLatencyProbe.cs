@@ -114,6 +114,9 @@ internal static class VoiceLatencyProbe
         {
             pocket.KeepReady = keepReady;
         }
+
+        // The local voices side by side, Supertonic 3 (0.15) included (TtsComparisonProbe).
+        await TtsComparisonProbe.RunAsync(pocket, report, folder, cancellationToken);
     }
 
     /// <summary>

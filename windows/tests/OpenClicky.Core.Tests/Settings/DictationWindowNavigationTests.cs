@@ -32,7 +32,7 @@ public sealed class DictationWindowNavigationTests
     public void ClickyOpensIntoItsSectionsAndEachRowHasOne()
     {
         var sections = SettingsLayout.SectionsOf(DictationSettingsPage.Clicky).Select(section => section.Title).ToList();
-        Assert.Equal(["Talking", "Hands-free", "Pointer", "Dessins", "Your models", "More"], sections);
+        Assert.Equal(["Talking", "Hands-free", "Pointer", "Dessins", "More"], sections);
         Assert.Empty(SettingsLayout.SectionsOf(DictationSettingsPage.Dictation));
 
         var model = new DictationWindowModel();
@@ -45,10 +45,10 @@ public sealed class DictationWindowNavigationTests
 
         // A row's own section: the drawing switch is with the drawings now, and a page without sections is just the page.
         Assert.Equal(DictationDestination.Of(DictationSettingsPage.Clicky, "Dessins"), SettingsLayout.DestinationOf("plugins.teacher"));
-        Assert.Equal(DictationDestination.Of(DictationSettingsPage.Clicky, "Your models"), SettingsLayout.DestinationOf("models.ollama"));
+        Assert.Equal(DictationDestination.Of(DictationSettingsPage.Account), SettingsLayout.DestinationOf("models.ollama"));
         Assert.Equal(DictationDestination.Of(DictationSettingsPage.Dictation), SettingsLayout.DestinationOf("dictation.language"));
-        Assert.Equal("sidebar.page.clicky.your-models",
-            SettingsTourTargets.SidebarTargetId(DictationDestination.Of(DictationSettingsPage.Clicky, "Your models")));
+        Assert.Equal("sidebar.page.clicky.hands-free",
+            SettingsTourTargets.SidebarTargetId(DictationDestination.Of(DictationSettingsPage.Clicky, "Hands-free")));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public sealed class DictationWindowNavigationTests
     [Fact]
     public void TheSidebarListsTheVoiceModelPages()
     {
-        Assert.Equal(["Dictée", "Assistant", "Mémoire", "Reconnaissance vocale", "Synthèse vocale", "Encoche", "Clés API", "Confidentialité", "Général"],
+        Assert.Equal(["Dictée", "Assistant", "Espace personnel", "Reconnaissance vocale", "Synthèse vocale", "Encoche", "Fournisseurs IA", "Confidentialité", "Général"],
             DictationDestination.SidebarOrder.Select(destination => destination.Title));
     }
 

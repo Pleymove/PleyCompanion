@@ -1,11 +1,13 @@
-// Ports ReplyLanguage.swift: the one language OpenClicky speaks, from `language` in
-// %LOCALAPPDATA%\PleyCompanion\shell.json (Settings → Voice → Language), English until another is
-// chosen.
+// Ports ReplyLanguage.swift: the one language the assistant speaks. Since 0.14 (Mission 5, 3 December 2026)
+// PleyCompanion is French only: the assistant, the interface and the welcome tour speak French, and the old
+// `language` of %LOCALAPPDATA%\PleyCompanion\shell.json no longer chooses anything (MigrateToFixedLanguage
+// writes "fr" there once, so the file says what the app does). Dictation still hears and translates other
+// languages: that is DictationSettings.Language, not this.
 //
 // The Realtime prompt used to say "Speak English unless the user speaks another language", and
 // any such freedom gets used: in the sibling app Saathi, clean English audio was answered in
 // Italian, Japanese and Portuguese once the model had followed one misheard turn. So there is one
-// language, stated in every prompt, and the transcription is pinned to it too.
+// language, stated in every prompt, and the assistant's transcription is pinned to it too.
 
 using System.Globalization;
 
@@ -13,36 +15,17 @@ namespace OpenClicky.Core.Configuration;
 
 public static class ReplyLanguage
 {
-    public sealed record Choice(string Code, string Name)
-    {
-        public string Id => Code;
-    }
-
-    /// <summary>What the Settings picker offers. Short on purpose: it is a picker in a small panel.</summary>
-    public static IReadOnlyList<Choice> Choices { get; } =
-    [
-        new("en", "English"),
-        new("hi", "हिन्दी"),
-        new("ta", "தமிழ்"),
-        new("te", "తెలుగు"),
-        new("bn", "বাংলা"),
-        new("mr", "मराठी"),
-        new("kn", "ಕನ್ನಡ"),
-        new("ml", "മലയാളം"),
-        new("ur", "اردو"),
-        new("es", "Español"),
-        new("fr", "Français"),
-        new("de", "Deutsch"),
-        new("ja", "日本語"),
-        new("ko", "한국어"),
-        new("zh", "中文"),
-    ];
+    /// <summary>The assistant's language: French, whatever shell.json says (0.14, French only).</summary>
+    public const string Fixed = "fr";
 
     /// <summary>
-    /// The configured language as an ISO-639-1 code, which is what the transcription models take:
-    /// "en-US" in shell.json is sent as "en".
+    /// The assistant's language as an ISO-639-1 code, which is what the transcription models take. Always
+    /// <see cref="Fixed"/>: no setting, old value or region changes it, so no option appears or disappears with it.
     /// </summary>
-    public static string CurrentCode => NormalizedCode(OpenClickyConfiguration.Settings.Language);
+    public static string CurrentCode => Fixed;
+
+    /// <summary>Whether shell.json's <paramref name="configured"/> `language` must be rewritten to the fixed one.</summary>
+    public static bool NeedsMigration(string? configured) => !string.Equals(configured, Fixed, StringComparison.Ordinal);
 
     public static string NormalizedCode(string? configured)
     {
@@ -129,7 +112,7 @@ public static class ReplyLanguage
         var name = EnglishName(code);
         return $"Always speak and write in {name}. Every reply is in {name}: whatever language the user "
             + "seems to use, whatever language the transcript shows, and whatever language any earlier "
-            + "reply in this conversation was in. Only the user changes this, in OpenClicky's settings. "
+            + "reply in this conversation was in. "
             + "If a turn is silent, only noise, or too short to make out, do not invent what was said: "
             + $"say in {name} that you did not catch that and ask them to say it again.";
     }
@@ -149,11 +132,4 @@ public static class ReplyLanguage
             return string.IsNullOrEmpty(region) ? code : $"{code}-{region}";
         }
     }
-
-    /// <summary>The Clicky languages the region offers, always keeping `currentCode` (AppRegion.swift).</summary>
-    public static IReadOnlyList<Choice> ChoicesFor(AppRegion region, string currentCode) =>
-        Choices.Where(choice =>
-            region.OffersIndianOptions()
-            || !AppRegions.IndianReplyLanguageCodes.Contains(choice.Code)
-            || choice.Code == currentCode).ToList();
 }

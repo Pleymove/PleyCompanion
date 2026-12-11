@@ -57,7 +57,7 @@ public static class DictationEngineResolver
     /// </summary>
     public static string? WithoutAccountReason(DictationEngineChoice choice, bool hasOpenAIKey) => choice switch
     {
-        DictationEngineChoice.AssemblyAI => "AssemblyAI demandait un compte OpenClicky, que PleyCompanion n’utilise pas",
+        DictationEngineChoice.AssemblyAI => "AssemblyAI passait par un ancien service, qui n’existe plus : choisissez Parakeet ou un autre moteur",
         _ => hasOpenAIKey ? null : "Ajoutez votre clé OpenAI",
     };
 
@@ -86,7 +86,7 @@ public static class DictationEngineResolver
             default:
                 if (!isConfigured) return "Ajoutez votre clé OpenAI";
                 if (kind == AccountKind.Account) return NeedsOwnKeyReason;
-                if (choice == DictationEngineChoice.AssemblyAI && !signedIn) return "AssemblyAI demande un compte OpenClicky, que PleyCompanion n’utilise pas";
+                if (choice == DictationEngineChoice.AssemblyAI && !signedIn) return "AssemblyAI passait par un ancien service, qui n’existe plus : choisissez Parakeet ou un autre moteur";
                 return null;
         }
     }
@@ -101,6 +101,13 @@ public static class DictationEngineResolver
         if (!model.Hears(bareLanguageCode)) return ParakeetLanguageNotHeardReason;
         return isInstalled ? null : $"Téléchargez {model.Info.Name} ({model.Info.Size}) dans Reconnaissance vocale.";
     }
+
+    /// <summary>
+    /// The engine says itself which words are final (a streaming transcribe.cpp model, Voxtral Realtime, behind the
+    /// « parakeet » choice): progressive insertion follows its committed text instead of guessing from the partials.
+    /// </summary>
+    public static bool EngineCommitsWords(DictationEngineChoice choice) =>
+        choice == DictationEngineChoice.Parakeet && ParakeetDictation.SelectedModel.Gguf is { Mode: Speech.Transcribe.TranscribeCppMode.Streaming };
 
     /// <summary>Installed but pinned to a language Parakeet does not hear: the island says this, not "download".</summary>
     public const string ParakeetLanguageNotHeardReason = "le modèle de reconnaissance choisi n’entend pas cette langue ; choisissez la détection automatique ou un autre modèle";
@@ -126,7 +133,7 @@ public static class DictationEngineResolver
     public const string NeedsOwnKeyReason = "Ajoutez votre propre clé";
 
     /// <summary>The ways to get a model, for a Hey Clicky edit or a history question asked with none set up.</summary>
-    public const string HowToGetAModelSentence = "ajoutez une de vos clés dans Paramètres › Clés API";
+    public const string HowToGetAModelSentence = "ajoutez une de vos clés dans Paramètres › Fournisseurs IA";
 
     /// <summary>
     /// The model that polishes takes and answers Hey Clicky: Sarvam with a key, else the person's

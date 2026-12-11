@@ -19,6 +19,7 @@ using OpenClicky.Core.Pointing;
 using OpenClicky.Core.Providers;
 using OpenClicky.Core.Shortcuts;
 using OpenClicky.Core.Settings;
+using OpenClicky.Core.Setup;
 using OpenClicky.Core.Speech;
 using OpenClicky.Core.Updates;
 using OpenClicky.Windows.AppWindow;
@@ -72,6 +73,15 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     private readonly Conversations.ConversationsModule conversations;
     /// <summary>Pley Memory (0.14): local memories and the Obsidian vault, off by default.</summary>
     private readonly PleyMemory.PleyMemoryModule pleyMemory;
+    /// <summary>Pley Tasks (0.14): the tasks of an Obsidian base, read and written in the vault's Markdown files; off by default.</summary>
+    private readonly OpenClicky.Core.PleyTasks.PleyTaskService pleyTasks;
+    /// <summary>Pley Tasks (0.14, lot 4): the task assistant, the launcher rows « taches » and the local reminders.</summary>
+    private readonly TaskReminders.TaskRemindersModule taskReminders;
+    /// <summary>L’accueil de PleyCompanion (Mission 6) : installation neuve, reprise, « Relancer la visite guidée ».</summary>
+    private readonly Onboarding.OnboardingModule onboarding;
+    private readonly PersonalSpace.PersonalSpaceModule personalSpace;
+    /// <summary>Mission G : les cartes « Personnaliser votre expérience » (paramètres et encoche) et les visites contextuelles.</summary>
+    private readonly Setup.SetupComposition setup;
     private readonly DispatcherTimer memoryWatch;
     private readonly nint lowMemoryNotification;
     /// <summary>Opens Settings › Général on the updates panel (the notification's click, and the update test).</summary>
@@ -217,6 +227,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // The launcher's result providers (LauncherProviders.cs): one line per module.
         var providers = new LauncherProviderRegistry();
         providers.Register(new NotesLauncherProvider(notes, CopyText));
+        // Accueil (refonte du 4 décembre 2026) : la commande de démonstration « Découvrir Pley », défi de l’étape 2.
+        providers.Register(new OpenClicky.Core.Onboarding.DiscoverPleyLauncherProvider());
         var quicklinks = Quicklinks.QuicklinksModule.Create(platform.DesktopActions, preferences);
         providers.Register(quicklinks.Provider);
         // Snippets: insertion only into the window that was in front, never a password field; expansion off by default.
@@ -247,6 +259,14 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         pleyMemory = PleyMemory.PleyMemoryModule.Create(preferences, dispatcher, CopyText);
         providers.Register(pleyMemory.LauncherProvider);
         tools.Register(new("memory", "Ouvrir Pley Memory", () => pleyMemory.Show()));
+        // Pley Tasks (0.14, Core/PleyTasks): off by default; reads the vault chosen in Pley Memory off the interface thread.
+        pleyTasks = new OpenClicky.Core.PleyTasks.PleyTaskService(preferences);
+        OpenClicky.Core.PleyTasks.PleyTasksHub.Service = pleyTasks;
+        pleyTasks.Start();
+        // The Pley Tasks manager window (PleyTasks/PleyTasksWindowModule.cs): created on first use only.
+        PleyTasks.PleyTasksWindowModule.Install(pleyTasks, preferences, dispatcher);
+        // The task opened or selected in the manager is the one « termine cette tâche » acts on (lot 4).
+        PleyTasks.PleyTasksWindowModule.TaskFocused = id => OpenClicky.Core.TaskAssistant.TaskAssistantHub.Current?.Focus(id);
         // Mes données: backup, restore with a preview, retention and erasing per category, disk space (Mission 7).
         dataLibrary = DataLibrary.DataLibraryModule.Create(new DataLibrary.DataLibraryInputs
         {
@@ -278,6 +298,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         providers.Register(new OpenClicky.Core.SystemCommands.SystemCommandsLauncherProvider(systemControl, AppLog.Write));
         providers.Register(new OpenClicky.Core.SystemCommands.AudioOutputsLauncherProvider(systemControl, AppLog.Write));
         providers.Register(new OpenClicky.Core.Windowing.WindowsLauncherProvider(new WindowManager(), log: AppLog.Write));
+        // Pley Tasks (0.14, lot 4): assistant, launcher rows and reminders; registered before the extensions so that the
+        // « tasks » provider is adopted by the built-in extension pley.taches. The engine and the manager are read from PleyTasksHub.
+        taskReminders = TaskReminders.TaskRemindersModule.Create(dispatcher);
+        providers.Register(taskReminders.LauncherProvider);
         // Extensions (Core/Extensions, Mission 5): the modules above become built-in extensions (same ids and order, on by
         // default) and local manifest-only extensions are read from %LOCALAPPDATA%\PleyCompanion\Extensions.
         extensions = Extensions.ExtensionsModule.Create(providers, platform.DesktopActions, new FileSearch.ShellFileActions(), notes, dispatcher, preferences,
@@ -286,6 +310,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         // Routines (Core/Routines, Mission 6): chains of registry actions, launched by name or alias from Alt + Espace.
         routines = Routines.RoutinesModule.Create(extensions, preferences, dispatcher);
         tools.Register(new("routines", "Gérer les routines", () => routines.ShowEditor()));
+        // Espace personnel (mission F) : la page des paramètres qui rassemble notes, tâches, mémoire et Obsidian.
+        tools.Register(new("personal-space", "Espace personnel", () => Companion.ShowSettings(DictationSettingsPage.Memory)));
         launcher = new(platform.Screens, platform.DesktopActions, preferences, tools, extensions.Launcher);
         trayIcon.LauncherRequested += launcher.Toggle;
         trayIcon.LauncherShortcutRetryRequested += () =>
@@ -294,6 +320,43 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             trayIcon.NotifyLauncherShortcut(launcher.HasShortcut ? "Raccourci enregistré." : $"Échec : erreur Windows {launcher.ShortcutError}. Ouvrez le lanceur pour choisir un autre raccourci.");
         };
         WireTray();
+        // L’accueil (Mission 6, Onboarding/OnboardingModule.cs) : il ouvre les autres modules sans en posséder aucun.
+        onboarding = Onboarding.OnboardingModule.Create(Companion, preferences, platform, new Onboarding.OnboardingLinks(
+            OpenLauncher: () => launcher.Toggle(),
+            Notes: notes,
+            OpenQuicklinks: quicklinks.ShowManager,
+            OpenSnippets: () => snippets.OpenManager(),
+            ShowMemory: pleyMemory.Show,
+            ShowObsidianSetup: pleyMemory.ShowObsidianSetup,
+            ShowSync: sync.Show,
+            SyncConfigured: () => sync.Engine.IsConfigured,
+            OpenDataLibrary: () => dataLibrary.Show()), dispatcher);
+        onboarding.Pages.Register(new Onboarding.Voice.VoiceOnboardingPage());
+        // Étape 5 « ai » de l’accueil (mission E) : démonstrations, connexion d’un fournisseur testée, essai réel.
+        onboarding.Pages.Register(new Onboarding.Ai.OnboardingAiPage(new Onboarding.Ai.CompanionOnboardingAi(Companion, () => Companion.ShowSettings(DictationSettingsPage.Account))));
+        // Mission G : les suggestions lisent les capacités hors du fil de l’interface, une fois au démarrage.
+        setup = Setup.SetupComposition.Create(preferences, Companion, new Setup.SetupLinks(
+            ShowObsidianSetup: pleyMemory.ShowObsidianSetup, ShowMemory: pleyMemory.Show, ShowSync: sync.Show,
+            SyncConfigured: () => sync.Engine.IsConfigured));
+        _ = setup.Center.Refresh();
+
+        // Espace personnel (mission F, PersonalSpace/**) : notes dans le coffre Obsidian, visite Obsidian (étape 6), page des paramètres.
+        personalSpace = PersonalSpace.PersonalSpaceModule.Install(preferences, dispatcher, bridge => new PersonalSpace.PersonalSpaceServices
+        {
+            Preferences = preferences,
+            Notes = bridge,
+            Memory = pleyMemory.Service,
+            Tasks = pleyTasks,
+            Conversations = () => conversations?.Store,
+            OpenNoteWindow = id => noteWindows.Open(id, activate: true),
+            ShowMemoryWindow = pleyMemory.Show,
+            ShowSyncSettings = () => Companion.ShowSettings(DictationSettingsPage.Privacy),
+            ShowDataLibrary = () => dataLibrary.Show(),
+            OpenLauncher = () => launcher.Toggle(),
+            ShowObsidianTour = () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Obsidian),
+            ShowPersonalSpace = () => Companion.ShowSettings(DictationSettingsPage.Memory),
+        });
+        onboarding.Pages.Register(new PersonalSpace.MemoryOnboardingPage(() => PersonalSpace.PersonalSpaceHub.Services));
 
         singleInstance.ArgumentsReceived += forwarded => dispatcher.BeginInvoke(() =>
         {
@@ -311,10 +374,17 @@ public sealed class AppComposition : ICompanionHost, IDisposable
     public static void RegisterLocalModels(IProcessRunner processes, IMainThread? mainThread)
     {
         var helperPath = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, AppIdentity.ExecutableName);
+        // Voice catalog: the models folder chosen in the models page (before any model is created), then the public
+        // catalog checked in the background (Speech/Catalog, windows/docs/voice-catalog.md). Three minutes after the
+        // start: its one HTTPS request (sockets, TLS, DNS) stays out of the start-up and of the first quiet minute.
+        OpenClicky.Core.Speech.Catalog.ModelStorage.ApplyStoredFolder();
+        OpenClicky.Core.Speech.Catalog.VoiceCatalogStore.StartBackgroundRefresh(TimeSpan.FromMinutes(3));
         var models = VoiceModelRuntime.Shared ??= new VoiceModelRuntime(processes, helperPath, mainThread);
         KokoroVoice.Shared ??= (KokoroVoice?)models.FindVoice(SpeechVoiceChoice.Kokoro);
         MoonshineDictation.Shared ??= new MoonshineDictation(processes, helperPath);
         ParakeetDictation.Shared ??= models.FindRecognizer(VoiceModelCatalog.ParakeetV3);
+        // Voxtral (0.14, Mission 2): the transcribe.cpp engine, run in this same executable started as a helper.
+        OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine.Shared ??= new OpenClicky.Core.Speech.Transcribe.TranscribeCppEngine(processes, helperPath);
     }
 
     public void Start()
@@ -323,6 +393,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         _ = launcher.Load();
         companionUi.Show();
         noteWindows.RestoreOpenNotes();
+        // Pley Tasks: the floating tasks widget (shown only if it was switched on).
+        TaskWidget.TaskWidgetManager.Start(preferences, platform.Screens);
         trayIcon.IsVisible = TrayShouldShow();
         // The launcher retries its shortcut on its own (an update restart can find it still held for a moment):
         // the person is told only if it is still missing after half a minute (0.12.9).
@@ -337,6 +409,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
             notice.Start();
         }
         updater.Start();
+        // Pley Local retired (4 December 2026): a beta.6 profile is told once, and may remove its files (Retired/).
+        Retired.PleyLocalRetirementModule.Start(preferences, dispatcher, () => Companion.ShowSettings(DictationSettingsPage.Account));
         if (showUpdatesAtLaunch) ShowUpdates(checkNow: false);
         memoryWatch.Start();
         dataLibrary.Start();
@@ -361,6 +435,10 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         UpdateVersion = updater.Status is { Stage: UpdateStage.Available or UpdateStage.Downloading or UpdateStage.ReadyToInstall, Release: { } release }
             ? release.Version : null,
         IsScreenPaused = preferences.GetBool(OpenClicky.Core.ScreenUnderstanding.ScreenPrivacySettings.PausedKey, false),
+        // Mission G : le menu ne propose que ce qui marche maintenant.
+        ShortcutHint = SetupSuggestionCenter.Shared is { } setupCenter
+            ? CapabilityRequirements.ShortcutHint(setupCenter.LastCapabilities, dictationSettings.DictationKey.KeycapLabel()) : null,
+        LauncherShortcutFailed = !launcher.HasShortcut,
     };
 
     /// <summary>Settings › Général, where the updates panel is; a check starts when asked and none is running.</summary>
@@ -575,6 +653,8 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         try { noteWindows.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: notes not closed cleanly: {error.Message}"); }
         AnswerNotes.Current = null;
+        try { TaskWidget.TaskWidgetManager.Current?.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: tasks widget not closed cleanly: {error.GetType().Name}"); }
         try { smartDictation.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: smart dictation not stopped cleanly: {error.Message}"); }
         try { snippets.Dispose(); }
@@ -591,6 +671,20 @@ public sealed class AppComposition : ICompanionHost, IDisposable
         catch (Exception error) { AppLog.Write($"quit: conversations not saved cleanly: {error.Message}"); }
         try { pleyMemory.Dispose(); }
         catch (Exception error) { AppLog.Write($"quit: memory not saved cleanly ({error.GetType().Name})"); }
+        try { taskReminders.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: task reminders not stopped cleanly ({error.GetType().Name})"); }
+        try
+        {
+            OpenClicky.Core.PleyTasks.PleyTasksHub.Service = null;
+            pleyTasks.Dispose();
+        }
+        catch (Exception error) { AppLog.Write($"quit: tasks not stopped cleanly ({error.GetType().Name})"); }
+        try { personalSpace.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: personal space not stopped cleanly ({error.GetType().Name})"); }
+        try { onboarding.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: onboarding not closed cleanly ({error.GetType().Name})"); }
+        try { setup.Dispose(); }
+        catch (Exception error) { AppLog.Write($"quit: setup suggestions not closed cleanly ({error.GetType().Name})"); }
         mouseTalkObservation.Dispose();
         foreach (var observation in markerKeyObservations) observation.Dispose();
         OpenClickyConfiguration.SettingsChanged -= refreshMarkerKeys;

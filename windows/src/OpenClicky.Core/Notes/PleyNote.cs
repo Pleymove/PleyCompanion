@@ -132,6 +132,12 @@ public sealed record PleyNote
     /// <summary>A favourite: listed first in Alt + Espace. Null (not written) for the others, so older files read unchanged.</summary>
     public bool? IsFavorite { get; init; }
 
+    /// <summary>
+    /// The note's Markdown file in the Obsidian vault, once Pley Notes keeps its notes there (Espace personnel, 0.14).
+    /// Null (not written) while the notes are stored on this PC only, so older files read unchanged.
+    /// </summary>
+    public NoteVaultLink? Vault { get; init; }
+
     [JsonIgnore]
     public bool IsDeleted => DeletedAt is not null;
 

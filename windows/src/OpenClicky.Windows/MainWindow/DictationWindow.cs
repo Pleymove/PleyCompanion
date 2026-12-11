@@ -1,5 +1,5 @@
 // Ports the window half of Dictation/UI/DictationWindow.swift: OpenClicky's one window. A Fluent
-// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Clés API,
+// NavigationView lists the pages — Dictée, Assistant, the two voice model pages, Island, Fournisseurs IA,
 // Confidentialité, Général — in PleyCompanion's graphite and violet look (0.12.7, after Handy's settings), with
 // a search over every setting at the top and incognito and the account at the foot. Rows on a page
 // open the pages under it (Your words, How it writes and The orb under Dictation; Calendars under

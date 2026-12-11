@@ -43,6 +43,8 @@ public sealed class SettingsDataCategory : ItemCategory<SettingsDataCategory.Set
         "realtimeProvider", "localVoiceKeepReady", "localVoiceProgressive", "dictationKeepReady", "handsFreeInterrupt", "kokoroSpeaker",
         "geminiVoice", "voiceSeconds", "drawingSource", "drawingModel", "drawingDetail", "drawingInstructions", "drawingScriptFont",
         "markerShortcut", "pieceMaker", "pieceMakerModel", "emailApp", "useClaudeCodePlan", "useCodexPlan",
+        // 0.15 (Fournisseurs IA): the chosen backup answer source. Restored only once this version knows the field.
+        "answerFallbackSource",
         // 0.14 (assistant vocal avancé): whether conversations are kept, and for how long. Restored only once this
         // version of the app knows the field (CanSetShellField).
         "conversationHistory", "conversationRetentionDays",

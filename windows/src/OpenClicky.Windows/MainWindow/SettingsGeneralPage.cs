@@ -59,7 +59,22 @@ internal sealed partial class SettingsRowFactory
             case "general.openAtLogin":
                 return LoginItemRow(item, query);
             case "general.walkthrough":
-                return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Revoir…", companion.ReplayWelcomeTour)));
+            {
+                // Accueil (refonte du 4 décembre 2026) : la présentation générale, ou une visite seule (IA, Obsidian).
+                var tours = new StackPanel { Orientation = Orientation.Horizontal };
+                foreach (var (label, run) in new (string, Action)[]
+                {
+                    ("Présentation", companion.ReplayWelcomeTour),
+                    ("Visite IA", () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Ai)),
+                    ("Visite Obsidian", () => OpenClicky.Core.Onboarding.OnboardingHub.TryReplay(OpenClicky.Core.Onboarding.OnboardingTour.Obsidian)),
+                })
+                {
+                    var button = Ui.Button(label, run);
+                    button.Margin = new Thickness(tours.Children.Count == 0 ? 0 : 8, 0, 0, 0);
+                    tours.Children.Add(button);
+                }
+                return Ui.Card(Ui.Row(item.Title, item.Detail, query, tours));
+            }
             case "general.settingsTour":
                 return Ui.Card(Ui.Row(item.Title, item.Detail, query, Ui.Button("Lancer", actions.StartSettingsTour)));
             case "general.reduceMotion":
@@ -128,7 +143,7 @@ internal sealed partial class SettingsRowFactory
 
     private static Button AppearanceTile(DictationAppearance appearance, bool isSelected, Action choose)
     {
-        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Auto" };
+        var label = appearance switch { DictationAppearance.Light => "Clair", DictationAppearance.Dark => "Sombre", _ => "Automatique" };
         var light = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
         var dark = new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B));
         var picture = new Grid { Width = 68, Height = 46, ClipToBounds = true };

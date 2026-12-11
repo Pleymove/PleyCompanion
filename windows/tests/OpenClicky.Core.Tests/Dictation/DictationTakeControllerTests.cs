@@ -9,6 +9,7 @@ using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
 using OpenClicky.Core.Platform;
 using OpenClicky.Core.Shortcuts;
+using OpenClicky.Core.Speech.Transcribe;
 using OpenClicky.Core.Tests.Speech;
 using static OpenClicky.Core.Dictation.DictationTakeController;
 
@@ -87,6 +88,12 @@ internal sealed class TakeHarness : IDisposable
     /// <summary>Dictée intelligente : ce que Ctrl+C renverrait comme sélection (null : rien de sélectionné).</summary>
     public string? SelectionToCopy { get; set; }
     public int SelectionCopies { get; private set; }
+    /// <summary>The streaming engine's words of the take (Voxtral Realtime); null: the engine reports none.</summary>
+    public StreamingTranscript? Streaming { get; set; }
+    /// <summary>Whether the engine in use declares its final words itself.</summary>
+    public bool EngineCommits { get; set; }
+    /// <summary>The text before the caret as UI Automation would read it (null: not exposed). Defaults to what was typed.</summary>
+    public Func<string?>? TextBeforeCaret { get; set; }
 
     private readonly string scratchDirectory = Path.Combine(Path.GetTempPath(), $"openclicky-take-tests-{Guid.NewGuid():N}");
 
@@ -141,6 +148,10 @@ internal sealed class TakeHarness : IDisposable
             },
             EngineUnavailableReason = _ => UnavailableReason,
             OwnProcessId = OwnProcessId,
+            LatestStreamingTranscript = () => Streaming,
+            ClearStreamingTranscript = () => Streaming = null,
+            EngineCommitsWords = _ => EngineCommits,
+            ReadTextBeforeCaretAsync = (_, _) => Task.FromResult(TextBeforeCaret is { } read ? read() : string.Concat(Typed)),
             CopySelectionAsync = () =>
             {
                 SelectionCopies += 1;
@@ -712,7 +723,7 @@ public sealed class DictationTakeControllerTests
     }, field: TakeHarness.Field("explorer.exe", "File Explorer", "Text", editable: false));
 
     [Fact]
-    public Task WhenTheAppChangesTypingStopsAndTheRestGoesToTheClipboard() => TakeHarness.Run(async h =>
+    public Task WhenTheAppChangesTypingStopsAndTheRestStaysInTheBubble() => TakeHarness.Run(async h =>
     {
         h.Handle(Pressed);
         await h.WaitForState(TakeState.Listening);
@@ -733,10 +744,13 @@ public sealed class DictationTakeControllerTests
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(["Hello there"], h.Typed);
         Assert.Empty(h.Pasted);
-        Assert.Equal(["my friend and more words to come"], h.Copied);
+        // 0.14: the clipboard stays the person's; the rest waits in the open bubble (« coller ») and in history.
+        Assert.Empty(h.Copied);
         Assert.Equal("my friend and more words to come", h.Orb.BoxText);
-        Assert.Equal(TakePasteOutcome.LeftOnPasteboard, h.Rows()[0].PasteOutcome);
-        Assert.Equal(DictationOrbPhase.Done("L’application a changé. Le reste est copié, appuyez sur Ctrl+V"), h.Orb.Phase);
+        Assert.True(h.Orb.IsBoxOpen);
+        Assert.Equal(TakePasteOutcome.LeftInOrb, h.Rows()[0].PasteOutcome);
+        Assert.Equal("Hello there my friend and more words to come", h.Rows()[0].FormattedText);
+        Assert.Equal(DictationOrbPhase.Done("L’application a changé. Le reste est gardé dans la bulle"), h.Orb.Phase);
     });
 
     [Fact]
@@ -754,7 +768,8 @@ public sealed class DictationTakeControllerTests
         h.Capture.DeliverFinal("hello there my friend and more words");
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(["Hello there"], h.Typed);
-        Assert.Equal(["my friend and more words"], h.Copied);
+        Assert.Empty(h.Copied);
+        Assert.Equal("my friend and more words", h.Orb.BoxText);
     });
 
     [Fact]
@@ -773,7 +788,7 @@ public sealed class DictationTakeControllerTests
     }, field: TakeHarness.Field("chrome.exe", "Google Chrome", "Document", editable: true));
 
     [Fact]
-    public Task ALineBreakInADictionaryTermIsNeverTypedAndTheRestIsCopied() => TakeHarness.Run(async h =>
+    public Task ALineBreakInADictionaryTermIsNeverTypedAndTheRestStaysInTheBubble() => TakeHarness.Run(async h =>
     {
         h.Controller.SpaceStore.Update(space => space.Dictionary = [new DictionaryTerm("first\nsecond", ["two lines"])]);
         h.Handle(Pressed);
@@ -789,7 +804,8 @@ public sealed class DictationTakeControllerTests
         Assert.All(h.Typed, typed => Assert.DoesNotContain("\n", typed));
         Assert.Equal(["Hello there", " my friend"], h.Typed);
         // Formatted as a finished take would be: a new line starts a sentence.
-        Assert.Equal(["first\nSecond and more"], h.Copied);
+        Assert.Empty(h.Copied);
+        Assert.Equal("first\nSecond and more", h.Orb.BoxText);
     });
 
     [Fact]
@@ -843,8 +859,9 @@ public sealed class DictationTakeControllerTests
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(["Hello there"], h.Typed);
         Assert.Empty(h.Pasted);
-        // What was dictated before Ctrl and not typed yet is copied; the instruction is not.
-        Assert.Equal(["my friend"], h.Copied);
+        // What was dictated before Ctrl and not typed yet waits in the bubble; the instruction does not.
+        Assert.Empty(h.Copied);
+        Assert.Equal("my friend", h.Orb.BoxText);
         var record = h.Rows()[0];
         Assert.Equal(OpenClicky.Core.Dictation.TakeMode.Dictate, record.Mode);
         Assert.Equal("hello there my friend", record.RawText);
@@ -931,7 +948,7 @@ public sealed class DictationTakeControllerTests
     });
 
     [Fact]
-    public Task AFailedTakeCopiesTheHeardButUntypedWords() => TakeHarness.Run(async h =>
+    public Task AFailedTakeKeepsTheHeardButUntypedWordsInTheBubble() => TakeHarness.Run(async h =>
     {
         h.Handle(Pressed);
         await h.WaitForState(TakeState.Listening);
@@ -939,11 +956,13 @@ public sealed class DictationTakeControllerTests
         h.Capture.SendError("the socket closed");
         await h.WaitForState(TakeState.Idle);
         Assert.Equal(["Hello there"], h.Typed);
-        Assert.Equal(["my friend"], h.Copied);
+        Assert.Empty(h.Copied);
+        Assert.Equal("my friend", h.Orb.BoxText);
+        Assert.True(h.Orb.IsBoxOpen);
         var record = h.Rows()[0];
         Assert.Equal(TakeStatus.Failed, record.Status);
         Assert.Equal("Hello there", record.FormattedText);
-        Assert.Equal(DictationOrbPhase.Failed("the socket closed. Le reste est copié, appuyez sur Ctrl+V"), h.Orb.Phase);
+        Assert.Equal(DictationOrbPhase.Failed("the socket closed. Le reste est gardé dans la bulle"), h.Orb.Phase);
     });
 
     [Fact]

@@ -114,6 +114,13 @@ public sealed partial class CompanionManager
             IsAskInFlight = false;
             return;
         }
+        // « Ajoute une tâche… », « qu’ai-je à faire ? », « termine cette tâche »: done on this PC, nothing is sent (CompanionManager.Tasks, Pley Tasks).
+        if (!isGuidedStepContinuation && TryTaskCommand(transcript))
+        {
+            // The voice state is TryTaskCommand's: processing, then responding while it says the result, idle otherwise.
+            IsAskInFlight = false;
+            return;
+        }
         // « Crée une note… », « ajoute à la note… »: done on this PC, nothing is sent (CompanionManager.Notes).
         if (!isGuidedStepContinuation && TryNoteCommand(transcript))
         {
@@ -186,6 +193,9 @@ public sealed partial class CompanionManager
     private async Task AnswerAsync(string transcript, double? pauseSeconds, bool isGuidedStepContinuation, bool askedDuringAGuide,
                                    CancellationToken cancellationToken)
     {
+        // Mission G : rien ne peut répondre, rien n’est capturé ; la légende dit quoi configurer.
+        if (Setup.CapabilityRequirements.AskBlockedSentence(ProviderRouter.Current(ProviderCapability.Claude), OpenClickyConfiguration.HostedAccountsEnabled) is { } blocked)
+            throw new ProviderRouteUnavailableException(ProviderCapability.Claude, blocked);
         // Where the mouse was when they let go: what "this" points at.
         var mouseLocationAtRelease = services.Screens.CursorPosition();
         if (pauseSeconds is { } seconds)
@@ -320,6 +330,7 @@ public sealed partial class CompanionManager
             .. teacherIsOn ? TeacherPlugin.AnthropicToolDefinitions() : [],
             .. stageCanDraw ? [DrawingRequestGuard.AnthropicToolDefinition()] : Array.Empty<System.Text.Json.Nodes.JsonObject>(),
             .. WrittenAnswerToolDefinitions(),
+            .. TaskAnthropicToolDefinitions(),
         ];
         var systemPrompt = AskLanePrompts.AskSystemPrompt(offersQuickActions, writingTarget is not null, TalkSkillsBlock(),
             pluginPromptLines: TeacherPlugin.PromptLines(teacherIsOn) + WrittenAnswerPromptLines()
@@ -327,6 +338,8 @@ public sealed partial class CompanionManager
         if (screenWithheld is { } withheldReason) systemPrompt += NoScreenPromptLines(withheldReason);
         // Pley Memory (off by default): the memories that matter and matching Obsidian excerpts, as data (CompanionManager.Memory).
         systemPrompt += MemoryPromptLines(transcript);
+        // Pley Tasks (off by default): the tasks due soon, as data, for a question about tasks or the day (CompanionManager.Tasks).
+        systemPrompt += TaskPromptLines(transcript);
 
         // Spoken while it is still being written: each finished sentence goes to the voice, and the
         // pointer moves when the voice starts (the prompt puts the tag first).
@@ -433,6 +446,12 @@ public sealed partial class CompanionManager
             if (TeacherPlugin.ToolNames.Contains(call.Name))
             {
                 TeacherPlugin.Perform(call.Name, call.Arguments, cursorCapture);
+                continue;
+            }
+            // pley_tasks: one change at once, several proposed for the person's « oui » (CompanionManager.Tasks).
+            if (call.Name == TaskAssistant.TaskAssistantTool.Name)
+            {
+                if (await RunTaskToolForAskLaneAsync(call.Arguments) is { Length: > 0 } taskSentence) toolOutcomes.Add(taskSentence);
                 continue;
             }
             if (call.Name == WriteInPlace.ToolName)
@@ -969,6 +988,8 @@ public sealed partial class CompanionManager
         }
         // Mission 2: also into the local history, when it is on.
         RecordConversationExchange(userTranscript, assistantResponse);
+        // Mission E: the welcome tour's AI trial waits for a real answer.
+        NoteAssistantAnswered(userTranscript, assistantResponse);
     }
 
     // MARK: - Pure rules (AskLaneFailureTests)

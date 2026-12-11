@@ -53,6 +53,11 @@ public sealed record ProviderRoute
     public AnswerSource? Source { get; }
     /// <summary>The sentence for an Unavailable route.</summary>
     public string? Sentence { get; }
+    /// <summary>
+    /// Set when this route is the person's chosen backup standing in for their main source (which is not set up or
+    /// just failed): the main source it replaces, so the answer can say who answered and why.
+    /// </summary>
+    public AnswerSource? StandsInFor { get; private init; }
 
     private ProviderRoute(ProviderRouteKind kind, AnswerSource? source = null, string? sentence = null)
     {
@@ -60,6 +65,9 @@ public sealed record ProviderRoute
         Source = source;
         Sentence = sentence;
     }
+
+    /// <summary>This route, as the backup standing in for `mainSource`.</summary>
+    public ProviderRoute StandingInFor(AnswerSource mainSource) => this with { StandsInFor = mainSource };
 
     public static ProviderRoute OpenAIDirect { get; } = new(ProviderRouteKind.OpenAIDirect);
     public static ProviderRoute AnthropicDirect { get; } = new(ProviderRouteKind.AnthropicDirect);
@@ -92,7 +100,7 @@ public sealed record ProviderRoute
         ProviderRouteKind.AnswerProvider => $"AnswerProvider({Source})",
         ProviderRouteKind.Unavailable => $"Unavailable({Sentence})",
         _ => Kind.ToString(),
-    };
+    } + (StandsInFor is { } main ? $" standing in for {main}" : "");
 }
 
 /// <summary>The keys and token a route is decided on. Values only: no key ever goes into a log.</summary>
@@ -117,13 +125,16 @@ public sealed record ProviderCredentials
     public string? CustomOpenAIKey { get; init; }
     /// <summary>Who should answer, when the person picked one (null: automatic).</summary>
     public AnswerSource? PreferredAnswerSource { get; init; }
+    /// <summary>The backup the person picked (null: none). Never used unless they chose it.</summary>
+    public AnswerSource? FallbackAnswerSource { get; init; }
 
     /// <summary>Blank values count as missing; every value is trimmed.</summary>
     public ProviderCredentials(string? openAIKey, string? anthropicKey, string? accountToken,
                                string? openRouterKey = null, string? geminiKey = null, string? groqKey = null,
                                string? mistralKey = null, string? xaiKey = null,
                                bool claudeCodePlanOn = false, bool codexPlanOn = false, AnswerSource? preferredAnswerSource = null,
-                               string? ollamaUrl = null, string? lmStudioUrl = null, string? customOpenAIUrl = null, string? customOpenAIKey = null)
+                               string? ollamaUrl = null, string? lmStudioUrl = null, string? customOpenAIUrl = null, string? customOpenAIKey = null,
+                               AnswerSource? fallbackAnswerSource = null)
     {
         OpenAIKey = OpenClickyConfiguration.Cleaned(openAIKey);
         AnthropicKey = OpenClickyConfiguration.Cleaned(anthropicKey);
@@ -140,6 +151,7 @@ public sealed record ProviderCredentials
         LMStudioUrl = BaseUrl(lmStudioUrl);
         CustomOpenAIUrl = BaseUrl(customOpenAIUrl);
         CustomOpenAIKey = OpenClickyConfiguration.Cleaned(customOpenAIKey);
+        FallbackAnswerSource = fallbackAnswerSource;
     }
 
     /// <summary>An http(s) address without a trailing slash or "/v1" (the requests add their own path); null when it isn't one.</summary>
@@ -169,7 +181,8 @@ public sealed record ProviderCredentials
             claudeCodePlanOn: settings.UseClaudeCodePlan == true, codexPlanOn: settings.UseCodexPlan == true,
             preferredAnswerSource: AnswerSources.FromRawValue(settings.AnswerSource),
             ollamaUrl: settings.OllamaUrl, lmStudioUrl: settings.LMStudioUrl,
-            customOpenAIUrl: settings.CustomOpenAIUrl, customOpenAIKey: settings.CustomOpenAIKey);
+            customOpenAIUrl: settings.CustomOpenAIUrl, customOpenAIKey: settings.CustomOpenAIKey,
+            fallbackAnswerSource: AnswerSources.FromRawValue(settings.AnswerFallbackSource));
 
     /// <summary>The keys and token in shell.json now.</summary>
     public static ProviderCredentials Current() => FromSettings(OpenClickyConfiguration.Settings);
@@ -188,8 +201,11 @@ public sealed record ProviderCredentials
         _ => null,
     };
 
-    /// <summary>Whether `source` can answer with what is set up: its key, its plan switched on, or an account.</summary>
-    public bool CanAnswer(AnswerSource source) => source switch
+    /// <summary>
+    /// Whether `source` can answer with what is set up: its key, its plan switched on, or an account. A retired source
+    /// never can (the Claude Code plan since 0.15: Anthropic's terms, see ProviderCatalog), whatever an old shell.json says.
+    /// </summary>
+    public bool CanAnswer(AnswerSource source) => !source.IsRetired() && source switch
     {
         AnswerSource.ClaudeCodePlan => ClaudeCodePlanOn,
         AnswerSource.CodexPlan => CodexPlanOn,
@@ -201,13 +217,13 @@ public sealed record ProviderCredentials
     private static readonly AnswerSource[] AutomaticOrder =
     [
         AnswerSource.Anthropic, AnswerSource.OpenRouter, AnswerSource.OpenAI, AnswerSource.Gemini, AnswerSource.Xai,
-        AnswerSource.Mistral, AnswerSource.Groq, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.ClaudeCodePlan, AnswerSource.CodexPlan, AnswerSource.OpenClickyAccount,
+        AnswerSource.Mistral, AnswerSource.Groq, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.CodexPlan, AnswerSource.OpenClickyAccount,
     ];
 
     /// <summary>
     /// The sources that can answer, in the order "automatic" tries them: own keys (Anthropic first,
     /// then OpenRouter, which reaches the most models), then the person's own models (Ollama, LM Studio, their server),
-    /// then the plans switched on, then the account.
+    /// then the plans switched on, then the account. A retired source is never in it.
     /// </summary>
     public IReadOnlyList<AnswerSource> AnswerSourcesInOrder => AutomaticOrder.Where(CanAnswer).ToList();
 }
@@ -217,9 +233,9 @@ public static class ProviderRouter
     /// <summary>No key and no local model: the sentence says where to add a key (PleyCompanion has no account).</summary>
     // PleyCompanion has no account: these sentences used to ask for an email for a free OpenClicky account (0.14 cleanup).
     // In French they no longer match the English recordings of RecordedVoice.Notices, so this PC's voice says them.
-    public const string NeedsOpenAIKeySentence = "Pour faire cela, ajoutez votre clé OpenAI dans les paramètres, page Clés API.";
-    public const string NeedsAnthropicKeySentence = "Pour répondre, il me faut un fournisseur d’IA. Ajoutez une clé, Claude, OpenAI, Gemini ou OpenRouter, dans les paramètres, page Clés API, ou choisissez un modèle local.";
-    public const string AssemblyAINeedsAccountSentence = "assemblyai runs on openclicky's own key, so it needs an openclicky account. pick openai or offline dictation instead.";
+    public const string NeedsOpenAIKeySentence = "Pour faire cela, ajoutez votre clé OpenAI dans les paramètres, page Fournisseurs IA.";
+    public const string NeedsAnthropicKeySentence = "Pour répondre, il me faut un fournisseur d’IA. Ajoutez une clé, Claude, OpenAI, Gemini ou OpenRouter, dans les paramètres, page Fournisseurs IA, ou choisissez un modèle local.";
+    public const string AssemblyAINeedsAccountSentence = "AssemblyAI passait par le compte OpenClicky, que PleyCompanion n’a pas. Choisissez OpenAI ou une dictée sur ce PC.";
 
     /// <summary>
     /// The route for `capability`: own key → that vendor; no key but an account → the backend;
@@ -230,17 +246,21 @@ public static class ProviderRouter
         switch (capability)
         {
             case ProviderCapability.Claude:
-                // The person's pick when it can answer, else the first that can in the automatic order.
-                AnswerSource? source = credentials.PreferredAnswerSource is { } preferred && credentials.CanAnswer(preferred)
-                    ? preferred
-                    : credentials.AnswerSourcesInOrder.Count > 0 ? credentials.AnswerSourcesInOrder[0] : null;
-                return source switch
+                // The person's pick answers. When it cannot (no key, plan switched off, retired), only the backup they
+                // chose may stand in, and it says so; nothing else is tried, so no other paid service is ever used
+                // behind their back. Automatic (no pick): the first source set up, in the automatic order.
+                if (credentials.PreferredAnswerSource is { } preferred)
                 {
-                    AnswerSource.Anthropic => ProviderRoute.AnthropicDirect,
-                    AnswerSource.OpenClickyAccount => ProviderRoute.Backend,
-                    { } other => ProviderRoute.AnswerProvider(other),
-                    null => ProviderRoute.Unavailable(NeedsAnthropicKeySentence),
-                };
+                    if (credentials.CanAnswer(preferred)) return RouteTo(preferred);
+                    if (credentials.FallbackAnswerSource is { } backup && backup != preferred && credentials.CanAnswer(backup))
+                    {
+                        return RouteTo(backup).StandingInFor(preferred);
+                    }
+                    return ProviderRoute.Unavailable(PreferredSourceUnavailableSentence(preferred));
+                }
+                return credentials.AnswerSourcesInOrder.Count > 0
+                    ? RouteTo(credentials.AnswerSourcesInOrder[0])
+                    : ProviderRoute.Unavailable(NeedsAnthropicKeySentence);
             case ProviderCapability.OpenAIChat or ProviderCapability.Speech or ProviderCapability.Transcription or ProviderCapability.Realtime:
                 if (credentials.OpenAIKey is not null) return ProviderRoute.OpenAIDirect;
                 break;
@@ -253,6 +273,30 @@ public static class ProviderRouter
             _ => ProviderRoute.Unavailable(NeedsOpenAIKeySentence),
         };
     }
+
+    /// <summary>The route that answers with `source`.</summary>
+    public static ProviderRoute RouteTo(AnswerSource source) => source switch
+    {
+        AnswerSource.Anthropic => ProviderRoute.AnthropicDirect,
+        AnswerSource.OpenClickyAccount => ProviderRoute.Backend,
+        _ => ProviderRoute.AnswerProvider(source),
+    };
+
+    /// <summary>What the assistant says when the source the person picked cannot answer and no backup can.</summary>
+    public static string PreferredSourceUnavailableSentence(AnswerSource preferred) =>
+        preferred == AnswerSource.PleyLocal ? ProviderCatalog.PleyLocalRetiredNote
+        : preferred.IsRetired()
+        ? $"{preferred.DisplayName()} n’est plus proposé. Choisissez un autre fournisseur dans les paramètres, page Fournisseurs IA."
+        : $"{preferred.DisplayName()} n’est pas configuré. Terminez sa configuration ou choisissez un autre fournisseur dans les paramètres, page Fournisseurs IA.";
+
+    /// <summary>
+    /// The backup to ask after `failedSource` failed before saying anything: the one the person chose, when it is set
+    /// up and is not the one that failed; null otherwise (then the failure is said as it is).
+    /// </summary>
+    public static ProviderRoute? BackupAfterFailure(AnswerSource failedSource, ProviderCredentials credentials) =>
+        credentials.FallbackAnswerSource is { } backup && backup != failedSource && credentials.CanAnswer(backup)
+            ? RouteTo(backup).StandingInFor(failedSource)
+            : null;
 
     /// <summary>The keys and token in shell.json now.</summary>
     public static ProviderCredentials CurrentCredentials() => ProviderCredentials.Current();

@@ -26,10 +26,13 @@ public static class Program
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
         if (SherpaHelperMain.IsHelperInvocation(args)) return SherpaHelperMain.Run(args);
+        if (Speech.Transcribe.TranscribeHelperMain.IsHelperInvocation(args)) return Speech.Transcribe.TranscribeHelperMain.Run(args);
 
         if (args is ["--pley-smoke-launcher", var folder]) return Launcher.LauncherProbe.Run(folder);
+        if (args is [Speech.Transcribe.VoxtralProbe.Argument, var voxtralFolder]) return Speech.Transcribe.VoxtralProbe.Run(voxtralFolder);
         if (args is ["--pley-smoke-cursor", var cursorFolder]) return Overlay.CursorProbe.Run(cursorFolder);
         if (args is [Notes.NotesProbe.Argument, var notesFolder]) return Notes.NotesProbe.Run(notesFolder);
+        if (args is [TaskWidget.TaskWidgetProbe.Argument, var widgetFolder]) return TaskWidget.TaskWidgetProbe.Run(widgetFolder);
         if (args is ["--pley-smoke-quicklinks", var quicklinksFolder]) return Quicklinks.QuicklinksSmoke.Run(quicklinksFolder);
         if (args is ["--pley-smoke-extensions", var extensionsFolder]) return Extensions.ExtensionsSmoke.Run(extensionsFolder);
         if (args is ["--pley-smoke-routines", var routinesFolder]) return Routines.RoutinesSmoke.Run(routinesFolder);
@@ -41,9 +44,14 @@ public static class Program
         if (args is [ScreenRegion.ScreenRegionProbe.Argument, var regionFolder]) return ScreenRegion.ScreenRegionProbe.Run(regionFolder);
         if (args is [FileSearch.FileSearchProbe.Argument, var filesFolder]) return FileSearch.FileSearchProbe.Run(filesFolder);
         if (args is [DataLibrary.DataLibraryProbe.Argument, var dataFolder]) return DataLibrary.DataLibraryProbe.Run(dataFolder);
+        if (args is [PleyTasks.PleyTasksProbe.Argument, var tasksFolder]) return PleyTasks.PleyTasksProbe.Run(tasksFolder);
         if (args is ["--pley-smoke-island", var islandFolder]) return Island.IslandProbe.Run(islandFolder);
         if (args is [Annotations.AnnotationFollowProbe.Argument, var followFolder]) return Annotations.AnnotationFollowProbe.Run(followFolder);
         if (args is [Theme.PleyGalleryProbe.Argument, var galleryFolder]) return Theme.PleyGalleryProbe.Run(galleryFolder);
+        if (args is [Onboarding.OnboardingProbe.Argument, var onboardingFolder]) return Onboarding.OnboardingProbe.Run(onboardingFolder);
+        if (args is [PersonalSpace.PersonalSpaceProbe.Argument, var personalSpaceFolder]) return PersonalSpace.PersonalSpaceProbe.Run(personalSpaceFolder);
+        if (args is [TaskReminders.TaskRemindersProbe.Argument, var remindersFolder]) return TaskReminders.TaskRemindersProbe.Run(remindersFolder);
+        if (args is [Setup.SetupSuggestionsProbe.Argument, var suggestionsFolder]) return Setup.SetupSuggestionsProbe.Run(suggestionsFolder);
         if (args is [Theme.PleyGallery.Argument]) return Theme.PleyGallery.ShowWindow();
         if (args is [Diagnostics.RobustnessProbe.Argument, var robustnessFolder]) return Diagnostics.RobustnessProbe.Run(robustnessFolder);
         if (SmokeCommands.TryRun(args) is { } smokeExitCode) return smokeExitCode;
@@ -71,6 +79,9 @@ public static class Program
             // Another PleyCompanion runs: it got our arguments and opens its window.
             return 0;
         }
+
+        // Réseau d'entreprise: the proxy and the AI gateway chosen in Fournisseurs IA, before the first request.
+        OpenClicky.Core.Network.NetworkRouting.Start(new Network.DpapiNetworkSecretProtector());
 
         // Debug: let screenshots (and so the person's own screen captures) see the floating windows,
         // which are otherwise left out of every capture (WDA_EXCLUDEFROMCAPTURE).

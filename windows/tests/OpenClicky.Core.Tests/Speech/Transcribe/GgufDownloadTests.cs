@@ -1,0 +1,281 @@
+// The GGUF download of the transcribe.cpp models: a fresh download, a resumed one (HTTP Range), a server that sends the
+// whole file again, a file that fails its SHA-256, a file already in place, the disk space check, a cancelled download
+// that keeps what it received, and the files it refuses to fetch.
+
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using OpenClicky.Core.Speech.Transcribe;
+
+namespace OpenClicky.Core.Tests.Speech.Transcribe;
+
+public sealed class GgufDownloadTests : IDisposable
+{
+    private static readonly byte[] Content = Enumerable.Range(0, 300_000).Select(index => (byte)(index * 31 % 251)).ToArray();
+    private readonly string folder = Path.Combine(Path.GetTempPath(), "pley-gguf-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { Directory.Delete(folder, recursive: true); } catch (DirectoryNotFoundException) { }
+    }
+
+    private static GgufFile FileFor(byte[] content, string? sha256 = null) => new(
+        "handy-computer/Test-gguf", new string('a', 40), "Test-Q5_K_M.gguf",
+        sha256 ?? Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant(), content.Length, "Q5_K_M");
+
+    private string Target(GgufFile file) => GgufDownload.TargetPath(file, folder);
+
+    [Fact]
+    public async Task AFreshDownloadInstallsTheCheckedFile()
+    {
+        var server = new FakeServer(Content);
+        var file = FileFor(Content);
+        var reports = new List<double>();
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, reports.Add);
+
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+        Assert.False(File.Exists(Target(file) + GgufDownload.PartialSuffix));
+        Assert.True(GgufDownload.IsInstalledIn(file, folder));
+        Assert.Null(server.Ranges.Single());
+        Assert.Equal(1, reports[^1]);
+        Assert.Equal(file.Url, server.Requests.Single());
+    }
+
+    [Fact]
+    public async Task AnInterruptedDownloadResumesWhereItStopped()
+    {
+        var file = FileFor(Content);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file) + GgufDownload.PartialSuffix, Content[..120_000]);
+        var server = new FakeServer(Content);
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+
+        Assert.Equal(120_000, server.Ranges.Single()!.Ranges.Single().From);
+        Assert.Equal(Content.Length - 120_000, server.BytesSent);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task AServerThatIgnoresTheRangeSendsTheWholeFileAgain()
+    {
+        var file = FileFor(Content);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file) + GgufDownload.PartialSuffix, Content[..50_000]);
+        var server = new FakeServer(Content) { HonoursRanges = false };
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+
+        Assert.Equal(Content.Length, server.BytesSent);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task AFileThatFailsItsChecksumIsDeletedNotInstalled()
+    {
+        var file = FileFor(Content, sha256: new string('0', 64));
+        var server = new FakeServer(Content);
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.Contains("SHA-256", error.Message);
+        Assert.False(File.Exists(Target(file)));
+        Assert.False(File.Exists(Target(file) + GgufDownload.PartialSuffix));
+    }
+
+    [Fact]
+    public async Task AFileAlreadyInPlaceIsCheckedAndNeverDownloadedAgain()
+    {
+        var file = FileFor(Content);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file), Content);
+        var server = new FakeServer(Content);
+        var reports = new List<double>();
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, reports.Add);
+
+        Assert.Empty(server.Requests);
+        Assert.Equal([1.0], reports);
+    }
+
+    [Fact]
+    public async Task AFileInPlaceWithTheRightSizeButOtherBytesIsReplaced()
+    {
+        var file = FileFor(Content);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file), new byte[Content.Length]);
+        var server = new FakeServer(Content);
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+
+        Assert.Single(server.Requests);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task NotEnoughDiskSpaceStopsBeforeAnyRequest()
+    {
+        var file = FileFor(Content);
+        var server = new FakeServer(Content);
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => 10_000).InstallAsync(file, folder, _ => { }));
+
+        Assert.Contains("Espace disque insuffisant", error.Message);
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public void TheSpaceNeededCountsOnlyWhatIsLeftPlusTheMargin()
+    {
+        var file = FileFor(Content);
+        Assert.Equal(Content.Length + GgufDownload.SpareSpaceBytes, GgufDownload.RequiredFreeSpace(file, 0));
+        Assert.Equal(Content.Length - 100_000 + GgufDownload.SpareSpaceBytes, GgufDownload.RequiredFreeSpace(file, 100_000));
+    }
+
+    [Fact]
+    public async Task ACancelledDownloadKeepsWhatItReceivedForTheNextAttempt()
+    {
+        var file = FileFor(Content);
+        var server = new FakeServer(Content) { StallAfterBytes = 100_000 };
+        using var cancellation = new CancellationTokenSource();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, fraction =>
+            {
+                if (fraction > 0) cancellation.Cancel();
+            }, cancellation.Token));
+
+        Assert.False(File.Exists(Target(file)));
+        Assert.Equal(100_000, GgufDownload.PartialBytes(file, folder));
+
+        // The next attempt asks only for the rest.
+        var resumed = new FakeServer(Content);
+        await new GgufDownload(new HttpClient(resumed), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+        Assert.Equal(100_000, resumed.Ranges.Single()!.Ranges.Single().From);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task APartialFileTheServerCannotContinueIsDropped()
+    {
+        var file = FileFor(Content);
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file) + GgufDownload.PartialSuffix, Content[..10]);
+        var server = new FakeServer(Content) { Status = HttpStatusCode.RequestedRangeNotSatisfiable };
+
+        await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.Equal(0, GgufDownload.PartialBytes(file, folder));
+    }
+
+    [Fact]
+    public async Task AServerAnnouncingAnotherSizeIsRefused()
+    {
+        var file = FileFor(Content) with { Bytes = Content.Length + 1 };
+        var server = new FakeServer(Content);
+
+        await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+        Assert.False(File.Exists(Target(file)));
+    }
+
+    [Theory]
+    [InlineData("handy-computer/Test-gguf", "main", "Test.gguf")]
+    [InlineData("handy-computer/Test-gguf", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Test.gguf")]
+    [InlineData("handy-computer/../evil", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Test.gguf")]
+    [InlineData("handy-computer", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Test.gguf")]
+    [InlineData("handy-computer/Test-gguf", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "../Test.gguf")]
+    [InlineData("handy-computer/Test-gguf", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "sub/Test.gguf")]
+    [InlineData("handy-computer/Test-gguf", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Test.zip")]
+    [InlineData("handy-computer/Test-gguf", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Test.exe")]
+    public async Task OnlyAPlainGgufAtAnImmutableCommitIsFetched(string repository, string revision, string fileName)
+    {
+        var file = new GgufFile(repository, revision, fileName, new string('a', 64), 10, "Q4_K_M");
+        Assert.NotNull(GgufDownload.Refusal(file));
+        var server = new FakeServer(Content);
+        await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+        Assert.Empty(server.Requests);
+    }
+
+    [Fact]
+    public void AChecksumOrSizeThatIsNotOneIsRefused()
+    {
+        Assert.NotNull(GgufDownload.Refusal(FileFor(Content, sha256: "abc")));
+        Assert.NotNull(GgufDownload.Refusal(FileFor(Content) with { Bytes = 0 }));
+    }
+
+    [Fact]
+    public void ThePinnedModelsAreAccepted()
+    {
+        foreach (var spec in TranscribeCppModels.All)
+        {
+            Assert.Null(GgufDownload.Refusal(spec.File));
+            Assert.Equal("huggingface.co", spec.File.Url.Host);
+            Assert.Contains("/resolve/" + spec.File.Revision + "/", spec.File.Url.AbsolutePath);
+        }
+    }
+
+    /// <summary>Serves <c>content</c> like Hugging Face's file server: 200, or 206 for a Range request.</summary>
+    private sealed class FakeServer(byte[] content) : HttpMessageHandler
+    {
+        public List<Uri> Requests { get; } = [];
+        public List<RangeHeaderValue?> Ranges { get; } = [];
+        public bool HonoursRanges { get; init; } = true;
+        public HttpStatusCode? Status { get; init; }
+        public int? StallAfterBytes { get; init; }
+        public long BytesSent { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request.RequestUri!);
+            Ranges.Add(request.Headers.Range);
+            if (Status is { } status) return Task.FromResult(new HttpResponseMessage(status));
+            var from = HonoursRanges && request.Headers.Range?.Ranges.Single().From is { } start ? (int)start : 0;
+            var body = content[from..];
+            BytesSent += body.Length;
+            HttpContent payload = StallAfterBytes is { } stall
+                ? new StreamContent(new StallingStream(body, stall))
+                : new ByteArrayContent(body);
+            payload.Headers.ContentLength = body.Length;
+            var response = new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = payload };
+            if (from > 0) response.Content.Headers.ContentRange = new ContentRangeHeaderValue(from, content.Length - 1, content.Length);
+            return Task.FromResult(response);
+        }
+    }
+
+    /// <summary>Gives the first bytes, then waits until the download is cancelled (a connection that stops sending).</summary>
+    private sealed class StallingStream(byte[] body, int stallAfter) : Stream
+    {
+        private int position;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (position >= stallAfter)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+            var count = Math.Min(buffer.Length, stallAfter - position);
+            body.AsMemory(position, count).CopyTo(buffer);
+            position += count;
+            return count;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => position; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+}

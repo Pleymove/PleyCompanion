@@ -13,7 +13,10 @@ public sealed class VoiceModelPresentationTests
             .Concat(VoiceModelCatalog.Synthesis.Select(model => model.Info))
             .Where(model => model.IsRecommended)
             .Select(model => model.Id);
-        Assert.Equal(["parakeet-ultra", "pocket-estelle"], recommended);
+        // The recommended recognition model is Voxtral Mini 4B Realtime, from the catalog (RecommendedDictation); among the
+        // models the code knows, only Estelle is recommended (Parakeet Ultra is the lighter alternative since 4 December 2026).
+        Assert.Equal(["pocket-estelle"], recommended);
+        Assert.Equal("voxtral-mini-4b-realtime-2602-gguf--q4-k-m", RecommendedDictation.ModelId);
     }
 
     [Fact]
@@ -43,7 +46,7 @@ public sealed class VoiceModelPresentationTests
     [Fact]
     public void BadgesPutTheActiveRoleFirst()
     {
-        var ultra = VoiceModelCatalog.ParakeetUltra.Info;
+        var ultra = VoiceModelCatalog.ParakeetUltra.Info with { IsRecommended = true };
         Assert.Equal(["Actif · dictée", "Recommandé"], VoiceModelPresentation.Badges(ultra, installed: true, "Actif · dictée"));
         Assert.Equal(["Installé", "Recommandé"], VoiceModelPresentation.Badges(ultra, installed: true, null));
         Assert.Equal(["Recommandé"], VoiceModelPresentation.Badges(ultra, installed: false, null));

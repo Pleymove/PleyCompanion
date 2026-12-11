@@ -357,7 +357,7 @@ public sealed class ClaudeCodeStreamParser
                         : null;
                     state = state with
                     {
-                        FailureText = new[] { resultText, errorsText, subtype }.FirstOrDefault(text => !string.IsNullOrEmpty(text)) ?? "unknown error",
+                        FailureText = new[] { resultText, errorsText, subtype }.FirstOrDefault(text => !string.IsNullOrEmpty(text)) ?? "erreur inconnue",
                     };
                 }
                 else

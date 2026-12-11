@@ -1,0 +1,143 @@
+name: Windows x64 - Voxtral temps réel (transcribe.cpp)
+
+# Mission 2 (0.14) : le moteur transcribe.cpp et Voxtral. Ce workflow ne publie rien et n'utilise aucun secret.
+# - hf-metadata vérifie sur Hugging Face que chaque fichier GGUF épinglé dans le code
+#   (Core/Speech/Transcribe/TranscribeCppModels.cs) existe à sa révision avec la taille et le SHA-256 attendus.
+# - voxtral-windows publie l'app (moteur embarqué par TranscribeNative.targets), puis lance la sonde
+#   --pley-smoke-voxtral : téléchargement interrompu puis repris, streaming réel d'une prise en français,
+#   réutilisation du modèle, annulation, lecture d'une prise entière. Le runner n'a pas de GPU : tout tourne
+#   sur le processeur, ce qui mesure le cas le plus lent, pas celui d'un PC équipé d'une carte graphique.
+#   Mission B (0.14) : la même sonde mesure la mémoire réelle (processus auxiliaire et PleyCompanion) et vérifie
+#   l'insertion progressive de bout en bout (Bloc-notes, zone WPF multiligne, mot de passe, clic ailleurs,
+#   autre fenêtre devant, annulation, zone d'entraînement de l'accueil, presse-papiers intact).
+# Déclenchement : à la main, ou sur une PR qui modifie les fichiers ci-dessous uniquement.
+# Coût mesuré : 20 à 30 minutes de runner windows-2025 standard (dépôt public), plus 6 à 10 minutes pour
+# les scénarios d'insertion (enregistrement joué au tiers du temps réel), dont 10 s à 15 min pour
+# télécharger le modèle Q4_K_M (2,8 Go). Pas de cache volontairement : la sonde vérifie le téléchargement
+# interrompu puis repris, et 2,8 Go occuperaient près d'un tiers du cache du dépôt.
+
+on:
+  pull_request:
+    paths:
+      - 'windows/src/OpenClicky.Core/Speech/Transcribe/**'
+      - 'windows/src/OpenClicky.Windows/Speech/Transcribe/**'
+      - 'windows/src/OpenClicky.Windows/TranscribeNative.targets'
+      - 'windows/src/OpenClicky.Core/Dictation/ProgressiveInsertion.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/InAppDictationTarget.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/LiveTyping.cs'
+      - 'windows/src/OpenClicky.Core/Dictation/DictationTakeController.cs'
+      - 'windows/src/OpenClicky.Core/Speech/RecommendedDictation.cs'
+      - 'windows/src/OpenClicky.Windows/Dictation/ProgressiveInsertionProbe.cs'
+      - 'windows/src/OpenClicky.Windows/Dictation/WindowsDictationHost.cs'
+      - 'windows/src/OpenClicky.Windows/Platform/FocusedElementReader.cs'
+      - '.github/workflows/windows-voxtral.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-voxtral-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hf-metadata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier les fichiers GGUF épinglés sur Hugging Face
+        run: |
+          set -euo pipefail
+          # dépôt révision fichier taille sha256, comme dans TranscribeCppModels.cs
+          cat > pinned.txt <<'EOF'
+          handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf 7fd3d424fc558edca2c53808578b0541ef52a81a Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf 3281439008 e20a7582c5cf8159454c909b7f57b184b287cb3d7c3ec85744727a2cec51b08f
+          handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf 7fd3d424fc558edca2c53808578b0541ef52a81a Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf 2830493984 39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723
+          handy-computer/Voxtral-Small-24B-2507-gguf a90f97f24e3d4252647d79f6046ef19d04ad1c5d Voxtral-Small-24B-2507-Q4_K_M.gguf 14302261728 0da1b866c0eb2ce805678c18a7fb1e413320e4ad3ccbef7160707b65bae937a3
+          EOF
+          status=0
+          while read -r repo revision file size sha; do
+            found=$(curl -sSf "https://huggingface.co/api/models/$repo/tree/$revision" \
+              | jq -r --arg f "$file" '.[] | select(.path == $f) | "\(.lfs.size) \(.lfs.oid)"')
+            if [ "$found" = "$size $sha" ]; then echo "OK    $repo@$revision $file $size"; else echo "FAIL  $repo@$revision $file: attendu '$size $sha', lu '$found'"; status=1; fi
+          done < <(sed 's/^ *//' pinned.txt) | tee hf-metadata.txt
+          for repo in mistralai/Voxtral-Mini-4B-Realtime-2602 mistralai/Voxtral-Small-24B-2507; do
+            echo "      $repo licence : $(curl -sSf "https://huggingface.co/api/models/$repo" | jq -r '.cardData.license // "?"')"
+          done | tee -a hf-metadata.txt
+          { echo '### Modèles Voxtral GGUF épinglés'; echo; echo '```'; cat hf-metadata.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ! grep -q '^FAIL' hf-metadata.txt
+
+  voxtral-windows:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+
+      - name: Publier l'app avec le moteur transcribe.cpp
+        run: dotnet publish src/OpenClicky.Windows/OpenClicky.Windows.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o publish/win-x64
+
+      - name: Vérifier le moteur embarqué
+        run: |
+          $engine = 'publish/win-x64/transcribe'
+          foreach ($file in @('transcribe.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-vulkan.dll', 'ggml-cpu-x64.dll', 'contract.json', 'licenses/LICENSE', 'licenses/ggml/LICENSE')) {
+            if (-not (Test-Path (Join-Path $engine $file))) { throw "transcribe.cpp : $file manque dans $engine" }
+          }
+          $contract = Get-Content (Join-Path $engine 'contract.json') -Raw | ConvertFrom-Json
+          if ($contract.version -ne '0.5.2' -or $contract.header_hash -ne 'd550d6960224e260') { throw "transcribe.cpp : contrat inattendu $($contract | ConvertTo-Json -Compress)" }
+          $size = (Get-ChildItem $engine -Recurse -File | Measure-Object Length -Sum).Sum
+          "### Moteur transcribe.cpp embarqué`n- version $($contract.version), ABI $($contract.header_hash), backends $($contract.backends -join ', ')`n- $([math]::Round($size / 1MB, 1)) Mo dans transcribe\" >> $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem $engine -Filter *.dll | ForEach-Object { "{0} {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+
+      - name: Préparer les enregistrements de test (échantillons transcribe.cpp 0.5.2)
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'voxtral-probe'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $samples = @{
+            'fleurs-fr.wav' = 'f3bcc73d77ba26bb9c312383cc1a56a84a2c3a8eaa93ff321783c2353c6f9790'
+            'jfk.wav'       = '59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e'
+          }
+          foreach ($name in $samples.Keys) {
+            $path = Join-Path $folder $name
+            Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/handy-computer/transcribe.cpp/v0.5.2/samples/$name" -OutFile $path
+            $actual = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $samples[$name]) { throw "$name : SHA-256 inattendu ($actual)" }
+          }
+
+      - name: Sonde Voxtral (téléchargement repris, streaming, annulation, réutilisation, mémoire, insertion progressive)
+        timeout-minutes: 60
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'voxtral-probe'
+          $app = Resolve-Path 'publish/win-x64/PleyCompanion.exe'
+          $process = Start-Process -FilePath $app -PassThru -Wait -ArgumentList @('--pley-smoke-voxtral', ('"{0}"' -f $folder))
+          $results = Join-Path $folder 'results.txt'
+          if (Test-Path $results) {
+            '### Sonde Voxtral (processeur du runner, sans GPU)' >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content $results >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+            Get-Content $results
+          }
+          if ($process.ExitCode -ne 0) { throw "La sonde Voxtral a échoué ($($process.ExitCode) vérification(s))." }
+
+      - name: Garder les mesures et le journal
+        if: ${{ !cancelled() }}
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'voxtral-probe'
+          New-Item -ItemType Directory -Force $folder | Out-Null
+          $log = Join-Path $env:LOCALAPPDATA 'PleyCompanion/Logs/app.log'
+          if (Test-Path $log) { Copy-Item $log (Join-Path $folder 'app.log') }
+          Remove-Item (Join-Path $folder '*.wav') -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: voxtral-windows-probe
+          path: ${{ runner.temp }}/voxtral-probe
+          retention-days: 14

@@ -1,6 +1,8 @@
 // New on Windows: the shared HttpClient (the Mac used URLSession.shared). One long-lived client
 // for every request, never one per call: creating and dropping clients exhausts sockets, the
 // lesson the Mac learned with URLSession. Tests swap the handler with `UseHandler`.
+// Réseau d'entreprise: the real client sends the online AI providers' requests to the person's AI gateway when one is
+// set (Network/AiGatewayHandler), and follows the proxy NetworkRouting puts in force (it calls `Reset` when it changes).
 
 namespace OpenClicky.Core.Providers;
 
@@ -23,7 +25,7 @@ public static class HttpClients
             ConnectTimeout = TimeSpan.FromSeconds(30),
             AutomaticDecompression = System.Net.DecompressionMethods.All,
         };
-        return Configure(new HttpClient(handler, disposeHandler: true));
+        return Configure(new HttpClient(new Network.AiGatewayHandler(handler), disposeHandler: true));
     }
 
     private static HttpClient Configure(HttpClient client)

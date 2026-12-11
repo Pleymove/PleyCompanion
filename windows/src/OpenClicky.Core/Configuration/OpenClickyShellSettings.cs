@@ -30,7 +30,7 @@ public sealed class OpenClickyShellSettings
 
     [JsonPropertyName("parakeetModel")] public string? ParakeetModel { get; set; }
 
-    /// <summary>The language OpenClicky speaks and transcribes ("en", "hi"). Unset is English.</summary>
+    /// <summary>The assistant's language. Since 0.14 always "fr" (ReplyLanguage.Fixed, written once by MigrateToFixedLanguage); kept so older versions read it.</summary>
     [JsonPropertyName("language")] public string? Language { get; set; }
 
     /// <summary>Opt in to launching at login.</summary>
@@ -72,6 +72,21 @@ public sealed class OpenClickyShellSettings
     [JsonPropertyName("customOpenAIUrl")] public string? CustomOpenAIUrl { get; set; }
     [JsonPropertyName("customOpenAIKey")] public string? CustomOpenAIKey { get; set; }
 
+    /// <summary>Réseau d'entreprise (Network/NetworkSettings): the proxy, null or "system" (the one Windows uses, as before),
+    /// "none" or "manual" with `networkProxyUrl`, its bypass list, a user name and a password sealed for this Windows
+    /// session (« dpapi:… »); `networkProxyWindowsCredentials` sends the session's identity to the proxy.</summary>
+    [JsonPropertyName("networkProxyMode")] public string? NetworkProxyMode { get; set; }
+    [JsonPropertyName("networkProxyUrl")] public string? NetworkProxyUrl { get; set; }
+    [JsonPropertyName("networkProxyBypass")] public string? NetworkProxyBypass { get; set; }
+    [JsonPropertyName("networkProxyWindowsCredentials")] public bool? NetworkProxyWindowsCredentials { get; set; }
+    [JsonPropertyName("networkProxyUser")] public string? NetworkProxyUser { get; set; }
+    [JsonPropertyName("networkProxyPassword")] public string? NetworkProxyPassword { get; set; }
+
+    /// <summary>The AI gateway (Network/AiGateway): the person's own server relaying the online AI providers' requests
+    /// (null: straight to each provider), and its access token, sealed for this Windows session.</summary>
+    [JsonPropertyName("aiGatewayUrl")] public string? AiGatewayUrl { get; set; }
+    [JsonPropertyName("aiGatewayToken")] public string? AiGatewayToken { get; set; }
+
     /// <summary>Who writes drawn answers (the drawing stage): null uses whoever answers questions, else an
     /// AnswerSource raw value; `drawingModel` overrides that source's model for drawings only.</summary>
     [JsonPropertyName("drawingSource")] public string? DrawingSource { get; set; }
@@ -102,6 +117,11 @@ public sealed class OpenClickyShellSettings
 
     /// <summary>Who answers questions: null or "auto" picks in ProviderRouter's order; else an AnswerSource raw value.</summary>
     [JsonPropertyName("answerSource")] public string? AnswerSource { get; set; }
+    /// <summary>
+    /// 0.15 (Fournisseurs IA): the backup the person chose, an AnswerSource raw value; null is none. It answers only
+    /// when the main source is not set up or fails before saying anything, and the answer says so: never a silent switch.
+    /// </summary>
+    [JsonPropertyName("answerFallbackSource")] public string? AnswerFallbackSource { get; set; }
 
     /// <summary>Who runs the fast voice lane and hands-free (RealtimeVoiceProvider): null or "auto" uses
     /// OpenAI when its key is set, else Gemini; "openai" or "gemini" picks one.</summary>
@@ -120,6 +140,12 @@ public sealed class OpenClickyShellSettings
     /// <summary>Whether Estelle's answers start playing while each piece is still being generated (LocalVoiceProgressiveChoice):
     /// null plays progressively, "off" waits for each whole piece as 0.12.5 to 0.13.0-beta.5 did.</summary>
     [JsonPropertyName("localVoiceProgressive")] public string? LocalVoiceProgressive { get; set; }
+
+    /// <summary>Where the voice models are stored (Speech/Catalog/ModelStorage.cs): null is %LOCALAPPDATA%\PleyCompanion\Models.</summary>
+    [JsonPropertyName("modelsDirectory")] public string? ModelsDirectory { get; set; }
+
+    /// <summary>Checks the public voice model catalog at start-up (Speech/Catalog/VoiceCatalogStore.cs): null or true yes, false only by hand.</summary>
+    [JsonPropertyName("voiceCatalogAutoRefresh")] public bool? VoiceCatalogAutoRefresh { get; set; }
 
     /// <summary>How Parakeet is kept ready for dictation and questions (DictationKeepReadyChoices): null loads it when
     /// Ctrl + Win is pressed and frees it after three quiet minutes, "always" loads it at start-up and keeps it.</summary>
@@ -151,6 +177,9 @@ public sealed class OpenClickyShellSettings
 
     /// <summary>The Kokoro speaker picked in Settings; null → the language's default.</summary>
     [JsonPropertyName("kokoroSpeaker")] public int? KokoroSpeaker { get; set; }
+
+    /// <summary>The Supertonic 3 preset picked in Settings (0 to 9, SupertonicVoice.Presets); null → Aurore (F1).</summary>
+    [JsonPropertyName("supertonicSpeaker")] public int? SupertonicSpeaker { get; set; }
 
     /// <summary>Gemini's prebuilt voice for answers and the fast voice ("Kore" when unset; CloudVoiceRequests.GeminiVoices).</summary>
     [JsonPropertyName("geminiVoice")] public string? GeminiVoice { get; set; }

@@ -29,6 +29,12 @@ public sealed record TrayMenuState(
     /// <summary>« Ne pas regarder l’écran » is on (screen.paused, 0.13.2).</summary>
     public bool IsScreenPaused { get; init; }
 
+    /// <summary>Mission G : la ligne de raccourcis, selon ce qui marche maintenant (CapabilityRequirements.ShortcutHint) ; null garde l’ancienne.</summary>
+    public string? ShortcutHint { get; init; }
+
+    /// <summary>Mission G : « Réessayer le raccourci du lanceur » seulement quand Alt + Espace n’a pas pu être enregistré.</summary>
+    public bool LauncherShortcutFailed { get; init; } = true;
+
     /// <summary>The status when nothing is going on.</summary>
     public const string ReadyText = "Prêt";
 
@@ -198,7 +204,7 @@ public sealed class TrayIcon : IDisposable
             ForeColor = !premium ? SystemColors.MenuText : ready ? PleyMenuRenderer.Success : PleyMenuRenderer.Accent,
             Padding = new Padding(6, 4, 6, 0),
         });
-        menu.Items.Add(new ToolStripLabel($"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter")
+        menu.Items.Add(new ToolStripLabel(state.ShortcutHint ?? $"Maintenez Ctrl + Win pour parler · {state.DictationKeyLabel} pour dicter")
         {
             ForeColor = premium ? PleyMenuRenderer.Secondary : SystemColors.GrayText,
             Padding = new Padding(6, 0, 6, 4),
@@ -207,11 +213,11 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Item($"Ouvrir {AppIdentity.Name}", () => OpenWindowRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir le lanceur", () => LauncherRequested?.Invoke()));
-        menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
+        if (state.LauncherShortcutFailed) menu.Items.Add(Item("Réessayer le raccourci du lanceur", () => LauncherShortcutRetryRequested?.Invoke()));
         menu.Items.Add(Item("Ouvrir l’encoche", () => OpenIslandRequested?.Invoke()));
         menu.Items.Add(Item("Ne pas regarder l’écran", () => ScreenPauseRequested?.Invoke(!state.IsScreenPaused), isOn: state.IsScreenPaused));
         menu.Items.Add(Item("Paramètres…", () => SettingsRequested?.Invoke(), shortcut: "Ctrl+,"));
-        menu.Items.Add(Item("Revoir la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
+        menu.Items.Add(Item("Relancer la visite guidée…", () => ReplayWelcomeRequested?.Invoke()));
         menu.Items.Add(Item("Diagnostic…", () => DiagnosticsRequested?.Invoke()));
         if (state.UpdatesEnabled)
         {

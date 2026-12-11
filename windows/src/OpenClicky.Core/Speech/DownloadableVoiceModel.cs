@@ -82,6 +82,12 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         lock (installationLock)
         {
             if (removing || downloadCancellation is not null || IsModelInstalled) return;
+            if (!Catalog.ModelStorage.TryBeginModelWork())
+            {
+                // The models folder is moving: a file written now would land in the folder being left.
+                SetState(ModelInstallState.Failed(Catalog.ModelStorage.MovingMessage));
+                return;
+            }
             var cancellation = new CancellationTokenSource();
             downloadCancellation = cancellation;
             SetState(ModelInstallState.Downloading(0));
@@ -102,9 +108,14 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 fraction => SetState(fraction >= 1 ? ModelInstallState.Unpacking : ModelInstallState.Downloading(fraction)),
                 processes, cancellation.Token,
                 staging => Package.HasRequiredFiles(Path.Combine(staging, Package.ArchiveFolder))).ConfigureAwait(false);
+            Catalog.CatalogModels.OnInstalled(Info.Id);
+            // Le modèle recommandé, sur un profil qui n'a encore rien choisi, devient celui de la dictée (jamais sur un profil existant).
+            RecommendedDictation.OnModelInstalled(Info.Id, mainThread);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            // « Annuler » discards what was downloaded; after a failure the partial file stays so the next try resumes.
+            if (Package.InstallOverride is null) Package.Download.DiscardPartial(Package.Folder);
             outcome = ModelInstallState.NotInstalled;
         }
         catch (Exception error)
@@ -120,6 +131,17 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 cancellation.Dispose();
                 SetState(outcome);
             }
+            Catalog.ModelStorage.EndModelWork();
+        }
+    }
+
+    /// <summary>Reads again whether the model's files are on disk (after the models folder moved). Skipped while busy.</summary>
+    public void RefreshInstalledState()
+    {
+        lock (installationLock)
+        {
+            if (removing || downloadCancellation is not null) return;
+            SetState(Package.IsInstalled ? ModelInstallState.Installed : ModelInstallState.NotInstalled);
         }
     }
 
@@ -133,6 +155,8 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         lock (installationLock)
         {
             if (removing || downloadCancellation is not null) return Task.CompletedTask;
+            // The models folder is moving: the model stays as it is (the page shows the move until it ends).
+            if (!Catalog.ModelStorage.TryBeginModelWork()) return Task.CompletedTask;
             removing = true;
             SetState(ModelInstallState.Removing);
             return Task.Run(RemoveFilesAsync);
@@ -146,7 +170,19 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
         try
         {
             await UnloadEnginesAsync().ConfigureAwait(false);
-            if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
+            if (Package.OwnedFiles is { } owned)
+            {
+                foreach (var file in owned)
+                {
+                    var path = Path.Combine(Package.ModelFolder, file);
+                    if (File.Exists(path)) File.Delete(path);
+                    if (File.Exists(path + ".partial")) File.Delete(path + ".partial");
+                }
+                if (Directory.Exists(Package.Folder) && !Directory.EnumerateFileSystemEntries(Package.Folder, "*", SearchOption.AllDirectories).Any(File.Exists))
+                    Directory.Delete(Package.Folder, recursive: true);
+            }
+            else if (Directory.Exists(Package.Folder)) Directory.Delete(Package.Folder, recursive: true);
+            Catalog.CatalogModels.ForgetInstalled(Info.Id);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -161,6 +197,7 @@ public abstract partial class DownloadableVoiceModel : ObservableObject
                 removing = false;
                 SetState(outcome);
             }
+            Catalog.ModelStorage.EndModelWork();
         }
     }
 

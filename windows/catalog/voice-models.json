@@ -1,0 +1,1892 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": 2026120301,
+  "published": "2026-12-03T10:00:00Z",
+  "minAppVersion": "0.14.0",
+  "models": [
+    {
+      "id": "parakeet-ultra",
+      "kind": "stt",
+      "name": "Parakeet Ultra",
+      "detail": "Parakeet V3 affiné par Moondream · ONNX int8",
+      "publisher": "NVIDIA, Moondream",
+      "engine": "sherpa-onnx-transducer",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 2,
+      "languages": [
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "en",
+        "et",
+        "fi",
+        "fr",
+        "de",
+        "el",
+        "hu",
+        "it",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "sk",
+        "sl",
+        "es",
+        "sv",
+        "ru",
+        "uk"
+      ],
+      "languagesLabel": "25 langues européennes · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0",
+        "commercialUse": "allowed",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "homepage": "https://huggingface.co/moondream/parakeet-ultra",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "ParakeetUltra",
+        "archiveFolder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2",
+          "sha256": "d216b71d7f628b3f2f2a20ee7ead39ff0b075984959eb4bf6ddf8dc8da737c09",
+          "bytes": 487134290
+        }
+      },
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 4.32,
+          "language": "fr",
+          "dataset": "FLEURS fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "normalisation de l’Open ASR Leaderboard (Parakeet V3 mesuré 4,81 dans les mêmes conditions) ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/moondream/parakeet-ultra",
+          "date": "2026-09"
+        }
+      ]
+    },
+    {
+      "id": "parakeet-v3",
+      "kind": "stt",
+      "name": "Parakeet V3",
+      "detail": "NVIDIA Parakeet TDT 0.6B · ONNX int8",
+      "publisher": "NVIDIA",
+      "engine": "sherpa-onnx-transducer",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 3,
+      "default": true,
+      "languages": [
+        "bg",
+        "hr",
+        "cs",
+        "da",
+        "nl",
+        "en",
+        "et",
+        "fi",
+        "fr",
+        "de",
+        "el",
+        "hu",
+        "it",
+        "lv",
+        "lt",
+        "mt",
+        "pl",
+        "pt",
+        "ro",
+        "sk",
+        "sl",
+        "es",
+        "sv",
+        "ru",
+        "uk"
+      ],
+      "languagesLabel": "25 langues européennes · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0",
+        "commercialUse": "allowed",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "homepage": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "Parakeet",
+        "archiveFolder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+          "sha256": "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9",
+          "bytes": 487211443
+        }
+      },
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 5.15,
+          "language": "fr",
+          "dataset": "FLEURS fr",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "décodage glouton, sans modèle de langue, ponctuation et casse retirées ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+        },
+        {
+          "metric": "wer",
+          "value": 4.97,
+          "language": "fr",
+          "dataset": "MLS fr",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "mêmes conditions ; modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+        }
+      ]
+    },
+    {
+      "id": "canary-180m-flash",
+      "kind": "stt",
+      "name": "Canary 180M Flash",
+      "detail": "NVIDIA Canary · 180 M de paramètres · ONNX int8 · ponctuation",
+      "publisher": "NVIDIA",
+      "engine": "sherpa-onnx-canary",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 4,
+      "languages": [
+        "en",
+        "es",
+        "de",
+        "fr"
+      ],
+      "languagesLabel": "Français, anglais, allemand, espagnol",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0",
+        "commercialUse": "allowed",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "homepage": "https://huggingface.co/nvidia/canary-180m-flash",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "Canary180mFlash",
+        "archiveFolder": "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2",
+          "sha256": "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9",
+          "bytes": 153692328
+        },
+        "members": [
+          "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/encoder.int8.onnx",
+          "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/decoder.int8.onnx",
+          "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8/tokens.txt"
+        ]
+      },
+      "benchmarks": [
+        {
+          "metric": "wer",
+          "value": 4.75,
+          "language": "fr",
+          "dataset": "MLS fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/canary-180m-flash"
+        },
+        {
+          "metric": "wer",
+          "value": 8.19,
+          "language": "fr",
+          "dataset": "Common Voice 16.1 fr (test)",
+          "hardware": "non précisé (la précision ne dépend pas du matériel)",
+          "conditions": "modèle d’origine publié par l’éditeur, pas la version ONNX int8 utilisée par PleyCompanion",
+          "source": "https://huggingface.co/nvidia/canary-180m-flash"
+        }
+      ]
+    },
+    {
+      "id": "whisper-turbo",
+      "kind": "stt",
+      "name": "Whisper Turbo",
+      "detail": "OpenAI Whisper large-v3-turbo · 809 M de paramètres · ONNX int8",
+      "publisher": "OpenAI",
+      "engine": "sherpa-onnx-whisper",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en",
+        "zh",
+        "de",
+        "es",
+        "ru",
+        "ko",
+        "fr",
+        "ja",
+        "pt",
+        "tr",
+        "pl",
+        "ca",
+        "nl",
+        "ar",
+        "sv",
+        "it",
+        "id",
+        "hi",
+        "fi",
+        "vi",
+        "he",
+        "uk",
+        "el",
+        "ms",
+        "cs",
+        "ro",
+        "da",
+        "hu",
+        "ta",
+        "no",
+        "th",
+        "ur",
+        "hr",
+        "bg",
+        "lt",
+        "la",
+        "mi",
+        "ml",
+        "cy",
+        "sk",
+        "te",
+        "fa",
+        "lv",
+        "bn",
+        "sr",
+        "az",
+        "sl",
+        "kn",
+        "et",
+        "mk",
+        "br",
+        "eu",
+        "is",
+        "hy",
+        "ne",
+        "mn",
+        "bs",
+        "kk",
+        "sq",
+        "sw",
+        "gl",
+        "mr",
+        "pa",
+        "si",
+        "km",
+        "sn",
+        "yo",
+        "so",
+        "af",
+        "oc",
+        "ka",
+        "be",
+        "tg",
+        "sd",
+        "gu",
+        "am",
+        "yi",
+        "lo",
+        "uz",
+        "fo",
+        "ht",
+        "ps",
+        "tk",
+        "nn",
+        "mt",
+        "sa",
+        "lb",
+        "my",
+        "bo",
+        "tl",
+        "mg",
+        "as",
+        "tt",
+        "haw",
+        "ln",
+        "ha",
+        "ba",
+        "jw",
+        "su",
+        "yue"
+      ],
+      "languagesLabel": "Près de 100 langues · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "MIT",
+        "commercialUse": "allowed",
+        "url": "https://opensource.org/license/mit"
+      },
+      "homepage": "https://huggingface.co/openai/whisper-large-v3-turbo",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "WhisperTurbo",
+        "archiveFolder": "sherpa-onnx-whisper-turbo",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-turbo.tar.bz2",
+          "sha256": "b11acbbcd660b44a8e0df33724feb5aaa709cf65668f2823d59f656312544f22",
+          "bytes": 563790207
+        },
+        "members": [
+          "sherpa-onnx-whisper-turbo/turbo-encoder.int8.onnx",
+          "sherpa-onnx-whisper-turbo/turbo-decoder.int8.onnx",
+          "sherpa-onnx-whisper-turbo/turbo-tokens.txt"
+        ]
+      },
+      "engineOptions": {
+        "filePrefix": "turbo"
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "whisper-small",
+      "kind": "stt",
+      "name": "Whisper Small",
+      "detail": "OpenAI Whisper · 244 M de paramètres · ONNX int8",
+      "publisher": "OpenAI",
+      "engine": "sherpa-onnx-whisper",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en",
+        "zh",
+        "de",
+        "es",
+        "ru",
+        "ko",
+        "fr",
+        "ja",
+        "pt",
+        "tr",
+        "pl",
+        "ca",
+        "nl",
+        "ar",
+        "sv",
+        "it",
+        "id",
+        "hi",
+        "fi",
+        "vi",
+        "he",
+        "uk",
+        "el",
+        "ms",
+        "cs",
+        "ro",
+        "da",
+        "hu",
+        "ta",
+        "no",
+        "th",
+        "ur",
+        "hr",
+        "bg",
+        "lt",
+        "la",
+        "mi",
+        "ml",
+        "cy",
+        "sk",
+        "te",
+        "fa",
+        "lv",
+        "bn",
+        "sr",
+        "az",
+        "sl",
+        "kn",
+        "et",
+        "mk",
+        "br",
+        "eu",
+        "is",
+        "hy",
+        "ne",
+        "mn",
+        "bs",
+        "kk",
+        "sq",
+        "sw",
+        "gl",
+        "mr",
+        "pa",
+        "si",
+        "km",
+        "sn",
+        "yo",
+        "so",
+        "af",
+        "oc",
+        "ka",
+        "be",
+        "tg",
+        "sd",
+        "gu",
+        "am",
+        "yi",
+        "lo",
+        "uz",
+        "fo",
+        "ht",
+        "ps",
+        "tk",
+        "nn",
+        "mt",
+        "sa",
+        "lb",
+        "my",
+        "bo",
+        "tl",
+        "mg",
+        "as",
+        "tt",
+        "haw",
+        "ln",
+        "ha",
+        "ba",
+        "jw",
+        "su",
+        "yue"
+      ],
+      "languagesLabel": "Près de 100 langues · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "MIT",
+        "commercialUse": "allowed",
+        "url": "https://opensource.org/license/mit"
+      },
+      "homepage": "https://huggingface.co/openai/whisper-small",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "WhisperSmall",
+        "archiveFolder": "sherpa-onnx-whisper-small",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2",
+          "sha256": "486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6",
+          "bytes": 639387718
+        },
+        "members": [
+          "sherpa-onnx-whisper-small/small-encoder.int8.onnx",
+          "sherpa-onnx-whisper-small/small-decoder.int8.onnx",
+          "sherpa-onnx-whisper-small/small-tokens.txt"
+        ]
+      },
+      "engineOptions": {
+        "filePrefix": "small"
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "whisper-base",
+      "kind": "stt",
+      "name": "Whisper Base",
+      "detail": "OpenAI Whisper · 74 M de paramètres · ONNX int8",
+      "publisher": "OpenAI",
+      "engine": "sherpa-onnx-whisper",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en",
+        "zh",
+        "de",
+        "es",
+        "ru",
+        "ko",
+        "fr",
+        "ja",
+        "pt",
+        "tr",
+        "pl",
+        "ca",
+        "nl",
+        "ar",
+        "sv",
+        "it",
+        "id",
+        "hi",
+        "fi",
+        "vi",
+        "he",
+        "uk",
+        "el",
+        "ms",
+        "cs",
+        "ro",
+        "da",
+        "hu",
+        "ta",
+        "no",
+        "th",
+        "ur",
+        "hr",
+        "bg",
+        "lt",
+        "la",
+        "mi",
+        "ml",
+        "cy",
+        "sk",
+        "te",
+        "fa",
+        "lv",
+        "bn",
+        "sr",
+        "az",
+        "sl",
+        "kn",
+        "et",
+        "mk",
+        "br",
+        "eu",
+        "is",
+        "hy",
+        "ne",
+        "mn",
+        "bs",
+        "kk",
+        "sq",
+        "sw",
+        "gl",
+        "mr",
+        "pa",
+        "si",
+        "km",
+        "sn",
+        "yo",
+        "so",
+        "af",
+        "oc",
+        "ka",
+        "be",
+        "tg",
+        "sd",
+        "gu",
+        "am",
+        "yi",
+        "lo",
+        "uz",
+        "fo",
+        "ht",
+        "ps",
+        "tk",
+        "nn",
+        "mt",
+        "sa",
+        "lb",
+        "my",
+        "bo",
+        "tl",
+        "mg",
+        "as",
+        "tt",
+        "haw",
+        "ln",
+        "ha",
+        "ba",
+        "jw",
+        "su",
+        "yue"
+      ],
+      "languagesLabel": "Près de 100 langues · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "MIT",
+        "commercialUse": "allowed",
+        "url": "https://opensource.org/license/mit"
+      },
+      "homepage": "https://huggingface.co/openai/whisper-base",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "WhisperBase",
+        "archiveFolder": "sherpa-onnx-whisper-base",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2",
+          "sha256": "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de",
+          "bytes": 207557382
+        },
+        "members": [
+          "sherpa-onnx-whisper-base/base-encoder.int8.onnx",
+          "sherpa-onnx-whisper-base/base-decoder.int8.onnx",
+          "sherpa-onnx-whisper-base/base-tokens.txt"
+        ]
+      },
+      "engineOptions": {
+        "filePrefix": "base"
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "whisper-tiny",
+      "kind": "stt",
+      "name": "Whisper Tiny",
+      "detail": "OpenAI Whisper · 39 M de paramètres · ONNX int8",
+      "publisher": "OpenAI",
+      "engine": "sherpa-onnx-whisper",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en",
+        "zh",
+        "de",
+        "es",
+        "ru",
+        "ko",
+        "fr",
+        "ja",
+        "pt",
+        "tr",
+        "pl",
+        "ca",
+        "nl",
+        "ar",
+        "sv",
+        "it",
+        "id",
+        "hi",
+        "fi",
+        "vi",
+        "he",
+        "uk",
+        "el",
+        "ms",
+        "cs",
+        "ro",
+        "da",
+        "hu",
+        "ta",
+        "no",
+        "th",
+        "ur",
+        "hr",
+        "bg",
+        "lt",
+        "la",
+        "mi",
+        "ml",
+        "cy",
+        "sk",
+        "te",
+        "fa",
+        "lv",
+        "bn",
+        "sr",
+        "az",
+        "sl",
+        "kn",
+        "et",
+        "mk",
+        "br",
+        "eu",
+        "is",
+        "hy",
+        "ne",
+        "mn",
+        "bs",
+        "kk",
+        "sq",
+        "sw",
+        "gl",
+        "mr",
+        "pa",
+        "si",
+        "km",
+        "sn",
+        "yo",
+        "so",
+        "af",
+        "oc",
+        "ka",
+        "be",
+        "tg",
+        "sd",
+        "gu",
+        "am",
+        "yi",
+        "lo",
+        "uz",
+        "fo",
+        "ht",
+        "ps",
+        "tk",
+        "nn",
+        "mt",
+        "sa",
+        "lb",
+        "my",
+        "bo",
+        "tl",
+        "mg",
+        "as",
+        "tt",
+        "haw",
+        "ln",
+        "ha",
+        "ba",
+        "jw",
+        "su",
+        "yue"
+      ],
+      "languagesLabel": "Près de 100 langues · détection automatique",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "MIT",
+        "commercialUse": "allowed",
+        "url": "https://opensource.org/license/mit"
+      },
+      "homepage": "https://huggingface.co/openai/whisper-tiny",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "WhisperTiny",
+        "archiveFolder": "sherpa-onnx-whisper-tiny",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2",
+          "sha256": "c46116994e539aa165266d96b325252728429c12535eb9d8b6a2b10f129e66b1",
+          "bytes": 116204861
+        },
+        "members": [
+          "sherpa-onnx-whisper-tiny/tiny-encoder.int8.onnx",
+          "sherpa-onnx-whisper-tiny/tiny-decoder.int8.onnx",
+          "sherpa-onnx-whisper-tiny/tiny-tokens.txt"
+        ]
+      },
+      "engineOptions": {
+        "filePrefix": "tiny"
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "parakeet-v2-en",
+      "kind": "stt",
+      "name": "Parakeet V2 · anglais",
+      "detail": "NVIDIA Parakeet TDT 0.6B v2 · ONNX int8",
+      "publisher": "NVIDIA",
+      "engine": "sherpa-onnx-transducer",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en"
+      ],
+      "languagesLabel": "Anglais",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0",
+        "commercialUse": "allowed",
+        "url": "https://creativecommons.org/licenses/by/4.0/"
+      },
+      "homepage": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "ParakeetV2English",
+        "archiveFolder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8.tar.bz2",
+          "sha256": "6fc4426b54aa549a0019b8a75b8dea59164e71790a37ac56a045ad57f915f714",
+          "bytes": 482440461
+        },
+        "members": [
+          "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/encoder.int8.onnx",
+          "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/decoder.int8.onnx",
+          "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/joiner.int8.onnx",
+          "sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/tokens.txt"
+        ]
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "moonshine-base-en",
+      "kind": "stt",
+      "name": "Moonshine Base",
+      "detail": "Useful Sensors · 61 M de paramètres · ONNX int8",
+      "publisher": "Useful Sensors",
+      "engine": "sherpa-onnx-moonshine",
+      "minEngineVersion": "1.13.8",
+      "tier": "catalog",
+      "languages": [
+        "en"
+      ],
+      "languagesLabel": "Anglais",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": null,
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "MIT",
+        "commercialUse": "allowed",
+        "url": "https://opensource.org/license/mit"
+      },
+      "homepage": "https://huggingface.co/UsefulSensors/moonshine",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "MoonshineBase",
+        "archiveFolder": "sherpa-onnx-moonshine-base-en-int8",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-int8.tar.bz2",
+          "sha256": "21870cecaa2e44e4e2bf63e02d1072bed183ccd10284871353bd9d24dad14e5e",
+          "bytes": 250807309
+        },
+        "members": [
+          "sherpa-onnx-moonshine-base-en-int8/preprocess.onnx",
+          "sherpa-onnx-moonshine-base-en-int8/encode.int8.onnx",
+          "sherpa-onnx-moonshine-base-en-int8/uncached_decode.int8.onnx",
+          "sherpa-onnx-moonshine-base-en-int8/cached_decode.int8.onnx",
+          "sherpa-onnx-moonshine-base-en-int8/tokens.txt"
+        ]
+      },
+      "benchmarks": []
+    },
+    {
+      "id": "pocket-estelle",
+      "kind": "tts",
+      "name": "Pocket TTS · Estelle",
+      "detail": "Kyutai · CPU AVX2 · voix naturelle · sans clonage",
+      "publisher": "Kyutai",
+      "engine": "pocket-tts",
+      "minEngineVersion": "3.3.0",
+      "tier": "recommended",
+      "rank": 1,
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "progressive",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": true,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0 · voix CC0",
+        "commercialUse": "allowed",
+        "url": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning"
+      },
+      "homepage": "https://huggingface.co/kyutai/pocket-tts-without-voice-cloning",
+      "download": {
+        "format": "app-managed",
+        "storageFolder": "PocketEstelle",
+        "archiveFolder": "french"
+      },
+      "voices": [
+        {
+          "id": "pocket-estelle",
+          "name": "Estelle",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "female",
+          "license": {
+            "name": "CC0",
+            "commercialUse": "allowed"
+          }
+        }
+      ],
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 749,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "runtime officiel pocket-tts 3.3.0, lecture progressive (tampon 300 ms), un processus par morceau",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.339,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "runtime officiel pocket-tts 3.3.0, un processus par morceau (chargement compris)",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.6,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "runtime officiel pocket-tts 3.3.0, un processus par morceau",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        }
+      ]
+    },
+    {
+      "id": "supertonic-3",
+      "kind": "tts",
+      "name": "Supertonic 3",
+      "detail": "Supertone · ONNX int8 · 10 voix · 44,1 kHz",
+      "publisher": "Supertone",
+      "engine": "sherpa-onnx-supertonic",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 2,
+      "languages": [
+        "fr",
+        "en",
+        "de",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "pl",
+        "ro",
+        "cs",
+        "sk",
+        "sl",
+        "hr",
+        "bg",
+        "da",
+        "sv",
+        "fi",
+        "et",
+        "lv",
+        "lt",
+        "hu",
+        "el",
+        "ru",
+        "uk",
+        "tr",
+        "ar",
+        "hi",
+        "id",
+        "vi",
+        "ja",
+        "ko"
+      ],
+      "languagesLabel": "Français et 30 autres langues",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "OpenRAIL-M",
+        "commercialUse": "allowed",
+        "note": "usage professionnel permis ; restrictions d’usage de l’annexe A (usurpation d’identité, désinformation, contenu généré non signalé…)",
+        "url": "https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE"
+      },
+      "homepage": "https://huggingface.co/Supertone/supertonic-3",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "Supertonic3",
+        "archiveFolder": "sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+          "sha256": "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427",
+          "bytes": 128774318
+        },
+        "members": [
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/duration_predictor.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/text_encoder.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vector_estimator.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/vocoder.int8.onnx",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/tts.json",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/unicode_indexer.bin",
+          "sherpa-onnx-supertonic-3-tts-int8-2026-05-11/voice.bin"
+        ],
+        "installedBytes": 145295768
+      },
+      "voices": [
+        {
+          "id": "supertonic-3-f1",
+          "name": "Aurore",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f1.mp3",
+            "sha256": "eba3c83ba328bfc4a6a9e98782f32280afcc240ef3dc1bf9224bda9bd1d13d43",
+            "bytes": 34509,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f2",
+          "name": "Brune",
+          "language": "fr-FR",
+          "speaker": 1,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f2.mp3",
+            "sha256": "faad5ae90e6b9d891fcc8eff5ac7534840b8978497e809aa83d8dfbb2586dc4b",
+            "bytes": 32349,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f3",
+          "name": "Céleste",
+          "language": "fr-FR",
+          "speaker": 2,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f3.mp3",
+            "sha256": "9c574bf58262d332691ca20cfc27c2b01b301d7d03e24d6c02edc807d9f6f395",
+            "bytes": 35517,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f4",
+          "name": "Dalia",
+          "language": "fr-FR",
+          "speaker": 3,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f4.mp3",
+            "sha256": "62990d4b9024c2152805fbb8a089d795aad42502fa80bb682d1ada23c34a72b2",
+            "bytes": 29613,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-f5",
+          "name": "Elsa",
+          "language": "fr-FR",
+          "speaker": 4,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f5.mp3",
+            "sha256": "b294ff7233bbb241e47aff74f38ddf1ab8df90734f9159d494e21275c6c8d7e6",
+            "bytes": 33357,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m1",
+          "name": "Arno",
+          "language": "fr-FR",
+          "speaker": 5,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m1.mp3",
+            "sha256": "5dce11af47ab774407683a9216543e07fa6196efdb5d4b2eeae2c790dae98930",
+            "bytes": 34509,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m2",
+          "name": "Bastien",
+          "language": "fr-FR",
+          "speaker": 6,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m2.mp3",
+            "sha256": "1ec9aac68371903306e1dd75b79368df786afe6b1e4200a235f3400387a5ccd5",
+            "bytes": 33645,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m3",
+          "name": "Côme",
+          "language": "fr-FR",
+          "speaker": 7,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m3.mp3",
+            "sha256": "b959a0e09fb3636b05c884c303b518f92752c9c48ead44ee8d29055d21d90e7b",
+            "bytes": 28605,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m4",
+          "name": "Denis",
+          "language": "fr-FR",
+          "speaker": 8,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m4.mp3",
+            "sha256": "872b38c188f3cdf401409706b3c788f786b3a534a8fd07cf7144d0a44d1f466c",
+            "bytes": 32205,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "supertonic-3-m5",
+          "name": "Émile",
+          "language": "fr-FR",
+          "speaker": 9,
+          "gender": "male",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-m5.mp3",
+            "sha256": "9290783e493e984cfd1e7ac19f3b109b38d0ff73e28599f7e6713a5a7dbf326b",
+            "bytes": 34365,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/supertonic-3-f1.mp3",
+        "sha256": "eba3c83ba328bfc4a6a9e98782f32280afcc240ef3dc1bf9224bda9bd1d13d43",
+        "bytes": 34509,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      },
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 1192,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.266,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 522,
+          "language": "fr",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 2.1,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        }
+      ],
+      "notice": "Voix multilingues : écoutez les échantillons avant de choisir."
+    },
+    {
+      "id": "kokoro",
+      "kind": "tts",
+      "name": "Kokoro v1.0",
+      "detail": "82 millions de paramètres · ONNX · plusieurs voix",
+      "publisher": "hexgrad",
+      "engine": "sherpa-onnx-kokoro",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 3,
+      "languages": [
+        "fr",
+        "en",
+        "es",
+        "it",
+        "pt",
+        "hi",
+        "ja",
+        "zh"
+      ],
+      "languagesLabel": "Français, anglais, espagnol, italien, portugais, hindi, japonais, mandarin",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "Apache 2.0",
+        "commercialUse": "allowed",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0"
+      },
+      "homepage": "https://huggingface.co/hexgrad/Kokoro-82M",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "Kokoro",
+        "archiveFolder": "kokoro-multi-lang-v1_0",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2",
+          "sha256": "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4",
+          "bytes": 349886476
+        }
+      },
+      "voices": [
+        {
+          "id": "kokoro-heart-en",
+          "name": "Heart",
+          "language": "en-US",
+          "speaker": 3,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-bella-en",
+          "name": "Bella",
+          "language": "en-US",
+          "speaker": 2,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-nicole-en",
+          "name": "Nicole",
+          "language": "en-US",
+          "speaker": 6,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-sarah-en",
+          "name": "Sarah",
+          "language": "en-US",
+          "speaker": 9,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-michael-en",
+          "name": "Michael",
+          "language": "en-US",
+          "speaker": 16,
+          "gender": "male"
+        },
+        {
+          "id": "kokoro-adam-en",
+          "name": "Adam",
+          "language": "en-US",
+          "speaker": 11,
+          "gender": "male"
+        },
+        {
+          "id": "kokoro-emma-en",
+          "name": "Emma",
+          "language": "en-GB",
+          "speaker": 21,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-george-en",
+          "name": "George",
+          "language": "en-GB",
+          "speaker": 26,
+          "gender": "male"
+        },
+        {
+          "id": "kokoro-alpha-hi",
+          "name": "Alpha",
+          "language": "hi-IN",
+          "speaker": 31,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-omega-hi",
+          "name": "Omega",
+          "language": "hi-IN",
+          "speaker": 33,
+          "gender": "male"
+        },
+        {
+          "id": "kokoro-dora-es",
+          "name": "Dora",
+          "language": "es-ES",
+          "speaker": 28,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-siwis-fr",
+          "name": "Siwis",
+          "language": "fr-FR",
+          "speaker": 30,
+          "gender": "female",
+          "sample": {
+            "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/kokoro-siwis.mp3",
+            "sha256": "fded3d69113a18fe4a22b2cb89d372e028c4b1d54b66060e9135564dfd8e3d2b",
+            "bytes": 23277,
+            "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+          }
+        },
+        {
+          "id": "kokoro-sara-it",
+          "name": "Sara",
+          "language": "it-IT",
+          "speaker": 35,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-alpha-ja",
+          "name": "Alpha",
+          "language": "ja-JP",
+          "speaker": 37,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-dora-pt",
+          "name": "Dora",
+          "language": "pt-BR",
+          "speaker": 42,
+          "gender": "female"
+        },
+        {
+          "id": "kokoro-xiaobei-zh",
+          "name": "Xiaobei",
+          "language": "zh-CN",
+          "speaker": 45,
+          "gender": "female"
+        }
+      ],
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 1426,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.603,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 690,
+          "language": "fr",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.0,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/kokoro-siwis.mp3",
+        "sha256": "fded3d69113a18fe4a22b2cb89d372e028c4b1d54b66060e9135564dfd8e3d2b",
+        "bytes": 23277,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
+    },
+    {
+      "id": "piper-tom",
+      "kind": "tts",
+      "name": "Piper · Tom",
+      "detail": "VITS · voix Tom · 44,1 kHz",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "recommended",
+      "rank": 4,
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "AGPL v3",
+        "commercialUse": "allowed",
+        "url": "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/tom/medium"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperTom",
+        "archiveFolder": "vits-piper-fr_FR-tom-medium",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-tom-medium.tar.bz2",
+          "sha256": "3d8258ef8466b5d5f2cc46c06e1415d3d01c9cbaeed8b6d5b3d152073672472c",
+          "bytes": 67202955
+        }
+      },
+      "engineOptions": {
+        "modelFile": "fr_FR-tom-medium.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-tom",
+          "name": "Tom",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "male"
+        }
+      ],
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 274,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.1,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 87,
+          "language": "fr",
+          "dataset": "mémoire résidente ajoutée par le chargement",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 2.1,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet V3",
+          "hardware": "Conteneur Linux du cloud, Intel Xeon 2,3 GHz (AVX2, AVX-512), 4 cœurs logiques, 3 fils de calcul",
+          "conditions": "sherpa-onnx 1.13.8 sur CPU, réglages de l’application (une phrase à la fois, silence 0,2), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/blob/main/docs/etudes/synthese-vocale.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-tom.mp3",
+        "sha256": "20c84534a39637dfcb2929bc03814c1a6ee7c4966c9899828fd4df90160ffc87",
+        "bytes": 25437,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
+    },
+    {
+      "id": "piper-siwis",
+      "kind": "tts",
+      "name": "Piper · Siwis",
+      "detail": "VITS · voix Siwis · 22,05 kHz",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "restricted",
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY 4.0 (enregistrements)",
+        "commercialUse": "unclear",
+        "note": "affinée à partir de la voix anglaise Lessac, dont les enregistrements sont réservés à la recherche"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperSiwis",
+        "archiveFolder": "vits-piper-fr_FR-siwis-medium",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2",
+          "sha256": "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b",
+          "bytes": 67207459
+        }
+      },
+      "engineOptions": {
+        "modelFile": "fr_FR-siwis-medium.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-siwis",
+          "name": "Siwis",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "female"
+        }
+      ],
+      "benchmarks": [
+        {
+          "metric": "firstAudioMs",
+          "value": 186,
+          "language": "fr",
+          "dataset": "phrase courte de 38 caractères",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "rtf",
+          "value": 0.08,
+          "language": "fr",
+          "dataset": "moyenne de 5 phrases françaises (38 à 283 caractères)",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "ramMb",
+          "value": 415,
+          "language": "fr",
+          "dataset": "pic de mémoire privée du processus du moteur",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        },
+        {
+          "metric": "roundTripWer",
+          "value": 0.0,
+          "language": "fr",
+          "dataset": "4 phrases françaises sans chiffres, retranscrites par Parakeet Ultra",
+          "hardware": "GitHub Actions windows-2025, Windows 10.0.26100, 4 cœurs logiques",
+          "conditions": "application PleyCompanion (processus auxiliaire, réglages réels), après une phrase de préchauffage",
+          "source": "https://github.com/Pleymove/PleyCompanion/actions/runs/47080204350",
+          "date": "2026-12-03"
+        }
+      ],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-siwis.mp3",
+        "sha256": "a4a809b3e3d3429ce9ad12a39647d19932ef5fcde5defa3ec7a015f98780c086",
+        "bytes": 23133,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
+    },
+    {
+      "id": "piper-gilles",
+      "kind": "tts",
+      "name": "Piper · Gilles",
+      "detail": "VITS · voix Gilles · 16 kHz, plus légère",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "restricted",
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC0 (enregistrements)",
+        "commercialUse": "unclear",
+        "note": "affinée à partir de la voix anglaise Ryan, dont la fiche ne donne pas la licence"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperGilles",
+        "archiveFolder": "vits-piper-fr_FR-gilles-low",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-gilles-low.tar.bz2",
+          "sha256": "9f4fdd2650f52638e5d890d330b4ee3a30fc6bb91d6ae6f37e639d0f474bc521",
+          "bytes": 67094350
+        }
+      },
+      "engineOptions": {
+        "modelFile": "fr_FR-gilles-low.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-gilles",
+          "name": "Gilles",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "male"
+        }
+      ],
+      "benchmarks": [],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-gilles.mp3",
+        "sha256": "307e2fda9594bbff506d942f5ea8703b8b3f1d537fba6e8c64b678f32d2068fe",
+        "bytes": 25725,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
+    },
+    {
+      "id": "piper-miro",
+      "kind": "tts",
+      "name": "Piper · Miro",
+      "detail": "VITS · voix Miro · 22,05 kHz",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "restricted",
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY-NC-SA 4.0",
+        "commercialUse": "forbidden"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperMiro",
+        "archiveFolder": "vits-piper-fr_FR-miro-high",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-miro-high.tar.bz2",
+          "sha256": "f65818287e55abd16d48b0a42ba9975ad8e0e3c02c40055fe65a75a46c183245",
+          "bytes": 67162880
+        }
+      },
+      "engineOptions": {
+        "modelFile": "fr_FR-miro-high.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-miro",
+          "name": "Miro",
+          "language": "fr-FR",
+          "speaker": 0,
+          "gender": "male"
+        }
+      ],
+      "benchmarks": []
+    },
+    {
+      "id": "piper-upmc",
+      "kind": "tts",
+      "name": "Piper · UPMC",
+      "detail": "VITS · voix UPMC · 22,05 kHz",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "restricted",
+      "languages": [
+        "fr"
+      ],
+      "languagesLabel": "Français (France)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "CC BY-SA 4.0 (enregistrements)",
+        "commercialUse": "unclear",
+        "note": "affinée à partir de la voix anglaise Lessac, dont les enregistrements sont réservés à la recherche"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperUPMC",
+        "archiveFolder": "vits-piper-fr_FR-upmc-medium",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2",
+          "sha256": "e9830a331a16f6cc5ef3116a287065e015d3495c3f56b974889a266da7f89a7f",
+          "bytes": 80422639
+        }
+      },
+      "engineOptions": {
+        "modelFile": "fr_FR-upmc-medium.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-upmc",
+          "name": "UPMC",
+          "language": "fr-FR",
+          "speaker": 0
+        }
+      ],
+      "benchmarks": [],
+      "sample": {
+        "url": "https://raw.githubusercontent.com/Pleymove/PleyCompanion/87c07df42cbdb30a8079d2b958bb87f8c0eea9bf/windows/catalog/samples/piper-upmc.mp3",
+        "sha256": "88ba4689a60f7de5815a818f9e9d54b14aade9da5f14f50976860890c9b6817a",
+        "bytes": 20829,
+        "text": "Bonjour, je suis la voix de PleyCompanion. Que puis-je faire pour toi ?"
+      }
+    },
+    {
+      "id": "piper-lessac",
+      "kind": "tts",
+      "name": "Piper · Lessac",
+      "detail": "VITS · voix Lessac · 22,05 kHz",
+      "publisher": "Piper (Rhasspy)",
+      "engine": "sherpa-onnx-vits",
+      "minEngineVersion": "1.13.8",
+      "tier": "restricted",
+      "languages": [
+        "en"
+      ],
+      "languagesLabel": "Anglais (États-Unis)",
+      "streaming": "none",
+      "hardware": {
+        "cpu": true,
+        "avx2Required": false,
+        "gpu": [],
+        "realtime": "cpu",
+        "ramMb": null,
+        "vramMb": null
+      },
+      "license": {
+        "name": "Blizzard 2013 (recherche)",
+        "commercialUse": "forbidden",
+        "note": "enregistrements réservés à la recherche"
+      },
+      "homepage": "https://huggingface.co/rhasspy/piper-voices",
+      "download": {
+        "format": "tar.bz2",
+        "storageFolder": "PiperLessac",
+        "archiveFolder": "vits-piper-en_US-lessac-medium",
+        "archive": {
+          "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
+          "sha256": "9e3febfacf0abf4270172d2958bcec246032b7e88efc2720840cc80c93de334e",
+          "bytes": 67230653
+        }
+      },
+      "engineOptions": {
+        "modelFile": "en_US-lessac-medium.onnx"
+      },
+      "voices": [
+        {
+          "id": "piper-lessac",
+          "name": "Lessac",
+          "language": "en-US",
+          "speaker": 0,
+          "gender": "female"
+        }
+      ],
+      "benchmarks": []
+    }
+  ]
+}

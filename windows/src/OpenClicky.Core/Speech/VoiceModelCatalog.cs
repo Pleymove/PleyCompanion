@@ -1,5 +1,6 @@
 using OpenClicky.Core.Configuration;
 using OpenClicky.Core.Dictation;
+using OpenClicky.Core.Speech.Transcribe;
 
 namespace OpenClicky.Core.Speech;
 
@@ -7,6 +8,12 @@ public sealed record VoiceModelPackage(string StorageFolder, string ArchiveFolde
     Func<string, bool> HasRequiredFiles)
 {
     public Func<string, Action<double>, CancellationToken, Task>? InstallOverride { get; init; }
+
+    /// <summary>
+    /// When several models share one folder (the quantizations of a GGUF model), the files this one owns, relative to
+    /// ModelFolder: removing it deletes only them (and their ".partial"), and the folder once empty. Null: the whole folder.
+    /// </summary>
+    public IReadOnlyList<string>? OwnedFiles { get; init; }
     public string Folder => Path.Combine(OpenClickyPaths.ModelsDirectory, StorageFolder);
     public string ModelFolder => Path.Combine(Folder, ArchiveFolder);
     public bool IsInstalled => HasRequiredFiles(ModelFolder);
@@ -57,6 +64,8 @@ public enum LocalSttEngine
     Canary,
     /// <summary>Useful Sensors Moonshine: preprocessor, encoder, uncached and cached decoders, tokens.</summary>
     Moonshine,
+    /// <summary>transcribe.cpp (not sherpa-onnx): one GGUF file, run by its own helper (Speech/Transcribe, Voxtral).</summary>
+    TranscribeCpp,
 }
 
 /// <summary>The files each engine reads, in the order the helper hands them to sherpa-onnx.</summary>
@@ -85,6 +94,9 @@ public sealed record LocalSttModel(VoiceModelInfo Info, VoiceModelPackage Packag
     /// <summary>The languages it hears (ISO 639-1); null: any.</summary>
     public IReadOnlySet<string>? LanguageCodes { get; init; } = ParakeetFacts.LanguageCodes;
 
+    /// <summary>The GGUF file and needs of a transcribe.cpp model (<see cref="LocalSttEngine.TranscribeCpp"/>); null otherwise.</summary>
+    public TranscribeCppSpec? Gguf { get; init; }
+
     /// <summary>Whether it hears <paramref name="bareLanguageCode"/> (null: auto-detect, which every model accepts).</summary>
     public bool Hears(string? bareLanguageCode) =>
         string.IsNullOrEmpty(bareLanguageCode) || LanguageCodes is null || LanguageCodes.Contains(bareLanguageCode);
@@ -99,6 +111,8 @@ public sealed record LocalSttModel(VoiceModelInfo Info, VoiceModelPackage Packag
         LocalSttEngine.Whisper => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested : null,
         LocalSttEngine.Canary => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested
             : !string.IsNullOrEmpty(fallback) && Hears(fallback) ? fallback : "en",
+        // Voxtral 2507 takes a hint (it detects the language without one); Voxtral Realtime ignores it.
+        LocalSttEngine.TranscribeCpp => !string.IsNullOrEmpty(requested) && Hears(requested) ? requested : null,
         _ => null,
     };
 }
@@ -149,7 +163,7 @@ public static class VoiceModelCatalog
             ParakeetFacts.IsInstalledIn));
 
     public static readonly LocalSttModel ParakeetUltra = new(
-        new("parakeet-ultra", "Parakeet Ultra", "Parakeet V3 affiné par Moondream · ONNX int8", "25 langues européennes · détection automatique", "465 Mio") { Quality = 5, Speed = 4, IsRecommended = true, License = ModelLicense.CcBy4 },
+        new("parakeet-ultra", "Parakeet Ultra", "Parakeet V3 affiné par Moondream · ONNX int8", "25 langues européennes · détection automatique", "465 Mio") { Quality = 5, Speed = 4, IsRecommended = false, License = ModelLicense.CcBy4 },
         new("ParakeetUltra", "sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
             new(new Uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8.tar.bz2"),
                 "d216b71d7f628b3f2f2a20ee7ead39ff0b075984959eb4bf6ddf8dc8da737c09", 487_134_290),
@@ -259,15 +273,23 @@ public static class VoiceModelCatalog
         "--pley-pocket-helper", SpeechVoiceChoice.Pocket,
         (language, _) => language == "fr" ? new KokoroVoice.Speaker(0, "Estelle", "fr", "France") : null, _ => "fr");
 
+    /// <summary>Supertonic 3 (0.15): ten presets, French and 30 other languages (SupertonicVoice).</summary>
+    public static LocalTtsModel Supertonic => SupertonicVoice.Model;
+
     /// <summary>The order the model manager lists them: the Parakeet models first (V3 is the default), then by fit for French.</summary>
     public static readonly IReadOnlyList<LocalSttModel> Recognition =
         [ParakeetV3, ParakeetUltra, Canary, WhisperTurbo, WhisperSmall, WhisperBase, WhisperTiny, ParakeetV2English, MoonshineBase];
 
     public static readonly IReadOnlyList<LocalTtsModel> Synthesis =
-        [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket];
+        [Kokoro, Piper, PiperTom, PiperGilles, PiperMiro, PiperUpmc, PiperLessac, Pocket, Supertonic];
 
+    /// <summary>The recognition model shell.json's parakeetModel names: built-in, or one the downloaded catalog added
+    /// (Catalog/CatalogModels); Parakeet V3 when none fits.</summary>
     public static LocalSttModel SelectedParakeet(string? id) =>
-        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? ParakeetV3;
+        Recognition.FirstOrDefault(model => model.Info.Id == id) ?? Catalog.CatalogModels.FindStt(id) ?? ParakeetV3;
+
+    /// <summary>Whether the code itself knows this recognition model (the helper needs no engine or files for it).</summary>
+    public static bool IsBuiltIn(LocalSttModel model) => Recognition.Any(known => known.Info.Id == model.Info.Id);
 
     public static LocalTtsModel? FindVoice(SpeechVoiceChoice choice) =>
         Synthesis.FirstOrDefault(model => model.Choice == choice);

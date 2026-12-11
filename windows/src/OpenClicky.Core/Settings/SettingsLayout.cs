@@ -1,5 +1,5 @@
 // Ports Dictation/UI/SettingsLayout.swift: where every setting lives, in one table. Six pages in the
-// sidebar (Dictation, Clicky, Island, Clés API, Privacy, General) and the pages they open (The
+// sidebar (Dictation, Clicky, Island, Fournisseurs IA, Privacy, General) and the pages they open (The
 // orb, Calendars, Your words, How it writes). The rows are built in SettingsCatalog and drawn by the
 // window's Settings*Page.cs files; this file only decides their page, their group and their order.
 //
@@ -33,12 +33,15 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> DictationGroups =
     [
-        new(DictationSettingsPage.Dictation, "", ["keyboard.dictationKey", "keyboard.tapKeepsListening", "dictation.engine.*", "dictation.language", "dictation.cleanUp"]),
+        new(DictationSettingsPage.Dictation, "", ["keyboard.dictationKey", "keyboard.tapKeepsListening", "dictation.engine.*", "dictation.language", "dictation.cleanUp",
+            "dictation.progressiveInsertion"]),
         new(DictationSettingsPage.Dictation, "Your writing", ["dictation.openWords", "dictation.openWriting"]),
         new(DictationSettingsPage.Dictation, "Microphone", ["dictation.input", "dictation.micTest"]),
         new(DictationSettingsPage.Dictation, "More",
             ["dictation.script", "dictation.inactivityTimeout", "dictation.keepParakeetReady", "keyboard.edit", "keyboard.cancel", "dictation.pasteLast",
-             "dictation.sounds", "orb.visible", "dictation.openOrb"]) { IsAdvanced = true },
+             "dictation.sounds", "dictation.openOrb"]) { IsAdvanced = true },
+        // Mission 5: the orb's own switch heads its page, above the rows it governs.
+        new(DictationSettingsPage.Orb, "", ["orb.visible"]),
         new(DictationSettingsPage.Orb, "Look", ["orb.look", "orb.theme", "orb.size"]),
         new(DictationSettingsPage.Orb, "When it appears",
             ["orb.hidesWhenIdle", "orb.restsExpanded", "orb.opensBoxWhenPasteUnverified", "orb.isDraggable", "orb.tooltips"]),
@@ -47,7 +50,7 @@ public static class SettingsLayout
     // Clicky's groups are its sections (PagesWithSections): each one shows on its own, under its own title.
     private static readonly IReadOnlyList<Group> ClickyGroups =
     [
-        new(DictationSettingsPage.Clicky, "Talking", ["keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.language", "clicky.transcriptionProvider", "clicky.answerSource"])
+        new(DictationSettingsPage.Clicky, "Talking", [Setup.SetupSettingsItems.NeedsAiTalkingId, "keyboard.talk", "keyboard.mouseTalk", "clicky.assistantName", "clicky.speechVoice", "clicky.transcriptionProvider", "clicky.answerSource"])
             { Intro = "Comment vous demandez, et qui répond avec quelle voix." },
         new(DictationSettingsPage.Clicky, "Hands-free", ["clicky.fastVoice", "clicky.realtimeProvider", "clicky.fastVoiceNeedsKey", "clicky.alwaysListening", "clicky.handsFreeInterrupt", "clicky.handsFreeIdle", "clicky.handsFreeEndOfSpeech",
             "clicky.answerMode", "clicky.conversationHistory"])
@@ -55,10 +58,8 @@ public static class SettingsLayout
         new(DictationSettingsPage.Clicky, "Pointer", ["clicky.pointer", "clicky.pointerColor", "clicky.pointerStyle"])
             { Intro = "Le curseur qui vole vers ce dont parle l’assistant." },
         new(DictationSettingsPage.Clicky, "Dessins",
-            ["plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
+            [Setup.SetupSettingsItems.NeedsAiDrawingsId, "plugins.teacher", "clicky.drawingSource", "clicky.drawingDetail", "clicky.pieceMaker", "clicky.drawingInstructions", "drawings.videoFramesPerSecond", "drawings.videoResolution", "drawings.videoVoice", "drawings.animationVoice", "annotations.onScreen", "annotations.follow", "annotations.fingerprint", "clicky.markerShortcut", "screenRegion.shortcut"])
             { Intro = "Des réponses dessinées à l’écran pendant les explications, en 2D et en 3D." },
-        new(DictationSettingsPage.Clicky, "Your models", ["models.ollama", "models.lmStudio", "models.custom"])
-            { Intro = "Les modèles que vous faites tourner vous-même, sur ce PC ou un autre de votre réseau." },
         new(DictationSettingsPage.Clicky, "More",
             ["keyboard.type", "keyboard.handsFree", "clicky.model", "clicky.emailApp", "clicky.emailNeverSent"])
             { IsAdvanced = true, Intro = "Ce qui change rarement." },
@@ -67,7 +68,9 @@ public static class SettingsLayout
     // Pley Memory (0.14): a page of its own, so the memory and the Obsidian vault are found without searching.
     private static readonly IReadOnlyList<Group> MemoryGroups =
     [
-        new(DictationSettingsPage.Memory, "", ["clicky.memory", "memory.memories"]),
+        // Espace personnel (mission F) : l’état de tout l’espace d’abord, puis la mémoire.
+        new(DictationSettingsPage.Memory, "", ["personal.space"]),
+        new(DictationSettingsPage.Memory, "Mémoire", ["clicky.memory", "memory.memories"]),
         new(DictationSettingsPage.Memory, "Coffre Obsidian", ["memory.obsidian"]),
         new(DictationSettingsPage.Memory, "Entre vos PC", ["memory.sync"]),
     ];
@@ -76,20 +79,31 @@ public static class SettingsLayout
     [
         new(DictationSettingsPage.Island, "", ["general.hudPlacement", "island.openOnRest", "island.restDelay", "plugins.islandDefault"]),
         new(DictationSettingsPage.Island, "Tiles", ["plugins.media", "calendar.enabled", "weather.enabled", "plugins.system"]),
-        new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.timer", "plugins.agents"]),
+        new(DictationSettingsPage.Island, "Tools", ["plugins.shelf", "plugins.clipboard", "plugins.notes", "plugins.tasks", "plugins.timer", "plugins.agents"]),
+        // Pley Tasks (lot 3): the base, the island's Tasks module, then the floating widget.
+        new(DictationSettingsPage.Island, Plugins.Tasks.TasksSettingsItems.IslandGroup, [.. Plugins.Tasks.TasksSettingsItems.IslandIds]),
+        new(DictationSettingsPage.Island, Plugins.Tasks.TasksSettingsItems.WidgetGroup, [.. Plugins.Tasks.TasksSettingsItems.WidgetIds]),
         new(DictationSettingsPage.Island, "More",
-            ["appearance.style", "plugins.islandOrder", "calendar.quickAdd", "island.openCalendars", "weather.unit", "weather.location",
+            ["appearance.style", "plugins.islandOrder", "island.openCalendars", "weather.unit", "weather.location",
              "timer.focusMinutes", "timer.breakMinutes", "timer.longBreakMinutes"]) { IsAdvanced = true },
         new(DictationSettingsPage.Calendars, null, ["calendar.calendars", "calendar.calendar.*"]),
     ];
 
     private static readonly IReadOnlyList<Group> AccountGroups =
     [
-        // 0.12.9: no account. The OpenClicky sign-in, plan, usage and backend rows are gone; the subscriptions of other
-        // providers (Claude Code, Codex) and Sarvam fold into "Fournisseurs avancés".
-        new(DictationSettingsPage.Account, "Your keys", ["account.keys", "account.keysNote"]),
+        // 0.15 « Fournisseurs IA »: who answers and who stands in, the providers set up with their real test, the ChatGPT
+        // plan through Codex, the models the person runs (moved here from the assistant's page), then the voice keys.
+        // The Claude Code plan's row only shows for an old shell.json that still switches it on (masqué, 3 December 2026).
+        // Pley Local's card (retired on 4 December 2026) only shows for a profile that used it, under the picker it points to.
+        new(DictationSettingsPage.Account, "", ["providers.main", "providers.pleyLocalRetired"]),
+        new(DictationSettingsPage.Account, "Vos fournisseurs", ["providers.list", "providers.claudeCode", "providers.add", "providers.note"]),
+        new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
+        // Ollama, LM Studio and the person's own OpenAI-compatible server, then the voice services' keys: one fold, closed by
+        // default (Pierre, 4 December 2026; a page folds at most one group, last).
+        // Réseau d'entreprise (7 December 2026): the AI gateway and the proxy, in the same fold.
         new(DictationSettingsPage.Account, "Fournisseurs avancés",
-            ["account.claudeCodePlan", "account.codexPlan", "account.plansNote", "account.usage.sarvam"]) { IsAdvanced = true },
+            ["models.ollama", "models.lmStudio", "models.custom", "account.keys", "account.keysNote", "account.usage.sarvam", "network.gateway", "network.proxy"])
+            { IsAdvanced = true, Intro = "Vos propres modèles (Ollama, LM Studio, un serveur compatible OpenAI), les clés des services vocaux, et le réseau : passerelle IA et proxy." },
     ];
 
     private static readonly IReadOnlyList<Group> PrivacyGroups =
@@ -99,7 +113,7 @@ public static class SettingsLayout
         new(DictationSettingsPage.Privacy, "Recherche de fichiers", ["launcher.files.enabled", "launcher.files.excluded"]),
         new(DictationSettingsPage.Privacy, "Mes données", ["privacy.myData", "privacy.sync"]),
         new(DictationSettingsPage.Privacy, "What it keeps",
-            ["privacy.clipboardHistory", "privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
+            ["privacy.retryFailedTakes", "privacy.deleteTakes", "privacy.summary"]),
         // Incognito's switch is in the sidebar's foot; search still finds it here.
         new(DictationSettingsPage.Privacy, "Sidebar", ["privacy.incognito"]) { ShowsOnPage = false },
         new(DictationSettingsPage.Privacy, "Where things live", ["privacy.whereHistory", "privacy.whereSpace", "privacy.whereKeys"]) { IsAdvanced = true },
@@ -107,11 +121,13 @@ public static class SettingsLayout
 
     private static readonly IReadOnlyList<Group> GeneralGroups =
     [
+        // Mission G : les cartes « Personnaliser votre expérience », seulement quand il y a quelque chose à proposer.
+        new(DictationSettingsPage.General, Setup.SetupSettingsItems.Group, [Setup.SetupSettingsItems.SuggestionsId]),
         new(DictationSettingsPage.General, "", ["general.openAtLogin", "general.trayIcon", "general.reduceMotion", "general.appIcon"]),
         new(DictationSettingsPage.General, "Mises à jour", ["updates.panel", "about.autoUpdate", "updates.beta"]),
         // Appearance is the title bar's button; search still finds it here.
         new(DictationSettingsPage.General, "Window", ["general.appearance"]) { ShowsOnPage = false },
-        new(DictationSettingsPage.General, "Tours", ["general.walkthrough", "general.settingsTour"]),
+        new(DictationSettingsPage.General, "Tours", ["general.walkthrough", "general.settingsTour", Setup.SetupSettingsItems.ShowAgainId]),
         new(DictationSettingsPage.General, "Help", ["about.app", "about.source", "about.reportBug"]),
     ];
 

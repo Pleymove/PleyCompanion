@@ -102,7 +102,7 @@ public static class DictationEngineChoices
         DictationEngineChoice.Parakeet => "Parakeet, sur ce PC",
         DictationEngineChoice.Sarvam => "Sarvam",
         DictationEngineChoice.OpenClicky => "OpenAI, avec votre clé",
-        _ => "AssemblyAI (ancien service OpenClicky)",
+        _ => "AssemblyAI (ancien service, indisponible)",
     };
 
     /// <summary>The title of the "how to dictate" row on the Your words page.</summary>
@@ -130,7 +130,7 @@ public static class DictationEngineChoices
         DictationEngineChoice.Moonshine or DictationEngineChoice.Parakeet => "Votre voix reste sur ce PC.",
         DictationEngineChoice.Sarvam => "L’audio est envoyé à Sarvam avec votre clé.",
         DictationEngineChoice.OpenClicky => "L’audio est envoyé à OpenAI avec votre clé.",
-        _ => "L’audio est envoyé à AssemblyAI par l’ancien serveur OpenClicky.",
+        _ => "L’audio était envoyé à AssemblyAI par un ancien service, qui n’existe plus.",
     };
 
     /// <summary>What the engine does and what it needs, under its name in Settings.</summary>
@@ -143,7 +143,7 @@ public static class DictationEngineChoices
             : $"Le modèle ouvert de NVIDIA, hors ligne. Anglais et 24 langues européennes. Téléchargement de {ParakeetFacts.DownloadSizeText}.",
         DictationEngineChoice.Sarvam => "Saaras comprend onze langues indiennes. Facturé par Sarvam sur votre clé.",
         DictationEngineChoice.OpenClicky => "Whisper chez OpenAI, facturé par OpenAI sur votre propre clé.",
-        _ => "Les mots apparaissent pendant que vous parlez. Nécessite l’ancien serveur OpenClicky, que PleyCompanion n’utilise pas.",
+        _ => "Ce moteur passait par un ancien service, qui n’existe plus. Choisissez Parakeet ou un autre moteur.",
     };
 
     /// <summary>The short note on the right of the engine in Settings while it can't be used yet.</summary>
@@ -329,14 +329,16 @@ public sealed record DictationLanguage(string Code, string Name, string NativeNa
         return [.. offered, current];
     }
 
-    /// <summary>What "Pin one" starts on when nothing was pinned before.</summary>
-    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("en-US");
+    /// <summary>What "Pin one" starts on when nothing was pinned before: French outside India (0.14, French only).</summary>
+    public static DictationLanguage DefaultPinned(AppRegion region) => region == AppRegion.India ? Named("en-IN") : Named("fr-FR");
 
     private static List<DictationLanguage> IndianChoices =>
         Choices.Where(choice => choice != Auto && choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
 
+    /// <summary>French first (0.14, French only), then the others in their order.</summary>
     private static List<DictationLanguage> WorldChoices =>
-        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal)).ToList();
+        Choices.Where(choice => choice != Auto && !choice.Code.EndsWith("-IN", StringComparison.Ordinal))
+            .OrderBy(choice => choice.Code == "fr-FR" ? 0 : 1).ToList();
 }
 
 /// <summary>Every dictation preference, as one observable object backed by Preferences.</summary>
@@ -391,7 +393,10 @@ public sealed class DictationSettings : ObservableObject
         public const string ReadNearbyText = "dictation.readNearbyText";
         public const string PauseBeforeSendingScreen = "openclicky.ask.pauseBeforeSendingScreen";
         public const string HasCompletedDictationOnboarding = "dictation.onboarded";
-        public const string PreferredMicrophoneUID = "dictation.preferredMicrophoneUID";    }
+        public const string PreferredMicrophoneUID = "dictation.preferredMicrophoneUID";
+        /// <summary>Insertion progressive pendant la dictée (0.14) : absente = activée, comme la frappe en direct d'avant.</summary>
+        public const string ProgressiveInsertion = "dictation.progressiveInsertion";
+    }
 
     /// <summary>A fresh install's engine: the built-in Moonshine when this build carries it (no Windows
     /// online-speech prompt), else Windows speech. A stored choice ("offline" included) is kept.</summary>
@@ -444,7 +449,21 @@ public sealed class DictationSettings : ObservableObject
         pauseBeforeSendingScreen = defaults.GetBool(Keys.PauseBeforeSendingScreen, defaultValue: true);
         hasCompletedDictationOnboarding = defaults.GetBool(Keys.HasCompletedDictationOnboarding);
         preferredMicrophoneUID = defaults.GetString(Keys.PreferredMicrophoneUID);
-        orbPosition = DecodePoint(defaults.GetString(Keys.OrbPosition));    }
+        orbPosition = DecodePoint(defaults.GetString(Keys.OrbPosition));
+        progressiveInsertion = defaults.GetBool(Keys.ProgressiveInsertion, defaultValue: true);
+    }
+
+    private bool progressiveInsertion;
+    /// <summary>
+    /// « Insertion progressive pendant la dictée » : les mots validés vont dans le champ pendant que la personne parle
+    /// (Voxtral Realtime : les segments que le moteur déclare définitifs). Seulement quand le mode le permet (pas de
+    /// reformulation complète par un modèle, pas d'aperçu) ; sinon le texte final est inséré au relâchement, comme avant.
+    /// </summary>
+    public bool ProgressiveInsertion
+    {
+        get => progressiveInsertion;
+        set => Store(ref progressiveInsertion, value, () => defaults.Set(Keys.ProgressiveInsertion, value), nameof(ProgressiveInsertion));
+    }
 
     /// <summary>Sets a property, raises PropertyChanged, and stores it (Swift's didSet stores every assignment).</summary>
     private void Store<T>(ref T field, T value, Action persist, string propertyName)

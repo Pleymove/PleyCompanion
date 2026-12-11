@@ -54,10 +54,13 @@ internal sealed partial class SettingsRowFactory(MainWindowServices services, IM
             ?? PluginsRow(item, query)
             ?? KeyboardRow(item, query)
             ?? KeysRow(item, query)
+            ?? NetworkRow(item, query)
             ?? AccountRow(item, query)
             ?? PrivacyRow(item, query)
             ?? AboutRow(item, query)
             ?? IslandRow(item, query)
+            ?? TasksRow(item, query)
+            ?? SetupRow(item, query)
             ?? Ui.Card(Ui.Row(item.Title, item.Detail, query, null));
     }
 

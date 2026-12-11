@@ -218,6 +218,8 @@ public sealed class OrbWindow : Window
                 var pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
                 var label = Text(TrimHead(words, 160, 12, DS.Fonts.Ui, FontWeights.Medium, pixelsPerDip), 12, ink, FontWeights.Medium);
                 label.MaxWidth = 160;
+                // Voxtral Realtime: the words the model may still change show dimmer than the settled ones.
+                Speech.Transcribe.TentativeWords.Dim(label, model.LiveTranscript, ink);
                 pillContent.Children.Add(PillRow(levelBars, label));
                 break;
             }
