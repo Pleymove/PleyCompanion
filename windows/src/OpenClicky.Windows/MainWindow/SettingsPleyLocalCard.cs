@@ -115,7 +115,8 @@ internal sealed partial class SettingsRowFactory
             var cache = LocalLlmAdvisor.ExpertCacheMib(model, hardware);
             var bytes = (LlamaCppInstaller.IsInstalled(package, Folder) ? 0 : package.DownloadBytes) + (model.IsInstalledIn(Folder) ? 0 : model.DownloadBytes);
             var message = $"PleyCompanion va télécharger environ {LocalHardware.Gigabytes(bytes)} : le moteur llama.cpp ({package.Label}) depuis GitHub (ggml-org) "
-                + $"et le modèle {model.DisplayName} ({model.License}) depuis Hugging Face. "
+                + $"et le modèle {model.DisplayName} ({model.License}) depuis Hugging Face"
+                + (model.Weights.Mirror is null ? ". " : ", ou depuis sa copie officielle sur ModelScope si Hugging Face est refusé. ")
                 + "Chaque fichier est vérifié avant usage. Ensuite l’assistant fonctionne sur ce PC, sans compte, sans clé et sans Internet."
                 + (model.Experimental ? " Ce modèle est expérimental : il demande un SSD, le chargeur branché, et sa vitesse reste à mesurer sur ce PC." : "");
             if (!SheetWindow.Confirm(actions.OwnerWindow, services.Settings, "Installer votre assistant gratuit ?", message, "Installer")) return;
@@ -289,7 +290,7 @@ internal sealed partial class SettingsRowFactory
                     controls.Add(picker);
                     var canInstall = hardware is not null && (advice?.CanInstall == true || model != advice?.Model);
                     controls.Add(Ui.Button(model.IsInstalledIn(Folder) ? "Utiliser ce modèle" : "Installer mon assistant gratuit", Install, WpfUi.ControlAppearance.Primary, isEnabled: canInstall));
-                    // Réseau qui refuse Hugging Face : les fichiers peuvent être placés à la main, ils sont vérifiés à l’installation.
+                    // Réseau qui refuse Hugging Face (et ModelScope) : les fichiers peuvent être placés à la main, ils sont vérifiés à l’installation.
                     controls.Add(Ui.Button("Ouvrir le dossier du modèle", () => OpenClicky.Windows.Onboarding.WindowsHardware.OpenFolder(model.FolderIn(Folder)),
                         toolTip: "Fichiers attendus : " + string.Join(", ", ModelFiles(model).Select(file => file.FileName))
                             + ". « Installer » vérifie leur taille et leur SHA-256 et ne retélécharge pas un fichier déjà en place."));

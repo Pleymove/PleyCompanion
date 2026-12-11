@@ -17,6 +17,12 @@ internal static class LocalLlmPins
     private const string Qwen4Revision = "3260a77d6f04ad2a5b227b1915b6a1d148140fad";
 
     /// <summary>
+    /// Le même dépôt unsloth sur ModelScope, source officielle de secours quand Hugging Face est refusé : les 5 fichiers y ont
+    /// la même taille et le même SHA-256 (vérifié le 11 décembre 2026 en CI, Linux et Windows, commit épinglé).
+    /// </summary>
+    private static readonly GgufMirror Qwen4ModelScope = new("unsloth/Qwen4-35B-A3B-GGUF", "926874980b8daeb472a04dbf521236a97e0f2327");
+
+    /// <summary>
     /// Qwen4 35B-A3B : la table engram (2e partie, 11,5 Go, identique pour toutes les quantifications) reste sur le
     /// processeur et n’est lue qu’à la demande ; pas de réflexion avant de répondre ; cache du prompt réutilisé. Options
     /// vérifiées sur llama.cpp b13146 par le banc du 10 décembre 2026.
@@ -25,18 +31,18 @@ internal static class LocalLlmPins
         ["-fa", "on", "-ot", "per_layer_token_embd=CPU", "--load-mode", "mmap", "--lazy-mode", "on", "--reasoning", "off", "--cache-reuse", "256"];
 
     private static readonly GgufFile Qwen4Projector =
-        new(Qwen4Repository, Qwen4Revision, "mmproj-F16.gguf", "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6", 899_283_200, "F16");
+        new(Qwen4Repository, Qwen4Revision, "mmproj-F16.gguf", "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6", 899_283_200, "F16", Mirror: Qwen4ModelScope);
 
     public static IReadOnlyList<LocalLlmModel> Models { get; } =
     [
         // Pley Local expérimental (11 décembre 2026) : Qwen4 35B-A3B, profil Pro pour les cartes NVIDIA.
         new("qwen4-35b-a3b-q4km", "Qwen4 35B-A3B", "Alibaba Qwen", 35,
-            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433", 23_664_328_800, "UD-Q4_K_M", "UD-Q4_K_M"),
+            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433", 23_664_328_800, "UD-Q4_K_M", "UD-Q4_K_M", Qwen4ModelScope),
             Qwen4Projector,
             "Apache 2.0", false, true, LocalLlmTier.Pro, null,
             "Le plus juste : experts en mémoire vive, cache sur la carte NVIDIA. Il faut 32 Go de mémoire vive et un SSD.")
         {
-            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-Q4_K_M")],
+            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-Q4_K_M", Qwen4ModelScope)],
             ServerArguments = Qwen4Arguments,
             MixtureOfExperts = true,
             Experimental = true,
@@ -50,12 +56,12 @@ internal static class LocalLlmPins
             ],
         },
         new("qwen4-35b-a3b-iq2xxs", "Qwen4 35B-A3B compact", "Alibaba Qwen", 35,
-            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b", 11_876_524_128, "UD-IQ2_XXS", "UD-IQ2_XXS"),
+            new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", "a3279790ac5ed52479275f9d7877f473f98261620541184d51a46d4414e2cc3b", 11_876_524_128, "UD-IQ2_XXS", "UD-IQ2_XXS", Qwen4ModelScope),
             Qwen4Projector,
             "Apache 2.0", false, true, LocalLlmTier.Pro, null,
             "Tient entièrement dans une carte NVIDIA de 16 Go : le plus rapide, un peu moins précis que la version complète.")
         {
-            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-IQ2_XXS")],
+            ExtraParts = [new GgufFile(Qwen4Repository, Qwen4Revision, "Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", 11_520_258_240, "IQ4_NL", "UD-IQ2_XXS", Qwen4ModelScope)],
             ServerArguments = Qwen4Arguments,
             MixtureOfExperts = true,
             Experimental = true,

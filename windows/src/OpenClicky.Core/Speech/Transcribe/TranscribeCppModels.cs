@@ -10,12 +10,27 @@ namespace OpenClicky.Core.Speech.Transcribe;
 /// <summary>One GGUF file, at a fixed Hugging Face commit.</summary>
 /// <param name="RemoteFolder">The sub-folder of the repository that holds the file (« UD-Q4_K_M » for some split LLM
 /// weights), null when it sits at the root. The file is always installed under <see cref="FileName"/> alone.</param>
-public sealed record GgufFile(string Repository, string Revision, string FileName, string Sha256, long Bytes, string Quantization, string? RemoteFolder = null)
+/// <param name="Mirror">A second official copy of the very same file (same size, same SHA-256) on ModelScope, tried only
+/// when Hugging Face refuses or cannot be reached; null for a file Hugging Face alone publishes.</param>
+public sealed record GgufFile(string Repository, string Revision, string FileName, string Sha256, long Bytes, string Quantization, string? RemoteFolder = null,
+    GgufMirror? Mirror = null)
 {
+    private string PathInRepository => RemoteFolder is null ? FileName : $"{RemoteFolder}/{FileName}";
+
     /// <summary>The download address: the pinned commit, never a moving branch.</summary>
-    public Uri Url => new(RemoteFolder is null
-        ? $"https://huggingface.co/{Repository}/resolve/{Revision}/{FileName}"
-        : $"https://huggingface.co/{Repository}/resolve/{Revision}/{RemoteFolder}/{FileName}");
+    public Uri Url => new($"https://huggingface.co/{Repository}/resolve/{Revision}/{PathInRepository}");
+
+    /// <summary>The ModelScope address of the same file at its pinned commit, null without a mirror.</summary>
+    public Uri? MirrorUrl => Mirror is null ? null : new($"https://{GgufMirror.Host}/models/{Mirror.Repository}/resolve/{Mirror.Revision}/{PathInRepository}");
+}
+
+/// <summary>
+/// The same repository published by its author on ModelScope (the official second home of the Qwen models), at an immutable
+/// commit. The file it serves is checked exactly like the Hugging Face one (size and SHA-256): a mirror is never trusted more.
+/// </summary>
+public sealed record GgufMirror(string Repository, string Revision)
+{
+    public const string Host = "modelscope.cn";
 }
 
 /// <summary>How a transcribe.cpp model hears a take.</summary>
