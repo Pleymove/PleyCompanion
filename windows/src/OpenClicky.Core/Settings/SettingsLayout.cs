@@ -94,10 +94,11 @@ public static class SettingsLayout
         // 0.15 « Fournisseurs IA »: who answers and who stands in, the providers set up with their real test, the ChatGPT
         // plan through Codex, the models the person runs (moved here from the assistant's page), then the voice keys.
         // The Claude Code plan's row only shows for an old shell.json that still switches it on (masqué, 3 December 2026).
-        // Pley Local's card (retired on 4 December 2026) only shows for a profile that used it, under the picker it points to.
-        new(DictationSettingsPage.Account, "", ["providers.main", "providers.pleyLocalRetired"]),
+        new(DictationSettingsPage.Account, "", ["providers.main"]),
         new(DictationSettingsPage.Account, "Vos fournisseurs", ["providers.list", "providers.claudeCode", "providers.add", "providers.note"]),
         new(DictationSettingsPage.Account, "Abonnement ChatGPT", ["providers.codex"]),
+        // Pley Local, expérimental (11 December 2026, Pierre): the assistant PleyCompanion installs and runs on this PC.
+        new(DictationSettingsPage.Account, "Pley Local (expérimental)", ["providers.local"]),
         // Ollama, LM Studio and the person's own OpenAI-compatible server, then the voice services' keys: one fold, closed by
         // default (Pierre, 4 December 2026; a page folds at most one group, last).
         // Réseau d'entreprise (7 December 2026): the AI gateway and the proxy, in the same fold.
