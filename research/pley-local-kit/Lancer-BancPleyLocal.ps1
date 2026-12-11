@@ -43,7 +43,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Ici = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Pins = Get-Content -Raw -Encoding UTF8 (Join-Path $Ici 'pins.json') | ConvertFrom-Json
+# Windows PowerShell 5.1 attache à un texte lu par Get-Content des propriétés cachées (PSPath, PSDrive, PSProvider…)
+# que ConvertTo-Json parcourt en entier : la requête ne finit jamais d'être sérialisée. On lit donc par .NET.
+function Lire-Texte([string]$chemin) { return [IO.File]::ReadAllText($chemin, [Text.Encoding]::UTF8) }
+$Pins = (Lire-Texte (Join-Path $Ici 'pins.json')) | ConvertFrom-Json
 $Debut = Get-Date
 New-Item -ItemType Directory -Force $Dossier | Out-Null
 $Sortie = Join-Path $Dossier ('resultats-' + $Debut.ToString('yyyyMMdd-HHmm'))
@@ -349,8 +352,8 @@ function Arreter-Capteurs($c) {
 
 # ------------------------------------------------------------------------------------------------ 5. mesures de vitesse
 $Cas = Join-Path $Ici 'cas'
-$Outils = Get-Content -Raw -Encoding UTF8 (Join-Path $Cas 'tools.json') | ConvertFrom-Json
-$PromptApp = Get-Content -Raw -Encoding UTF8 (Join-Path $Cas 'system-prompt-fr.txt')
+$Outils = (Lire-Texte (Join-Path $Cas 'tools.json')) | ConvertFrom-Json
+$PromptApp = (Lire-Texte (Join-Path $Cas 'system-prompt-fr.txt'))
 $PromptCompact = "Tu es Pley, l'assistant vocal de PleyCompanion sur ce PC Windows. Réponds toujours en français, en une ou deux phrases courtes faites pour être lues à voix haute : pas de liste, pas de Markdown, pas d'emoji.`nSi la question concerne l'écran, regarde la capture. Pour montrer un élément, commence ta réponse par [POINT:x,y:nom court|texte exact affiché] où x et y sont les coordonnées en pixels du centre de l'élément dans la capture (origine en haut à gauche). Si montrer n'aide pas, commence par [POINT:none].`nQuand on te demande d'ouvrir une application, un site ou un dossier, de chercher sur le web ou un fichier, de régler le volume, de contrôler la musique ou de faire défiler, appelle l'outil correspondant au lieu d'expliquer."
 $Questions = @('Donne-moi une idée de repas rapide pour ce soir.', "Explique ce qu'est un tableur à un enfant de dix ans.", 'Comment écrire un mail pour décaler une réunion ?',
   'Quelle est la différence entre un fichier PDF et un fichier Word ?', 'Propose trois titres pour une note sur le budget 2026.')
@@ -431,9 +434,9 @@ function Appel-Ok($appel, [string]$nom, $attendus) {
 }
 
 function Mesurer-Qualite($s, $kwargs, [bool]$vision) {
-  $casBase = Get-Content -Raw -Encoding UTF8 (Join-Path $Cas 'cas.json') | ConvertFrom-Json
-  $plus = Get-Content -Raw -Encoding UTF8 (Join-Path $Cas 'cas-plus.json') | ConvertFrom-Json
-  $verite = Get-Content -Raw -Encoding UTF8 (Join-Path $Cas 'ecrans\verite-terrain.json') | ConvertFrom-Json
+  $casBase = (Lire-Texte (Join-Path $Cas 'cas.json')) | ConvertFrom-Json
+  $plus = (Lire-Texte (Join-Path $Cas 'cas-plus.json')) | ConvertFrom-Json
+  $verite = (Lire-Texte (Join-Path $Cas 'ecrans\verite-terrain.json')) | ConvertFrom-Json
   $lignes = New-Object System.Collections.ArrayList
   $noter = { param($section, $id, $r, $ok) [void]$lignes.Add([ordered]@{ section = $section; id = $id; ok = [bool]$ok; secondes = $r.secondes; premierJeton = $r.premierJeton; texte = ([string]$r.texte).Substring(0, [math]::Min(300, ([string]$r.texte).Length)); appels = $r.appels; erreur = $r.erreur })
     Dire ("  [{0}] {1} : {2} ({3} s)" -f $section, $id, $(if ($ok) { 'OK' } else { 'NON' }), $r.secondes) }
