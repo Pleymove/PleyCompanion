@@ -75,6 +75,37 @@ public sealed partial class GgufDownload
         return null;
     }
 
+    private static readonly string[] KnownFilters =
+        ["Zscaler", "Netskope", "FortiGate", "Fortinet", "Forcepoint", "Websense", "BlueCoat", "Symantec", "McAfee Web Gateway", "Skyhigh",
+         "Palo Alto", "Cisco Umbrella", "iboss", "Squid", "Sophos", "Check Point", "Cloudflare Gateway"];
+
+    /// <summary>
+    /// The web filter that answered instead of Hugging Face, when it says so in its headers (« Server: Zscaler/6.2 »,
+    /// « X-Zscaler-… »), else null. Read only to say who refused: PleyCompanion never works around a filter.
+    /// </summary>
+    public static string? NetworkFilterName(HttpResponseMessage response)
+    {
+        var names = response.Headers.Select(header => header.Key + ": " + string.Join(" ", header.Value))
+            .Concat(response.Content.Headers.Select(header => header.Key + ": " + string.Join(" ", header.Value)));
+        foreach (var line in names)
+        {
+            var known = KnownFilters.FirstOrDefault(filter => line.Contains(filter, StringComparison.OrdinalIgnoreCase)
+                                                              || line.Replace(" ", "", StringComparison.Ordinal).Contains(filter.Replace(" ", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
+            if (known is not null) return known;
+        }
+        return null;
+    }
+
+    /// <summary>The sentence shown when the download is refused, in French.</summary>
+    public static string RefusalSentence(int status, string? filter) => (status, filter) switch
+    {
+        (_, { } name) => $"Le filtre réseau de votre entreprise ({name}) a refusé ce téléchargement (HTTP {status}). PleyCompanion ne le contourne pas : "
+            + "demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, ou placez les fichiers du modèle à la main dans son dossier.",
+        (403 or 401 or 407, _) => $"Téléchargement refusé (HTTP {status}). Sur un réseau d’entreprise, un filtre peut bloquer Hugging Face : "
+            + "demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, ou placez les fichiers du modèle à la main dans son dossier.",
+        _ => $"Téléchargement impossible : le serveur a répondu {status}.",
+    };
+
     /// <summary>The installed file's path in <paramref name="folder"/>.</summary>
     public static string TargetPath(GgufFile file, string folder) => Path.Combine(folder, file.FileName);
 
@@ -171,7 +202,13 @@ public sealed partial class GgufDownload
                 throw new GgufDownloadException("Le téléchargement partiel n’a pas pu reprendre ; réessayez pour repartir de zéro.");
             }
             if (!response.IsSuccessStatusCode)
-                throw new GgufDownloadException($"Téléchargement impossible : le serveur a répondu {(int)response.StatusCode}.");
+            {
+                var filter = NetworkFilterName(response);
+                var answeredBy = response.RequestMessage?.RequestUri?.Host ?? file.Url.Host;
+                // The host and the filter's name only: never the signed address, nor anything about the person.
+                OpenClicky.Core.Configuration.AppLog.Write($"gguf download: HTTP {(int)response.StatusCode} from {answeredBy}{(filter is null ? "" : $" (network filter: {filter})")}");
+                throw new GgufDownloadException(RefusalSentence((int)response.StatusCode, filter));
+            }
 
             // 206 continues the partial file; 200 means the server sends the whole file again.
             var resumes = have > 0 && response.StatusCode == HttpStatusCode.PartialContent

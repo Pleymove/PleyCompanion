@@ -220,6 +220,25 @@ public sealed class GgufDownloadTests : IDisposable
     }
 
     /// <summary>Serves <c>content</c> like Hugging Face's file server: 200, or 206 for a Range request.</summary>
+    [Fact]
+    public async Task ARefusedDownloadSaysWhoRefusedWithoutWorkingAroundIt()
+    {
+        var file = FileFor(Content);
+        var refused = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(new FakeServer(Content) { Status = HttpStatusCode.Forbidden }), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+        Assert.StartsWith("Téléchargement refusé (HTTP 403). Sur un réseau d’entreprise", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("huggingface.co", refused.Message, StringComparison.Ordinal);
+
+        using var zscaler = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        zscaler.Headers.Server.ParseAdd("Zscaler/6.2");
+        Assert.Equal("Zscaler", GgufDownload.NetworkFilterName(zscaler));
+        Assert.StartsWith("Le filtre réseau de votre entreprise (Zscaler) a refusé", GgufDownload.RefusalSentence(403, "Zscaler"), StringComparison.Ordinal);
+        using var huggingFace = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        huggingFace.Headers.Server.ParseAdd("AmazonS3");
+        Assert.Null(GgufDownload.NetworkFilterName(huggingFace));
+        Assert.Equal("Téléchargement impossible : le serveur a répondu 500.", GgufDownload.RefusalSentence(500, null));
+    }
+
     private sealed class FakeServer(byte[] content) : HttpMessageHandler
     {
         public List<Uri> Requests { get; } = [];

@@ -31,6 +31,10 @@ Repli au démarrage : si le cache d’experts ne tient pas, llama.cpp place lui-
 - Rien de ce que la personne dit ou montre n’entre dans le journal : seules les lignes de démarrage et de panne du moteur y sont gardées.
 - `llama-server.exe` n’est pas signé par PleyCompanion : un antivirus ou une règle d’entreprise peut le bloquer. L’application le dit sans chercher à contourner.
 
+## Réseau qui refuse le téléchargement
+
+Sur un réseau d’entreprise, un filtre (Zscaler par exemple) peut refuser Hugging Face (HTTP 403), alors que les mêmes adresses répondent normalement sans jeton depuis GitHub Actions (vérifié le 11 décembre 2026 sous Linux et Windows : redirection vers `us.aws.cdn.hf.co`, dépôt public non restreint). PleyCompanion le dit et nomme le filtre quand il se présente, sans jamais le contourner. Deux voies : une autorisation du service informatique pour `huggingface.co` et `cdn.hf.co`, ou les fichiers placés à la main dans le dossier du modèle (« Ouvrir le dossier du modèle »), vérifiés par taille et SHA-256 à l’installation.
+
 ## Mise à jour depuis une bêta précédente
 
 Le moteur passe de b12939 à b13146 : un moteur installé en beta.6 n’est plus utilisé, et l’assistant local ne répond pas tant que « Installer » ou « Utiliser ce modèle » n’a pas été relancé (seul le moteur est retéléchargé, les modèles déjà présents sont gardés). Rien n’est réactivé en silence.

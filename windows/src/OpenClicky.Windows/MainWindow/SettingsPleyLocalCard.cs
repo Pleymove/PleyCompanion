@@ -289,6 +289,10 @@ internal sealed partial class SettingsRowFactory
                     controls.Add(picker);
                     var canInstall = hardware is not null && (advice?.CanInstall == true || model != advice?.Model);
                     controls.Add(Ui.Button(model.IsInstalledIn(Folder) ? "Utiliser ce modèle" : "Installer mon assistant gratuit", Install, WpfUi.ControlAppearance.Primary, isEnabled: canInstall));
+                    // Réseau qui refuse Hugging Face : les fichiers peuvent être placés à la main, ils sont vérifiés à l’installation.
+                    controls.Add(Ui.Button("Ouvrir le dossier du modèle", () => OpenClicky.Windows.Onboarding.WindowsHardware.OpenFolder(model.FolderIn(Folder)),
+                        toolTip: "Fichiers attendus : " + string.Join(", ", ModelFiles(model).Select(file => file.FileName))
+                            + ". « Installer » vérifie leur taille et leur SHA-256 et ne retélécharge pas un fichier déjà en place."));
                     if (choosing)
                         controls.Add(Ui.Button("Annuler", () =>
                         {
@@ -353,6 +357,11 @@ internal sealed partial class SettingsRowFactory
             lines.Children.Add(privacy);
             Content = Ui.Card(lines);
         }
+
+        private static IEnumerable<OpenClicky.Core.Speech.Transcribe.GgufFile> ModelFiles(LocalLlmModel model) =>
+            new[] { model.Weights }.Concat(model.ExtraParts).Concat(model.Projector is { } projector
+                ? new[] { projector }
+                : Array.Empty<OpenClicky.Core.Speech.Transcribe.GgufFile>());
 
         private static string ModelTitle(LocalLlmModel model) =>
             $"{model.DisplayName} · {LocalLlmCatalog.TierLabel(model.Tier)} · {LocalHardware.Gigabytes(model.DownloadBytes)}"
