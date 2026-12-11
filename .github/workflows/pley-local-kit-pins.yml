@@ -24,8 +24,9 @@ jobs:
   kit-windows:
     # Vérifie le kit tel que Pierre le lancera : Windows PowerShell 5.1, sans droits particuliers, vrai téléchargement
     # vérifié, vrai llama-server (processeur seul ici, le runner n'a pas de GPU), Estelle en parallèle.
+    # Mode -Essai : la série complète prend plus de 2 h sans GPU et le runner perd alors le contact (10/12).
     runs-on: windows-2025
-    timeout-minutes: 150
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -33,6 +34,6 @@ jobs:
         shell: powershell
         run: |
           $PSVersionTable.PSVersion
-          powershell -NoProfile -ExecutionPolicy Bypass -File research\pley-local-kit\Lancer-BancPleyLocal.ps1 -Dossier "$env:RUNNER_TEMP\kb" -Modeles qwen3.5-4b -Rapide -AvecVoix
+          powershell -NoProfile -ExecutionPolicy Bypass -File research\pley-local-kit\Lancer-BancPleyLocal.ps1 -Dossier "$env:RUNNER_TEMP\kb" -Modeles qwen3.5-4b -Essai -AvecVoix
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem "$env:RUNNER_TEMP\kb" -Filter 'resultats-*' -Directory | ForEach-Object { Get-Content "$($_.FullName)\resume.md" -Encoding UTF8 }

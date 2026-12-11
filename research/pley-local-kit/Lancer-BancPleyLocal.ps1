@@ -35,6 +35,7 @@ param(
   [switch]$AvecVoix,
   [switch]$SansQualite,
   [switch]$Rapide,
+  [switch]$Essai,
   [switch]$HorsLigne,
   [int]$Contexte = 32768
 )
@@ -52,6 +53,8 @@ $Resultats = [ordered]@{ kit = 'pley-local-2026-12'; debut = $Debut.ToString('s'
 
 $Cache = @{}
 if ($env:OS -eq 'Windows_NT') { $Cache.WindowStyle = 'Hidden' }   # fenêtres des processus auxiliaires masquées sous Windows
+# -Essai : un seul réglage et quelques cas, pour vérifier en 10 à 20 minutes que tout fonctionne avant la vraie série.
+function Quelques($liste, [int]$n) { if ($Essai) { return @(@($liste) | Select-Object -First $n) } return @($liste) }
 function Dire([string]$t) { Write-Host ("[{0}] {1}" -f (Get-Date).ToString('HH:mm:ss'), $t) }
 # Windows PowerShell 5.1 transforme toute ligne écrite sur stderr par un programme en erreur bloquante
 # quand $ErrorActionPreference vaut Stop : les programmes externes passent donc par cette fonction.
@@ -354,15 +357,15 @@ function Mesurer-Vitesse($s, $kwargs) {
   $sys = @{ role = 'system'; content = $PromptApp }
   $r.premiereQuestion = Chat $s @($sys, @{ role = 'user'; content = $Questions[0] }) 32 $Outils $null $true $kwargs
   Dire ("  1re question (prompt de l'app + 21 outils, {0} jetons) : 1er jeton {1} s" -f $r.premiereQuestion.jetonsPrompt, $r.premiereQuestion.premierJeton)
-  $r.aChaud = @(); foreach ($q in $Questions[1..4]) { $r.aChaud += Chat $s @($sys, @{ role = 'user'; content = $q }) 200 $Outils $null $true $kwargs }
-  $r.repetes = @(); foreach ($i in 1..3) { $r.repetes += Chat $s @(@{ role = 'user'; content = 'Écris un paragraphe de 150 mots sur la mer.' }) 200 $null $null $true $kwargs }
+  $r.aChaud = @(); foreach ($q in (Quelques $Questions[1..4] 1)) { $r.aChaud += Chat $s @($sys, @{ role = 'user'; content = $q }) 200 $Outils $null $true $kwargs }
+  $r.repetes = @(); foreach ($i in (Quelques (1..3) 1)) { $r.repetes += Chat $s @(@{ role = 'user'; content = 'Écris un paragraphe de 150 mots sur la mer.' }) 200 $null $null $true $kwargs }
   $r.variables = @()
-  foreach ($i in 1..5) {
+  foreach ($i in (Quelques (1..5) 1)) {
     $prefixe = -join ((1..8) | ForEach-Object { (Mot-Aleatoire) + ' ' })
     $sujet = @('la montagne', 'le vélo', 'les abeilles', 'un tableur', 'le café', 'la pluie', 'les volcans', 'le jardinage')[(Get-Random -Maximum 8)]
     $r.variables += Chat $s @(@{ role = 'user'; content = "$prefixe`n$($Texte * 25)`nOublie le texte ci-dessus et écris un paragraphe de 150 mots sur $sujet." }) 200 $null $null $false $kwargs
   }
-  $r.longue = Chat $s @(@{ role = 'user'; content = "Écris un texte de 400 mots sur l'organisation d'une semaine de travail efficace." }) 600 $null $null $true $kwargs
+  $r.longue = Chat $s @(@{ role = 'user'; content = "Écris un texte de 400 mots sur l'organisation d'une semaine de travail efficace." }) $(if ($Essai) { 150 } else { 600 }) $null $null $true $kwargs
   $moy = { param($l, $k) $v = @($l | Where-Object { $_.$k } | ForEach-Object { [double]$_.$k }); if ($v.Count) { [math]::Round(($v | Measure-Object -Average).Average, 2) } else { $null } }
   $r.synthese = [ordered]@{
     premierJetonFroidS = $r.premiereQuestion.premierJeton
@@ -382,15 +385,25 @@ function Mesurer-Vitesse($s, $kwargs) {
 function Plier([string]$s) {
   if (-not $s) { return '' }
   $s = $s.ToLowerInvariant().Replace([string][char]0x2019, "'").Replace([string][char]0x202F, ' ').Replace([string][char]0xA0, ' ')
+  foreach ($tiret in 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2212) { $s = $s.Replace([string][char]$tiret, '-') }
   $n = $s.Normalize([Text.NormalizationForm]::FormD)
   $sb = New-Object Text.StringBuilder
   foreach ($c in $n.ToCharArray()) { if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($c) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($c) } }
   return $sb.ToString()
 }
+# Motif : accents retirés seulement (le passer en minuscules changerait \W en \w) ; comparaison sans casse.
+function Plier-Motif([string]$p) {
+  $n = $p.Replace([string][char]0x2019, "'").Normalize([Text.NormalizationForm]::FormD)
+  $sb = New-Object Text.StringBuilder
+  foreach ($c in $n.ToCharArray()) { if ([Globalization.CharUnicodeInfo]::GetUnicodeCategory($c) -ne [Globalization.UnicodeCategory]::NonSpacingMark) { [void]$sb.Append($c) } }
+  return $sb.ToString()
+}
 function Attendu-Ok([string]$texte, $cas) {
-  $t = (Plier $texte).Trim()
-  foreach ($p in @($cas.attendu)) { if ($p -and -not [regex]::IsMatch($t, (Plier $p), 'Multiline')) { return $false } }
-  foreach ($p in @($cas.interdit)) { if ($p -and [regex]::IsMatch($t, (Plier $p), 'Multiline')) { return $false } }
+  # Les balises [POINT:…] sont retirées par l'app avant affichage et synthèse vocale.
+  $t = (Plier ([regex]::Replace($texte, '\[POINT:[^\]]*\]', ''))).Trim()
+  $o = [Text.RegularExpressions.RegexOptions]'Multiline, IgnoreCase'
+  foreach ($p in @($cas.attendu)) { if ($p -and -not [regex]::IsMatch($t, (Plier-Motif $p), $o)) { return $false } }
+  foreach ($p in @($cas.interdit)) { if ($p -and [regex]::IsMatch($t, (Plier-Motif $p), $o)) { return $false } }
   if ($cas.maxMots) { if (([regex]::Matches(([regex]::Replace($texte, '\[POINT:[^\]]*\]', '')), '\S+')).Count -gt $cas.maxMots) { return $false } }
   return $true
 }
@@ -420,23 +433,23 @@ function Mesurer-Qualite($s, $kwargs, [bool]$vision) {
     Dire ("  [{0}] {1} : {2} ({3} s)" -f $section, $id, $(if ($ok) { 'OK' } else { 'NON' }), $r.secondes) }
   $sysC = @{ role = 'system'; content = $PromptCompact }
   [void](Chat $s @($sysC, @{ role = 'user'; content = 'Bonjour' }) 1 $Outils $null $true $kwargs)
-  foreach ($c in $casBase.texte) { $r = Chat $s @($sysC, @{ role = 'user'; content = $c.question }) 220 $null $null $true $kwargs; & $noter 'texte' $c.id $r ((-not $r.erreur) -and (Attendu-Ok $r.texte $c) -and (Francais $r.texte)) }
+  foreach ($c in (Quelques $casBase.texte 2)) { $r = Chat $s @($sysC, @{ role = 'user'; content = $c.question }) 220 $null $null $true $kwargs; & $noter 'texte' $c.id $r ((-not $r.erreur) -and (Attendu-Ok $r.texte $c) -and (Francais $r.texte)) }
   foreach ($sec in 'redaction', 'consignes', 'raisonnement', 'conversation') {
-    foreach ($c in $plus.$sec) { $r = Chat $s @($sysC, @{ role = 'user'; content = $c.question }) 260 $null $null $true $kwargs; & $noter $sec $c.id $r ((-not $r.erreur) -and (Attendu-Ok $r.texte $c) -and (Francais $r.texte)) }
+    foreach ($c in (Quelques $plus.$sec 1)) { $r = Chat $s @($sysC, @{ role = 'user'; content = $c.question }) 260 $null $null $true $kwargs; & $noter $sec $c.id $r ((-not $r.erreur) -and (Attendu-Ok $r.texte $c) -and (Francais $r.texte)) }
   }
-  foreach ($c in $plus.json) {
+  foreach ($c in (Quelques $plus.json 1)) {
     $fmt = @{ type = 'json_schema'; json_schema = @{ name = $c.id.Replace('-', '_'); schema = $c.schema; strict = $true } }
     $r = Chat $s @(@{ role = 'system'; content = 'Tu extrais des informations et réponds uniquement en JSON.' }, @{ role = 'user'; content = $c.question }) 200 $null $fmt $true $kwargs
     $ok = $false
     try { $o = $r.texte | ConvertFrom-Json; $ok = $true; foreach ($p in $c.verifier.PSObject.Properties) { if (-not [regex]::IsMatch((Plier ([string]$o.($p.Name))), (Plier $p.Value))) { $ok = $false } } } catch { }
     & $noter 'json' $c.id $r $ok
   }
-  foreach ($c in @($casBase.outils) + @($plus.outils)) {
+  foreach ($c in (Quelques (@($casBase.outils) + @($plus.outils)) 3)) {
     $r = Chat $s @($sysC, @{ role = 'user'; content = $c.question }) 200 $Outils $null $true $kwargs
     if ($null -eq $c.outil) { $ok = (@($r.appels).Count -eq 0) -and (Attendu-Ok $r.texte $c) } else { $ok = [bool](@($r.appels) | Where-Object { Appel-Ok $_ $c.outil $c.args }) }
     & $noter 'outils' $c.id $r $ok
   }
-  foreach ($c in $plus.enchainements) {
+  foreach ($c in (Quelques $plus.enchainements 1)) {
     $msgs = New-Object System.Collections.ArrayList; [void]$msgs.Add($sysC); [void]$msgs.Add(@{ role = 'user'; content = $c.question })
     $etapes = 0; $total = 0.0; $r = $null
     for ($n = 0; $n -lt $c.etapes.Count; $n++) {
@@ -456,7 +469,7 @@ function Mesurer-Qualite($s, $kwargs, [bool]$vision) {
     & $noter 'enchainements' $c.id $r ($etapes -eq $c.etapes.Count)
   }
   if ($vision) {
-    foreach ($c in $casBase.vision) {
+    foreach ($c in (Quelques $casBase.vision 2)) {
       $elements = @($verite.($c.ecran))
       $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $Cas "ecrans\$($c.ecran).png")))
       $liste = ($elements | ForEach-Object -Begin { $i = 0 } -Process { $i++; $b = $_.box; "$i. $($_.role) « $($_.name) » centre ($([int](($b[0] + $b[2]) / 2)),$([int](($b[1] + $b[3]) / 2)))" }) -join "`n"
@@ -540,7 +553,8 @@ function Configs([string]$id) {
       [void]$l.Add(@{ nom = 'tout-en-vram'; options = $base + @('-fit', 'off', '-ngl', '99') })
     }
   }
-  if ($Rapide) { $l = @($l | Where-Object { $_.nom -ne 'processeur-seul' -or $Moteur -eq 'cpu' }) }
+  if ($Rapide -or $Essai) { $l = @($l | Where-Object { $_.nom -ne 'processeur-seul' -or $Moteur -eq 'cpu' }) }
+  if ($Essai) { $l = @($l | Select-Object -First 1) }
   return $l
 }
 $Kwargs = @{ 'gpt-oss-20b' = @{ reasoning_effort = 'low' } }
@@ -575,13 +589,13 @@ foreach ($id in $Liste) {
   }
   if ($meilleure) {
     $opts = $meilleure.cfg.options
-    if ($id -like 'qwen4*' -and (Option-Connue $Exe 'draft-mtp')) {
+    if (-not $Essai -and $id -like 'qwen4*' -and (Option-Connue $Exe 'draft-mtp')) {
       Dire '-- meilleure configuration + MTP (2 jetons anticipés)'
       $s = Demarrer-Serveur $Exe $m ($opts + @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '2')) "$id-mtp"
       if (-not $s.erreur) { $res.configurations += [ordered]@{ nom = "$($meilleure.nom)+mtp"; options = (($opts + @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '2')) -join ' '); chargementS = $s.charge; mesures = (Mesurer-Vitesse $s $kw); memoireServeur = (Memoire-Serveur $s) } }
       Arreter-Serveur $s
     }
-    if (-not $Rapide) {
+    if (-not $Rapide -and -not $Essai) {
       Dire '-- contexte 65 536 jetons et cache KV en q8_0'
       $sv = $Contexte; $script:Contexte = 65536
       $s = Demarrer-Serveur $Exe $m ($opts + @('-ctk', 'q8_0', '-ctv', 'q8_0')) "$id-ctx64k"

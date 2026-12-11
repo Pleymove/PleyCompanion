@@ -36,6 +36,14 @@ Unblock-File .\Lancer-BancPleyLocal.ps1
 
 Si PowerShell refuse les scripts non signés et que ton entreprise le permet, ouvre une session PowerShell et tape d’abord `Set-ExecutionPolicy -Scope Process RemoteSigned` (cela ne vaut que pour cette fenêtre).
 
+**Conseil** : commence par un essai de 10 à 20 minutes avec un seul petit modèle, pour vérifier que les téléchargements, le moteur et la carte graphique fonctionnent sur ton PC :
+
+```powershell
+.\Lancer-BancPleyLocal.ps1 -Dossier D:\PleyLocalBench -Modeles qwen3.5-4b -Essai
+```
+
+Puis lance la vraie série (la commande ci-dessus sans `-Modeles` ni `-Essai`, avec `-AvecVoix`).
+
 Options utiles :
 
 | Option | Effet |
@@ -43,6 +51,7 @@ Options utiles :
 | `-Modeles qwen4-35b-a3b,qwen4-35b-a3b-iq2xxs,gpt-oss-20b,qwen3.5-4b` | Liste par défaut. La version IQ2_XXS de Qwen4 (11,9 Go) tient **entière** dans 16 Go de VRAM : c’est l’alternative au déport des experts en RAM. `tout` ajoute qwen4-35b-a3b-iq4xs, qwen3.6-35b-a3b, gemma-4-26b-a4b et qwen3.5-9b. |
 | `-AvecVoix` | Estelle parle en boucle pendant une série de mesures. |
 | `-Moteur cuda12` / `cuda13` / `vulkan` / `cpu` | Force un paquet (par défaut : CUDA 13.5 si le pilote le permet, sinon CUDA 12.4). Pour comparer CUDA et Vulkan, relance avec `-Moteur vulkan -SansQualite`. |
+| `-Essai` | Un seul réglage, une mesure de chaque sorte et 13 cas de qualité : 10 à 20 minutes. |
 | `-Rapide` | Moins de réglages (pas de processeur seul, pas de 65 536 jetons). |
 | `-SansQualite` | Vitesse seulement. |
 | `-HorsLigne` | Aucun téléchargement : les fichiers doivent déjà être dans le dossier. |
@@ -58,5 +67,5 @@ Pour tout effacer : supprime le dossier choisi avec `-Dossier`. Rien d’autre n
 ## Vérifié
 
 - Syntaxe et déroulé complet vérifiés avec un faux serveur sous PowerShell 7 (Linux).
-- Déroulé réel vérifié sur un runner GitHub Windows Server 2025 **sans GPU** avec Windows PowerShell 5.1, Qwen3.5 4B et Estelle : voir le rapport.
+- Déroulé réel sur un runner GitHub Windows Server 2025 **sans GPU** avec Windows PowerShell 5.1, Qwen3.5 4B et Estelle, en mode `-Essai` : voir le rapport. La série complète n’y tient pas : sans GPU, elle dépasse 2 heures et le runner perd le contact.
 - **Pas encore vérifié sur une carte NVIDIA** : c’est précisément ce que ton PC apportera.
