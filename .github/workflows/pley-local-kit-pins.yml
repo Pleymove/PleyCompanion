@@ -32,8 +32,17 @@ jobs:
         with: { persist-credentials: false }
       - name: Kit Pley Local (Windows PowerShell 5.1)
         shell: powershell
+        timeout-minutes: 45
+        env:
+          PLEY_KIT_TRACE: '1'
         run: |
           $PSVersionTable.PSVersion
           powershell -NoProfile -ExecutionPolicy Bypass -File research\pley-local-kit\Lancer-BancPleyLocal.ps1 -Dossier "$env:RUNNER_TEMP\kb" -Modeles qwen3.5-4b -Essai -AvecVoix
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem "$env:RUNNER_TEMP\kb" -Filter 'resultats-*' -Directory | ForEach-Object { Get-Content "$($_.FullName)\resume.md" -Encoding UTF8 }
+      - name: Journaux du serveur et du kit (diagnostic)
+        if: always()
+        shell: powershell
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\kb" -Recurse -Include 'serveur-*.log*' -ErrorAction SilentlyContinue | ForEach-Object { "==== $($_.Name)"; Get-Content $_.FullName -Tail 40 -ErrorAction SilentlyContinue }
+          Get-Process llama-server, pocket-tts -ErrorAction SilentlyContinue | Format-Table Id, CPU, WorkingSet64, StartTime -AutoSize

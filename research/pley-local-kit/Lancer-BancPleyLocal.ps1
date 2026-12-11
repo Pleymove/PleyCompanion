@@ -55,6 +55,8 @@ $Cache = @{}
 if ($env:OS -eq 'Windows_NT') { $Cache.WindowStyle = 'Hidden' }   # fenêtres des processus auxiliaires masquées sous Windows
 # -Essai : un seul réglage et quelques cas, pour vérifier en 10 à 20 minutes que tout fonctionne avant la vraie série.
 function Quelques($liste, [int]$n) { if ($Essai) { return @(@($liste) | Select-Object -First $n) } return @($liste) }
+$Trace = [bool]$env:PLEY_KIT_TRACE   # journal détaillé des requêtes, pour diagnostiquer le kit
+function Tracer([string]$t) { if ($Trace) { Dire "  · $t" } }
 function Dire([string]$t) { Write-Host ("[{0}] {1}" -f (Get-Date).ToString('HH:mm:ss'), $t) }
 # Windows PowerShell 5.1 transforme toute ligne écrite sur stderr par un programme en erreur bloquante
 # quand $ErrorActionPreference vaut Stop : les programmes externes passent donc par cette fonction.
@@ -263,7 +265,9 @@ function Chat($s, [object[]]$messages, [int]$max = 200, $outils = $null, $format
   if ($kwargs) { $body.chat_template_kwargs = $kwargs }
   if ($outils) { $body.tools = $outils }
   if ($format) { $body.response_format = $format }
+  Tracer 'sérialisation de la requête'
   $json = ConvertTo-Json -InputObject $body -Depth 40 -Compress
+  Tracer ("requête de {0:N0} caractères envoyée" -f $json.Length)
   $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, "http://127.0.0.1:$($s.port)/v1/chat/completions")
   $req.Headers.Authorization = New-Object System.Net.Http.Headers.AuthenticationHeaderValue('Bearer', $s.cle)
   $req.Content = New-Object System.Net.Http.StringContent($json, [Text.Encoding]::UTF8, 'application/json')
@@ -271,13 +275,15 @@ function Chat($s, [object[]]$messages, [int]$max = 200, $outils = $null, $format
   $premier = $null; $texte = New-Object Text.StringBuilder; $appels = @{}; $timings = $null
   try {
     $resp = $Client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+    Tracer ("en-têtes reçus après {0:N1} s (HTTP {1})" -f $sw.Elapsed.TotalSeconds, [int]$resp.StatusCode)
     if (-not $resp.IsSuccessStatusCode) { return @{ erreur = "HTTP $([int]$resp.StatusCode) " + $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult(); secondes = $sw.Elapsed.TotalSeconds } }
     $reader = New-Object IO.StreamReader($resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult(), [Text.Encoding]::UTF8)
     while (-not $reader.EndOfStream) {
       $line = $reader.ReadLine()
       if (-not $line.StartsWith('data:')) { continue }
       $data = $line.Substring(5).Trim()
-      if ($data -eq '[DONE]') { break }
+      if ($data -eq '[DONE]') { Tracer ("fin du flux après {0:N1} s" -f $sw.Elapsed.TotalSeconds); break }
+      if ($null -eq $premier) { Tracer ("premières données après {0:N1} s" -f $sw.Elapsed.TotalSeconds) }
       $c = $data | ConvertFrom-Json
       if ($c.timings) { $timings = $c.timings }
       foreach ($ch in @($c.choices)) {
