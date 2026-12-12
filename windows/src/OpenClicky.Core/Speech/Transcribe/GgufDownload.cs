@@ -7,6 +7,11 @@
 // only when Hugging Face refuses or cannot be reached; it goes through the same checks. PleyCompanion never works around a
 // network filter: when both official sources are refused, the message says so and names what to ask the IT department.
 //
+// The download takes the same road as the rest of the app (the proxy of Windows or the one set in Réseau, with the Windows
+// session when the person turned it on, followed when it changes) and says who it is with an honest User-Agent. A refusal
+// names the refused address, the road taken and what the refusing page said, so the person can show it to their IT
+// department.
+//
 // A file already in place with the right size is checked and kept: a compatible model is never downloaded twice.
 
 using System.Net;
@@ -26,6 +31,15 @@ public sealed class GgufDownloadException(string message, Exception? inner = nul
 
     /// <summary>The network filter that answered, when its headers name it.</summary>
     public string? Filter { get; init; }
+
+    /// <summary>The address that refused, without its query (« https://modelscope.cn/models/… »), null before any answer.</summary>
+    public string? RefusedAddress { get; init; }
+
+    /// <summary>The road taken: « par le proxy de Windows » or « en direct ».</summary>
+    public string? Route { get; init; }
+
+    /// <summary>What the refusing page said (its title and first words), cleaned of addresses' queries and e-mail addresses.</summary>
+    public string? PageExcerpt { get; init; }
 }
 
 public sealed partial class GgufDownload
@@ -38,27 +52,147 @@ public sealed partial class GgufDownload
 
     public const string PartialSuffix = ".partial";
 
-    private static readonly Lazy<HttpClient> DefaultClient = new(() => new HttpClient(new SocketsHttpHandler
-    {
-        ConnectTimeout = TimeSpan.FromSeconds(30),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-        AllowAutoRedirect = true,
-        MaxAutomaticRedirections = 5,
-    })
-    {
-        // Gigabytes take minutes: the stall watchdog bounds a dead connection instead of a whole-download timeout.
-        Timeout = Timeout.InfiniteTimeSpan,
-    });
+    private static readonly object ClientLock = new();
+    private static IWebProxy? clientProxy;
+    private static HttpClient? client;
 
-    private readonly HttpClient http;
+    /// <summary>Who asks, honestly: the app and its version (never a browser's name).</summary>
+    public static string UserAgent =>
+        $"PleyCompanion-Windows/{OpenClicky.Core.Configuration.AppBundleConfiguration.ShortVersionString.Replace(' ', '-')} (model download)";
+
+    /// <summary>
+    /// The long-lived download client, made again when the app's proxy changes (Réseau settings): it hands the very proxy
+    /// object of the app to the handler, so Windows' PAC script, its failover list and the Windows session (when turned on)
+    /// apply exactly as they do to every other request.
+    /// </summary>
+    private static HttpClient NetworkClient()
+    {
+        lock (ClientLock)
+        {
+            var proxy = HttpClient.DefaultProxy;
+            if (client is not null && ReferenceEquals(proxy, clientProxy)) return client;
+            var fresh = new HttpClient(new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(30),
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                AllowAutoRedirect = true,
+                MaxAutomaticRedirections = 5,
+                UseProxy = true,
+                Proxy = proxy,
+            })
+            {
+                // Gigabytes take minutes: the stall watchdog bounds a dead connection instead of a whole-download timeout.
+                Timeout = Timeout.InfiniteTimeSpan,
+            };
+            fresh.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", UserAgent);
+            // The previous client may still be finishing a download: it is left to end and be collected, not disposed.
+            (client, clientProxy) = (fresh, proxy);
+            return fresh;
+        }
+    }
+
+    private readonly HttpClient? http;
     private readonly Func<string, long> freeSpace;
 
-    /// <param name="http">The client (tests pass a fake handler); by default one without an overall timeout.</param>
+    /// <param name="http">The client (tests pass a fake handler); by default the app's network, without an overall timeout.</param>
     /// <param name="freeSpace">Free bytes on the drive holding a folder; by default <see cref="ModelDownload.FreeSpace"/>.</param>
     public GgufDownload(HttpClient? http = null, Func<string, long>? freeSpace = null)
     {
-        this.http = http ?? DefaultClient.Value;
+        this.http = http;
         this.freeSpace = freeSpace ?? (folder => ModelDownload.FreeSpace(folder));
+    }
+
+    private HttpClient Client => http ?? NetworkClient();
+
+    /// <summary>The road a request to <paramref name="url"/> takes with the app's proxy (for the refusal message).</summary>
+    public static string RouteTo(Uri url)
+    {
+        try
+        {
+            var proxy = HttpClient.DefaultProxy;
+            return !proxy.IsBypassed(url) && proxy.GetProxy(url) is { } through && through != url ? "par le proxy de Windows ou de PleyCompanion" : "en direct";
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return "route inconnue";
+        }
+    }
+
+    /// <summary>An address without its query or fragment (a signed CDN address keeps only its host and path).</summary>
+    public static string WithoutQuery(Uri url) => url.GetLeftPart(UriPartial.Path);
+
+    [GeneratedRegex("<title[^>]*>(.*?)</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex TitlePattern();
+
+    [GeneratedRegex("<(script|style|head)[^>]*>.*?</\\1\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex HiddenPattern();
+
+    [GeneratedRegex("<[^>]+>")]
+    private static partial Regex TagPattern();
+
+    [GeneratedRegex("(https?://[^\\s?#\"'<>]+)[?#][^\\s\"'<>]*", RegexOptions.IgnoreCase)]
+    private static partial Regex QueryPattern();
+
+    [GeneratedRegex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")]
+    private static partial Regex MailPattern();
+
+    [GeneratedRegex("\\s+")]
+    private static partial Regex SpacePattern();
+
+    /// <summary>Longest excerpt of a refusing page shown to the person.</summary>
+    public const int ExcerptLength = 280;
+
+    /// <summary>
+    /// The title and first words of a refusing page (a web filter's block page, a server's error), as plain text: tags,
+    /// scripts and styles removed, entities decoded, addresses without their query, e-mail addresses masked. Null when empty.
+    /// </summary>
+    public static string? PageExcerpt(string body)
+    {
+        var title = TitlePattern().Match(body) is { Success: true } match ? Clean(match.Groups[1].Value) : "";
+        var text = Clean(TagPattern().Replace(HiddenPattern().Replace(body, " "), " "));
+        if (title.Length > 0 && text.StartsWith(title, StringComparison.Ordinal)) text = text[title.Length..].TrimStart(' ', ':', '-', '|');
+        var excerpt = title.Length == 0 ? text : text.Length == 0 ? title : title + " : " + text;
+        if (excerpt.Length == 0) return null;
+        return excerpt.Length <= ExcerptLength ? excerpt : excerpt[..ExcerptLength].TrimEnd() + "…";
+
+        static string Clean(string value)
+        {
+            var decoded = WebUtility.HtmlDecode(value);
+            decoded = QueryPattern().Replace(decoded, "$1");
+            decoded = MailPattern().Replace(decoded, "[adresse masquée]");
+            return SpacePattern().Replace(decoded, " ").Trim();
+        }
+    }
+
+    /// <summary>Reads at most 32 KB of a text answer (a block page), never a binary body.</summary>
+    private static async Task<string?> ReadPageAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        if (!type.StartsWith("text/", StringComparison.OrdinalIgnoreCase) && !type.Contains("json", StringComparison.OrdinalIgnoreCase)
+            && !type.Contains("xml", StringComparison.OrdinalIgnoreCase))
+            return null;
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            var buffer = new byte[32 * 1024];
+            var length = 0;
+            int read;
+            while (length < buffer.Length && (read = await stream.ReadAsync(buffer.AsMemory(length), cancellationToken).ConfigureAwait(false)) > 0)
+                length += read;
+            return PageExcerpt(System.Text.Encoding.UTF8.GetString(buffer, 0, length));
+        }
+        catch (Exception error) when (error is IOException or HttpRequestException or OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The details of one refusal, in French: the address, the road and what the page said.</summary>
+    public static string Details(GgufDownloadException refusal)
+    {
+        var where = refusal.RefusedAddress is { } address ? $"adresse refusée {address}" : "aucune réponse du serveur";
+        var details = $"{where}, connexion {refusal.Route ?? "route inconnue"}";
+        return refusal.PageExcerpt is { } page ? $"{details}, réponse reçue : « {page} »" : details;
     }
 
     [GeneratedRegex("^[0-9a-f]{40}$")]
@@ -118,9 +252,13 @@ public sealed partial class GgufDownload
         return null;
     }
 
+    private const string WindowsSessionHint = "Le proxy demande une identification (HTTP 407) : activez « Utiliser ma session Windows » dans "
+        + "Paramètres › Fournisseurs IA › Fournisseurs avancés, puis réessayez.";
+
     /// <summary>The sentence shown when the download is refused, in French.</summary>
     public static string RefusalSentence(int status, string? filter) => (status, filter) switch
     {
+        (407, _) => WindowsSessionHint,
         (_, { } name) => $"Le filtre réseau de votre entreprise ({name}) a refusé ce téléchargement (HTTP {status}). PleyCompanion ne le contourne pas : "
             + "demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, ou placez les fichiers du modèle à la main dans son dossier.",
         (403 or 401 or 407, _) => $"Téléchargement refusé (HTTP {status}). Sur un réseau d’entreprise, un filtre peut bloquer Hugging Face : "
@@ -137,8 +275,10 @@ public sealed partial class GgufDownload
         var who = filter is null
             ? $"Les deux sources officielles du modèle ont refusé le téléchargement : {sources}. Sur un réseau d’entreprise, un filtre peut les bloquer."
             : $"Le filtre réseau de votre entreprise ({filter}) refuse les deux sources officielles du modèle : {sources}.";
-        return who + " PleyCompanion ne le contourne pas : demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, "
-            + "ou modelscope.cn, ou placez les fichiers du modèle à la main dans son dossier (« Ouvrir le dossier du modèle »).";
+        var hint = huggingFace.Status == 407 || modelScope.Status == 407 ? " " + WindowsSessionHint : "";
+        return who + hint + " PleyCompanion ne le contourne pas : demandez à votre service informatique d’autoriser huggingface.co et cdn.hf.co, "
+            + "ou modelscope.cn, ou placez les fichiers du modèle à la main dans son dossier (« Ouvrir le dossier du modèle »)."
+            + $" Détails pour le service informatique. Hugging Face : {Details(huggingFace)}. ModelScope : {Details(modelScope)}.";
     }
 
     /// <summary>The installed file's path in <paramref name="folder"/>.</summary>
@@ -218,6 +358,7 @@ public sealed partial class GgufDownload
                     throw new GgufDownloadException(BothRefusedSentence(refused, alsoRefused), alsoRefused)
                     {
                         SourceRefused = true, Status = alsoRefused.Status, Filter = alsoRefused.Filter ?? refused.Filter,
+                        RefusedAddress = alsoRefused.RefusedAddress, Route = alsoRefused.Route, PageExcerpt = alsoRefused.PageExcerpt,
                     };
                 }
             }
@@ -241,16 +382,23 @@ public sealed partial class GgufDownload
         HttpResponseMessage response;
         try
         {
-            response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
+            response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new GgufDownloadException("Le serveur ne répond pas ; réessayez, le téléchargement reprendra où il s’est arrêté.") { SourceRefused = true };
+            throw new GgufDownloadException("Le serveur ne répond pas ; réessayez, le téléchargement reprendra où il s’est arrêté.")
+            {
+                SourceRefused = true, Route = RouteTo(url),
+            };
         }
         catch (HttpRequestException error)
         {
-            OpenClicky.Core.Configuration.AppLog.Write($"gguf download: no connection to {url.Host} ({error.HttpRequestError})");
-            throw new GgufDownloadException("Téléchargement impossible : " + error.Message, error) { SourceRefused = true };
+            var route = RouteTo(url);
+            OpenClicky.Core.Configuration.AppLog.Write($"gguf download: no connection to {url.Host} {route} ({error.HttpRequestError})");
+            throw new GgufDownloadException($"Téléchargement impossible ({url.Host}, connexion {route}) : " + error.Message, error)
+            {
+                SourceRefused = true, Route = route,
+            };
         }
         using (response)
         {
@@ -263,12 +411,22 @@ public sealed partial class GgufDownload
             if (!response.IsSuccessStatusCode)
             {
                 var filter = NetworkFilterName(response);
-                var answeredBy = response.RequestMessage?.RequestUri?.Host ?? url.Host;
-                // The host and the filter's name only: never the signed address, nor anything about the person.
-                OpenClicky.Core.Configuration.AppLog.Write($"gguf download: HTTP {(int)response.StatusCode} from {answeredBy}{(filter is null ? "" : $" (network filter: {filter})")}");
-                throw new GgufDownloadException(RefusalSentence((int)response.StatusCode, filter))
+                var answeredBy = response.RequestMessage?.RequestUri ?? url;
+                var route = RouteTo(url);
+                var page = await ReadPageAsync(response, stall.Token).ConfigureAwait(false);
+                var refusal = new GgufDownloadException("")
                 {
                     SourceRefused = true, Status = (int)response.StatusCode, Filter = filter,
+                    RefusedAddress = WithoutQuery(answeredBy), Route = route, PageExcerpt = page,
+                };
+                // The host, the road, the filter's name and the page's title only: never the signed address, nor the person.
+                var title = page is null ? "" : $", page « {(page.Length > 80 ? page[..80] + "…" : page)} »";
+                OpenClicky.Core.Configuration.AppLog.Write($"gguf download: HTTP {(int)response.StatusCode} from {answeredBy.Host} {route}"
+                    + $"{(filter is null ? "" : $" (network filter: {filter})")}{title}");
+                throw new GgufDownloadException(RefusalSentence((int)response.StatusCode, filter) + " Détails : " + Details(refusal) + ".")
+                {
+                    SourceRefused = true, Status = refusal.Status, Filter = filter,
+                    RefusedAddress = refusal.RefusedAddress, Route = route, PageExcerpt = page,
                 };
             }
 

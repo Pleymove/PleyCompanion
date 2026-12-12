@@ -348,6 +348,64 @@ public sealed class GgufDownloadTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ARefusalNamesTheAddressTheRoadAndWhatTheBlockPageSaid()
+    {
+        var file = FileFor(Content);
+        var page = "<html><head><title>Website blocked</title><style>body{color:red}</style><script>var x = 1;</script></head>"
+            + "<body><h1>Website blocked</h1><p>Your organization&#39;s policy does not allow downloading files of this type.</p>"
+            + "<p>URL: https://cdn.example.net/file.gguf?X-Amz-Signature=secret123&amp;Expires=1</p><p>User: jean.dupont@exemple.fr</p></body></html>";
+        var server = new FakeServer(Content) { Status = HttpStatusCode.Forbidden, RefusalBody = page, ServerHeader = "Zscaler/6.2" };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.StartsWith("Le filtre réseau de votre entreprise (Zscaler) a refusé", error.Message, StringComparison.Ordinal);
+        Assert.Contains("adresse refusée " + file.Url.AbsoluteUri, error.Message, StringComparison.Ordinal);
+        Assert.Contains("connexion ", error.Message, StringComparison.Ordinal);
+        Assert.Contains("« Website blocked : Your organization's policy does not allow downloading files of this type.", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret123", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("jean.dupont", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("color:red", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("var x", error.Message, StringComparison.Ordinal);
+        Assert.Equal(file.Url.AbsoluteUri, error.RefusedAddress);
+    }
+
+    [Fact]
+    public void APageExcerptIsShortPlainTextAndABinaryOrEmptyPageGivesNone()
+    {
+        Assert.Null(GgufDownload.PageExcerpt("   "));
+        Assert.Equal("{ \"Code\": 10010205001, \"Message\": \"forbidden\" }", GgufDownload.PageExcerpt("{ \"Code\": 10010205001,\n \"Message\": \"forbidden\" }"));
+        var longPage = "<title>Blocked</title>" + string.Concat(Enumerable.Repeat("mot ", 200));
+        var excerpt = GgufDownload.PageExcerpt(longPage)!;
+        Assert.StartsWith("Blocked : mot mot", excerpt, StringComparison.Ordinal);
+        Assert.True(excerpt.Length <= GgufDownload.ExcerptLength + 1);
+        Assert.EndsWith("…", excerpt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AProxyThatAsksForAnIdentityPointsToTheWindowsSessionSetting()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        var server = new FakeServer(Content) { Status = HttpStatusCode.ProxyAuthenticationRequired };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.Contains("HTTP 407", error.Message, StringComparison.Ordinal);
+        Assert.Contains("« Utiliser ma session Windows »", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ModelScope : adresse refusée https://modelscope.cn/models/", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Le proxy demande une identification (HTTP 407)", GgufDownload.RefusalSentence(407, null), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDownloadSaysHonestlyWhoAsks()
+    {
+        Assert.StartsWith("PleyCompanion-Windows/", GgufDownload.UserAgent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mozilla", GgufDownload.UserAgent, StringComparison.Ordinal);
+        Assert.True(GgufDownload.UserAgent.All(character => character is >= ' ' and <= '~'));
+    }
+
     private sealed class FakeServer(byte[] content) : HttpMessageHandler
     {
         public List<Uri> Requests { get; } = [];
@@ -357,6 +415,7 @@ public sealed class GgufDownloadTests : IDisposable
         public Dictionary<string, HttpStatusCode> StatusByHost { get; } = [];
         public HashSet<string> UnreachableHosts { get; } = [];
         public string? ServerHeader { get; init; }
+        public string? RefusalBody { get; init; }
         public int? StallAfterBytes { get; init; }
         public long BytesSent { get; private set; }
 
@@ -369,6 +428,7 @@ public sealed class GgufDownloadTests : IDisposable
             if ((Status ?? (StatusByHost.TryGetValue(host, out var byHost) ? byHost : null)) is { } status)
             {
                 var refused = new HttpResponseMessage(status) { RequestMessage = request };
+                if (RefusalBody is not null) refused.Content = new StringContent(RefusalBody, System.Text.Encoding.UTF8, "text/html");
                 if (ServerHeader is not null) refused.Headers.Server.ParseAdd(ServerHeader);
                 return Task.FromResult(refused);
             }
