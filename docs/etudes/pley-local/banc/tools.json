@@ -1,0 +1,501 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "open_app",
+      "description": "Open or switch to a Windows app by its name, e.g. 'Spotify'. Use this instead of the agent for simply opening an app.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The app's name as the user said it."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "open_url",
+      "description": "Open a web page in the user's browser. http and https only.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The full https URL."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "create_folder",
+      "description": "Make a new folder. Use this instead of the agent for a single folder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The folder's name, without any slashes. The request was spoken, so write numbers said as words in digits ('twenty three' → '23') unless the person spelled them out."
+          },
+          "location": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "downloads",
+              "documents",
+              "workspace",
+              "home"
+            ],
+            "description": "Which folder. Leave it out for OpenClicky's own workspace folder."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "reveal_in_explorer",
+      "description": "Show an existing file or folder in File Explorer, selected inside the location. To open a whole folder ('open downloads') use open_folder.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The file or folder's name."
+          },
+          "location": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "downloads",
+              "documents",
+              "workspace",
+              "home"
+            ],
+            "description": "Which folder. Leave it out for OpenClicky's own workspace folder."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_volume",
+      "description": "Set the PC's output volume.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "integer",
+            "description": "0 to 100."
+          }
+        },
+        "required": [
+          "level"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "media_control",
+      "description": "Pause, resume, or skip music or a video that Windows' media controls show (Spotify, a browser video that reports to Windows). Use pause for 'stop', 'pause', 'be quiet'; play to resume; playpause only when they say play/pause without saying which. If nothing is playing that Windows can control, click on the video to pause or play it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "playpause",
+              "next",
+              "previous",
+              "pause",
+              "play"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "web_search",
+      "description": "Search the web (or YouTube, Wikipedia, Google Maps, Amazon) for what the user said and show the results in their browser. Use for 'search for…', 'look up…', 'google…', and for live facts you cannot know: the weather, news, scores, prices, opening hours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What to search for, as the user said it."
+          },
+          "site": {
+            "type": "string",
+            "enum": [
+              "web",
+              "youtube",
+              "wikipedia",
+              "maps",
+              "amazon"
+            ],
+            "description": "Where to search. Leave it out for the web."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "minimize_all",
+      "description": "Minimize every open window so the desktop is clear. For 'minimize everything', 'clear my screen', 'hide all windows'; with keep for 'everything except Terminal', 'leave just Chrome'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "keep": {
+            "type": "string",
+            "description": "Only when they named an app to leave on screen: its name, e.g. 'Terminal'."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "check_email",
+      "description": "Show the user's unread email. Use when they say check my email, any new mail, what's in my inbox.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "gmail",
+              "outlook"
+            ],
+            "description": "Only when they named one: 'gmail' for Gmail, 'outlook' for Outlook."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "draft_email",
+      "description": "Start a new email with the recipient and a short body written from what the user said, and leave it open for them to read and send themselves. Never sends.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "description": "The recipient's email address, or their name exactly as the user said it."
+          },
+          "subject": {
+            "type": "string",
+            "description": "A short subject. Leave it out if nothing fits."
+          },
+          "body": {
+            "type": "string",
+            "description": "The email's text, short and in the user's voice, saying what they asked you to say. No invented facts."
+          },
+          "app": {
+            "type": "string",
+            "enum": [
+              "gmail",
+              "outlook"
+            ],
+            "description": "Only when they named one."
+          }
+        },
+        "required": [
+          "to",
+          "body"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "play_music",
+      "description": "Play a specific song, album or artist in Spotify. Pass what they said, e.g. 'Blinding Lights by The Weeknd'. For pause, resume or skip use media_control.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The song (and artist, if said), as the user said it."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "restore_windows",
+      "description": "Bring minimized windows back. Without app: every window minimize_all minimized ('bring them back', 'restore my windows'). With app: that app's windows only, nothing else ('show just the terminal', 'bring back Chrome').",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "Only when they named one app: its name, e.g. 'Terminal'. Never leave it out when they named one."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "scroll",
+      "description": "Scroll the window in front, the way the person would with the mouse wheel. For 'scroll down', 'go down', 'next page', 'back to the top', 'scroll a bit'. Do it; never explain how to scroll.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "left",
+              "right"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "enum": [
+              "page",
+              "little",
+              "end",
+              "slow",
+              "continuous"
+            ],
+            "description": "page (the default) for a screenful, little for 'a bit', end for 'to the top' / 'to the bottom', slow for 'scroll down slowly' (a screenful that glides), continuous for 'keep scrolling' / 'scroll slowly so I can read' (keeps going until stop_scrolling)."
+          }
+        },
+        "required": [
+          "direction"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "stop_scrolling",
+      "description": "Stop a continuous scroll: 'stop', 'that's enough', 'hold on' while the page is still scrolling.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "open_folder",
+      "description": "Open a folder in a File Explorer window: 'open downloads', 'show my desktop', 'open the Projects folder in Documents'.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "enum": [
+              "desktop",
+              "downloads",
+              "documents",
+              "workspace",
+              "home"
+            ],
+            "description": "Which folder, or where the named folder is."
+          },
+          "name": {
+            "type": "string",
+            "description": "Only for a folder inside the location: its name. Leave it out to open the location itself."
+          }
+        },
+        "required": [
+          "location"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_files",
+      "description": "Look for files on the PC by name with Windows Search and select the best match in File Explorer: 'find my tax return', 'look for the budget spreadsheet', 'where is resume.pdf'. Not for text on the screen.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Words from the file's name, e.g. 'tax return 2025'."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "find_on_page",
+      "description": "Find words on the page or document in front with its find bar (Ctrl+F) and jump to the first match: 'find price on this page', 'look for shipping here'. Not for files.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The words to find, as said."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "switch_tab",
+      "description": "Go to another tab of the browser: 'go to that tab', 'show me the new tab', 'next tab', 'go back to the YouTube tab'. Use newest for the tab that just opened.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "which": {
+            "type": "string",
+            "enum": [
+              "named",
+              "next",
+              "previous",
+              "newest",
+              "first"
+            ],
+            "description": "named when they said the tab's site or title."
+          },
+          "name": {
+            "type": "string",
+            "description": "For named: the site or title words they said, e.g. 'cars and bids'."
+          }
+        },
+        "required": [
+          "which"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "press_keys",
+      "description": "Press keys or a keyboard shortcut in the window in front, the way the person would: 'press tab', 'hit enter', 'go to the next field' (tab), 'select all' (ctrl+a), 'copy that' (ctrl+c), 'paste' (ctrl+v), 'undo' (ctrl+z), 'new tab' (ctrl+t), 'go back' (alt+left), 'switch windows' (alt+tab). Not for writing words: that is type_text. Do it; never explain the shortcut.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "string",
+            "description": "One key or shortcut, or several in order separated by commas: 'tab', 'shift+tab', 'enter', 'ctrl+c', 'alt+left', 'tab, tab, enter'. Keys: tab, enter, escape, space, backspace, delete, up, down, left, right, home, end, pageup, pagedown, f1-f12, and letters or digits with ctrl or alt."
+          },
+          "times": {
+            "type": "integer",
+            "description": "How many times to press it all, 1 (the default) to 20: 'press tab three times' is 3."
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "type_text",
+      "description": "Type words where the keyboard is in the app in front (where the cursor blinks): 'type hello world', 'write thanks for the update in the message box', 'put my email in that field'. If the box they mean isn't focused yet, click it first. Never in a password box.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Exactly the words to type, as the person said them (fix only obvious mishearings)."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "window",
+      "description": "Control a window: minimize, maximize, restore or close the window in front, or bring an app's window to the front ('switch to chrome', 'go to brave', 'show me claude'). With app, it acts on that app's window instead of the one in front.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "minimize",
+              "maximize",
+              "restore",
+              "close",
+              "focus"
+            ],
+            "description": "focus brings the app's window to the front (needs app)."
+          },
+          "app": {
+            "type": "string",
+            "description": "The app as they named it ('chrome', 'brave', 'claude'); leave out for the window in front."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  }
+]

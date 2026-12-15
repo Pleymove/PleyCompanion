@@ -339,6 +339,8 @@ public sealed class OpenAIChatAnswerProvider(AnswerSource source, string apiKey,
             ["messages"] = messages,
             [TokenLimitFieldName(source)] = answerRequest.MaxTokens,
         };
+        // Pley Local: the small Qwen-style models think aloud by default; a spoken answer must start at once.
+        if (source == AnswerSource.PleyLocal) body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = false };
         if (answerRequest.Tools.Count > 0)
         {
             body["tools"] = new JsonArray(answerRequest.Tools.Select(quickActionTool => (JsonNode)new JsonObject

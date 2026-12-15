@@ -137,13 +137,16 @@ public sealed class ProviderPageTests
     public void ThePageLeadsWithWhoAnswersAndHoldsEveryKindOfProvider()
     {
         var groups = SettingsLayout.Groups.Where(group => group.Page == Core.Settings.DictationSettingsPage.Account).ToList();
-        Assert.Equal(["providers.main", "providers.pleyLocalRetired"], groups[0].ItemIds);
-        Assert.Equal(["", "Vos fournisseurs", "Abonnement ChatGPT", "Fournisseurs avancés"], groups.Select(group => group.Title));
+        Assert.Equal(["providers.main"], groups[0].ItemIds);
+        Assert.Equal(["", "Vos fournisseurs", "Abonnement ChatGPT", "Pley Local (expérimental)", "Fournisseurs avancés"], groups.Select(group => group.Title));
         // Ollama, LM Studio and the person's own server are kept, folded by default (Pierre, 4 December 2026).
         Assert.True(groups.Single(group => group.Title == "Fournisseurs avancés").IsAdvanced);
+        // Pley Local is back as an experiment (Pierre, 11 December 2026), in its own group, never folded away.
+        Assert.Equal(["providers.local"], groups.Single(group => group.Title == "Pley Local (expérimental)").ItemIds);
         var laidOut = groups.SelectMany(group => group.ItemIds).ToList();
         Assert.Contains("models.ollama", laidOut);
         Assert.Contains("providers.codex", laidOut);
+        Assert.Contains("providers.local", laidOut);
         Assert.DoesNotContain("account.claudeCodePlan", laidOut);
         // The assistant's page keeps its line on who answers, which leads here.
         Assert.Equal(Core.Settings.DictationSettingsPage.Clicky, SettingsLayout.DestinationOf("clicky.answerSource").SidebarPage);

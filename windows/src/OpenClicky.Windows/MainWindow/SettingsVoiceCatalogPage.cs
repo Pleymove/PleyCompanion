@@ -569,6 +569,8 @@ internal sealed partial class SettingsRowFactory
         try
         {
             await runtime.UnloadAllAsync();
+            // Pley Local: llama-server keeps its model open, so it stops before the folder moves.
+            if (Core.LocalLlm.PleyLocalRuntime.Supervisor is { } localLlm) await localLlm.StopAsync();
             await Task.Run(() => ModelStorage.MoveAsync(current, target, progress, CancellationToken.None));
             if (!ModelStorage.SaveFolder(target))
             {
@@ -594,6 +596,7 @@ internal sealed partial class SettingsRowFactory
             modelsMoveProgress = null;
             lease.Dispose();
             runtime.RefreshInstalledStates();
+            _ = LocalLlm.PleyLocalHost.RefreshReadinessAsync();
             ShellSettingsRevision.NoteChanged();
             ModelsStorageChanged?.Invoke();
         }

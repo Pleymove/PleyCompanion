@@ -171,6 +171,8 @@ public static class ProviderConnectionTest
         var material = source switch
         {
             AnswerSource.CodexPlan => "codex-plan",
+            // Pley Local: what is installed is what was tested; another engine or model is « Non testé » again.
+            AnswerSource.PleyLocal => credentials.PleyLocalReady ? $"pley-local|{LocalLlm.LocalLlmSettings.Current.Package}|{LocalLlm.LocalLlmSettings.Current.Model}" : null,
             _ when source.IsSelfHosted() => $"{credentials.SelfHostedUrl(source)}|{credentials.Key(source)}",
             _ => credentials.Key(source),
         };

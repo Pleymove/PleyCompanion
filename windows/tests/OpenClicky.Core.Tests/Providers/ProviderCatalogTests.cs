@@ -18,6 +18,8 @@ public sealed class ProviderCatalogTests
         Assert.Equal(ProviderBilling.Subscription, ProviderCatalog.Descriptor(AnswerSource.CodexPlan).Billing);
         Assert.Equal(ProviderBilling.Local, ProviderCatalog.Descriptor(AnswerSource.Ollama).Billing);
         Assert.Equal(ProviderBilling.Local, ProviderCatalog.Descriptor(AnswerSource.LMStudio).Billing);
+        Assert.Equal(ProviderBilling.Local, ProviderCatalog.Descriptor(AnswerSource.PleyLocal).Billing);
+        Assert.False(AnswerSource.PleyLocal.MayBillPerUse());
         Assert.Equal(ProviderBilling.SelfHosted, ProviderCatalog.Descriptor(AnswerSource.CustomOpenAI).Billing);
         foreach (var paid in new[] { AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.OpenRouter, AnswerSource.Gemini,
                                      AnswerSource.Mistral, AnswerSource.Groq, AnswerSource.Xai })
@@ -33,12 +35,12 @@ public sealed class ProviderCatalogTests
     [Fact]
     public void ThePageOffersEveryUsefulProviderAndNothingRetired()
     {
-        Assert.Equal(11, ProviderCatalog.Offered.Count);
+        Assert.Equal(12, ProviderCatalog.Offered.Count);
         Assert.All(ProviderCatalog.Offered, source => Assert.False(source.IsRetired()));
         Assert.DoesNotContain(AnswerSource.ClaudeCodePlan, ProviderCatalog.Offered);
         Assert.DoesNotContain(AnswerSource.OpenClickyAccount, ProviderCatalog.Offered);
         foreach (var kept in new[] { AnswerSource.Anthropic, AnswerSource.OpenAI, AnswerSource.OpenRouter, AnswerSource.Gemini, AnswerSource.Mistral,
-                                     AnswerSource.Groq, AnswerSource.Xai, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.CodexPlan })
+                                     AnswerSource.Groq, AnswerSource.Xai, AnswerSource.Ollama, AnswerSource.LMStudio, AnswerSource.CustomOpenAI, AnswerSource.CodexPlan, AnswerSource.PleyLocal })
         {
             Assert.Contains(kept, ProviderCatalog.Offered);
         }

@@ -159,7 +159,7 @@ public static class VoiceModelCatalog
         new("parakeet-v3", "Parakeet V3", "NVIDIA Parakeet TDT 0.6B · ONNX int8", "25 langues européennes · détection automatique", "465 Mio") { Quality = 4, Speed = 4, License = ModelLicense.CcBy4 },
         new("Parakeet", ParakeetFacts.ModelFolderName,
             new(new Uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2"),
-                "1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9", 487_211_443),
+                "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1", 488_251_891),
             ParakeetFacts.IsInstalledIn));
 
     public static readonly LocalSttModel ParakeetUltra = new(

@@ -5,6 +5,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using OpenClicky.Core.LocalLlm;
 using OpenClicky.Core.Speech.Transcribe;
 
 namespace OpenClicky.Core.Tests.Speech.Transcribe;
@@ -220,12 +221,201 @@ public sealed class GgufDownloadTests : IDisposable
     }
 
     /// <summary>Serves <c>content</c> like Hugging Face's file server: 200, or 206 for a Range request.</summary>
+    [Fact]
+    public async Task ARefusedDownloadSaysWhoRefusedWithoutWorkingAroundIt()
+    {
+        var file = FileFor(Content);
+        var refused = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(new FakeServer(Content) { Status = HttpStatusCode.Forbidden }), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+        Assert.StartsWith("Téléchargement refusé (HTTP 403). Sur un réseau d’entreprise", refused.Message, StringComparison.Ordinal);
+        Assert.Contains("huggingface.co", refused.Message, StringComparison.Ordinal);
+
+        using var zscaler = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        zscaler.Headers.Server.ParseAdd("Zscaler/6.2");
+        Assert.Equal("Zscaler", GgufDownload.NetworkFilterName(zscaler));
+        Assert.StartsWith("Le filtre réseau de votre entreprise (Zscaler) a refusé", GgufDownload.RefusalSentence(403, "Zscaler"), StringComparison.Ordinal);
+        using var huggingFace = new HttpResponseMessage(HttpStatusCode.Forbidden);
+        huggingFace.Headers.Server.ParseAdd("AmazonS3");
+        Assert.Null(GgufDownload.NetworkFilterName(huggingFace));
+        Assert.Equal("Téléchargement impossible : le serveur a répondu 500.", GgufDownload.RefusalSentence(500, null));
+    }
+
+    private static readonly GgufMirror Mirror = new("unsloth/Test-GGUF", new string('b', 40));
+
+    [Fact]
+    public async Task WhenHuggingFaceRefusesTheSameFileComesFromModelScopeAndIsChecked()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        var server = new FakeServer(Content) { StatusByHost = { ["huggingface.co"] = HttpStatusCode.Forbidden } };
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+
+        Assert.Equal([file.Url, file.MirrorUrl!], server.Requests);
+        Assert.Equal("https://modelscope.cn/models/unsloth/Test-GGUF/resolve/" + new string('b', 40) + "/Test-Q5_K_M.gguf", file.MirrorUrl!.AbsoluteUri);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task ModelScopeResumesWhatHuggingFaceAlreadySent()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        Directory.CreateDirectory(folder);
+        await File.WriteAllBytesAsync(Target(file) + GgufDownload.PartialSuffix, Content[..120_000]);
+        var server = new FakeServer(Content) { StatusByHost = { ["huggingface.co"] = HttpStatusCode.Forbidden } };
+
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+
+        Assert.Equal(120_000, server.Ranges[^1]!.Ranges.Single().From);
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task WhenBothOfficialSourcesAreRefusedTheMessageSaysSoAndNothingElseIsTried()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        var server = new FakeServer(Content)
+        {
+            StatusByHost = { ["huggingface.co"] = HttpStatusCode.Forbidden, ["modelscope.cn"] = HttpStatusCode.Forbidden },
+            ServerHeader = "Zscaler/6.2",
+        };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.Equal(2, server.Requests.Count);
+        Assert.StartsWith("Le filtre réseau de votre entreprise (Zscaler) refuse les deux sources officielles du modèle : "
+            + "Hugging Face (HTTP 403) et ModelScope (HTTP 403).", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ne le contourne pas", error.Message, StringComparison.Ordinal);
+        Assert.Contains("modelscope.cn", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Ouvrir le dossier du modèle", error.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Target(file)));
+    }
+
+    [Fact]
+    public async Task AHuggingFaceThatCannotBeReachedAlsoFallsBack()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        var unreachable = new FakeServer(Content) { UnreachableHosts = { "huggingface.co" }, StatusByHost = { ["modelscope.cn"] = HttpStatusCode.NotFound } };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(unreachable), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+        Assert.StartsWith("Les deux sources officielles du modèle ont refusé le téléchargement : Hugging Face (connexion impossible) et ModelScope (HTTP 404).",
+            error.Message, StringComparison.Ordinal);
+
+        var server = new FakeServer(Content) { UnreachableHosts = { "huggingface.co" } };
+        await new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { });
+        Assert.Equal(Content, await File.ReadAllBytesAsync(Target(file)));
+    }
+
+    [Fact]
+    public async Task WithoutAMirrorOrForAFileThatFailsItsCheckModelScopeIsNeverAsked()
+    {
+        var alone = FileFor(Content);
+        var server = new FakeServer(Content) { StatusByHost = { ["huggingface.co"] = HttpStatusCode.Forbidden } };
+        await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(alone, folder, _ => { }));
+        Assert.Single(server.Requests);
+
+        var corrupt = FileFor(Content, sha256: new string('0', 64)) with { Mirror = Mirror };
+        var served = new FakeServer(Content);
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(served), _ => long.MaxValue).InstallAsync(corrupt, folder, _ => { }));
+        Assert.Contains("SHA-256", error.Message);
+        Assert.Equal("huggingface.co", served.Requests.Single().Host);
+    }
+
+    [Theory]
+    [InlineData("unsloth/Test-GGUF", "master")]
+    [InlineData("unsloth/../evil", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
+    [InlineData("unsloth", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
+    public void AMirrorThatIsNotAPinnedRepositoryIsRefused(string repository, string revision)
+    {
+        Assert.Null(GgufDownload.Refusal(FileFor(Content) with { Mirror = Mirror }));
+        Assert.NotNull(GgufDownload.Refusal(FileFor(Content) with { Mirror = new GgufMirror(repository, revision) }));
+    }
+
+    [Fact]
+    public void EveryQwen4FileHasItsModelScopeCopyAtAPinnedCommit()
+    {
+        var qwen4 = LocalLlmCatalog.Models.Where(model => model.Id.StartsWith("qwen4-", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, qwen4.Count);
+        foreach (var file in qwen4.SelectMany(model => model.ExtraParts.Prepend(model.Weights).Append(model.Projector!)))
+        {
+            Assert.Null(GgufDownload.Refusal(file));
+            Assert.Equal("modelscope.cn", file.MirrorUrl!.Host);
+            Assert.Equal("unsloth/Qwen4-35B-A3B-GGUF", file.Mirror!.Repository);
+            Assert.EndsWith(file.Url.AbsolutePath.Split("/resolve/" + file.Revision)[1], file.MirrorUrl.AbsolutePath, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task ARefusalNamesTheAddressTheRoadAndWhatTheBlockPageSaid()
+    {
+        var file = FileFor(Content);
+        var page = "<html><head><title>Website blocked</title><style>body{color:red}</style><script>var x = 1;</script></head>"
+            + "<body><h1>Website blocked</h1><p>Your organization&#39;s policy does not allow downloading files of this type.</p>"
+            + "<p>URL: https://cdn.example.net/file.gguf?X-Amz-Signature=secret123&amp;Expires=1</p><p>User: jean.dupont@exemple.fr</p></body></html>";
+        var server = new FakeServer(Content) { Status = HttpStatusCode.Forbidden, RefusalBody = page, ServerHeader = "Zscaler/6.2" };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.StartsWith("Le filtre réseau de votre entreprise (Zscaler) a refusé", error.Message, StringComparison.Ordinal);
+        Assert.Contains("adresse refusée " + file.Url.AbsoluteUri, error.Message, StringComparison.Ordinal);
+        Assert.Contains("connexion ", error.Message, StringComparison.Ordinal);
+        Assert.Contains("« Website blocked : Your organization's policy does not allow downloading files of this type.", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret123", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("jean.dupont", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("color:red", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("var x", error.Message, StringComparison.Ordinal);
+        Assert.Equal(file.Url.AbsoluteUri, error.RefusedAddress);
+    }
+
+    [Fact]
+    public void APageExcerptIsShortPlainTextAndABinaryOrEmptyPageGivesNone()
+    {
+        Assert.Null(GgufDownload.PageExcerpt("   "));
+        Assert.Equal("{ \"Code\": 10010205001, \"Message\": \"forbidden\" }", GgufDownload.PageExcerpt("{ \"Code\": 10010205001,\n \"Message\": \"forbidden\" }"));
+        var longPage = "<title>Blocked</title>" + string.Concat(Enumerable.Repeat("mot ", 200));
+        var excerpt = GgufDownload.PageExcerpt(longPage)!;
+        Assert.StartsWith("Blocked : mot mot", excerpt, StringComparison.Ordinal);
+        Assert.True(excerpt.Length <= GgufDownload.ExcerptLength + 1);
+        Assert.EndsWith("…", excerpt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AProxyThatAsksForAnIdentityPointsToTheWindowsSessionSetting()
+    {
+        var file = FileFor(Content) with { Mirror = Mirror };
+        var server = new FakeServer(Content) { Status = HttpStatusCode.ProxyAuthenticationRequired };
+
+        var error = await Assert.ThrowsAsync<GgufDownloadException>(() =>
+            new GgufDownload(new HttpClient(server), _ => long.MaxValue).InstallAsync(file, folder, _ => { }));
+
+        Assert.Contains("HTTP 407", error.Message, StringComparison.Ordinal);
+        Assert.Contains("« Utiliser ma session Windows »", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ModelScope : adresse refusée https://modelscope.cn/models/", error.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Le proxy demande une identification (HTTP 407)", GgufDownload.RefusalSentence(407, null), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDownloadSaysHonestlyWhoAsks()
+    {
+        Assert.StartsWith("PleyCompanion-Windows/", GgufDownload.UserAgent, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mozilla", GgufDownload.UserAgent, StringComparison.Ordinal);
+        Assert.True(GgufDownload.UserAgent.All(character => character is >= ' ' and <= '~'));
+    }
+
     private sealed class FakeServer(byte[] content) : HttpMessageHandler
     {
         public List<Uri> Requests { get; } = [];
         public List<RangeHeaderValue?> Ranges { get; } = [];
         public bool HonoursRanges { get; init; } = true;
         public HttpStatusCode? Status { get; init; }
+        public Dictionary<string, HttpStatusCode> StatusByHost { get; } = [];
+        public HashSet<string> UnreachableHosts { get; } = [];
+        public string? ServerHeader { get; init; }
+        public string? RefusalBody { get; init; }
         public int? StallAfterBytes { get; init; }
         public long BytesSent { get; private set; }
 
@@ -233,7 +423,15 @@ public sealed class GgufDownloadTests : IDisposable
         {
             Requests.Add(request.RequestUri!);
             Ranges.Add(request.Headers.Range);
-            if (Status is { } status) return Task.FromResult(new HttpResponseMessage(status));
+            var host = request.RequestUri!.Host;
+            if (UnreachableHosts.Contains(host)) throw new HttpRequestException(HttpRequestError.NameResolutionError, "Hôte introuvable");
+            if ((Status ?? (StatusByHost.TryGetValue(host, out var byHost) ? byHost : null)) is { } status)
+            {
+                var refused = new HttpResponseMessage(status) { RequestMessage = request };
+                if (RefusalBody is not null) refused.Content = new StringContent(RefusalBody, System.Text.Encoding.UTF8, "text/html");
+                if (ServerHeader is not null) refused.Headers.Server.ParseAdd(ServerHeader);
+                return Task.FromResult(refused);
+            }
             var from = HonoursRanges && request.Headers.Range?.Ranges.Single().From is { } start ? (int)start : 0;
             var body = content[from..];
             BytesSent += body.Length;
