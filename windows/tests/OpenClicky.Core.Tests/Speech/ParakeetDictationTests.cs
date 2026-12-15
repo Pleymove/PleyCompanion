@@ -36,8 +36,8 @@ public class ParakeetDictationTests
     {
         Assert.Equal("https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
             ParakeetDictation.ModelDownload.Url.ToString());
-        Assert.Equal("1495e91b59d7fc53ddca91f3431758ec99f8fa253fdb0e1e851be0f72b14b0f9", ParakeetDictation.ModelDownload.Sha256);
-        Assert.Equal(487_211_443, ParakeetDictation.ModelDownload.Bytes);
+        Assert.Equal("a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1", ParakeetDictation.ModelDownload.Sha256);
+        Assert.Equal(488_251_891, ParakeetDictation.ModelDownload.Bytes);
     }
 
     [Fact]
