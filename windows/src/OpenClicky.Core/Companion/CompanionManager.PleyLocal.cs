@@ -55,9 +55,10 @@ public sealed partial class CompanionManager
     /// </summary>
     private async Task<LocalAskRequest> LocalAskRequestAsync(string askUserPrompt, string memoryPromptLines, bool hasWritingTarget,
                                                              ScreenWithheldReason? screenWithheld, CompanionScreenCapture? capture,
-                                                             CancellationToken cancellationToken)
+                                                             bool spoken, CancellationToken cancellationToken)
     {
         var instructions = string.Concat(
+            spoken || hasWritingTarget ? "" : LocalAskTurn.WrittenAnswerInstruction,
             hasWritingTarget ? WriteInPlace.PromptInstruction : "",
             screenWithheld is { } reason ? NoScreenPromptLines(reason) : "",
             memoryPromptLines);

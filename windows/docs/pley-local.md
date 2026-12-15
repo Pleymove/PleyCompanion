@@ -39,6 +39,10 @@ Depuis la 0.14.0-beta.11, les fichiers Qwen4 ont une source de secours officiell
 
 Depuis la 0.14.0-beta.12, le téléchargement suit la même route réseau que le reste de l'application (proxy de Windows, script PAC et liste de secours compris, ou proxy réglé dans Fournisseurs avancés, session Windows si elle est activée), avec un User-Agent honnête (`PleyCompanion-Windows/<version> (model download)`, jamais celui d'un navigateur). Un refus affiche l'adresse refusée sans ses paramètres, la route (proxy ou directe) et le titre et les premiers mots de la page de refus (adresses e-mail masquées), à transmettre au service informatique. Pour savoir si le filtre bloque le fichier lui-même ou seulement l'application, ouvrir l'adresse directe d'un fichier dans le navigateur : si le navigateur est refusé aussi, seule une autorisation du service informatique peut aider.
 
+## Conversation et longueur des réponses
+
+Contexte : 32 768 jetons pour Qwen4 (`--ctx-size` explicite, une seule conversation à la fois, `--fit` ne le réduit pas). L'historique transmis est celui des autres fournisseurs : les 10 derniers échanges. Depuis la 0.14.0-beta.13, le prompt système est celui du banc suivi de `LocalAskTurn.ConversationLines` (suivre la conversation, développer quand on le demande), le mode écrit ajoute une consigne dans la question (le prompt système reste fixe pour le cache du serveur), et une réponse locale est plafonnée à 1 536 jetons au lieu de 768. Le raisonnement reste désactivé (`--reasoning off`) : il retarderait le premier mot parlé.
+
 ## Mise à jour depuis une bêta précédente
 
 Le moteur passe de b12939 à b13146 : un moteur installé en beta.6 n’est plus utilisé, et l’assistant local ne répond pas tant que « Installer » ou « Utiliser ce modèle » n’a pas été relancé (seul le moteur est retéléchargé, les modèles déjà présents sont gardés). Rien n’est réactivé en silence.

@@ -22,7 +22,20 @@ public sealed class LocalAskTurnTests
         var pieces = System.Text.RegularExpressions.Regex.Matches(bench[start..end], "\"((?:[^\"\\\\]|\\\\.)*)\"")
             .Select(match => match.Groups[1].Value.Replace("\\n", "\n", StringComparison.Ordinal));
         Assert.True(start >= 0 && end > start, "COMPACT_PROMPT introuvable dans banc.py");
-        Assert.Equal(LocalAskTurn.SystemPrompt, string.Concat(pieces));
+        Assert.Equal(LocalAskTurn.BenchPrompt, string.Concat(pieces));
+        // Le prompt envoyé garde celui du banc tel quel, puis ajoute seulement la suite de la conversation.
+        Assert.Equal(LocalAskTurn.BenchPrompt + LocalAskTurn.ConversationLines, LocalAskTurn.SystemPrompt);
+    }
+
+    [Fact]
+    public void TheLocalModelIsToldToFollowTheConversationAndToDevelopWhenAsked()
+    {
+        Assert.Contains("suite de cette conversation", LocalAskTurn.SystemPrompt, StringComparison.Ordinal);
+        Assert.Contains("développe en plusieurs phrases", LocalAskTurn.SystemPrompt, StringComparison.Ordinal);
+        Assert.StartsWith("\n", LocalAskTurn.ConversationLines, StringComparison.Ordinal);
+        // En mode écrit, la consigne va dans la question : le prompt système reste le même (cache du serveur).
+        var question = LocalAskTurn.UserPrompt("Explique-moi la photosynthèse.", null, LocalAskTurn.WrittenAnswerInstruction);
+        Assert.Contains("[Consignes pour cette question : Cette réponse s'affiche à l'écran", question, StringComparison.Ordinal);
     }
 
     [Fact]

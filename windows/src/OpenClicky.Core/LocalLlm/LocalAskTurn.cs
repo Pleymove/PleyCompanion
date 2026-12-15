@@ -17,7 +17,7 @@ namespace OpenClicky.Core.LocalLlm;
 public static class LocalAskTurn
 {
     /// <summary>Le prompt système mesuré par le banc, mot pour mot (COMPACT_PROMPT de banc.py).</summary>
-    public const string SystemPrompt =
+    public const string BenchPrompt =
         "Tu es Pley, l'assistant vocal de PleyCompanion sur ce PC Windows. Réponds toujours en français, en une ou deux phrases courtes "
         + "faites pour être lues à voix haute : pas de liste, pas de Markdown, pas d'emoji.\n"
         + "Si la question concerne l'écran, regarde la capture. Pour montrer un élément, commence ta réponse par "
@@ -25,6 +25,25 @@ public static class LocalAskTurn
         + "(origine en haut à gauche). Si montrer n'aide pas, commence par [POINT:none].\n"
         + "Quand on te demande d'ouvrir une application, un site ou un dossier, de chercher sur le web ou un fichier, de régler le volume, "
         + "de contrôler la musique ou de faire défiler, appelle l'outil correspondant au lieu d'expliquer.";
+
+    /// <summary>
+    /// Ajouté après le test de Pierre sur la beta.12 (15 décembre 2026) : le banc mesurait des questions isolées, et le
+    /// modèle répondait bien à une question mais sans suite dans les idées et toujours très court. L’historique (10 derniers
+    /// échanges) était bien transmis : c’est la consigne « une ou deux phrases courtes » qui l’emportait sur la conversation.
+    /// Ces lignes ne touchent ni au pointage ni aux outils mesurés par le banc, et restent fixes (cache du serveur).
+    /// </summary>
+    public const string ConversationLines =
+        "\nLes messages précédents sont la suite de cette conversation : appuie-toi dessus (« et pour… », « continue », « pourquoi ? ») "
+        + "sans redemander ce qui a déjà été dit. Les phrases courtes valent pour une question simple ; quand on te demande d'expliquer, "
+        + "de détailler ou de continuer, développe en plusieurs phrases.";
+
+    /// <summary>Le prompt système de l’assistant local : celui du banc, puis la suite de la conversation.</summary>
+    public const string SystemPrompt = BenchPrompt + ConversationLines;
+
+    /// <summary>Consigne de la question quand la réponse s’affiche à l’écran au lieu d’être lue (mode écrit).</summary>
+    public const string WrittenAnswerInstruction =
+        "Cette réponse s'affiche à l'écran au lieu d'être lue à voix haute : développe autant que la question le demande, "
+        + "le Markdown et une courte liste sont permis.";
 
     /// <summary>Au plus autant d’éléments dans la liste : au-delà, la lecture coûte plus qu’elle n’aide.</summary>
     public const int MaximumElements = 80;

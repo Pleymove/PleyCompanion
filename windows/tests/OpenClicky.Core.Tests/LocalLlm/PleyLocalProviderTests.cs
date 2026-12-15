@@ -67,6 +67,19 @@ public sealed class PleyLocalProviderTests
     }
 
     [Fact]
+    public void ALocalAnswerCarriesTheConversationSoFar()
+    {
+        var request = new AnswerRequest([], LocalAskTurn.SystemPrompt,
+            [new AnswerRequest.Turn("Quelle est la capitale de l'Australie ?", "Canberra."), new AnswerRequest.Turn("Et sa population ?", "Environ 470 000 habitants.")],
+            "Et celle de Sydney ?", []) { MaxTokens = 4096 };
+        var body = OpenAIChatAnswerProvider.MakeRequestBody(AnswerSource.PleyLocal, "qwen4-35b-a3b-q4km", LocalPrompt.Adapt(request));
+        var messages = body["messages"]!.AsArray();
+        Assert.Equal(["system", "user", "assistant", "user", "assistant", "user"], messages.Select(message => message!["role"]!.GetValue<string>()));
+        Assert.Equal("Canberra.", messages[2]!["content"]!.GetValue<string>());
+        Assert.Equal(LocalPrompt.MaximumAnswerTokens, body["max_tokens"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void ALocalAnswerIsCappedButTheRequestIsNotChanged()
     {
         var request = Request();

@@ -22,8 +22,11 @@ public static class LocalPrompt
         return adapted;
     }
 
-    /// <summary>Plafond d’une réponse locale (une réponse parlée en fait rarement plus de 150).</summary>
-    public const int MaximumAnswerTokens = 768;
+    /// <summary>
+    /// Plafond d’une réponse locale (une réponse parlée en fait rarement plus de 150). Relevé de 768 à 1 536 avec la suite de
+    /// conversation et le mode écrit (15 décembre 2026) : une explication développée tenait mal en 768 jetons.
+    /// </summary>
+    public const int MaximumAnswerTokens = 1536;
 
     /// <summary>Ce que l’assistant local fait moins bien, montré sur la page Fournisseurs IA et à l’accueil.</summary>
     public static IReadOnlyList<string> Limits(LocalLlmModel? model) =>

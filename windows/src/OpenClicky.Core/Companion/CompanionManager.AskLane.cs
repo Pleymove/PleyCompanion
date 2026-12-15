@@ -344,7 +344,8 @@ public sealed partial class CompanionManager
         var askUserPrompt = AskLanePrompts.AskUserPrompt(transcript, writingTarget, selectedText, pointer, isRepeatedQuestion, markedAreaLine);
         // Pley Local: the compact prompt, one screenshot and its element list (CompanionManager.PleyLocal).
         var localRequest = LocalLlm.LocalAskTurn.AnswersLocally(claudeRoute.AnsweringSource)
-            ? await LocalAskRequestAsync(askUserPrompt, memoryPromptLines, writingTarget is not null, screenWithheld, markedCapture ?? cursorCapture, cancellationToken)
+            ? await LocalAskRequestAsync(askUserPrompt, memoryPromptLines, writingTarget is not null, screenWithheld, markedCapture ?? cursorCapture,
+                Conversations.AnswerModeChoice.Speaks(Conversations.AnswerModeChoice.Current()), cancellationToken)
             : null;
         cancellationToken.ThrowIfCancellationRequested();
         // Pley Local points in the one screenshot it saw, whatever screen the pointer is on now.
